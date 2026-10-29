@@ -3,6 +3,12 @@
 #   build/esp/EFI/BOOT/BOOTX64.EFI   yükleyici  (C, mingw gcc → PE32+)
 #   build/esp/raiden/cekirdek.elf    çekirdek   (C++ + asm, clang → ELF64)
 
+param(
+    # Kasıtlı çökme senaryosu (kernel/main.cpp: test_cokmesi). Boş = normal derleme.
+    [ValidateSet("", "sayfa", "ud", "bolme", "cift", "panik")]
+    [string]$Test = ""
+)
+
 $ErrorActionPreference = "Stop"
 $kok = $PSScriptRoot
 
@@ -58,8 +64,11 @@ $ortak = @(
     "-mno-red-zone",                        # kesme yığının altındaki 128 baytı ezer
     "-mgeneral-regs-only",                  # SSE/FPU yok: kesmede o durumu henüz saklamıyoruz
     "-fno-stack-protector",
-    "-fno-asynchronous-unwind-tables"
+    "-fno-asynchronous-unwind-tables",
+    "-fno-omit-frame-pointer"               # çökme dökümünde rbp zinciriyle yığın izi
 )
+# ToUpper() Türkçe yerelde "cift" → "CİFT" (noktalı İ) yapar ve makro adı bozulur.
+if ($Test) { $ortak += "-DRAIDEN_TEST_$($Test.ToUpperInvariant())" }
 $cpp_bayraklari = $ortak + @(
     "-std=c++20",
     "-fno-exceptions", "-fno-rtti",         # çekirdek çekirdeğinde ikisi de yok (VM Faz 2'de ayrı)

@@ -1,0 +1,169 @@
+#include "cokme.hpp"
+#include "arch/x86_64/cpu.hpp"
+#include "arch/x86_64/io.hpp"
+#include "surucu/seri.hpp"
+
+extern "C" char __cekirdek_basi[];
+extern "C" char __cekirdek_sonu[];
+
+namespace cokme {
+
+namespace {
+
+const BootFramebuffer* ekran = nullptr;
+
+constexpr const char* ISTISNA_ADLARI[kesme::ISTISNA_SAYISI] = {
+    "Bolme hatasi (#DE)",          "Hata ayiklama (#DB)",
+    "NMI",                         "Kesme noktasi (#BP)",
+    "Tasma (#OF)",                 "Sinir asimi (#BR)",
+    "Gecersiz komut (#UD)",        "Aygit yok (#NM)",
+    "Cift hata (#DF)",             "Yardimci islemci segment asimi",
+    "Gecersiz TSS (#TS)",          "Segment yok (#NP)",
+    "Yigin segment hatasi (#SS)",  "Genel koruma hatasi (#GP)",
+    "Sayfa hatasi (#PF)",          "Ayrilmis (15)",
+    "x87 kayan nokta (#MF)",       "Hizalama denetimi (#AC)",
+    "Makine denetimi (#MC)",       "SIMD kayan nokta (#XM)",
+    "Sanallastirma (#VE)",         "Denetim korumasi (#CP)",
+    "Ayrilmis (22)", "Ayrilmis (23)", "Ayrilmis (24)", "Ayrilmis (25)",
+    "Ayrilmis (26)", "Ayrilmis (27)",
+    "Hipervizor enjeksiyonu (#HV)", "VMM iletisimi (#VC)",
+    "Guvenlik (#SX)",              "Ayrilmis (31)",
+};
+
+constexpr int SAYFA_HATASI = 14;
+
+void baslik()
+{
+    seri::yaz("\n!!! RaidenOS CEKIRDEK COKTU !!!\n");
+}
+
+void yazmac(const char* ad, uint64_t deger)
+{
+    seri::yaz(ad);
+    seri::yaz("=");
+    seri::yaz_hex(deger);
+    seri::yaz("  ");
+}
+
+// Sayfa hatasının hata kodu, erişimin ne olduğunu bit bit anlatır.
+void sayfa_hatasi_coz(uint64_t kod)
+{
+    seri::yaz("Adres    : ");
+    yazmac("CR2", cpu::cr2());
+    seri::yaz("[");
+    seri::yaz(kod & 0x01 ? "koruma ihlali" : "sayfa yok");
+    seri::yaz(kod & 0x02 ? ", yazma" : ", okuma");
+    seri::yaz(kod & 0x04 ? ", kullanici" : ", cekirdek");
+    if (kod & 0x08) seri::yaz(", ayrilmis bit");
+    if (kod & 0x10) seri::yaz(", komut okuma");
+    seri::yaz("]\n");
+}
+
+bool cekirdek_icinde(uint64_t adres)
+{
+    return adres >= reinterpret_cast<uint64_t>(__cekirdek_basi) &&
+           adres < reinterpret_cast<uint64_t>(__cekirdek_sonu);
+}
+
+// Çekirdek -fno-omit-frame-pointer ile derlenir: her çerçevede [rbp] bir
+// öncekinin rbp'si, [rbp+8] dönüş adresi. giris.S rbp'yi 0'la başlattığı
+// için zincir orada biter. Bozuk bir yığında sonsuza gitmemek için hem
+// derinlik hem de adres sınırlı.
+//
+// Sözleşme (host'taki sembolleştirici buna güvenir): #0 her zaman hatanın
+// TAM adresidir, #1+ dönüş adresidir. Tam adres yoksa (panik) rip = 0 ver,
+// #0 hiç basılmaz.
+void yigin_izi(uint64_t rip, uint64_t rbp)
+{
+    seri::yaz("Yigin izi:\n");
+    if (rip) {
+        seri::yaz("  iz #0 ");
+        seri::yaz_hex(rip);
+        seri::yaz("\n");
+    }
+
+    for (int derinlik = 1; derinlik < 16; derinlik++) {
+        if (rbp == 0 || (rbp & 7) || !cekirdek_icinde(rbp)) break;
+        const auto* cerceve = reinterpret_cast<const uint64_t*>(rbp);
+        uint64_t donus = cerceve[1];
+        if (donus == 0) break;
+        seri::yaz("  iz #");
+        seri::yaz_sayi(static_cast<uint64_t>(derinlik));
+        seri::yaz(" ");
+        // Dönüş adresi call'ın SONRASINI gösterir; satırı doğru bulmak için
+        // sembolleştirici bir bayt geriye bakmalı. O işi host tarafı yapar.
+        seri::yaz_hex(donus);
+        seri::yaz("\n");
+        rbp = cerceve[0];
+    }
+}
+
+void ekrani_kirmiziya_boya()
+{
+    if (!ekran) return;
+    auto* fb = reinterpret_cast<volatile uint32_t*>(ekran->taban);
+    auto renk = [](uint8_t r, uint8_t g, uint8_t b) -> uint32_t {
+        if (ekran->bicim == PIKSEL_RGBX) return r | g << 8 | b << 16;
+        return b | g << 8 | r << 16;
+    };
+    const uint32_t zemin = renk(48, 0, 8);
+    const uint32_t serit = renk(255, 32, 0);
+    for (uint32_t y = 0; y < ekran->yukseklik; y++)
+        for (uint32_t x = 0; x < ekran->genislik; x++)
+            fb[y * ekran->satir_piksel + x] = y < 6 ? serit : zemin;
+}
+
+[[noreturn]] void bitir()
+{
+    ekrani_kirmiziya_boya();
+    seri::yaz("Sistem durduruldu.\n");
+    io::durdur();
+}
+
+} // namespace
+
+void ekran_ayarla(const BootFramebuffer& e)
+{
+    ekran = &e;
+}
+
+void istisna(const kesme::Cerceve& c)
+{
+    baslik();
+    seri::yaz("Istisna  : ");
+    seri::yaz(ISTISNA_ADLARI[c.vektor]);
+    seri::yaz("  vektor ");
+    seri::yaz_sayi(c.vektor);
+    seri::yaz("  hata kodu ");
+    seri::yaz_hex(c.hata_kodu);
+    seri::yaz("\n");
+
+    if (c.vektor == SAYFA_HATASI) sayfa_hatasi_coz(c.hata_kodu);
+
+    seri::yaz("\n");
+    yazmac("RIP", c.rip); yazmac("CS ", c.cs);  yazmac("RFL", c.rflags); seri::yaz("\n");
+    yazmac("RSP", c.rsp); yazmac("SS ", c.ss);  yazmac("RBP", c.rbp);    seri::yaz("\n");
+    yazmac("RAX", c.rax); yazmac("RBX", c.rbx); yazmac("RCX", c.rcx);    seri::yaz("\n");
+    yazmac("RDX", c.rdx); yazmac("RSI", c.rsi); yazmac("RDI", c.rdi);    seri::yaz("\n");
+    yazmac("R8 ", c.r8);  yazmac("R9 ", c.r9);  yazmac("R10", c.r10);    seri::yaz("\n");
+    yazmac("R11", c.r11); yazmac("R12", c.r12); yazmac("R13", c.r13);    seri::yaz("\n");
+    yazmac("R14", c.r14); yazmac("R15", c.r15);                          seri::yaz("\n");
+    yazmac("CR0", cpu::cr0()); yazmac("CR3", cpu::cr3()); yazmac("CR4", cpu::cr4()); seri::yaz("\n\n");
+
+    yigin_izi(c.rip, c.rbp);
+    bitir();
+}
+
+void panik(const char* neden)
+{
+    baslik();
+    seri::yaz("Panik    : ");
+    seri::yaz(neden);
+    seri::yaz("\n\n");
+    // Panikte tam bir hata adresi yok: zinciri kendi çerçevemizden yürüt,
+    // ilk satır (#1) panik'i çağıran yer olur.
+    yigin_izi(0, reinterpret_cast<uint64_t>(__builtin_frame_address(0)));
+    bitir();
+}
+
+} // namespace cokme

@@ -1,11 +1,14 @@
 # Pencere açmadan RaidenOS'u başlatır, seri çıktıda beklenen metni arar ve
 # ekran görüntüsü alır. Her fazın kilometre taşı buradan doğrulanacak.
 #
-#   ./tools/boot-testi.ps1                      # varsayılan: yükleyicinin son satırı
+#   ./tools/boot-testi.ps1                      # çekirdek sonuna kadar açılmalı
+#   ./tools/boot-testi.ps1 -Test sayfa          # kasıtlı çökme; döküm beklenir
 #   ./tools/boot-testi.ps1 -Bekle "ayakta" -Sure 20
 
 param(
-    [string]$Bekle = "Sistem bekliyor",
+    [string]$Bekle = "",
+    [ValidateSet("", "sayfa", "ud", "bolme", "cift", "panik")]
+    [string]$Test = "",
     [int]$Sure = 30
 )
 
@@ -13,14 +16,16 @@ $ErrorActionPreference = "Stop"
 $kok = Split-Path $PSScriptRoot
 Set-Location $kok
 
-& "$kok\build.ps1"
+if (-not $Bekle) { $Bekle = if ($Test) { "Sistem durduruldu" } else { "Cekirdek bekliyor" } }
+
+& "$kok\build.ps1" -Test $Test
 
 $qemu = "C:\Program Files\qemu\qemu-system-x86_64.exe"
 $ovmf = "C:\Program Files\qemu\share\edk2-x86_64-code.fd"
-$test = Join-Path $kok "build\test"
-New-Item -ItemType Directory -Force $test | Out-Null
-$seri = Join-Path $test "seri.log"
-$ekran = Join-Path $test "ekran.png"
+$test_klasoru = Join-Path $kok "build\test"     # dikkat: PowerShell'de $test == $Test
+New-Item -ItemType Directory -Force $test_klasoru | Out-Null
+$seri = Join-Path $test_klasoru "seri.log"
+$ekran = Join-Path $test_klasoru "ekran.png"
 Remove-Item $seri, $ekran -ErrorAction SilentlyContinue
 
 $port = 4455
@@ -62,7 +67,28 @@ if (-not $surec.HasExited) {
 
 Write-Host "--- seri cikti ---"
 # OVMF konsolu seri porta VT100 kaçış dizileriyle yansıtır; okunur hâle getir.
-if (Test-Path $seri) { (Get-Content $seri -Raw) -replace "\x1b\[[0-9;?]*[A-Za-z]", "" | Write-Host }
+$metin = if (Test-Path $seri) { (Get-Content $seri -Raw) -replace "\x1b\[[0-9;?]*[A-Za-z]", "" } else { "" }
+Write-Host $metin
+
+# Çekirdek yığın izini çıplak adres olarak verir; burada işlev ve dosya:satır'a
+# çeviriyoruz. #0 hatanın tam adresi; diğerleri dönüş adresi, yani call'dan
+# SONRAKİ komut: doğru satır için 1 geri bakılır.
+$izler = [regex]::Matches($metin, "iz #(\d+) 0x([0-9A-F]{16})")
+if ($izler.Count -gt 0) {
+    $adresler = foreach ($iz in $izler) {
+        # PowerShell büyük UInt64'te aritmetiği sessizce double'a çevirir ve
+        # 0xFFFFFFFF8... adresleri bozulur; decimal 64 biti tam taşır.
+        $adres = [decimal][Convert]::ToUInt64($iz.Groups[2].Value, 16)
+        if ($iz.Groups[1].Value -ne "0") { $adres -= 1 }
+        "0x" + ([UInt64]$adres).ToString("x")
+    }
+    $elf = Join-Path $kok "build\esp\raiden\cekirdek.elf"
+    $cozum = & "C:\Program Files\LLVM\bin\llvm-symbolizer.exe" --obj=$elf --pretty-print --no-inlines --relativenames @adresler
+    Write-Host "--- yigin izi (sembollestirilmis) ---"
+    for ($i = 0; $i -lt $izler.Count; $i++) {
+        Write-Host ("  #{0}  {1}" -f $izler[$i].Groups[1].Value, ($cozum | Where-Object { $_ } | Select-Object -Index $i))
+    }
+}
 
 if ($basari) { Write-Host "BASARILI: '$Bekle' goruldu. Ekran: build\test\ekran.png" -ForegroundColor Green; exit 0 }
 Write-Host "BASARISIZ: $Sure sn icinde '$Bekle' gorulmedi." -ForegroundColor Red

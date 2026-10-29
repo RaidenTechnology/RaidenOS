@@ -64,7 +64,10 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 - [x] **Taşı:** çekirdek seri porta `RaidenOS cekirdegi ayakta` yazar ✔
 
 ### Faz 1 — Çekirdek
-- [ ] GDT, TSS, IDT; istisna işleyicileri ve okunabilir çökme ekranı
+- [x] GDT, TSS (çift hata için ayrı IST yığını), IDT ve 32 istisna girişi
+- [x] Çökme dökümü: yazmaçlar, #PF çözümü, yığın izi; host'ta `llvm-symbolizer`
+      ile işlev + dosya:satır (`./tools/boot-testi.ps1 -Test sayfa|ud|bolme|cift|panik`)
+- [ ] Çökme dökümünü ekrana da yaz (framebuffer konsolu gelince)
 - [ ] Fiziksel bellek ayırıcı (bitmap → buddy), sayfalama, çekirdek yığını (heap)
 - [ ] APIC zamanlayıcı, kesmeler, önleyici (preemptive) zamanlayıcı
 - [ ] Sürücüler: seri, PS/2 klavye, framebuffer konsolu, PCI tarama

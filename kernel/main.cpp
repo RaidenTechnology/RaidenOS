@@ -6,7 +6,10 @@
 #include <stdint.h>
 
 #include "../boot/bootinfo.h"
+#include "arch/x86_64/gdt.hpp"
 #include "arch/x86_64/io.hpp"
+#include "arch/x86_64/kesme.hpp"
+#include "cokme.hpp"
 #include "surucu/seri.hpp"
 
 namespace {
@@ -99,6 +102,26 @@ void kuruculari_cagir()
     for (auto* f = __init_array_basi; f != __init_array_sonu; f++) (*f)();
 }
 
+// Çökme yolunu sınamak için: ./tools/boot-testi.ps1 -Test sayfa | ud | bolme | cift | panik
+// Ayrı ve satır içine alınmayan bir işlev, yığın izinde bir çerçeve daha görünsün diye.
+[[gnu::noinline]] void test_cokmesi()
+{
+#if defined(RAIDEN_TEST_SAYFA)
+    // 4 GiB üstü eşlenmemiş: sayfa hatası, yazma, çekirdek.
+    *reinterpret_cast<volatile uint64_t*>(0x0000123400000000) = 0x52;
+#elif defined(RAIDEN_TEST_UD)
+    __asm__ volatile("ud2");
+#elif defined(RAIDEN_TEST_BOLME)
+    __asm__ volatile("xorl %%ecx, %%ecx; divl %%ecx" ::: "eax", "ecx", "edx");
+#elif defined(RAIDEN_TEST_CIFT)
+    // Yığını eşlenmemiş bir adrese al ve istisna üret: CPU #BP çerçevesini
+    // itemez → #PF; onu da itemez → #DF. Ancak IST1 yığını sayesinde raporlanır.
+    __asm__ volatile("movabsq $0x0000123400000000, %%rsp; int3" ::: "memory");
+#elif defined(RAIDEN_TEST_PANIK)
+    cokme::panik("kasitli panik testi");
+#endif
+}
+
 } // namespace
 
 extern "C" [[noreturn]] void cekirdek_main(const BootInfo* bi)
@@ -112,6 +135,13 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* bi)
         seri::yaz("[HATA] BootInfo imzasi/surumu uyusmuyor\n");
         io::durdur();
     }
+
+    // Firmware'in GDT'si ve IDT'si BootServices belleğinde; o bellek geri
+    // kazanılmadan önce kendi tablolarımıza geçiyoruz.
+    cokme::ekran_ayarla(bi->ekran);
+    gdt::kur();
+    kesme::kur();
+    seri::yaz("GDT, TSS ve IDT kuruldu; istisnalar yakalaniyor.\n");
 
     seri::yaz("Cekirdek  : ");
     seri::yaz_hex(bi->cekirdek_sanal);
@@ -135,7 +165,8 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* bi)
 
     bellek_dokumu(bi);
     ekrani_devral(bi->ekran);
+    test_cokmesi();
 
-    seri::yaz("Faz 0 tamam. Cekirdek bekliyor.\n");
+    seri::yaz("Cekirdek bekliyor.\n");
     io::durdur();
 }
