@@ -28,6 +28,9 @@ inline void cr0_yaz(uint64_t d) { __asm__ volatile("mov %0, %%cr0" :: "r"(d) : "
 // CR3'e yazmak bütün (global olmayan) TLB girdilerini de siler.
 inline void cr3_yaz(uint64_t d) { __asm__ volatile("mov %0, %%cr3" :: "r"(d) : "memory"); }
 
+// Tek bir sanal adresin TLB girdisini siler (eşleme kaldırıldıktan sonra).
+inline void invlpg(uint64_t sanal) { __asm__ volatile("invlpg (%0)" :: "r"(sanal) : "memory"); }
+
 inline uint64_t msr_oku(uint32_t no)
 {
     uint32_t alt, ust;

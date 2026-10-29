@@ -10,6 +10,7 @@
 #include "arch/x86_64/io.hpp"
 #include "arch/x86_64/kesme.hpp"
 #include "bellek/fiziksel.hpp"
+#include "bellek/obek.hpp"
 #include "bellek/sanal.hpp"
 #include "cokme.hpp"
 #include "surucu/seri.hpp"
@@ -154,6 +155,23 @@ void kuruculari_cagir()
     reinterpret_cast<void (*)()>(reinterpret_cast<uintptr_t>(kod))();
 #elif defined(RAIDEN_TEST_YIGIN)
     yigini_tasir(0);
+#elif defined(RAIDEN_TEST_OBEKCIFT)
+    void* a = obek::ayir(64);
+    void* b = obek::ayir(64);   // dilim boşalıp geri verilmesin diye ikinci nesne
+    obek::birak(a);
+    obek::birak(a);             // → panik: cift birakma
+    obek::birak(b);
+#elif defined(RAIDEN_TEST_OBEKUAF)
+    auto* a = static_cast<volatile uint8_t*>(obek::ayir(64));
+    void* b = obek::ayir(64);
+    obek::birak(const_cast<uint8_t*>(a));
+    a[40] = 0x41;               // bırakılmış nesneye yazma
+    obek::ayir(64);             // aynı nesne geri verilirken zehir bozuk → panik
+    obek::birak(b);
+#elif defined(RAIDEN_TEST_OBEKTASMA)
+    // Büyük nesnenin arkasında eşlenmemiş boşluk var: taşma sayfa hatası.
+    auto* a = static_cast<volatile uint8_t*>(obek::ayir(8000));
+    for (uint32_t i = 0; i < 64 * 1024; i++) a[i] = 0x41;
 #endif
 }
 
@@ -209,6 +227,7 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     vmm::kur(*bi);
     pmm::ust_bellegi_ekle(*bi);
     pmm::oz_sinama(*bi);
+    obek::oz_sinama();
 
     ekrani_devral(bi->ekran);
     test_cokmesi(bi);

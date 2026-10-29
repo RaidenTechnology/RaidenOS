@@ -60,7 +60,7 @@ uint64_t* alt(uint64_t* t, unsigned i)
 // Zaten eşli bir adrese AYNI fiziksel adres gelirse sessizce geçer: bellek
 // haritasındaki bitişik iki kayıt aynı 2 MiB'lık dilimi paylaşabilir.
 // Farklı bir fiziksel adres gelirse bu bir hatadır.
-uint64_t esle(uint64_t sanal, uint64_t fiziksel, uint64_t kalan, uint64_t bayrak)
+uint64_t sayfa_esle(uint64_t sanal, uint64_t fiziksel, uint64_t kalan, uint64_t bayrak)
 {
     uint64_t* pdpt = alt(tablo(kok), (sanal >> 39) & 511);
     uint64_t* pd = alt(pdpt, (sanal >> 30) & 511);
@@ -89,7 +89,7 @@ uint64_t esle(uint64_t sanal, uint64_t fiziksel, uint64_t kalan, uint64_t bayrak
 void aralik_esle(uint64_t sanal, uint64_t fiziksel, uint64_t boyut, uint64_t bayrak)
 {
     for (uint64_t ofs = 0; ofs < boyut;)
-        ofs += esle(sanal + ofs, fiziksel + ofs, boyut - ofs, bayrak);
+        ofs += sayfa_esle(sanal + ofs, fiziksel + ofs, boyut - ofs, bayrak);
 }
 
 // Doğrudan eşlemeye girecek bellek türleri: RAM olan her şey. MMIO (11, 12),
@@ -207,6 +207,30 @@ bool cevir(uint64_t sanal, uint64_t& fiziksel, uint64_t& bayrak)
 }
 
 uint64_t tablo_sayisi() { return tablolar; }
+
+void esle(uint64_t sanal, uint64_t fiziksel, uint64_t boyut, uint64_t bayrak)
+{
+    if (!kayma) cokme::panik("vmm: esle() kur()'dan once cagrildi");
+    aralik_esle(sanal, fiziksel, boyut, bayrak);
+}
+
+uint64_t kaldir(uint64_t sanal)
+{
+    uint64_t* t = tablo(kok);
+    for (int seviye = 3; seviye >= 1; seviye--) {
+        const uint64_t g = t[(sanal >> (12 + 9 * seviye)) & 511];
+        if (!(g & VAR)) return 0;
+        if (g & BUYUK) cokme::panik("vmm: buyuk sayfa tek tek kaldirilamaz");
+        t = tablo(g & ADRES_4K);
+    }
+    uint64_t& pte = t[(sanal >> 12) & 511];
+    if (!(pte & VAR)) return 0;
+    const uint64_t fiziksel = pte & ADRES_4K;
+    pte = 0;
+    cpu::invlpg(sanal);
+    sayfa_4k--;
+    return fiziksel;
+}
 
 void kur(const BootInfo& bi)
 {

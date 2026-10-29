@@ -13,6 +13,7 @@
 //   0x0000000000000000 …        eşlenmemiş: null işaretçi artık sayfa hatası
 //   0xFFFF800000000000 + f      doğrudan eşleme (HHDM): fiziksel f adresindeki
 //                               her RAM sayfası ve framebuffer, RW + NX
+//   0xFFFFC00000000000 …        çekirdek öbeği (obek.hpp), istendikçe eşlenir
 //   0xFFFFFFFF80000000 …        çekirdek imajı, bölüm bölüm W^X:
 //                               .text R-X · .rodata R-- · .data/.bss RW-
 //                               ve yığının altında eşlenmemiş bir koruma sayfası
@@ -48,5 +49,14 @@ bool cevir(uint64_t sanal, uint64_t& fiziksel, uint64_t& bayrak);
 
 // Kurulu ağaçtaki tablo sayfası sayısı (pmm öz sınaması için).
 uint64_t tablo_sayisi();
+
+// kur()'dan sonra yeni eşleme: [sanal, sanal+boyut) → [fiziksel, …).
+// Aynı adrese farklı bir fiziksel sayfa eşlemek paniktir.
+void esle(uint64_t sanal, uint64_t fiziksel, uint64_t boyut, uint64_t bayrak);
+
+// 4 KiB'lık bir eşlemeyi kaldırır ve TLB'den siler. Eşlediği fiziksel
+// adresi döndürür (sayfayı pmm'e geri vermek çağıranın işi); eşli değilse 0.
+// Boşalan ara tablolar şimdilik geri verilmez.
+uint64_t kaldir(uint64_t sanal);
 
 } // namespace vmm

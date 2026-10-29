@@ -12,8 +12,8 @@ $kok = Split-Path $PSScriptRoot
 
 # Ad, -Test değeri, bellek, beklenen metin (hepsi aynı çıktıda geçmeli).
 $senaryolar = @(
-    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "Cekirdek bekliyor") }
-    @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "Cekirdek bekliyor") }
+    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "Cekirdek bekliyor") }
+    @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "obek oz sinama:", "Cekirdek bekliyor") }
     @{ Ad = "sayfa";     Test = "sayfa";     Bellek = "512M"; Bekle = @("Sayfa hatasi (#PF)", "sayfa yok, yazma, cekirdek") }
     @{ Ad = "ud";        Test = "ud";        Bellek = "512M"; Bekle = @("Gecersiz komut (#UD)") }
     @{ Ad = "bolme";     Test = "bolme";     Bellek = "512M"; Bekle = @("Bolme hatasi (#DE)") }
@@ -25,6 +25,9 @@ $senaryolar = @(
     @{ Ad = "yazkod";    Test = "yazkod";    Bellek = "512M"; Bekle = @("koruma ihlali, yazma, cekirdek") }
     @{ Ad = "nx";        Test = "nx";        Bellek = "512M"; Bekle = @("koruma ihlali, okuma, cekirdek, komut okuma") }
     @{ Ad = "yigin";     Test = "yigin";     Bellek = "512M"; Bekle = @("Cift hata (#DF)", "cekirdek yigini tasti") }
+    @{ Ad = "obekcift";  Test = "obekcift";  Bellek = "512M"; Bekle = @("-> cift birakma", "obek: bellek hatasi yakalandi") }
+    @{ Ad = "obekuaf";   Test = "obekuaf";   Bellek = "512M"; Bekle = @("birakildiktan sonra yazilmis (use-after-free)") }
+    @{ Ad = "obektasma"; Test = "obektasma"; Bellek = "512M"; Bekle = @("sayfa yok, yazma", "obekte eslenmemis adres") }
 )
 if ($Yalniz.Count) { $senaryolar = $senaryolar | Where-Object { $Yalniz -contains $_.Ad } }
 

@@ -1,6 +1,7 @@
 #include "cokme.hpp"
 #include "arch/x86_64/cpu.hpp"
 #include "arch/x86_64/io.hpp"
+#include "bellek/obek.hpp"
 #include "bellek/sanal.hpp"
 #include "surucu/seri.hpp"
 
@@ -153,6 +154,9 @@ void istisna(const kesme::Cerceve& c)
         seri::yaz_hex(koruma);
         seri::yaz(")\n");
     }
+    if (c.vektor == SAYFA_HATASI && !(c.hata_kodu & 1) &&
+        cpu::cr2() >= obek::TABAN && cpu::cr2() < obek::SON)
+        seri::yaz("Neden    : obekte eslenmemis adres (tasma ya da birakilmis buyuk nesne)\n");
 
     seri::yaz("\n");
     yazmac("RIP", c.rip); yazmac("CS ", c.cs);  yazmac("RFL", c.rflags); seri::yaz("\n");

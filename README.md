@@ -75,7 +75,10 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       W^X (.text R-X, .rodata R--, .data RW-, NX + CR0.WP), framebuffer WC,
       eşlenmemiş null ve yığın koruma sayfası (`-Test null|yazkod|nx|yigin`)
 - [x] 4 GiB üstü RAM ayırıcıda (`-Bellek 6G`); yükleyici de 4 GiB üstünden açılabiliyor
-- [ ] Çekirdek yığını (heap), sonra bitmap → buddy
+- [x] Çekirdek öbeği (heap): 16–2048 bayt boy sınıfları + sayfa tabanlı büyük
+      nesneler, `new`/`delete` bağlı. Çift bırakma, use-after-free (zehir
+      denetimi) ve büyük nesne taşması yakalanır (`-Test obekcift|obekuaf|obektasma`)
+- [ ] Bitmap → buddy ayırıcı; öbek sanal adreslerinin yeniden kullanımı
 - [ ] APIC zamanlayıcı, kesmeler, önleyici (preemptive) zamanlayıcı
 - [ ] Sürücüler: seri, PS/2 klavye, framebuffer konsolu, PCI tarama
 - [ ] Kullanıcı modu (ring 3), `syscall`, yetenek (capability) tabanlı izinler
@@ -106,7 +109,7 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 ./run.ps1            # QEMU + OVMF ile açar, seri çıktı bu terminale düşer
 ./tools/boot-testi.ps1   # pencere açmadan başlatır, seri çıktıyı denetler,
                          # build/test/ekran.png'ye ekran görüntüsü alır
-./tools/tum-testler.ps1  # 13 senaryo: normal, 6 GB, her çökme türü; her biri
+./tools/tum-testler.ps1  # 16 senaryo: normal, 6 GB, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ```
 
