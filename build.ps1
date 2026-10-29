@@ -5,7 +5,7 @@
 
 param(
     # Kasıtlı çökme senaryosu (kernel/main.cpp: test_cokmesi). Boş = normal derleme.
-    [ValidateSet("", "sayfa", "ud", "bolme", "cift", "panik", "ciftbirak", "ramdisi")]
+    [ValidateSet("", "sayfa", "ud", "bolme", "cift", "panik", "ciftbirak", "ramdisi", "null", "yazkod", "nx", "yigin")]
     [string]$Test = ""
 )
 

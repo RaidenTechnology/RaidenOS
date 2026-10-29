@@ -4,12 +4,15 @@
 #   ./tools/boot-testi.ps1                      # çekirdek sonuna kadar açılmalı
 #   ./tools/boot-testi.ps1 -Test sayfa          # kasıtlı çökme; döküm beklenir
 #   ./tools/boot-testi.ps1 -Bekle "ayakta" -Sure 20
+#   ./tools/boot-testi.ps1 -Bellek 6G           # 4 GiB üstü RAM yolu
+#   ./tools/tum-testler.ps1                     # bütün senaryolar, tek özet
 
 param(
     [string]$Bekle = "",
-    [ValidateSet("", "sayfa", "ud", "bolme", "cift", "panik", "ciftbirak", "ramdisi")]
+    [ValidateSet("", "sayfa", "ud", "bolme", "cift", "panik", "ciftbirak", "ramdisi", "null", "yazkod", "nx", "yigin")]
     [string]$Test = "",
-    [int]$Sure = 30
+    [int]$Sure = 30,
+    [string]$Bellek = "512M"
 )
 
 $ErrorActionPreference = "Stop"
@@ -30,7 +33,7 @@ Remove-Item $seri, $ekran -ErrorAction SilentlyContinue
 
 $port = 4455
 $surec = Start-Process $qemu -PassThru -WindowStyle Hidden -ArgumentList @(
-    "-machine", "q35", "-m", "512M",
+    "-machine", "q35", "-m", $Bellek,
     "-drive", "if=pflash,format=raw,readonly=on,file=`"$ovmf`"",
     "-drive", "format=raw,file=fat:rw:build/esp",
     "-display", "none",

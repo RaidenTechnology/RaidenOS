@@ -318,15 +318,27 @@ static void esle_2m(UINT64 *pml4, UINT64 sanal, UINT64 fiziksel)
     pd[(sanal >> 21) & 511] = fiziksel | SAYFA_VAR | SAYFA_YAZILIR | SAYFA_BUYUK;
 }
 
+/* [bas, son) aralığını 2 MiB'lık sayfalarla kimlik eşler; 4 GiB altı zaten eşli. */
+static void ustte_kimlik_esle(UINT64 *pml4, UINT64 bas, UINT64 son)
+{
+    const UINT64 iki_mb = 0x200000;
+    for (UINT64 a = bas & ~(iki_mb - 1); a < son; a += iki_mb)
+        if (a >= DORT_GB) esle_2m(pml4, a, a);
+}
+
 /*
  * Çekirdeğe verdiğimiz adres alanı:
  *   0 – 4 GiB            → kimlik eşleme, 2 MiB sayfalarla (BootInfo, harita,
  *                           framebuffer ve CR3 değişirken yükleyicinin kendisi)
- *   framebuffer          → 4 GiB üstündeyse ayrıca kimlik eşleme
+ *   yükleyici + yığını   → 4 GiB üstündeyse ayrıca kimlik eşleme: CR3
+ *   framebuffer            değiştikten sonra çekirdeğe atlayana kadar
+ *                           buradan çalışıyoruz. (OVMF, RAM 4 GiB'ı aşınca
+ *                           yükleyiciyi gerçekten yukarı koyuyor.)
  *   CEKIRDEK_SANAL_TABAN → çekirdek imajı, 4 KiB sayfalarla
- * Çekirdek Faz 1'de kendi tablolarını kurup bunları bırakacak.
+ * Çekirdek kendi tablolarını kurup (kernel/bellek/sanal.cpp) bunları bırakır.
  */
-static UINT64 sayfa_tablolari_kur(const CekirdekImaji *k, const EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE *ekran)
+static UINT64 sayfa_tablolari_kur(const CekirdekImaji *k, const EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE *ekran,
+                                  const EFI_LOADED_IMAGE_PROTOCOL *yukleyici, UINT64 yigin)
 {
     UINT64 *pml4 = (UINT64 *)(UINTN)alt4g_ayir(1);
     const UINT64 iki_mb = 0x200000;
@@ -334,10 +346,10 @@ static UINT64 sayfa_tablolari_kur(const CekirdekImaji *k, const EFI_GRAPHICS_OUT
     for (UINT64 a = 0; a < DORT_GB; a += iki_mb)
         esle_2m(pml4, a, a);
 
-    UINT64 fb_son = ekran->FrameBufferBase + ekran->FrameBufferSize;
-    if (fb_son > DORT_GB)
-        for (UINT64 a = ekran->FrameBufferBase & ~(iki_mb - 1); a < fb_son; a += iki_mb)
-            esle_2m(pml4, a, a);
+    UINT64 imaj = (UINT64)(UINTN)yukleyici->ImageBase;
+    ustte_kimlik_esle(pml4, imaj, imaj + yukleyici->ImageSize);
+    ustte_kimlik_esle(pml4, yigin - 0x100000, yigin + 0x10000);   /* çağrı zinciri aşağı büyür */
+    ustte_kimlik_esle(pml4, ekran->FrameBufferBase, ekran->FrameBufferBase + ekran->FrameBufferSize);
 
     for (UINT64 ofs = 0; ofs < k->boyut; ofs += EFI_PAGE_SIZE)
         esle_4k(pml4, k->sanal + ofs, k->fiziksel + ofs);
@@ -431,11 +443,13 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE imaj, EFI_SYSTEM_TABLE *st)
     bellek_haritasi();
     serit_ciz(gop);
 
-    /* CR3 değiştiği anda yükleyici yalnızca 0–4 GiB kimlik eşlemesiyle
-     * çalışmayı sürdürebilir; kodumuz ya da yığınımız yukarıdaysa dur. */
+    /* CR3 değişince de kodumuz ve yığınımız eşli kalmalı: nerede olduklarını
+     * sayfa tablolarına bildiriyoruz. */
+    static EFI_GUID imaj_guid = EFI_LOADED_IMAGE_PROTOCOL_GUID;
+    EFI_LOADED_IMAGE_PROTOCOL *yukleyici;
+    EFI_STATUS s = BS->HandleProtocol(imaj, &imaj_guid, (void **)&yukleyici);
+    if (EFI_ERROR(s)) hata(u"LoadedImage", s);
     UINT64 yigin = (UINT64)(UINTN)&yigin;
-    if ((UINT64)(UINTN)efi_main >= DORT_GB || yigin >= DORT_GB)
-        hata(u"Yukleyici 4 GiB ustunde calisiyor", 0);
 
     UINT64 dosya_boyutu;
     const UINT8 *dosya = dosya_oku(imaj, u"\\raiden\\cekirdek.elf", &dosya_boyutu);
@@ -447,7 +461,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE imaj, EFI_SYSTEM_TABLE *st)
     yaz_hex(k.giris);
     yaz(u"\r\n");
 
-    UINT64 pml4 = sayfa_tablolari_kur(&k, gop->Mode);
+    UINT64 pml4 = sayfa_tablolari_kur(&k, gop->Mode, yukleyici, yigin);
 
     BootInfo *bi = (BootInfo *)(UINTN)alt4g_ayir(1);
     bi->imza = BOOTINFO_IMZA;

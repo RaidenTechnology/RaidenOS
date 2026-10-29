@@ -4,11 +4,15 @@
  * Kesmeler kapalı, sayfalama yükleyicinin tablolarıyla açık.
  *
  * Yükleyicinin yığını firmware belleğinde; ona güvenmeyip kendi yığınımıza
- * geçiyoruz.
+ * geçiyoruz. Yığının hemen altındaki sayfa sanal.cpp'de bilerek eşlenmez:
+ * taşan yığın sessizce .bss'i ezmek yerine çift hataya (IST1) düşer.
  */
 
     .section .bss
-    .balign 16
+    .balign 4096
+    .global yigin_koruma
+yigin_koruma:
+    .skip 4096
 yigin_alt:
     .skip 64 * 1024
 yigin_ust:

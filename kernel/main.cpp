@@ -10,6 +10,7 @@
 #include "arch/x86_64/io.hpp"
 #include "arch/x86_64/kesme.hpp"
 #include "bellek/fiziksel.hpp"
+#include "bellek/sanal.hpp"
 #include "cokme.hpp"
 #include "surucu/seri.hpp"
 
@@ -44,7 +45,7 @@ void satir(const char* etiket, uint64_t sayfa)
 void bellek_dokumu(const BootInfo* bi)
 {
     uint64_t bos = 0, boot = 0, yukleyici = 0, acpi = 0, diger = 0;
-    const auto* bayt = reinterpret_cast<const uint8_t*>(bi->bellek_haritasi);
+    const auto* bayt = vmm::fiz<const uint8_t>(bi->bellek_haritasi);
     for (uint64_t ofs = 0; ofs < bi->harita_boyutu; ofs += bi->kayit_boyutu) {
         const auto* k = reinterpret_cast<const BootBellekKaydi*>(bayt + ofs);
         switch (k->tip) {
@@ -78,7 +79,7 @@ uint32_t renk(const BootFramebuffer& e, uint8_t r, uint8_t g, uint8_t b)
 // üstüne üstte bir şerit çiz. Yazı tipi Faz 1'de gelecek.
 void ekrani_devral(const BootFramebuffer& e)
 {
-    auto* fb = reinterpret_cast<volatile uint32_t*>(e.taban);
+    auto* fb = vmm::fiz<volatile uint32_t>(e.taban);
     const uint32_t zemin = renk(e, 10, 10, 18);
     for (uint32_t y = 0; y < e.yukseklik; y++)
         for (uint32_t x = 0; x < e.genislik; x++)
@@ -103,6 +104,18 @@ void kuruculari_cagir()
     for (auto* f = __init_array_basi; f != __init_array_sonu; f++) (*f)();
 }
 
+#if defined(RAIDEN_TEST_YIGIN)
+// Sonsuz özyineleme, her çerçeve ~1 KiB. Yığın koruma sayfasına çarpınca
+// CPU #PF çerçevesini de itemez, #DF olur ve IST1 yığınında raporlanır.
+[[gnu::noinline]] uint64_t yigini_tasir(uint64_t derinlik)
+{
+    volatile uint8_t tampon[1024];
+    tampon[0] = static_cast<uint8_t>(derinlik);
+    if (derinlik == ~0ULL) return 0;    // hiç doğru olmaz; -Winfinite-recursion için
+    return yigini_tasir(derinlik + 1) + tampon[0];
+}
+#endif
+
 // Çökme yolunu sınamak için: ./tools/boot-testi.ps1 -Test <ad> (adlar build.ps1'de)
 // Ayrı ve satır içine alınmayan bir işlev, yığın izinde bir çerçeve daha görünsün diye.
 [[gnu::noinline]] void test_cokmesi([[maybe_unused]] const BootInfo* bi)
@@ -126,22 +139,43 @@ void kuruculari_cagir()
     pmm::birak(sayfa);          // → panik: cift birakma
 #elif defined(RAIDEN_TEST_RAMDISI)
     pmm::birak(bi->ekran.taban); // → panik: RAM olmayan sayfa
+#elif defined(RAIDEN_TEST_NULL)
+    // Yükleyicinin tablolarında 0 adresi kimlik eşlemeliydi ve bu okuma
+    // sessizce "çalışırdı". Artık sayfa hatası. (C++'ta *nullptr tanımsız
+    // davranış; derleyici ud2'ye çevirmesin diye asm.)
+    uint64_t deger;
+    __asm__ volatile("movq 0x10, %0" : "=r"(deger));
+#elif defined(RAIDEN_TEST_YAZKOD)
+    // .text salt okunur: CR0.WP sayesinde halka 0 bile yazamaz.
+    *reinterpret_cast<volatile uint8_t*>(&test_cokmesi) = 0xC3;
+#elif defined(RAIDEN_TEST_NX)
+    // .data çalıştırılamaz: içinde "ret" komutu olsa bile oraya atlanamaz.
+    static uint8_t kod[] = {0xC3};
+    reinterpret_cast<void (*)()>(reinterpret_cast<uintptr_t>(kod))();
+#elif defined(RAIDEN_TEST_YIGIN)
+    yigini_tasir(0);
 #endif
 }
 
+// Yükleyicinin verdiği BootInfo kimlik eşlemeli bir adreste; vmm::kur() o
+// eşlemeyi kaldırınca işaretçi geçersizleşir. Değerleri buraya kopyalıyoruz.
+BootInfo bilgi;
+
 } // namespace
 
-extern "C" [[noreturn]] void cekirdek_main(const BootInfo* bi)
+extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
 {
     seri::baslat();
     kuruculari_cagir();
 
     seri::yaz("\n=== RaidenOS cekirdegi ayakta ===\n");
 
-    if (bi->imza != BOOTINFO_IMZA || bi->surum != BOOTINFO_SURUM) {
+    if (yukleyici_bilgisi->imza != BOOTINFO_IMZA || yukleyici_bilgisi->surum != BOOTINFO_SURUM) {
         seri::yaz("[HATA] BootInfo imzasi/surumu uyusmuyor\n");
         io::durdur();
     }
+    bilgi = *yukleyici_bilgisi;
+    const BootInfo* bi = &bilgi;
 
     // Firmware'in GDT'si ve IDT'si BootServices belleğinde; o bellek geri
     // kazanılmadan önce kendi tablolarımıza geçiyoruz.
@@ -172,6 +206,8 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* bi)
 
     bellek_dokumu(bi);
     pmm::kur(*bi);
+    vmm::kur(*bi);
+    pmm::ust_bellegi_ekle(*bi);
     pmm::oz_sinama(*bi);
 
     ekrani_devral(bi->ekran);

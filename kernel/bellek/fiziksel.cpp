@@ -1,4 +1,5 @@
 #include "fiziksel.hpp"
+#include "sanal.hpp"
 #include "../arch/x86_64/cpu.hpp"
 #include "../cokme.hpp"
 #include "../surucu/seri.hpp"
@@ -27,13 +28,17 @@ enum : uint32_t {
 // İki bitmap, sayfa başına birer bit:
 //   dolu: 1 = ayrılmış ya da hiç dağıtılamaz
 //   ram : 1 = bu sayfa ayırıcının yönettiği RAM (birak() bunu denetler)
-uint64_t* dolu = nullptr;
-uint64_t* ram = nullptr;
+// Bitmap'in yalnızca FİZİKSEL adresi saklanır; sanal adres her erişimde
+// vmm::fiz() ile çıkar, böylece sayfa tablosu değişiminden etkilenmez.
+uint64_t bitmap_fiz = 0;
 uint64_t sayfa_sayisi = 0;      // bitmap'lerin kapsadığı sayfa (0'dan en yüksek RAM'e)
 uint64_t sozcuk_sayisi = 0;
 uint64_t bos = 0;
 uint64_t yonetilen = 0;
 uint64_t ipucu = 0;             // bir sonraki aramaya başlanacak sözcük
+
+uint64_t* dolu() { return vmm::fiz<uint64_t>(bitmap_fiz); }
+uint64_t* ram() { return dolu() + sozcuk_sayisi; }
 
 bool bit(const uint64_t* harita, uint64_t s) { return (harita[s / 64] >> (s % 64)) & 1; }
 void bit_ac(uint64_t* harita, uint64_t s) { harita[s / 64] |= 1ULL << (s % 64); }
@@ -42,18 +47,37 @@ void bit_kapa(uint64_t* harita, uint64_t s) { harita[s / 64] &= ~(1ULL << (s % 6
 template <typename F>
 void kayitlari_gez(const BootInfo& bi, F islev)
 {
-    const auto* bayt = reinterpret_cast<const uint8_t*>(bi.bellek_haritasi);
+    const auto* bayt = vmm::fiz<const uint8_t>(bi.bellek_haritasi);
     for (uint64_t ofs = 0; ofs < bi.harita_boyutu; ofs += bi.kayit_boyutu)
         islev(*reinterpret_cast<const BootBellekKaydi*>(bayt + ofs));
 }
 
-// Kaydın ayırıcıya girebilecek kısmı: [1 MiB, 4 GiB) ile kesişimi.
-bool kirp(const BootBellekKaydi& k, uint64_t& bas, uint64_t& son)
+// Kaydın [alt, ust) penceresiyle kesişimi. İlk 1 MiB hiçbir pencereye girmez.
+bool kirp(const BootBellekKaydi& k, uint64_t alt, uint64_t ust, uint64_t& bas, uint64_t& son)
 {
-    bas = k.fiziksel < ILK_MB ? ILK_MB : k.fiziksel;
-    uint64_t gercek_son = k.fiziksel + k.sayfa_sayisi * SAYFA;
-    son = gercek_son > DORT_GB ? DORT_GB : gercek_son;
+    if (alt < ILK_MB) alt = ILK_MB;
+    bas = k.fiziksel < alt ? alt : k.fiziksel;
+    const uint64_t gercek_son = k.fiziksel + k.sayfa_sayisi * SAYFA;
+    son = gercek_son > ust ? ust : gercek_son;
     return bas < son;
+}
+
+// Politikanın onayladığı kayıtların [alt, ust) içindeki sayfalarını boş say.
+uint64_t pencereyi_ac(const BootInfo& bi, uint64_t alt, uint64_t ust)
+{
+    uint64_t eklenen = 0;
+    kayitlari_gez(bi, [&](const BootBellekKaydi& k) {
+        uint64_t bas, son;
+        if (!kullanilabilir_mi(k.tip) || !kirp(k, alt, ust, bas, son)) return;
+        for (uint64_t a = bas; a < son; a += SAYFA) {
+            bit_kapa(dolu(), a / SAYFA);
+            bit_ac(ram(), a / SAYFA);
+            eklenen++;
+        }
+    });
+    bos += eklenen;
+    yonetilen += eklenen;
+    return eklenen;
 }
 
 void mb_yaz(uint64_t sayfa)
@@ -63,8 +87,8 @@ void mb_yaz(uint64_t sayfa)
 }
 
 // Şu an kullanılan sayfa tablosu ağacının bütün tablo sayfalarını (yapraklar
-// hariç) toplar. Yükleyicinin kurduğu ağaç ~10 sayfa; sınır bol tutuldu.
-constexpr int AZAMI_TABLO = 64;
+// hariç) toplar. Çekirdeğin ağacı birkaç düzine sayfa; sınır bol tutuldu.
+constexpr int AZAMI_TABLO = 256;
 constexpr uint64_t VAR = 0x1, BUYUK = 0x80, ADRES = 0x000FFFFFFFFFF000;
 
 int tablolari_topla(uint64_t* cikti)
@@ -74,11 +98,11 @@ int tablolari_topla(uint64_t* cikti)
         if (n == AZAMI_TABLO) cokme::panik("pmm: sayfa tablosu agaci beklenenden buyuk");
         cikti[n++] = adres;
     };
-    auto alt = [](uint64_t girdi) { return reinterpret_cast<const uint64_t*>(girdi & ADRES); };
+    auto alt = [](uint64_t girdi) { return vmm::fiz<const uint64_t>(girdi & ADRES); };
 
     const uint64_t kok = cpu::cr3() & ADRES;
     ekle(kok);
-    const uint64_t* pml4 = reinterpret_cast<const uint64_t*>(kok);
+    const uint64_t* pml4 = vmm::fiz<const uint64_t>(kok);
     for (int i = 0; i < 512; i++) {
         if (!(pml4[i] & VAR)) continue;
         ekle(pml4[i] & ADRES);
@@ -106,15 +130,11 @@ bool kullanilabilir_mi(uint32_t efi_tipi)
 
 void kur(const BootInfo& bi)
 {
-    // 1. Bitmap'in boyu: kullanılabilir en yüksek adrese kadar.
-    uint64_t en_yuksek = 0, ustte_kalan = 0;
+    // 1. Bitmap'in boyu: kullanılabilir en yüksek adrese kadar (4 GiB üstü dahil).
+    uint64_t en_yuksek = 0;
     kayitlari_gez(bi, [&](const BootBellekKaydi& k) {
-        if (!kullanilabilir_mi(k.tip)) return;
         uint64_t bas, son;
-        if (kirp(k, bas, son) && son > en_yuksek) en_yuksek = son;
-        uint64_t gercek_son = k.fiziksel + k.sayfa_sayisi * SAYFA;
-        if (gercek_son > DORT_GB)
-            ustte_kalan += (gercek_son - (k.fiziksel > DORT_GB ? k.fiziksel : DORT_GB)) / SAYFA;
+        if (kullanilabilir_mi(k.tip) && kirp(k, 0, ~0ULL, bas, son) && son > en_yuksek) en_yuksek = son;
     });
     if (en_yuksek == 0) cokme::panik("pmm: kullanilabilir bellek yok");
 
@@ -123,40 +143,29 @@ void kur(const BootInfo& bi)
     const uint64_t bitmap_bayt = sozcuk_sayisi * 8;
     const uint64_t gereken_sayfa = (2 * bitmap_bayt + SAYFA - 1) / SAYFA;
 
-    // 2. Bitmap'leri koyacak yer: yeterince büyük ilk kullanılabilir bölge.
+    // 2. Bitmap'leri koyacak yer: 4 GiB altında yeterince büyük ilk bölge.
+    //    Henüz yükleyicinin tablolarındayız; yalnızca orası kimlik eşlemeli.
     uint64_t yer = 0;
     kayitlari_gez(bi, [&](const BootBellekKaydi& k) {
         uint64_t bas, son;
-        if (yer || !kullanilabilir_mi(k.tip) || !kirp(k, bas, son)) return;
+        if (yer || !kullanilabilir_mi(k.tip) || !kirp(k, 0, DORT_GB, bas, son)) return;
         if ((son - bas) / SAYFA >= gereken_sayfa) yer = bas;
     });
     if (!yer) cokme::panik("pmm: bitmap icin yer yok");
-
-    dolu = reinterpret_cast<uint64_t*>(yer);    // 0–4 GiB kimlik eşlemeli
-    ram = dolu + sozcuk_sayisi;
+    bitmap_fiz = yer;
 
     // 3. Varsayılan: her şey dolu, hiçbir şey RAM değil. Sonra yalnızca
     //    politikanın onayladığı sayfaları aç. Ters yön (her şeyi boş say,
     //    tehlikelileri kapat) bir türü unutunca sessizce bellek bozar.
-    memset(dolu, 0xFF, bitmap_bayt);
-    memset(ram, 0x00, bitmap_bayt);
-
-    kayitlari_gez(bi, [&](const BootBellekKaydi& k) {
-        uint64_t bas, son;
-        if (!kullanilabilir_mi(k.tip) || !kirp(k, bas, son)) return;
-        for (uint64_t a = bas; a < son; a += SAYFA) {
-            bit_kapa(dolu, a / SAYFA);
-            bit_ac(ram, a / SAYFA);
-            bos++;
-        }
-    });
+    //    4 GiB üstü, HHDM kurulunca ust_bellegi_ekle() ile açılır.
+    memset(dolu(), 0xFF, bitmap_bayt);
+    memset(ram(), 0x00, bitmap_bayt);
+    pencereyi_ac(bi, 0, DORT_GB);
 
     // 4. Bitmap'lerin kendi sayfaları RAM ama kalıcı olarak dolu.
-    for (uint64_t i = 0; i < gereken_sayfa; i++) {
-        bit_ac(dolu, yer / SAYFA + i);
-        bos--;
-    }
-    yonetilen = bos;
+    for (uint64_t i = 0; i < gereken_sayfa; i++) bit_ac(dolu(), yer / SAYFA + i);
+    bos -= gereken_sayfa;
+    yonetilen -= gereken_sayfa;
 
     seri::yaz("Fiziksel bellek: ");
     mb_yaz(bos);
@@ -165,22 +174,30 @@ void kur(const BootInfo& bi)
     seri::yaz(" KB @ ");
     seri::yaz_hex(yer);
     seri::yaz(")\n");
-    if (ustte_kalan) {
-        seri::yaz("  4 GiB ustu simdilik yok sayildi: ");
-        mb_yaz(ustte_kalan);
-        seri::yaz("\n");
-    }
+}
+
+void ust_bellegi_ekle(const BootInfo& bi)
+{
+    if (!vmm::kayma) cokme::panik("pmm: 4 GiB ustu HHDM kurulmadan eklenemez");
+    const uint64_t eklenen = pencereyi_ac(bi, DORT_GB, ~0ULL);
+    if (!eklenen) return;
+    seri::yaz("Fiziksel bellek: 4 GiB ustunden ");
+    mb_yaz(eklenen);
+    seri::yaz(" eklendi, toplam ");
+    mb_yaz(bos);
+    seri::yaz(" bos\n");
 }
 
 uint64_t ayir()
 {
+    uint64_t* d = dolu();
     for (uint64_t i = 0; i < sozcuk_sayisi; i++) {
         uint64_t s = (ipucu + i) % sozcuk_sayisi;
-        if (dolu[s] == ~0ULL) continue;
+        if (d[s] == ~0ULL) continue;
         // En düşük sıfır biti: tersindeki en düşük 1 biti.
-        uint64_t sayfa = s * 64 + static_cast<uint64_t>(__builtin_ctzll(~dolu[s]));
+        uint64_t sayfa = s * 64 + static_cast<uint64_t>(__builtin_ctzll(~d[s]));
         if (sayfa >= sayfa_sayisi) continue;    // son sözcüğün dolgu bitleri
-        bit_ac(dolu, sayfa);
+        bit_ac(d, sayfa);
         bos--;
         ipucu = s;
         return sayfa * SAYFA;
@@ -192,9 +209,9 @@ void birak(uint64_t fiziksel)
 {
     if (fiziksel % SAYFA) cokme::panik("pmm: hizasiz adres birakildi");
     uint64_t sayfa = fiziksel / SAYFA;
-    if (sayfa >= sayfa_sayisi || !bit(ram, sayfa)) cokme::panik("pmm: RAM olmayan sayfa birakildi");
-    if (!bit(dolu, sayfa)) cokme::panik("pmm: cift birakma");
-    bit_kapa(dolu, sayfa);
+    if (sayfa >= sayfa_sayisi || !bit(ram(), sayfa)) cokme::panik("pmm: RAM olmayan sayfa birakildi");
+    if (!bit(dolu(), sayfa)) cokme::panik("pmm: cift birakma");
+    bit_kapa(dolu(), sayfa);
     bos++;
     if (sayfa / 64 < ipucu) ipucu = sayfa / 64;
 }
@@ -204,16 +221,17 @@ uint64_t yonetilen_sayfa() { return yonetilen; }
 
 void oz_sinama(const BootInfo& bi)
 {
+    // BootInfo listede yok: çekirdek onu açılışta kendi .bss'ine kopyalıyor.
     struct Bolge { uint64_t bas, son; const char* ad; };
-    const uint64_t bi_adres = reinterpret_cast<uint64_t>(&bi);
     const Bolge korunan[] = {
         {bi.cekirdek_fiziksel, bi.cekirdek_fiziksel + bi.cekirdek_boyut, "cekirdek imaji"},
-        {bi_adres & ~(SAYFA - 1), (bi_adres & ~(SAYFA - 1)) + SAYFA, "BootInfo"},
         {bi.bellek_haritasi, bi.bellek_haritasi + bi.harita_boyutu, "bellek haritasi"},
         {bi.ekran.taban, bi.ekran.taban + bi.ekran.boyut, "framebuffer"},
     };
     uint64_t tablolar[AZAMI_TABLO];
     const int tablo_sayisi = tablolari_topla(tablolar);
+    if (static_cast<uint64_t>(tablo_sayisi) != vmm::tablo_sayisi())
+        cokme::panik("pmm oz sinama: sayfa tablosu agaci vmm'nin kurduguyla uyusmuyor");
 
     auto korunan_mi = [&](uint64_t a) -> const char* {
         for (const Bolge& b : korunan)
@@ -237,14 +255,14 @@ void oz_sinama(const BootInfo& bi)
             seri::yaz("\n");
             cokme::panik("pmm oz sinama: korunan bolge dagitildi (kullanilabilir_mi yanlis)");
         }
-        *reinterpret_cast<uint64_t*>(a) = liste;
+        *vmm::fiz<uint64_t>(a) = liste;
         liste = a;
         adet++;
     }
     if (adet != baslangic || bos != 0) cokme::panik("pmm oz sinama: sayac uyusmuyor");
 
     while (liste) {
-        uint64_t sonraki = *reinterpret_cast<uint64_t*>(liste);
+        uint64_t sonraki = *vmm::fiz<uint64_t>(liste);
         birak(liste);
         liste = sonraki;
     }

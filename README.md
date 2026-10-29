@@ -71,7 +71,10 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 - [x] Fiziksel bellek ayırıcı (bitmap): çift bırakma ve RAM dışı bırakma paniği,
       açılışta bütün belleği tarayan öz sınama (`-Test ciftbirak|ramdisi`)
 - [ ] `pmm::kullanilabilir_mi` politikası: BootServices / ACPI geri kazanımı
-- [ ] Çekirdeğin kendi sayfa tabloları, doğrudan eşleme (HHDM), 4 GiB üstü RAM
+- [x] Çekirdeğin kendi sayfa tabloları: doğrudan eşleme (HHDM, `0xFFFF8000…`),
+      W^X (.text R-X, .rodata R--, .data RW-, NX + CR0.WP), framebuffer WC,
+      eşlenmemiş null ve yığın koruma sayfası (`-Test null|yazkod|nx|yigin`)
+- [x] 4 GiB üstü RAM ayırıcıda (`-Bellek 6G`); yükleyici de 4 GiB üstünden açılabiliyor
 - [ ] Çekirdek yığını (heap), sonra bitmap → buddy
 - [ ] APIC zamanlayıcı, kesmeler, önleyici (preemptive) zamanlayıcı
 - [ ] Sürücüler: seri, PS/2 klavye, framebuffer konsolu, PCI tarama
@@ -103,6 +106,8 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 ./run.ps1            # QEMU + OVMF ile açar, seri çıktı bu terminale düşer
 ./tools/boot-testi.ps1   # pencere açmadan başlatır, seri çıktıyı denetler,
                          # build/test/ekran.png'ye ekran görüntüsü alır
+./tools/tum-testler.ps1  # 13 senaryo: normal, 6 GB, her çökme türü; her biri
+                         # kendine özgü metinle doğrulanır
 ```
 
 Gerekenler: w64devkit (yükleyici), LLVM (clang + lld, çekirdek), QEMU.

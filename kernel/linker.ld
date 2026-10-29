@@ -24,6 +24,11 @@ SECTIONS
         *(.text .text.*)
     } :metin
 
+    /* Bölüm sınırları sayfa hizalı: kernel/bellek/sanal.cpp her bölgeye
+     * ayrı izin (W^X) veriyor, bir sayfa iki bölgeye bölünemez. */
+    . = ALIGN(4096);
+    __metin_sonu = .;
+
     .rodata : ALIGN(4096) {
         *(.rodata .rodata.*)
     } :salt
@@ -34,6 +39,9 @@ SECTIONS
         KEEP(*(.init_array))
         __init_array_sonu = .;
     } :salt
+
+    . = ALIGN(4096);
+    __salt_sonu = .;
 
     .data : ALIGN(4096) {
         *(.data .data.*)

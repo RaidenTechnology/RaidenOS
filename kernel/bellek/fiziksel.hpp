@@ -10,10 +10,12 @@
 // en sonunda buradan gelir. Şimdilik bitmap; ileride buddy ayırıcıya dönecek,
 // arayüz aynı kalacak.
 //
-// Sınırlar (bilinçli, sonraki adımlarda kalkacak):
-//   - Yalnızca 4 GiB altını yönetir: çekirdek fiziksel belleğe yükleyicinin
-//     kurduğu 0–4 GiB kimlik eşlemesiyle ulaşıyor.
-//   - Kilit yok: tek çekirdek, kesmeler kapalı.
+// Açılış sırası iki adımlı, çünkü sayfa tabloları da buradan gelir:
+//   pmm::kur()              yükleyicinin kimlik eşlemesiyle, yalnızca 4 GiB altı
+//   vmm::kur()              tabloları bu sayfalardan kurar, HHDM'e geçer
+//   pmm::ust_bellegi_ekle() 4 GiB üstündeki RAM'i de dağıtıma açar
+//
+// Sınır (bilinçli, sonra kalkacak): kilit yok; tek çekirdek, kesmeler kapalı.
 namespace pmm {
 
 constexpr uint64_t SAYFA = 4096;
@@ -22,6 +24,7 @@ constexpr uint64_t SAYFA = 4096;
 bool kullanilabilir_mi(uint32_t efi_tipi);
 
 void kur(const BootInfo& bi);
+void ust_bellegi_ekle(const BootInfo& bi);
 
 // Sıfırlanmamış bir sayfanın fiziksel adresi; bellek bittiyse 0.
 // (0 güvenli bir işaret: ilk 1 MiB hiçbir zaman dağıtılmaz.)

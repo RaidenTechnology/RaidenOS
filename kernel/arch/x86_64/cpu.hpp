@@ -24,4 +24,34 @@ inline uint64_t cr2() { uint64_t d; __asm__ volatile("mov %%cr2, %0" : "=r"(d));
 inline uint64_t cr3() { uint64_t d; __asm__ volatile("mov %%cr3, %0" : "=r"(d)); return d; }
 inline uint64_t cr4() { uint64_t d; __asm__ volatile("mov %%cr4, %0" : "=r"(d)); return d; }
 
+inline void cr0_yaz(uint64_t d) { __asm__ volatile("mov %0, %%cr0" :: "r"(d) : "memory"); }
+// CR3'e yazmak bütün (global olmayan) TLB girdilerini de siler.
+inline void cr3_yaz(uint64_t d) { __asm__ volatile("mov %0, %%cr3" :: "r"(d) : "memory"); }
+
+inline uint64_t msr_oku(uint32_t no)
+{
+    uint32_t alt, ust;
+    __asm__ volatile("rdmsr" : "=a"(alt), "=d"(ust) : "c"(no));
+    return static_cast<uint64_t>(ust) << 32 | alt;
+}
+
+inline void msr_yaz(uint32_t no, uint64_t d)
+{
+    __asm__ volatile("wrmsr" :: "c"(no), "a"(static_cast<uint32_t>(d)), "d"(static_cast<uint32_t>(d >> 32)) : "memory");
+}
+
+struct CpuidSonucu { uint32_t eax, ebx, ecx, edx; };
+
+inline CpuidSonucu cpuid(uint32_t yaprak)
+{
+    CpuidSonucu s;
+    __asm__ volatile("cpuid" : "=a"(s.eax), "=b"(s.ebx), "=c"(s.ecx), "=d"(s.edx) : "a"(yaprak), "c"(0));
+    return s;
+}
+
+constexpr uint32_t MSR_EFER = 0xC0000080;
+constexpr uint32_t MSR_PAT  = 0x277;
+constexpr uint64_t EFER_NXE = 1ULL << 11;   // sayfa tablosunda bit 63 = çalıştırılamaz
+constexpr uint64_t CR0_WP   = 1ULL << 16;   // halka 0 da salt okunur sayfaya yazamaz
+
 } // namespace cpu

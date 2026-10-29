@@ -1,10 +1,12 @@
 #include "cokme.hpp"
 #include "arch/x86_64/cpu.hpp"
 #include "arch/x86_64/io.hpp"
+#include "bellek/sanal.hpp"
 #include "surucu/seri.hpp"
 
 extern "C" char __cekirdek_basi[];
 extern "C" char __cekirdek_sonu[];
+extern "C" char yigin_koruma[];     // giris.S: yığının hemen altındaki eşlenmemiş sayfa
 
 namespace cokme {
 
@@ -30,6 +32,7 @@ constexpr const char* ISTISNA_ADLARI[kesme::ISTISNA_SAYISI] = {
     "Guvenlik (#SX)",              "Ayrilmis (31)",
 };
 
+constexpr int CIFT_HATA = 8;
 constexpr int SAYFA_HATASI = 14;
 
 void baslik()
@@ -101,7 +104,8 @@ void yigin_izi(uint64_t rip, uint64_t rbp)
 void ekrani_kirmiziya_boya()
 {
     if (!ekran) return;
-    auto* fb = reinterpret_cast<volatile uint32_t*>(ekran->taban);
+    // fiz(): çökme sayfa tablosu değişiminden önce de sonra da olabilir.
+    auto* fb = vmm::fiz<volatile uint32_t>(ekran->taban);
     auto renk = [](uint8_t r, uint8_t g, uint8_t b) -> uint32_t {
         if (ekran->bicim == PIKSEL_RGBX) return r | g << 8 | b << 16;
         return b | g << 8 | r << 16;
@@ -139,6 +143,16 @@ void istisna(const kesme::Cerceve& c)
     seri::yaz("\n");
 
     if (c.vektor == SAYFA_HATASI) sayfa_hatasi_coz(c.hata_kodu);
+
+    // Taşan yığın koruma sayfasına çarpar; CPU hata çerçevesini de oraya
+    // itemeyince #PF #DF'ye döner. CR2 iki durumda da koruma sayfasını gösterir.
+    const uint64_t koruma = reinterpret_cast<uint64_t>(yigin_koruma);
+    if ((c.vektor == SAYFA_HATASI || c.vektor == CIFT_HATA) &&
+        cpu::cr2() >= koruma && cpu::cr2() < koruma + 4096) {
+        seri::yaz("Neden    : cekirdek yigini tasti (koruma sayfasi ");
+        seri::yaz_hex(koruma);
+        seri::yaz(")\n");
+    }
 
     seri::yaz("\n");
     yazmac("RIP", c.rip); yazmac("CS ", c.cs);  yazmac("RFL", c.rflags); seri::yaz("\n");
