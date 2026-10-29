@@ -1,0 +1,141 @@
+// RaidenOS çekirdeği — giriş noktası.
+//
+// Buraya gelindiğinde UEFI artık yok (ExitBootServices çağrıldı): makinenin
+// tek sahibi biziz. Faz 1 bu dosyadan büyüyecek.
+
+#include <stdint.h>
+
+#include "../boot/bootinfo.h"
+#include "arch/x86_64/io.hpp"
+#include "surucu/seri.hpp"
+
+namespace {
+
+// UEFI bellek türleri; değerler spesifikasyondan.
+enum : uint32_t {
+    EFI_LOADER_CODE         = 1,
+    EFI_LOADER_DATA         = 2,
+    EFI_BOOT_SERVICES_CODE  = 3,
+    EFI_BOOT_SERVICES_DATA  = 4,
+    EFI_CONVENTIONAL        = 7,
+    EFI_ACPI_RECLAIM        = 9,
+};
+
+void satir(const char* etiket, uint64_t sayfa)
+{
+    seri::yaz(etiket);
+    uint64_t kb = sayfa * 4;
+    if (kb < 1024) {                // küçük bölgeler "0 MB" diye kaybolmasın
+        seri::yaz_sayi(kb);
+        seri::yaz(" KB\n");
+    } else {
+        seri::yaz_sayi(kb / 1024);
+        seri::yaz(" MB\n");
+    }
+}
+
+// ExitBootServices sonrası bellek haritasının dökümü. Hangi türün
+// "kullanılabilir RAM" sayılacağı kararı fiziksel bellek ayırıcıda verilecek;
+// burada yalnızca neyin ne kadar olduğunu gösteriyoruz.
+void bellek_dokumu(const BootInfo* bi)
+{
+    uint64_t bos = 0, boot = 0, yukleyici = 0, acpi = 0, diger = 0;
+    const auto* bayt = reinterpret_cast<const uint8_t*>(bi->bellek_haritasi);
+    for (uint64_t ofs = 0; ofs < bi->harita_boyutu; ofs += bi->kayit_boyutu) {
+        const auto* k = reinterpret_cast<const BootBellekKaydi*>(bayt + ofs);
+        switch (k->tip) {
+        case EFI_CONVENTIONAL:       bos += k->sayfa_sayisi; break;
+        case EFI_BOOT_SERVICES_CODE:
+        case EFI_BOOT_SERVICES_DATA: boot += k->sayfa_sayisi; break;
+        case EFI_LOADER_CODE:
+        case EFI_LOADER_DATA:        yukleyici += k->sayfa_sayisi; break;
+        case EFI_ACPI_RECLAIM:       acpi += k->sayfa_sayisi; break;
+        default:                     diger += k->sayfa_sayisi; break;
+        }
+    }
+
+    seri::yaz("Bellek haritasi (");
+    seri::yaz_sayi(bi->harita_boyutu / bi->kayit_boyutu);
+    seri::yaz(" kayit):\n");
+    satir("  bos (conventional)      : ", bos);
+    satir("  boot services (serbest) : ", boot);
+    satir("  yukleyici + cekirdek    : ", yukleyici);
+    satir("  ACPI geri kazanilabilir : ", acpi);
+    satir("  diger (MMIO, rezerve..) : ", diger);
+}
+
+uint32_t renk(const BootFramebuffer& e, uint8_t r, uint8_t g, uint8_t b)
+{
+    if (e.bicim == PIKSEL_RGBX) return r | g << 8 | b << 16;
+    return b | g << 8 | r << 16;
+}
+
+// Ekranı devraldığımızın kanıtı: firmware'in yazılarını sil, koyu zemin
+// üstüne üstte bir şerit çiz. Yazı tipi Faz 1'de gelecek.
+void ekrani_devral(const BootFramebuffer& e)
+{
+    auto* fb = reinterpret_cast<volatile uint32_t*>(e.taban);
+    const uint32_t zemin = renk(e, 10, 10, 18);
+    for (uint32_t y = 0; y < e.yukseklik; y++)
+        for (uint32_t x = 0; x < e.genislik; x++)
+            fb[y * e.satir_piksel + x] = zemin;
+
+    for (uint32_t y = 0; y < 6; y++) {
+        for (uint32_t x = 0; x < e.genislik; x++) {
+            uint32_t t = x * 255 / e.genislik;
+            fb[y * e.satir_piksel + x] =
+                renk(e, static_cast<uint8_t>(123 - t * 123 / 255), static_cast<uint8_t>(47 + t * 182 / 255), 255);
+        }
+    }
+}
+
+// Global nesnelerin kurucuları. Freestanding ortamda bunları kimse bizim
+// yerimize çağırmaz.
+extern "C" void (*__init_array_basi[])();
+extern "C" void (*__init_array_sonu[])();
+
+void kuruculari_cagir()
+{
+    for (auto* f = __init_array_basi; f != __init_array_sonu; f++) (*f)();
+}
+
+} // namespace
+
+extern "C" [[noreturn]] void cekirdek_main(const BootInfo* bi)
+{
+    seri::baslat();
+    kuruculari_cagir();
+
+    seri::yaz("\n=== RaidenOS cekirdegi ayakta ===\n");
+
+    if (bi->imza != BOOTINFO_IMZA || bi->surum != BOOTINFO_SURUM) {
+        seri::yaz("[HATA] BootInfo imzasi/surumu uyusmuyor\n");
+        io::durdur();
+    }
+
+    seri::yaz("Cekirdek  : ");
+    seri::yaz_hex(bi->cekirdek_sanal);
+    seri::yaz(" -> fiziksel ");
+    seri::yaz_hex(bi->cekirdek_fiziksel);
+    seri::yaz(" (");
+    seri::yaz_sayi(bi->cekirdek_boyut / 1024);
+    seri::yaz(" KB)\n");
+
+    seri::yaz("Ekran     : ");
+    seri::yaz_sayi(bi->ekran.genislik);
+    seri::yaz("x");
+    seri::yaz_sayi(bi->ekran.yukseklik);
+    seri::yaz(" @ ");
+    seri::yaz_hex(bi->ekran.taban);
+    seri::yaz("\n");
+
+    seri::yaz("ACPI RSDP : ");
+    seri::yaz_hex(bi->acpi_rsdp);
+    seri::yaz("\n");
+
+    bellek_dokumu(bi);
+    ekrani_devral(bi->ekran);
+
+    seri::yaz("Faz 0 tamam. Cekirdek bekliyor.\n");
+    io::durdur();
+}

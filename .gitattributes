@@ -1,0 +1,5 @@
+# Kaynaklar depoda LF; Windows'ta da öyle kalsın ki asm ve linker betikleri
+# iki platformda aynı baytlarla derlensin.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary

@@ -1,0 +1,112 @@
+# RaidenOS
+
+> Çalışma adı. Sıfırdan yazılan, sanal makinede (QEMU) çalışan, ana dili
+> RaidenScript olan bir işletim sistemi.
+
+Windows ve Linux genel amaçlı sistemlerdir: bir elektronikçi seri porta,
+bir güvenlikçi ham pakete, bir yazılımcı derleyiciye ulaşmak için önce
+sistemin soyutlamalarıyla boğuşur. RaidenOS'ta bunlar **dilin birinci sınıf
+parçası**dır:
+
+```rai
+port = uart.open(0, 115200)        # elektronik: seri port bir satır
+for paket in net.raw("eth0"):      # siber güvenlik: ham paket akışı
+    if paket.tcp.syn:
+        print(f"SYN {paket.ip.src}")
+```
+
+> `uart` ve `net` modülleri henüz yok; bu, Faz 2–3'te çekirdeğin
+> `rs_register` ile sunacağı API'nin hedef görünüşü.
+
+## Katmanlar
+
+```
+┌────────────────────────────────────────────────────────┐
+│  Uygulamalar (.rai)  osilaskop · port tarayıcı · IDE    │  Faz 4
+├────────────────────────────────────────────────────────┤
+│  Sistem araçları (.rai)  shell · ls · hexdump · netmon  │  Faz 3
+├────────────────────────────────────────────────────────┤
+│  RaidenScript VM  ← çekirdeğe gömülü, host bağlantıları │  Faz 2
+│  gpio.* · uart.* · net.raw · mem.peek · crypto.*        │
+├────────────────────────────────────────────────────────┤
+│  Çekirdek  bellek · kesmeler · zamanlayıcı · sürücüler  │  Faz 1
+├────────────────────────────────────────────────────────┤
+│  Önyükleme  kendi UEFI yükleyicimiz                     │  Faz 0
+└────────────────────────────────────────────────────────┘
+                QEMU sanal makinesi (kurulum yok)
+```
+
+## Hangi dil nerede
+
+Her dil en güçlü olduğu yerde kullanılır; hepsi C ABI üzerinden tek imajda
+birleşir.
+
+| Dil | Alan | Neden orada |
+|---|---|---|
+| **Assembly** (x86-64) | CPU girişi, GDT/IDT yükleme, kesme girişleri, bağlam değiştirme, `syscall` girişi | Yazmaçlara ve özel komutlara (`lgdt`, `iretq`, `swapgs`) yalnızca o ulaşır |
+| **C** (C17) | UEFI yükleyici, çekirdeğin `mem*`/`str*` tabanı | UEFI spesifikasyonu bir C API'sidir; yükleyici çıplak ve öngörülebilir olmalı |
+| **C++20** (freestanding) | Çekirdek çekirdeği: bellek yöneticisi, zamanlayıcı, sürücüler, VFS, RaidenScript host'u | RaidenScript yorumlayıcısı da C++20; aynı dil, gömmeyi doğal kılar. Çekirdekte istisna yok |
+| **Rust** (`no_std`) | Güvenilmeyen girdiyi ayrıştıran her şey: ağ yığını, dosya sistemi imajı okuma, kriptografi | Dışarıdan gelen bayt dizisinin bellek hatasına dönüşmesini derleyici engeller |
+| **RaidenScript** | Shell, araçlar, uygulamalar, sistem yapılandırması, protokol kütüphaneleri (Modbus, I2C sensörleri…) | Sistemin kullanıcıya bakan yüzü; dilin kendisi |
+| **Python** (yalnızca host) | Disk imajı üretimi, QEMU'yu seri porttan süren test koşucusu | Geliştirme makinesinde çalışan araçlar; imaja girmez |
+
+## Yol haritası
+
+Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
+
+### Faz 0 — Önyükleme
+- [x] Proje iskeleti, derleme ve çalıştırma betikleri
+- [x] UEFI yükleyici: ekran, bellek haritası, framebuffer (`boot/`)
+- [x] Pencere açmadan önyükleme testi (`tools/boot-testi.ps1`)
+- [x] Yükleyici çekirdek ELF'ini ESP'den okur, segmentlerini yerleştirir
+- [x] Sayfa tabloları: 0–4 GiB kimlik eşleme + çekirdek `0xFFFFFFFF80000000`'da
+- [x] `ExitBootServices`, `BootInfo` yapısıyla çekirdeğe atlama
+- [x] **Taşı:** çekirdek seri porta `RaidenOS cekirdegi ayakta` yazar ✔
+
+### Faz 1 — Çekirdek
+- [ ] GDT, TSS, IDT; istisna işleyicileri ve okunabilir çökme ekranı
+- [ ] Fiziksel bellek ayırıcı (bitmap → buddy), sayfalama, çekirdek yığını (heap)
+- [ ] APIC zamanlayıcı, kesmeler, önleyici (preemptive) zamanlayıcı
+- [ ] Sürücüler: seri, PS/2 klavye, framebuffer konsolu, PCI tarama
+- [ ] Kullanıcı modu (ring 3), `syscall`, yetenek (capability) tabanlı izinler
+- **Taşı:** iki süreç aynı anda çalışır, biri çökerse diğeri etkilenmez
+
+### Faz 2 — RaidenScript VM çekirdekte
+- [ ] Freestanding C++ çalışma zamanı: `new`/`delete`, `std::string`, `vector`…
+- [ ] İstisna desteği (yorumlayıcı `throw` kullanıyor): unwinder taşıma
+- [ ] `rs_register` ile host bağlantıları: `sys.*`, `mem.*`, `uart.*`
+- **Taşı:** açılışta RaidenScript REPL gelir, `print(1 + 2)` çalışır
+
+### Faz 3 — Araçlar
+- [ ] VFS + RAM disk, sonra FAT32 (Rust ayrıştırıcı)
+- [ ] Shell, `ls`, `cat`, `hexdump`, `ps`, `kill`, düzenleyici — hepsi `.rai`
+- [ ] virtio-net sürücüsü + Rust ağ yığını; `ping`, `netmon`, `net.raw`
+- [ ] Gerçek donanım köprüsü: QEMU `-serial COM3` ile ESP32'ye erişim
+- **Taşı:** VM içinden host'a bağlı bir karta komut gönderilir
+
+### Faz 4 — Uygulamalar
+- [ ] Elektronik: seri osiloskop/çizici, mantık analizörü görünümü, devre hesapları
+- [ ] Siber güvenlik: port tarayıcı, paket inceleyici, ikili dosya çözümleyici
+- [ ] Yazılım: sistem içi RaidenScript IDE, hata ayıklayıcı
+
+## Derleme ve çalıştırma
+
+```powershell
+./build.ps1          # build/esp/EFI/BOOT/BOOTX64.EFI üretir
+./run.ps1            # QEMU + OVMF ile açar, seri çıktı bu terminale düşer
+./tools/boot-testi.ps1   # pencere açmadan başlatır, seri çıktıyı denetler,
+                         # build/test/ekran.png'ye ekran görüntüsü alır
+```
+
+Gerekenler: w64devkit (yükleyici), LLVM (clang + lld, çekirdek), QEMU.
+
+## Klasör yapısı
+
+```
+boot/      UEFI yükleyici (C)
+kernel/    çekirdek (C++ + asm)          — Faz 0 sonu
+rs/        Rust bileşenleri              — Faz 3
+userland/  .rai araçları ve uygulamaları — Faz 3
+tools/     host araçları (Python)
+build/     derleme çıktısı (git'e girmez)
+```

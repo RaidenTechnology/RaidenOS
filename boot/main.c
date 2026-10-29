@@ -1,0 +1,470 @@
+/*
+ * RaidenOS UEFI yükleyici — Faz 0b.
+ *
+ * Akış: ekranı ve bellek haritasını oku → \raiden\cekirdek.elf'i ESP'den
+ * yükle → kendi sayfa tablolarını kur → ExitBootServices → çekirdeğe atla.
+ *
+ * Ekrana giden metinler ASCII: OVMF'nin konsol fontunda ğ/ş/ı glifleri yok,
+ * seri çıktıda da bozulurlar.
+ */
+#include "efi.h"
+#include "elf.h"
+#include "bootinfo.h"
+
+#define DORT_GB 0x100000000ULL
+
+static EFI_SYSTEM_TABLE  *ST;
+static EFI_BOOT_SERVICES *BS;
+
+/* Derleyici yapı kopyalarında bunları çağırabilir; freestanding ortamda
+ * libc yok, kendimiz veriyoruz. */
+void *memset(void *hedef, int deger, size_t n)
+{
+    UINT8 *p = hedef;
+    while (n--) *p++ = (UINT8)deger;
+    return hedef;
+}
+
+void *memcpy(void *hedef, const void *kaynak, size_t n)
+{
+    UINT8 *p = hedef;
+    const UINT8 *q = kaynak;
+    while (n--) *p++ = *q++;
+    return hedef;
+}
+
+/* ---- Konsol ----------------------------------------------------------- */
+
+static void yaz(const CHAR16 *s)
+{
+    ST->ConOut->OutputString(ST->ConOut, (CHAR16 *)s);
+}
+
+static void renk(UINTN on_plan)
+{
+    ST->ConOut->SetAttribute(ST->ConOut, EFI_TEXT_ATTR(on_plan, EFI_BLACK));
+}
+
+static void yaz_sayi(UINT64 n)
+{
+    CHAR16 tampon[21];
+    int i = 20;
+    tampon[i] = 0;
+    do {
+        tampon[--i] = (CHAR16)(u'0' + n % 10);
+        n /= 10;
+    } while (n);
+    yaz(&tampon[i]);
+}
+
+static void yaz_hex(UINT64 n)
+{
+    static const CHAR16 hane[] = u"0123456789ABCDEF";
+    CHAR16 tampon[19];
+    tampon[0] = u'0';
+    tampon[1] = u'x';
+    for (int i = 0; i < 16; i++)
+        tampon[2 + i] = hane[(n >> (60 - 4 * i)) & 0xF];
+    tampon[18] = 0;
+    yaz(tampon);
+}
+
+static __attribute__((noreturn)) void durdur(void)
+{
+    for (;;) __asm__ volatile("hlt");
+}
+
+static __attribute__((noreturn)) void hata(const CHAR16 *adim, EFI_STATUS durum)
+{
+    renk(EFI_YELLOW);
+    yaz(u"\r\n[HATA] ");
+    yaz(adim);
+    yaz(u"  durum=");
+    yaz_hex(durum);
+    yaz(u"\r\n");
+    durdur();
+}
+
+/* 4 GiB'ın altında, sıfırlanmış sayfalar. Yükleyicinin çekirdeğe bıraktığı her
+ * şey (çekirdek imajı, sayfa tabloları, BootInfo) burada durur: çekirdeğe
+ * kimlik eşlemeli verdiğimiz bölge 0–4 GiB. */
+static UINT64 alt4g_ayir(UINTN sayfa)
+{
+    EFI_PHYSICAL_ADDRESS adres = DORT_GB - 1;
+    EFI_STATUS s = BS->AllocatePages(AllocateMaxAddress, EfiLoaderData, sayfa, &adres);
+    if (EFI_ERROR(s)) hata(u"AllocatePages", s);
+    memset((void *)(UINTN)adres, 0, sayfa * EFI_PAGE_SIZE);
+    return adres;
+}
+
+static BOOLEAN guid_esit(const EFI_GUID *a, const EFI_GUID *b)
+{
+    const UINT8 *x = (const UINT8 *)a, *y = (const UINT8 *)b;
+    for (int i = 0; i < 16; i++)
+        if (x[i] != y[i]) return 0;
+    return 1;
+}
+
+/* ---- Bellek haritası -------------------------------------------------- */
+
+/*
+ * Bu bellek türü, firmware'den devraldıktan sonra çekirdeğin serbestçe
+ * kullanabileceği RAM mi?
+ *
+ * Çekirdeğin fiziksel bellek ayırıcısı da aynı kararı verecek; burası o
+ * politikanın ilk hâli.
+ */
+static BOOLEAN kullanilabilir_mi(UINT32 tip)
+{
+    // TODO(sen): Hangi EFI_MEMORY_TYPE değerleri "kullanılabilir" sayılmalı?
+    // Şimdilik yalnızca kesin olanı kabul ediyoruz; kararı sen ver.
+    return tip == EfiConventionalMemory;
+}
+
+static void bellek_haritasi(void)
+{
+    UINTN boyut = 0, anahtar, tanim_boyutu;
+    UINT32 surum;
+    EFI_MEMORY_DESCRIPTOR *harita = NULL;
+
+    EFI_STATUS s = BS->GetMemoryMap(&boyut, NULL, &anahtar, &tanim_boyutu, &surum);
+    if (s != EFI_BUFFER_TOO_SMALL) hata(u"GetMemoryMap (boyut sorgusu)", s);
+
+    /* AllocatePool'un kendisi haritaya yeni bir kayıt ekleyebilir: pay bırak. */
+    boyut += 8 * tanim_boyutu;
+    s = BS->AllocatePool(EfiLoaderData, boyut, (void **)&harita);
+    if (EFI_ERROR(s)) hata(u"AllocatePool", s);
+
+    s = BS->GetMemoryMap(&boyut, harita, &anahtar, &tanim_boyutu, &surum);
+    if (EFI_ERROR(s)) hata(u"GetMemoryMap", s);
+
+    UINTN adet = boyut / tanim_boyutu;
+    UINT64 sayfa = 0, bolge = 0;
+    for (UINTN i = 0; i < adet; i++) {
+        /* sizeof(EFI_MEMORY_DESCRIPTOR) ile değil, firmware'in bildirdiği
+         * tanim_boyutu ile ilerliyoruz. */
+        EFI_MEMORY_DESCRIPTOR *d = (EFI_MEMORY_DESCRIPTOR *)((UINT8 *)harita + i * tanim_boyutu);
+        if (kullanilabilir_mi(d->Type)) {
+            sayfa += d->NumberOfPages;
+            bolge++;
+        }
+    }
+
+    renk(EFI_LIGHTGRAY);
+    yaz(u"Bellek    : ");
+    renk(EFI_WHITE);
+    yaz_sayi(sayfa * EFI_PAGE_SIZE / (1024 * 1024));
+    renk(EFI_LIGHTGRAY);
+    yaz(u" MB kullanilabilir, ");
+    yaz_sayi(bolge);
+    yaz(u" bolge (toplam ");
+    yaz_sayi(adet);
+    yaz(u" kayit)\r\n");
+
+    BS->FreePool(harita);
+}
+
+/* ---- Ekran ------------------------------------------------------------ */
+
+static EFI_GRAPHICS_OUTPUT_PROTOCOL *ekran_bul(void)
+{
+    static EFI_GUID gop_guid = EFI_GRAPHICS_OUTPUT_PROTOCOL_GUID;
+    EFI_GRAPHICS_OUTPUT_PROTOCOL *gop = NULL;
+    EFI_STATUS s = BS->LocateProtocol(&gop_guid, NULL, (void **)&gop);
+    if (EFI_ERROR(s)) hata(u"GOP bulunamadi", s);
+    return gop;
+}
+
+static UINT32 piksel(EFI_GRAPHICS_PIXEL_FORMAT bicim, UINT8 r, UINT8 g, UINT8 b)
+{
+    /* Küçük-endian 32 bit sözcükte bayt 0 en düşük bayttır. BGR biçiminde
+     * bayt 0 mavi, RGB biçiminde kırmızıdır. */
+    if (bicim == PixelRedGreenBlueReserved8BitPerColor)
+        return (UINT32)r | (UINT32)g << 8 | (UINT32)b << 16;
+    return (UINT32)b | (UINT32)g << 8 | (UINT32)r << 16;
+}
+
+/* Ekranın altına mor→camgöbeği bir şerit çizer: framebuffer'a doğrudan
+ * yazabildiğimizin kanıtı. Çekirdek ekranı bu adresten devralacak. */
+static void serit_ciz(EFI_GRAPHICS_OUTPUT_PROTOCOL *gop)
+{
+    EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *bilgi = gop->Mode->Info;
+    if (bilgi->PixelFormat != PixelRedGreenBlueReserved8BitPerColor &&
+        bilgi->PixelFormat != PixelBlueGreenRedReserved8BitPerColor)
+        return;
+
+    UINT32 *fb = (UINT32 *)(UINTN)gop->Mode->FrameBufferBase;
+    UINT32 g = bilgi->HorizontalResolution, y = bilgi->VerticalResolution;
+    for (UINT32 sat = y - 6; sat < y; sat++) {
+        for (UINT32 x = 0; x < g; x++) {
+            UINT32 t = x * 255 / g;
+            fb[sat * bilgi->PixelsPerScanLine + x] =
+                piksel(bilgi->PixelFormat, (UINT8)(123 - t * 123 / 255), (UINT8)(47 + t * 182 / 255), 255);
+        }
+    }
+}
+
+/* ---- Dosya ------------------------------------------------------------ */
+
+/* Yükleyicinin okunduğu diskten (ESP) bir dosyayı belleğe alır. */
+static void *dosya_oku(EFI_HANDLE imaj, const CHAR16 *yol, UINT64 *boyut)
+{
+    static EFI_GUID imaj_guid = EFI_LOADED_IMAGE_PROTOCOL_GUID;
+    static EFI_GUID dosya_sistemi_guid = EFI_SIMPLE_FILE_SYSTEM_PROTOCOL_GUID;
+    EFI_LOADED_IMAGE_PROTOCOL *yuklenen;
+    EFI_SIMPLE_FILE_SYSTEM_PROTOCOL *dosya_sistemi;
+    EFI_FILE_PROTOCOL *kok, *dosya;
+
+    EFI_STATUS s = BS->HandleProtocol(imaj, &imaj_guid, (void **)&yuklenen);
+    if (EFI_ERROR(s)) hata(u"LoadedImage", s);
+    s = BS->HandleProtocol(yuklenen->DeviceHandle, &dosya_sistemi_guid, (void **)&dosya_sistemi);
+    if (EFI_ERROR(s)) hata(u"SimpleFileSystem", s);
+    s = dosya_sistemi->OpenVolume(dosya_sistemi, &kok);
+    if (EFI_ERROR(s)) hata(u"OpenVolume", s);
+    s = kok->Open(kok, &dosya, (CHAR16 *)yol, EFI_FILE_MODE_READ, 0);
+    if (EFI_ERROR(s)) hata(u"Cekirdek dosyasi acilamadi", s);
+
+    /* Boyutu öğrenmenin en kısa yolu: sona git, konumu oku, başa dön. */
+    dosya->SetPosition(dosya, ~0ULL);
+    dosya->GetPosition(dosya, boyut);
+    dosya->SetPosition(dosya, 0);
+
+    void *tampon;
+    s = BS->AllocatePool(EfiLoaderData, *boyut, &tampon);
+    if (EFI_ERROR(s)) hata(u"AllocatePool (cekirdek)", s);
+    UINTN okunan = *boyut;
+    s = dosya->Read(dosya, &okunan, tampon);
+    if (EFI_ERROR(s) || okunan != *boyut) hata(u"Cekirdek okunamadi", s);
+
+    dosya->Close(dosya);
+    kok->Close(kok);
+    return tampon;
+}
+
+/* ---- ELF -------------------------------------------------------------- */
+
+typedef struct {
+    UINT64 giris;       /* sanal */
+    UINT64 sanal;       /* imajın sanal başlangıcı (sayfa hizalı) */
+    UINT64 fiziksel;    /* imajın konduğu fiziksel adres */
+    UINT64 boyut;       /* bayt, sayfa hizalı */
+} CekirdekImaji;
+
+/* PT_LOAD segmentlerini tek bir bitişik fiziksel bloğa, sanal düzenlerini
+ * koruyarak yerleştirir. Sanal → fiziksel eşlemesi sonra sayfa tablolarında. */
+static CekirdekImaji elf_yukle(const UINT8 *dosya, UINT64 dosya_boyutu)
+{
+    const Elf64_Ehdr *eh = (const Elf64_Ehdr *)dosya;
+    if (dosya_boyutu < sizeof(Elf64_Ehdr) ||
+        eh->e_ident[0] != 0x7F || eh->e_ident[1] != 'E' ||
+        eh->e_ident[2] != 'L' || eh->e_ident[3] != 'F')
+        hata(u"Cekirdek ELF degil", 0);
+    if (eh->e_ident[4] != ELF_SINIF_64 || eh->e_ident[5] != ELF_KUCUK_ENDIAN ||
+        eh->e_type != ELF_TIP_EXEC || eh->e_machine != ELF_MAKINE_X86_64)
+        hata(u"Cekirdek x86-64 ELF64 EXEC degil", 0);
+    if (eh->e_phoff + (UINT64)eh->e_phnum * sizeof(Elf64_Phdr) > dosya_boyutu)
+        hata(u"Program basliklari dosya disinda", 0);
+
+    const Elf64_Phdr *ph = (const Elf64_Phdr *)(dosya + eh->e_phoff);
+    UINT64 en_dusuk = ~0ULL, en_yuksek = 0;
+    for (UINT16 i = 0; i < eh->e_phnum; i++) {
+        if (ph[i].p_type != PT_LOAD) continue;
+        if (ph[i].p_offset + ph[i].p_filesz > dosya_boyutu) hata(u"Segment dosya disinda", i);
+        if (ph[i].p_vaddr < en_dusuk) en_dusuk = ph[i].p_vaddr;
+        if (ph[i].p_vaddr + ph[i].p_memsz > en_yuksek) en_yuksek = ph[i].p_vaddr + ph[i].p_memsz;
+    }
+    if (en_yuksek == 0) hata(u"Yuklenecek segment yok", 0);
+
+    CekirdekImaji k;
+    k.giris = eh->e_entry;
+    k.sanal = en_dusuk & ~(UINT64)(EFI_PAGE_SIZE - 1);
+    k.boyut = (en_yuksek - k.sanal + EFI_PAGE_SIZE - 1) & ~(UINT64)(EFI_PAGE_SIZE - 1);
+    k.fiziksel = alt4g_ayir(k.boyut / EFI_PAGE_SIZE);   /* sıfırlı: .bss hazır */
+
+    for (UINT16 i = 0; i < eh->e_phnum; i++) {
+        if (ph[i].p_type != PT_LOAD) continue;
+        memcpy((void *)(UINTN)(k.fiziksel + (ph[i].p_vaddr - k.sanal)),
+               dosya + ph[i].p_offset, ph[i].p_filesz);
+    }
+    return k;
+}
+
+/* ---- Sayfa tabloları -------------------------------------------------- */
+
+#define SAYFA_VAR      0x001ULL
+#define SAYFA_YAZILIR  0x002ULL
+#define SAYFA_BUYUK    0x080ULL     /* PD seviyesinde: 2 MiB sayfa */
+#define ADRES_MASKESI  0x000FFFFFFFFFF000ULL
+
+static UINT64 *alt_tablo(UINT64 *tablo, UINTN indeks)
+{
+    if (!(tablo[indeks] & SAYFA_VAR))
+        tablo[indeks] = alt4g_ayir(1) | SAYFA_VAR | SAYFA_YAZILIR;
+    return (UINT64 *)(UINTN)(tablo[indeks] & ADRES_MASKESI);
+}
+
+static void esle_4k(UINT64 *pml4, UINT64 sanal, UINT64 fiziksel)
+{
+    UINT64 *pdpt = alt_tablo(pml4, (sanal >> 39) & 511);
+    UINT64 *pd   = alt_tablo(pdpt, (sanal >> 30) & 511);
+    UINT64 *pt   = alt_tablo(pd,   (sanal >> 21) & 511);
+    pt[(sanal >> 12) & 511] = fiziksel | SAYFA_VAR | SAYFA_YAZILIR;
+}
+
+static void esle_2m(UINT64 *pml4, UINT64 sanal, UINT64 fiziksel)
+{
+    UINT64 *pdpt = alt_tablo(pml4, (sanal >> 39) & 511);
+    UINT64 *pd   = alt_tablo(pdpt, (sanal >> 30) & 511);
+    pd[(sanal >> 21) & 511] = fiziksel | SAYFA_VAR | SAYFA_YAZILIR | SAYFA_BUYUK;
+}
+
+/*
+ * Çekirdeğe verdiğimiz adres alanı:
+ *   0 – 4 GiB            → kimlik eşleme, 2 MiB sayfalarla (BootInfo, harita,
+ *                           framebuffer ve CR3 değişirken yükleyicinin kendisi)
+ *   framebuffer          → 4 GiB üstündeyse ayrıca kimlik eşleme
+ *   CEKIRDEK_SANAL_TABAN → çekirdek imajı, 4 KiB sayfalarla
+ * Çekirdek Faz 1'de kendi tablolarını kurup bunları bırakacak.
+ */
+static UINT64 sayfa_tablolari_kur(const CekirdekImaji *k, const EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE *ekran)
+{
+    UINT64 *pml4 = (UINT64 *)(UINTN)alt4g_ayir(1);
+    const UINT64 iki_mb = 0x200000;
+
+    for (UINT64 a = 0; a < DORT_GB; a += iki_mb)
+        esle_2m(pml4, a, a);
+
+    UINT64 fb_son = ekran->FrameBufferBase + ekran->FrameBufferSize;
+    if (fb_son > DORT_GB)
+        for (UINT64 a = ekran->FrameBufferBase & ~(iki_mb - 1); a < fb_son; a += iki_mb)
+            esle_2m(pml4, a, a);
+
+    for (UINT64 ofs = 0; ofs < k->boyut; ofs += EFI_PAGE_SIZE)
+        esle_4k(pml4, k->sanal + ofs, k->fiziksel + ofs);
+
+    return (UINT64)(UINTN)pml4;
+}
+
+/* ---- Devir ------------------------------------------------------------ */
+
+static UINT64 acpi_rsdp_bul(void)
+{
+    static EFI_GUID acpi20 = EFI_ACPI_20_TABLE_GUID;
+    for (UINTN i = 0; i < ST->NumberOfTableEntries; i++)
+        if (guid_esit(&ST->ConfigurationTable[i].VendorGuid, &acpi20))
+            return (UINT64)(UINTN)ST->ConfigurationTable[i].VendorTable;
+    return 0;
+}
+
+/* Çekirdek clang ile ELF olarak derlenir ve System V çağrı kuralını kullanır;
+ * biz MS ABI'deyiz. Bu öznitelik olmadan BootInfo* rcx'e gider, çekirdek rdi'den okur. */
+typedef __attribute__((sysv_abi, noreturn)) void (*CekirdekGirisi)(BootInfo *);
+
+/*
+ * ExitBootServices'tan sonra firmware yok: ekrana yazamayız, bellek ayıramayız.
+ * O yüzden haritanın tamponu ÖNCEDEN ayrılır. GetMemoryMap ile ExitBootServices
+ * arasında hiçbir şey çağrılmamalı; harita değişirse anahtar geçersiz olur ve
+ * spesifikasyonun dediği gibi bir kez daha denenir.
+ */
+static __attribute__((noreturn)) void cekirdege_gec(EFI_HANDLE imaj, BootInfo *bi, UINT64 pml4, UINT64 giris)
+{
+    UINTN kapasite = 0, boyut = 0, anahtar, kayit_boyutu;
+    UINT32 surum;
+    BS->GetMemoryMap(&kapasite, NULL, &anahtar, &kayit_boyutu, &surum);
+    kapasite += 16 * kayit_boyutu;
+    UINTN sayfa = (kapasite + EFI_PAGE_SIZE - 1) / EFI_PAGE_SIZE;
+    kapasite = sayfa * EFI_PAGE_SIZE;
+    EFI_MEMORY_DESCRIPTOR *harita = (EFI_MEMORY_DESCRIPTOR *)(UINTN)alt4g_ayir(sayfa);
+
+    EFI_STATUS s = EFI_SUCCESS;
+    for (int deneme = 0; deneme < 2; deneme++) {
+        boyut = kapasite;
+        s = BS->GetMemoryMap(&boyut, harita, &anahtar, &kayit_boyutu, &surum);
+        if (EFI_ERROR(s)) break;
+        s = BS->ExitBootServices(imaj, anahtar);
+        if (!EFI_ERROR(s)) break;
+    }
+    if (EFI_ERROR(s)) hata(u"ExitBootServices", s);
+
+    /* Buradan sonra firmware'e tek bir çağrı bile yok. */
+    bi->bellek_haritasi = (UINT64)(UINTN)harita;
+    bi->harita_boyutu = boyut;
+    bi->kayit_boyutu = kayit_boyutu;
+
+    __asm__ volatile("cli");
+    __asm__ volatile("mov %0, %%cr3" : : "r"(pml4) : "memory");
+    ((CekirdekGirisi)(UINTN)giris)(bi);
+}
+
+/* ---- Giriş ------------------------------------------------------------ */
+
+EFI_STATUS EFIAPI efi_main(EFI_HANDLE imaj, EFI_SYSTEM_TABLE *st)
+{
+    ST = st;
+    BS = st->BootServices;
+
+    /* Firmware 5 dakika sonra makineyi yeniden başlatır; bekleyeceğimiz için kapat. */
+    BS->SetWatchdogTimer(0, 0, 0, NULL);
+    ST->ConOut->ClearScreen(ST->ConOut);
+
+    renk(EFI_LIGHTCYAN);
+    yaz(u"RaidenOS yukleyici  -  Faz 0b\r\n\r\n");
+
+    renk(EFI_LIGHTGRAY);
+    yaz(u"Firmware  : ");
+    yaz(ST->FirmwareVendor);
+    yaz(u"  (UEFI ");
+    yaz_sayi(ST->Hdr.Revision >> 16);
+    yaz(u".");
+    yaz_sayi(ST->Hdr.Revision & 0xFFFF);
+    yaz(u")\r\n");
+
+    EFI_GRAPHICS_OUTPUT_PROTOCOL *gop = ekran_bul();
+    yaz(u"Ekran     : ");
+    yaz_sayi(gop->Mode->Info->HorizontalResolution);
+    yaz(u"x");
+    yaz_sayi(gop->Mode->Info->VerticalResolution);
+    yaz(u"  framebuffer ");
+    yaz_hex(gop->Mode->FrameBufferBase);
+    yaz(u"\r\n");
+
+    bellek_haritasi();
+    serit_ciz(gop);
+
+    /* CR3 değiştiği anda yükleyici yalnızca 0–4 GiB kimlik eşlemesiyle
+     * çalışmayı sürdürebilir; kodumuz ya da yığınımız yukarıdaysa dur. */
+    UINT64 yigin = (UINT64)(UINTN)&yigin;
+    if ((UINT64)(UINTN)efi_main >= DORT_GB || yigin >= DORT_GB)
+        hata(u"Yukleyici 4 GiB ustunde calisiyor", 0);
+
+    UINT64 dosya_boyutu;
+    const UINT8 *dosya = dosya_oku(imaj, u"\\raiden\\cekirdek.elf", &dosya_boyutu);
+    CekirdekImaji k = elf_yukle(dosya, dosya_boyutu);
+
+    yaz(u"Cekirdek  : ");
+    yaz_sayi(dosya_boyutu / 1024);
+    yaz(u" KB, giris ");
+    yaz_hex(k.giris);
+    yaz(u"\r\n");
+
+    UINT64 pml4 = sayfa_tablolari_kur(&k, gop->Mode);
+
+    BootInfo *bi = (BootInfo *)(UINTN)alt4g_ayir(1);
+    bi->imza = BOOTINFO_IMZA;
+    bi->surum = BOOTINFO_SURUM;
+    bi->ekran.taban = gop->Mode->FrameBufferBase;
+    bi->ekran.boyut = gop->Mode->FrameBufferSize;
+    bi->ekran.genislik = gop->Mode->Info->HorizontalResolution;
+    bi->ekran.yukseklik = gop->Mode->Info->VerticalResolution;
+    bi->ekran.satir_piksel = gop->Mode->Info->PixelsPerScanLine;
+    bi->ekran.bicim = gop->Mode->Info->PixelFormat == PixelRedGreenBlueReserved8BitPerColor
+                          ? PIKSEL_RGBX : PIKSEL_BGRX;
+    bi->cekirdek_fiziksel = k.fiziksel;
+    bi->cekirdek_sanal = k.sanal;
+    bi->cekirdek_boyut = k.boyut;
+    bi->acpi_rsdp = acpi_rsdp_bul();
+
+    renk(EFI_YELLOW);
+    yaz(u"\r\nCekirdege geciliyor...\r\n");
+    cekirdege_gec(imaj, bi, pml4, k.giris);
+}
