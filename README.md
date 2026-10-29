@@ -68,7 +68,11 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 - [x] Çökme dökümü: yazmaçlar, #PF çözümü, yığın izi; host'ta `llvm-symbolizer`
       ile işlev + dosya:satır (`./tools/boot-testi.ps1 -Test sayfa|ud|bolme|cift|panik`)
 - [ ] Çökme dökümünü ekrana da yaz (framebuffer konsolu gelince)
-- [ ] Fiziksel bellek ayırıcı (bitmap → buddy), sayfalama, çekirdek yığını (heap)
+- [x] Fiziksel bellek ayırıcı (bitmap): çift bırakma ve RAM dışı bırakma paniği,
+      açılışta bütün belleği tarayan öz sınama (`-Test ciftbirak|ramdisi`)
+- [ ] `pmm::kullanilabilir_mi` politikası: BootServices / ACPI geri kazanımı
+- [ ] Çekirdeğin kendi sayfa tabloları, doğrudan eşleme (HHDM), 4 GiB üstü RAM
+- [ ] Çekirdek yığını (heap), sonra bitmap → buddy
 - [ ] APIC zamanlayıcı, kesmeler, önleyici (preemptive) zamanlayıcı
 - [ ] Sürücüler: seri, PS/2 klavye, framebuffer konsolu, PCI tarama
 - [ ] Kullanıcı modu (ring 3), `syscall`, yetenek (capability) tabanlı izinler

@@ -9,6 +9,7 @@
 #include "arch/x86_64/gdt.hpp"
 #include "arch/x86_64/io.hpp"
 #include "arch/x86_64/kesme.hpp"
+#include "bellek/fiziksel.hpp"
 #include "cokme.hpp"
 #include "surucu/seri.hpp"
 
@@ -102,9 +103,9 @@ void kuruculari_cagir()
     for (auto* f = __init_array_basi; f != __init_array_sonu; f++) (*f)();
 }
 
-// Çökme yolunu sınamak için: ./tools/boot-testi.ps1 -Test sayfa | ud | bolme | cift | panik
+// Çökme yolunu sınamak için: ./tools/boot-testi.ps1 -Test <ad> (adlar build.ps1'de)
 // Ayrı ve satır içine alınmayan bir işlev, yığın izinde bir çerçeve daha görünsün diye.
-[[gnu::noinline]] void test_cokmesi()
+[[gnu::noinline]] void test_cokmesi([[maybe_unused]] const BootInfo* bi)
 {
 #if defined(RAIDEN_TEST_SAYFA)
     // 4 GiB üstü eşlenmemiş: sayfa hatası, yazma, çekirdek.
@@ -119,6 +120,12 @@ void kuruculari_cagir()
     __asm__ volatile("movabsq $0x0000123400000000, %%rsp; int3" ::: "memory");
 #elif defined(RAIDEN_TEST_PANIK)
     cokme::panik("kasitli panik testi");
+#elif defined(RAIDEN_TEST_CIFTBIRAK)
+    uint64_t sayfa = pmm::ayir();
+    pmm::birak(sayfa);
+    pmm::birak(sayfa);          // → panik: cift birakma
+#elif defined(RAIDEN_TEST_RAMDISI)
+    pmm::birak(bi->ekran.taban); // → panik: RAM olmayan sayfa
 #endif
 }
 
@@ -164,8 +171,11 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* bi)
     seri::yaz("\n");
 
     bellek_dokumu(bi);
+    pmm::kur(*bi);
+    pmm::oz_sinama(*bi);
+
     ekrani_devral(bi->ekran);
-    test_cokmesi();
+    test_cokmesi(bi);
 
     seri::yaz("Cekirdek bekliyor.\n");
     io::durdur();

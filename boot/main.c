@@ -111,13 +111,13 @@ static BOOLEAN guid_esit(const EFI_GUID *a, const EFI_GUID *b)
  * Bu bellek türü, firmware'den devraldıktan sonra çekirdeğin serbestçe
  * kullanabileceği RAM mi?
  *
- * Çekirdeğin fiziksel bellek ayırıcısı da aynı kararı verecek; burası o
- * politikanın ilk hâli.
+ * Burası yalnızca açılış ekranındaki özet için. Asıl karar, firmware
+ * gittikten SONRA çekirdekte verilir: kernel/bellek/fiziksel.cpp,
+ * pmm::kullanilabilir_mi. Yükleyici anında BootServices belleği hâlâ
+ * firmware'indir, o yüzden burada yalnızca boş bellek sayılır.
  */
 static BOOLEAN kullanilabilir_mi(UINT32 tip)
 {
-    // TODO(sen): Hangi EFI_MEMORY_TYPE değerleri "kullanılabilir" sayılmalı?
-    // Şimdilik yalnızca kesin olanı kabul ediyoruz; kararı sen ver.
     return tip == EfiConventionalMemory;
 }
 

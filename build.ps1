@@ -5,7 +5,7 @@
 
 param(
     # Kasıtlı çökme senaryosu (kernel/main.cpp: test_cokmesi). Boş = normal derleme.
-    [ValidateSet("", "sayfa", "ud", "bolme", "cift", "panik")]
+    [ValidateSet("", "sayfa", "ud", "bolme", "cift", "panik", "ciftbirak", "ramdisi")]
     [string]$Test = ""
 )
 
@@ -65,7 +65,8 @@ $ortak = @(
     "-mgeneral-regs-only",                  # SSE/FPU yok: kesmede o durumu henüz saklamıyoruz
     "-fno-stack-protector",
     "-fno-asynchronous-unwind-tables",
-    "-fno-omit-frame-pointer"               # çökme dökümünde rbp zinciriyle yığın izi
+    "-fno-omit-frame-pointer",              # çökme dökümünde rbp zinciriyle yığın izi
+    "-fno-optimize-sibling-calls"           # son çağrı jmp'ye dönüşüp çerçeve izden kaybolmasın
 )
 # ToUpper() Türkçe yerelde "cift" → "CİFT" (noktalı İ) yapar ve makro adı bozulur.
 if ($Test) { $ortak += "-DRAIDEN_TEST_$($Test.ToUpperInvariant())" }

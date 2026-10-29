@@ -7,7 +7,7 @@
 
 param(
     [string]$Bekle = "",
-    [ValidateSet("", "sayfa", "ud", "bolme", "cift", "panik")]
+    [ValidateSet("", "sayfa", "ud", "bolme", "cift", "panik", "ciftbirak", "ramdisi")]
     [string]$Test = "",
     [int]$Sure = 30
 )
