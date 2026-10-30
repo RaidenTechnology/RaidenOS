@@ -102,13 +102,22 @@ void oz_sinama()
 {
     if (!kesmeler_acik()) cokme::panik("zaman oz sinama: kesmeler kapali");
 
-    // 1. Tikler akıyor mu? PIT'in bağımsız 50 ms'sinde kaç tik geldi. Kayıp
-    //    bilgi amaçlı basılır; yarıdan azı gelmiyorsa bir şey gerçekten bozuk.
+    // 1. Tikler akıyor mu? PIT'in bağımsız 50 ms'sinde kaç tik geldi. Sanal
+    //    makinede bu sayı ev sahibinin o anki yüküne bağlı (pencereli QEMU'da
+    //    bir kez 50 yerine 4 geldi), o yüzden az gelmesi yalnızca uyarıdır.
     const uint64_t once = tikler;
     pit::geri_say(OLCUM_US);
     while (!pit::bitti()) __asm__ volatile("pause");
     const uint64_t gelen = tikler - once;
     const uint64_t beklenen = static_cast<uint64_t>(OLCUM_US) * HZ / 1000000;
+
+    // Hiç gelmediyse bir takılma mı, gerçekten ölü mü? 500 ms'ye kadar bekle.
+    // bekle_ms burada kullanılamaz: tik yoksa hlt'ten hiç uyanmaz.
+    for (int tur = 0; tur < 10 && tikler == once; tur++) {
+        pit::geri_say(OLCUM_US);
+        while (!pit::bitti() && tikler == once) __asm__ volatile("pause");
+    }
+    if (tikler == once) cokme::panik("zaman oz sinama: 500 ms boyunca hic tik gelmedi");
 
     // 2. bekle_ms TSC'ye, TSC ölçümü PIT'e dayanıyor; PIT'e karşı sına:
     //    50 ms'lik geri sayım bekle_ms(20) bittiğinde sürmeli, +40 ms sonra bitmiş olmalı.
@@ -128,8 +137,12 @@ void oz_sinama()
     seri::yaz_sayi(ms());
     seri::yaz(" ms\n");
 
-    if (gelen < beklenen / 2 || gelen > beklenen * 13 / 10)
-        cokme::panik("zaman oz sinama: tik hizi PIT ile uyusmuyor");
+    if (gelen < beklenen / 2)
+        seri::yaz("  UYARI: tiklerin yarisindan azi geldi; ev sahibi yavas olabilir, sure TSC'den olculdugu icin dogruluk etkilenmez.\n");
+    // Fazlası takılmayla açıklanamaz: QEMU kaçan tikleri birleştirir, çoğaltmaz.
+    // Fazla tik, sayaç kalibrasyonunun yanlış olduğunu gösterir.
+    if (gelen > beklenen * 13 / 10)
+        cokme::panik("zaman oz sinama: PIT'e gore fazla tik geldi (kalibrasyon hatali)");
     if (erken_bitti || !sonra_bitti)
         cokme::panik("zaman oz sinama: bekle_ms suresi PIT ile uyusmuyor");
 }
