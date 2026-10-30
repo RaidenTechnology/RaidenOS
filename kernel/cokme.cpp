@@ -3,12 +3,13 @@
 #include "arch/x86_64/io.hpp"
 #include "bellek/obek.hpp"
 #include "bellek/sanal.hpp"
+#include "bellek/yigin.hpp"
 #include "surucu/seri.hpp"
 
 extern "C" char __cekirdek_basi[];
 extern "C" char __cekirdek_sonu[];
-extern "C" char yigin_koruma[];
-extern "C" char kesme_ortak_donus[];   // kesme.S: call kesme_isle'nin dönüş adresi     // giris.S: yığının hemen altındaki eşlenmemiş sayfa
+extern "C" char yigin_koruma[];         // giris.S: yığının hemen altındaki eşlenmemiş sayfa
+extern "C" char kesme_ortak_donus[];    // kesme.S: call kesme_isle'nin dönüş adresi
 
 namespace cokme {
 
@@ -72,6 +73,16 @@ bool cekirdek_icinde(uint64_t adres)
            adres < reinterpret_cast<uint64_t>(__cekirdek_sonu);
 }
 
+// [adres, adres+boyut) çökme anında okunabilir mi: ya çekirdek imajında
+// (açılış yığını .bss'te) ya da tek bir iş parçacığı yığınının eşli kısmında.
+// Döküm sırasında okunamayan bir adrese dokunmak #PF → #DF zinciri başlatır.
+bool okunabilir(uint64_t adres, uint64_t boyut)
+{
+    if (cekirdek_icinde(adres) && cekirdek_icinde(adres + boyut - 1)) return true;
+    yigin::Yigin y;
+    return yigin::konum(adres, y) == yigin::Konum::YIGIN && adres + boyut <= y.ust;
+}
+
 // Çekirdek -fno-omit-frame-pointer ile derlenir: her çerçevede [rbp] bir
 // öncekinin rbp'si, [rbp+8] dönüş adresi. giris.S rbp'yi 0'la başlattığı
 // için zincir orada biter. Bozuk bir yığında sonsuza gitmemek için hem
@@ -89,11 +100,31 @@ void yigin_izi(uint64_t rip, uint64_t rbp)
         seri::yaz("\n");
     }
 
-    for (int derinlik = 1; derinlik < 16; derinlik++) {
-        if (rbp == 0 || (rbp & 7) || !cekirdek_icinde(rbp)) break;
+    // Özyinelemeyle taşan yığında aynı dönüş adresi yüzlerce kez gelir ve
+    // asıl çağıranı 16 satırın dışına iter. Ard arda tekrarlar tek satırda
+    // sayılır; zincir yine sonuna kadar (en çok 1024 çerçeve) yürünür.
+    uint64_t onceki = 0, tekrar = 0;
+    auto tekrari_yaz = [&]() {
+        if (!tekrar) return;
+        seri::yaz("  ... ayni donus adresi ");
+        seri::yaz_sayi(tekrar);
+        seri::yaz(" kez daha (ozyineleme)\n");
+        tekrar = 0;
+    };
+
+    int derinlik = 1;
+    for (int adim = 0; adim < 1024 && derinlik < 16; adim++) {
+        if (rbp == 0 || (rbp & 7) || !okunabilir(rbp, 16)) break;
         const auto* cerceve = reinterpret_cast<const uint64_t*>(rbp);
         uint64_t donus = cerceve[1];
         if (donus == 0) break;
+        if (donus == onceki) {
+            tekrar++;
+            rbp = cerceve[0];
+            continue;
+        }
+        tekrari_yaz();
+        onceki = donus;
         seri::yaz("  iz #");
         seri::yaz_sayi(static_cast<uint64_t>(derinlik));
         seri::yaz(" ");
@@ -107,7 +138,8 @@ void yigin_izi(uint64_t rip, uint64_t rbp)
         // ama kesilen işlevin kendisi (RIP) zincirde yoktur; onu buradan al.
         // Kaydedilen RIP sıradaki komutu gösterdiği için host'un 1 geri
         // bakması, kesilen komuta denk gelir.
-        if (donus == reinterpret_cast<uint64_t>(kesme_ortak_donus) && derinlik < 15) {
+        if (donus == reinterpret_cast<uint64_t>(kesme_ortak_donus) && derinlik < 15 &&
+            okunabilir(rbp + 16, sizeof(kesme::Cerceve))) {
             const auto* k = reinterpret_cast<const kesme::Cerceve*>(rbp + 16);
             derinlik++;
             seri::yaz("  iz #");
@@ -119,7 +151,9 @@ void yigin_izi(uint64_t rip, uint64_t rbp)
             seri::yaz(")\n");
         }
         rbp = cerceve[0];
+        derinlik++;
     }
+    tekrari_yaz();
 }
 
 void ekrani_kirmiziya_boya()
@@ -177,6 +211,21 @@ void istisna(const kesme::Cerceve& c)
     if (c.vektor == SAYFA_HATASI && !(c.hata_kodu & 1) &&
         cpu::cr2() >= obek::TABAN && cpu::cr2() < obek::SON)
         seri::yaz("Neden    : obekte eslenmemis adres (tasma ya da birakilmis buyuk nesne)\n");
+
+    // İş parçacığı yığınları: aynı #PF → #DF yolu, ama hangi yığın?
+    yigin::Yigin y;
+    const yigin::Konum k = yigin::konum(cpu::cr2(), y);
+    if ((c.vektor == SAYFA_HATASI || c.vektor == CIFT_HATA) && k == yigin::Konum::KORUMA) {
+        seri::yaz("Neden    : is parcacigi yigini tasti (yigin ");
+        seri::yaz_hex(y.alt);
+        seri::yaz(" - ");
+        seri::yaz_hex(y.ust);
+        seri::yaz(", ");
+        seri::yaz_sayi((y.ust - y.alt) / 1024);
+        seri::yaz(" KB)\n");
+    }
+    if (c.vektor == SAYFA_HATASI && k == yigin::Konum::BOS_YUVA)
+        seri::yaz("Neden    : bos yigin yuvasi (birakilmis bir is parcaciginin yiginina erisim?)\n");
 
     seri::yaz("\n");
     yazmac("RIP", c.rip); yazmac("CS ", c.cs);  yazmac("RFL", c.rflags); seri::yaz("\n");

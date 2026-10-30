@@ -85,6 +85,10 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       PIT'e karşı ölçülür, süre TSC'den (QEMU/TCG tik kaybediyor). Kesme
       içi çökmede yığın izi kesilen koda uzanır (`-Test kesmepanik|kesmeyok`)
 - [ ] I/O APIC (ACPI MADT), aygıt kesmeleri
+- [x] İş parçacığı yığınları: 64 KiB'lık yuvaların tepesinde, altı eşlenmemiş
+      koruma bölgesi; döngüsel yuva seçimi (bırakılmış yığına sarkan işaretçi
+      sayfa hatası verir). Taşmada döküm hangi yığın olduğunu söyler, özyineleme
+      tekrarları tek satıra iner (`-Test isyigini`)
 - [ ] Önleyici (preemptive) zamanlayıcı: bağlam değiştirme, çekirdek iş parçacıkları
 - [ ] Sürücüler: seri, PS/2 klavye, framebuffer konsolu, PCI tarama
 - [ ] Kullanıcı modu (ring 3), `syscall`, yetenek (capability) tabanlı izinler
@@ -115,7 +119,7 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 ./run.ps1            # QEMU + OVMF ile açar, seri çıktı bu terminale düşer
 ./tools/boot-testi.ps1   # pencere açmadan başlatır, seri çıktıyı denetler,
                          # build/test/ekran.png'ye ekran görüntüsü alır
-./tools/tum-testler.ps1  # 18 senaryo: normal, 6 GB, her çökme türü; her biri
+./tools/tum-testler.ps1  # 19 senaryo: normal, 6 GB, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv

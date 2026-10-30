@@ -13,6 +13,7 @@
 #include "bellek/fiziksel.hpp"
 #include "bellek/obek.hpp"
 #include "bellek/sanal.hpp"
+#include "bellek/yigin.hpp"
 #include "cokme.hpp"
 #include "surucu/seri.hpp"
 #include "zaman.hpp"
@@ -107,8 +108,9 @@ void kuruculari_cagir()
     for (auto* f = __init_array_basi; f != __init_array_sonu; f++) (*f)();
 }
 
-#if defined(RAIDEN_TEST_YIGIN)
-// Sonsuz özyineleme, her çerçeve ~1 KiB. Yığın koruma sayfasına çarpınca
+#if defined(RAIDEN_TEST_YIGIN) || defined(RAIDEN_TEST_ISYIGINI)
+// Sonsuz özyineleme. Çerçeve ~32 bayt: derleyici yalnızca [0]'ı kullanılan
+// diziyi küçültüyor (16 KiB'lık yığın ~510 çerçevede taşıyor). Yığın koruma sayfasına çarpınca
 // CPU #PF çerçevesini de itemez, #DF olur ve IST1 yığınında raporlanır.
 [[gnu::noinline]] uint64_t yigini_tasir(uint64_t derinlik)
 {
@@ -157,6 +159,15 @@ void kuruculari_cagir()
     reinterpret_cast<void (*)()>(reinterpret_cast<uintptr_t>(kod))();
 #elif defined(RAIDEN_TEST_YIGIN)
     yigini_tasir(0);
+#elif defined(RAIDEN_TEST_ISYIGINI)
+    // Bir iş parçacığı yığınına geçip taşır. rbp korunur: yığın izi taşan
+    // yığındaki çerçevelerden açılış yığınındaki test_cokmesi'ne uzanmalı.
+    const yigin::Yigin y = yigin::ayir();
+    __asm__ volatile("movq %0, %%rsp\n\t"
+                     "xorl %%edi, %%edi\n\t"
+                     "call *%1"
+                     :: "r"(y.ust), "r"(yigini_tasir) : "memory");
+    __builtin_unreachable();
 #elif defined(RAIDEN_TEST_OBEKCIFT)
     void* a = obek::ayir(64);
     void* b = obek::ayir(64);   // dilim boşalıp geri verilmesin diye ikinci nesne
@@ -244,6 +255,7 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     pmm::ust_bellegi_ekle(*bi);
     pmm::oz_sinama(*bi);
     obek::oz_sinama();
+    yigin::oz_sinama();
 
     apic::kur();
     zaman::kur();

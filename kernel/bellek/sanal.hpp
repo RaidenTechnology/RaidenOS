@@ -14,6 +14,7 @@
 //   0xFFFF800000000000 + f      doğrudan eşleme (HHDM): fiziksel f adresindeki
 //                               her RAM sayfası ve framebuffer, RW + NX
 //   0xFFFFC00000000000 …        çekirdek öbeği (obek.hpp), istendikçe eşlenir
+//   0xFFFFE00000000000 …        iş parçacığı yığınları (yigin.hpp), korumalı yuvalar
 //   0xFFFFFFFF80000000 …        çekirdek imajı, bölüm bölüm W^X:
 //                               .text R-X · .rodata R-- · .data/.bss RW-
 //                               ve yığının altında eşlenmemiş bir koruma sayfası
