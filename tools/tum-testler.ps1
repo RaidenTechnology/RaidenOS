@@ -4,8 +4,13 @@
 #
 #   ./tools/tum-testler.ps1
 #   ./tools/tum-testler.ps1 -Yalniz yigin,nx
+#   ./tools/tum-testler.ps1 -Tekrar 10          # kararlılık: her senaryo 10 kez
+#
+# Tekrarlı koşuda her senaryo bir kez derlenir, kalan turlar aynı imajla açılır;
+# böylece ölçülen şey derleme değil, açılışın kendisidir. Her tur bir satır
+# olarak build\kararlilik.csv'ye yazılır (önce/sonra karşılaştırması için).
 
-param([string[]]$Yalniz = @())
+param([string[]]$Yalniz = @(), [int]$Tekrar = 1)
 
 $ErrorActionPreference = "Stop"
 $kok = Split-Path $PSScriptRoot
@@ -33,30 +38,69 @@ $senaryolar = @(
 )
 if ($Yalniz.Count) { $senaryolar = $senaryolar | Where-Object { $Yalniz -contains $_.Ad } }
 
-$sonuclar = foreach ($s in $senaryolar) {
-    $gunluk = Join-Path $kok "build\test-$($s.Ad).log"
-    Remove-Item (Join-Path $kok "build\test\seri.log") -ErrorAction SilentlyContinue
-    try {
-        & "$kok\tools\boot-testi.ps1" -Test $s.Test -Bellek $s.Bellek *> $gunluk
-        $acilis = $LASTEXITCODE -eq 0
-    } catch {
-        # Derleme hatası boot-testi'ni istisnayla keser; diğer senaryolar sürsün.
-        "$_" | Add-Content $gunluk
-        $acilis = $false
+function Sayi([string]$metin, [string]$desen) {
+    $m = [regex]::Match($metin, $desen)
+    if ($m.Success) { [int]$m.Groups[1].Value } else { $null }
+}
+
+$turlar = foreach ($s in $senaryolar) {
+    $derlendi = $false
+    for ($tur = 1; $tur -le $Tekrar; $tur++) {
+        $gunluk = Join-Path $kok "build\test-$($s.Ad).log"
+        Remove-Item (Join-Path $kok "build\test\seri.log") -ErrorAction SilentlyContinue
+        $saat = [Diagnostics.Stopwatch]::StartNew()
+        try {
+            if ($tur -gt 1 -and -not $derlendi) { throw "ilk turda derlenemedi" }
+            & "$kok\tools\boot-testi.ps1" -Test $s.Test -Bellek $s.Bellek -Derlemeden:($tur -gt 1) *> $gunluk
+            $acilis = $LASTEXITCODE -eq 0
+            $derlendi = $true
+        } catch {
+            # Derleme hatası boot-testi'ni istisnayla keser; diğer senaryolar sürsün.
+            "$_" | Add-Content $gunluk
+            $acilis = $false
+        }
+        $saat.Stop()
+        # Seri çıktı + günlük: günlükte sembolleştirilmiş yığın izi (işlev adları) da var.
+        $metin = "$(Get-Content (Join-Path $kok "build\test\seri.log") -Raw -ErrorAction SilentlyContinue)`n$(Get-Content $gunluk -Raw -ErrorAction SilentlyContinue)"
+        $eksik = @($s.Bekle | Where-Object { -not $metin -or -not $metin.Contains($_) })
+        $gecti = $acilis -and $eksik.Count -eq 0
+        $not = if ($gecti) { "" } elseif (-not $acilis) { "bitis metni gelmedi" } else { "eksik: $($eksik -join ' | ')" }
+        # Kalıcı kanıt: başarısız turun günlüğü bir sonraki turda ezilmesin.
+        if (-not $gecti -and $Tekrar -gt 1) { Copy-Item $gunluk (Join-Path $kok "build\test-$($s.Ad)-hata$tur.log") }
+
+        [pscustomobject]@{
+            Ad     = $s.Ad
+            Tur    = $tur
+            Gecti  = $gecti
+            Sure   = [int]$saat.Elapsed.TotalMilliseconds
+            Tik    = Sayi $metin "PIT'in 50 ms'sinde (\d+) tik"
+            Acilis = Sayi $metin "acilistan beri (\d+) ms"
+            Uyari  = $metin.Contains("UYARI:")
+            Not    = $not
+        }
     }
-    # Seri çıktı + günlük: günlükte sembolleştirilmiş yığın izi (işlev adları) da var.
-    $metin = "$(Get-Content (Join-Path $kok "build\test\seri.log") -Raw -ErrorAction SilentlyContinue)`n$(Get-Content $gunluk -Raw -ErrorAction SilentlyContinue)"
-    $eksik = @($s.Bekle | Where-Object { -not $metin -or -not $metin.Contains($_) })
-    $gecti = $acilis -and $eksik.Count -eq 0
-    $renk = if ($gecti) { "Green" } else { "Red" }
-    $not = if ($gecti) { "" } elseif (-not $acilis) { "  (bitis metni gelmedi)" } else { "  (eksik: $($eksik -join ' | '))" }
-    Write-Host ("{0,-10} {1}{2}" -f $s.Ad, $(if ($gecti) { "GECTI" } else { "KALDI" }), $not) -ForegroundColor $renk
-    [pscustomobject]@{ Ad = $s.Ad; Gecti = $gecti }
 }
 
 # Son derleme bir test derlemesi olabilir; çalışma alanını normal imajla bırak.
 & "$kok\build.ps1" *> $null
+$turlar | Export-Csv (Join-Path $kok "build\kararlilik.csv") -NoTypeInformation -Encoding UTF8
 
-$gecen = @($sonuclar | Where-Object Gecti).Count
-Write-Host "$gecen/$(@($sonuclar).Count) senaryo gecti. Ayrintilar: build\test-<ad>.log"
-if ($gecen -ne @($sonuclar).Count) { exit 1 }
+foreach ($grup in $turlar | Group-Object Ad) {
+    $t = @($grup.Group)
+    $gecen = @($t | Where-Object Gecti).Count
+    $renk = if ($gecen -eq $t.Count) { "Green" } else { "Red" }
+    $durum = if ($Tekrar -eq 1) { if ($gecen) { "GECTI" } else { "KALDI" } } else { "{0,3}/{1}" -f $gecen, $t.Count }
+    $tikler = @($t | Where-Object { $null -ne $_.Tik } | ForEach-Object Tik)
+    $ek = if ($tikler.Count) { "  tik {0}-{1}" -f ($tikler | Measure-Object -Minimum).Minimum, ($tikler | Measure-Object -Maximum).Maximum } else { "" }
+    $uyari = @($t | Where-Object Uyari).Count
+    if ($uyari) { $ek += "  UYARI x$uyari" }
+    $hatalar = @($t | Where-Object { -not $_.Gecti } | ForEach-Object { "#$($_.Tur) $($_.Not)" })
+    if ($hatalar.Count) { $ek += "  ($($hatalar -join '; '))" }
+    Write-Host ("{0,-10} {1}{2}" -f $grup.Name, $durum, $ek) -ForegroundColor $renk
+}
+
+$gecen = @($turlar | Where-Object Gecti).Count
+$toplam = @($turlar).Count
+$oran = if ($toplam) { 100.0 * ($toplam - $gecen) / $toplam } else { 0 }
+Write-Host ("{0}/{1} tur gecti; hata orani %{2:N1}. Ayrintilar: build\test-<ad>.log, build\kararlilik.csv" -f $gecen, $toplam, $oran)
+if ($gecen -ne $toplam) { exit 1 }

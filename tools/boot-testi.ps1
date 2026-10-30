@@ -12,7 +12,8 @@ param(
     [ValidateSet("", "sayfa", "ud", "bolme", "cift", "panik", "ciftbirak", "ramdisi", "null", "yazkod", "nx", "yigin", "obekcift", "obekuaf", "obektasma", "kesmepanik", "kesmeyok")]
     [string]$Test = "",
     [int]$Sure = 30,
-    [string]$Bellek = "512M"
+    [string]$Bellek = "512M",
+    [switch]$Derlemeden     # build/esp'deki imajı olduğu gibi aç (tekrarlı ölçüm)
 )
 
 $ErrorActionPreference = "Stop"
@@ -21,7 +22,7 @@ Set-Location $kok
 
 if (-not $Bekle) { $Bekle = if ($Test) { "Sistem durduruldu" } else { "Cekirdek bekliyor" } }
 
-& "$kok\build.ps1" -Test $Test
+if (-not $Derlemeden) { & "$kok\build.ps1" -Test $Test }
 
 $qemu = "C:\Program Files\qemu\qemu-system-x86_64.exe"
 $ovmf = "C:\Program Files\qemu\share\edk2-x86_64-code.fd"
@@ -41,6 +42,8 @@ $surec = Start-Process $qemu -PassThru -WindowStyle Hidden -ArgumentList @(
     "-monitor", "tcp:127.0.0.1:${port},server,nowait",
     "-net", "none", "-no-reboot"
 )
+. "$kok\tools\zamanlayici-cozunurlugu.ps1"
+Zamanlayiciyi-Kisma $surec
 
 function Monitor([string]$komut) {
     $istemci = New-Object System.Net.Sockets.TcpClient("127.0.0.1", $port)

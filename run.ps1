@@ -16,9 +16,15 @@ if (-not $qemu) { throw "QEMU bulunamadi: winget install SoftwareFreedomConserva
 $ovmf = Join-Path (Split-Path $qemu) "share\edk2-x86_64-code.fd"
 if (-not (Test-Path $ovmf)) { throw "OVMF bulunamadi: $ovmf" }
 
-& $qemu `
-    -machine q35 -m 512M `
-    -drive "if=pflash,format=raw,readonly=on,file=$ovmf" `
-    -drive "format=raw,file=fat:rw:build/esp" `
-    -serial stdio `
-    -net none -no-reboot
+# -NoNewWindow: QEMU bu konsolu paylaşır, -serial stdio buraya yazar.
+# Süreç tutamacı gerekiyor: Windows'un zamanlayıcı kısıtlamasını kaldırmak için.
+$surec = Start-Process $qemu -NoNewWindow -PassThru -ArgumentList @(
+    "-machine", "q35", "-m", "512M",
+    "-drive", "if=pflash,format=raw,readonly=on,file=`"$ovmf`"",
+    "-drive", "format=raw,file=fat:rw:build/esp",
+    "-serial", "stdio",
+    "-net", "none", "-no-reboot"
+)
+. "$PSScriptRoot\tools\zamanlayici-cozunurlugu.ps1"
+Zamanlayiciyi-Kisma $surec
+$surec.WaitForExit()
