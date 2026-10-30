@@ -122,10 +122,16 @@ int tablolari_topla(uint64_t* cikti)
 
 bool kullanilabilir_mi(uint32_t efi_tipi)
 {
-    // TODO(sen): ExitBootServices'tan sonra, GDT/IDT de artık bizimken
-    // hangi türler ayırıcıya verilebilir? Bkz. oz_sinama: yanlış bir karar
-    // açılışta "korunan bolge" paniğiyle yakalanır.
-    return efi_tipi == EFI_CONVENTIONAL;
+    switch (efi_tipi) {
+    case EFI_CONVENTIONAL:
+    case EFI_BOOT_SERVICES_CODE:
+    case EFI_BOOT_SERVICES_DATA:
+        return true;
+    default:
+        // LOADER_*: çekirdek imajı ve bellek haritası hâlâ içinde.
+        // ACPI_RECLAIM: MADT okunduktan sonra ayrıca eklenecek.
+        return false;
+    }
 }
 
 void kur(const BootInfo& bi)
@@ -233,9 +239,25 @@ void oz_sinama(const BootInfo& bi)
     if (static_cast<uint64_t>(tablo_sayisi) != vmm::tablo_sayisi())
         cokme::panik("pmm oz sinama: sayfa tablosu agaci vmm'nin kurduguyla uyusmuyor");
 
+    // ACPI tabloları (MADT: I/O APIC'ler, işlemciler) henüz okunmadı. Bölgeleri
+    // ayırıcıya verilmişse aşağıdaki yazmalar onları sessizce ezer; hata çok
+    // sonra, I/O APIC kurulurken anlamsız bir çökme olarak çıkardı.
+    constexpr int AZAMI_ACPI = 16;
+    Bolge acpi[AZAMI_ACPI];
+    int acpi_sayisi = 0;
+    kayitlari_gez(bi, [&](const BootBellekKaydi& k) {
+        if (k.tip != EFI_ACPI_RECLAIM) return;
+        if (acpi_sayisi == AZAMI_ACPI) cokme::panik("pmm oz sinama: beklenenden cok ACPI bolgesi");
+        acpi[acpi_sayisi++] = {k.fiziksel, k.fiziksel + k.sayfa_sayisi * SAYFA, "ACPI tablolari"};
+    });
+    const uint64_t rsdp_sayfasi = bi.acpi_rsdp & ~(SAYFA - 1);
+
     auto korunan_mi = [&](uint64_t a) -> const char* {
         for (const Bolge& b : korunan)
             if (a >= b.bas && a < b.son) return b.ad;
+        for (int i = 0; i < acpi_sayisi; i++)
+            if (a >= acpi[i].bas && a < acpi[i].son) return acpi[i].ad;
+        if (bi.acpi_rsdp && a == rsdp_sayfasi) return "ACPI RSDP";
         for (int i = 0; i < tablo_sayisi; i++)
             if (a == tablolar[i]) return "sayfa tablosu";
         return nullptr;

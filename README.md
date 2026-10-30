@@ -70,7 +70,9 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 - [ ] Çökme dökümünü ekrana da yaz (framebuffer konsolu gelince)
 - [x] Fiziksel bellek ayırıcı (bitmap): çift bırakma ve RAM dışı bırakma paniği,
       açılışta bütün belleği tarayan öz sınama (`-Test ciftbirak|ramdisi`)
-- [ ] `pmm::kullanilabilir_mi` politikası: BootServices / ACPI geri kazanımı
+- [x] `pmm::kullanilabilir_mi` politikası: BootServices belleği ayırıcıya verilir
+      (+43 MB); öz sınama ACPI tablolarına ve RSDP'ye dokunulmadığını da denetler
+- [ ] ACPI_RECLAIM geri kazanımı (MADT okunduktan sonra)
 - [x] Çekirdeğin kendi sayfa tabloları: doğrudan eşleme (HHDM, `0xFFFF8000…`),
       W^X (.text R-X, .rodata R--, .data RW-, NX + CR0.WP), framebuffer WC,
       eşlenmemiş null ve yığın koruma sayfası (`-Test null|yazkod|nx|yigin`)
@@ -80,7 +82,7 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       denetimi) ve büyük nesne taşması yakalanır (`-Test obekcift|obekuaf|obektasma`)
 - [ ] Bitmap → buddy ayırıcı; öbek sanal adreslerinin yeniden kullanımı
 - [x] Yerel APIC + 1000 Hz periyodik tik; 8259 PIC kapalı. APIC sayacı ve TSC
-      PIT'e karşı ölçülür, süre TSC'den (QEMU/Windows tik kaybediyor). Kesme
+      PIT'e karşı ölçülür, süre TSC'den (QEMU/TCG tik kaybediyor). Kesme
       içi çökmede yığın izi kesilen koda uzanır (`-Test kesmepanik|kesmeyok`)
 - [ ] I/O APIC (ACPI MADT), aygıt kesmeleri
 - [ ] Önleyici (preemptive) zamanlayıcı: bağlam değiştirme, çekirdek iş parçacıkları
@@ -115,7 +117,14 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
                          # build/test/ekran.png'ye ekran görüntüsü alır
 ./tools/tum-testler.ps1  # 18 senaryo: normal, 6 GB, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
+./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
+                         # hata oranı + tik dağılımı, build/kararlilik.csv
 ```
+
+Windows 11, ön planda olmayan QEMU'nun 1 ms zamanlayıcı isteğini birkaç saniye
+sonra yok sayar ve misafirdeki 1000 Hz tik ~65 Hz'e düşer. `run.ps1` ve
+`boot-testi.ps1` QEMU'yu bu güç kısıtlamasından çıkarır
+(`tools/zamanlayici-cozunurlugu.ps1`).
 
 Gerekenler: w64devkit (yükleyici), LLVM (clang + lld, çekirdek), QEMU.
 
