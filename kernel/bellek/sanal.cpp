@@ -211,11 +211,13 @@ uint64_t tablo_sayisi() { return tablolar; }
 void esle(uint64_t sanal, uint64_t fiziksel, uint64_t boyut, uint64_t bayrak)
 {
     if (!kayma) cokme::panik("vmm: esle() kur()'dan once cagrildi");
+    cpu::KesmesizBolge bolge;
     aralik_esle(sanal, fiziksel, boyut, bayrak);
 }
 
 uint64_t kaldir(uint64_t sanal)
 {
+    cpu::KesmesizBolge bolge;
     uint64_t* t = tablo(kok);
     for (int seviye = 3; seviye >= 1; seviye--) {
         const uint64_t g = t[(sanal >> (12 + 9 * seviye)) & 511];

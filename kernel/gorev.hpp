@@ -1,0 +1,44 @@
+#pragma once
+
+#include <stdint.h>
+
+// Görevler (çekirdek iş parçacıkları) ve önleyici zamanlayıcı.
+//
+// Her görevin kendi korumalı yığını (yigin.hpp) ve kaydedilmiş bir rsp'si
+// var; bağlam değiştirme (baglam.S) yalnızca çağrılanın sakladığı altı
+// yazmacı taşır. Görevler bir halkada sıralanır, sıra döner (round-robin):
+//   - görev vazgec() ile kendisi bırakabilir,
+//   - bırakmazsa zamanlayıcı kesmesi dilimi dolunca onu keser (önleme).
+// Dilim tikle değil TSC ile ölçülür: sanal makinede tikler kaybolabiliyor.
+//
+// Açılış akışı da bir görevdir ("ana", kimlik 1): kendi yığını giris.S'teki
+// açılış yığını, hiç bitmez; halkada her zaman en az o vardır.
+namespace gorev {
+
+using Islev = void (*)(void* arg);
+
+// Açılış akışını "ana" görev yapar ve önlemeyi açar. zaman::kur()'dan sonra.
+void kur();
+
+// Yeni görev; hemen HAZIR olur, ilk dilimini sırası gelince alır.
+// Görev işlevinden dönünce biter, yığını bir sonraki geçişte geri verilir.
+// Bellek ya da yığın yuvası kalmadıysa 0, yoksa görev kimliği.
+uint64_t olustur(const char* ad, Islev islev, void* arg);
+
+// Sıradaki hazır göreve geç; başka hazır görev yoksa hemen false döner.
+// kur()'dan önce de çağrılabilir (hiçbir şey yapmaz).
+bool vazgec();
+
+// Zamanlayıcı kesmesinden, EOI'den sonra çağrılır (kesmeler kapalı).
+void tik();
+
+bool yasiyor_mu(uint64_t kimlik);   // bitmemiş bir görev mi?
+const char* simdiki_ad();           // kur()'dan önce nullptr
+uint64_t simdiki_kimlik();
+uint64_t gecis_sayisi();            // açılıştan beri bağlam değişimi
+
+// İşbirlikçi (vazgeçen) ve inatçı (hiç vazgeçmeyen) görevlerle sıranın,
+// önlemenin ve yığın geri dönüşünün çalıştığını doğrular.
+void oz_sinama();
+
+} // namespace gorev

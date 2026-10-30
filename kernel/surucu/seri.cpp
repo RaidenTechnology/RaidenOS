@@ -1,4 +1,5 @@
 #include "seri.hpp"
+#include "../arch/x86_64/cpu.hpp"
 #include "../arch/x86_64/io.hpp"
 
 namespace seri {
@@ -37,8 +38,10 @@ void yaz(char c)
     io::outb(VERI, static_cast<uint8_t>(c));
 }
 
+// Bir dizgi bütün olarak gider: iki görevin satırları harf harf karışmasın.
 void yaz(const char* s)
 {
+    cpu::KesmesizBolge bolge;
     while (*s) yaz(*s++);
 }
 

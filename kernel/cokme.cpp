@@ -4,6 +4,7 @@
 #include "bellek/obek.hpp"
 #include "bellek/sanal.hpp"
 #include "bellek/yigin.hpp"
+#include "gorev.hpp"
 #include "surucu/seri.hpp"
 
 extern "C" char __cekirdek_basi[];
@@ -43,6 +44,13 @@ void baslik()
     // Panik kesmeler açıkken de gelebilir; döküm yarıda zamanlayıcıyla bölünmesin.
     __asm__ volatile("cli" ::: "memory");
     seri::yaz("\n!!! RaidenOS CEKIRDEK COKTU !!!\n");
+    if (const char* ad = gorev::simdiki_ad()) {
+        seri::yaz("Gorev    : ");
+        seri::yaz(ad);
+        seri::yaz(" (kimlik ");
+        seri::yaz_sayi(gorev::simdiki_kimlik());
+        seri::yaz(")\n");
+    }
 }
 
 void yazmac(const char* ad, uint64_t deger)

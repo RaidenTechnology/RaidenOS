@@ -196,6 +196,7 @@ void ust_bellegi_ekle(const BootInfo& bi)
 
 uint64_t ayir()
 {
+    cpu::KesmesizBolge bolge;
     uint64_t* d = dolu();
     for (uint64_t i = 0; i < sozcuk_sayisi; i++) {
         uint64_t s = (ipucu + i) % sozcuk_sayisi;
@@ -213,6 +214,7 @@ uint64_t ayir()
 
 void birak(uint64_t fiziksel)
 {
+    cpu::KesmesizBolge bolge;
     if (fiziksel % SAYFA) cokme::panik("pmm: hizasiz adres birakildi");
     uint64_t sayfa = fiziksel / SAYFA;
     if (sayfa >= sayfa_sayisi || !bit(ram(), sayfa)) cokme::panik("pmm: RAM olmayan sayfa birakildi");

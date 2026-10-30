@@ -89,7 +89,12 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       koruma bölgesi; döngüsel yuva seçimi (bırakılmış yığına sarkan işaretçi
       sayfa hatası verir). Taşmada döküm hangi yığın olduğunu söyler, özyineleme
       tekrarları tek satıra iner (`-Test isyigini`)
-- [ ] Önleyici (preemptive) zamanlayıcı: bağlam değiştirme, çekirdek iş parçacıkları
+- [x] Önleyici zamanlayıcı: çekirdek görevleri, 6 yazmaçlık bağlam değiştirme,
+      sıra dönüşümlü 10 ms dilim (TSC ile ölçülür). pmm/öbek/vmm/yığın ve seri
+      port önlemeye karşı korumalı (`cpu::KesmesizBolge`). Döküm çöken görevi
+      söyler (`-Test gorevpanik`). Gösteri: hiç vazgeçmeyen iki görev ekrana
+      aynı anda, eşit hızda çizer
+- [ ] Uyku: `bekle_ms` görevi süre dolana kadar sıradan çıkarsın (şimdi yokluyor)
 - [ ] Sürücüler: seri, PS/2 klavye, framebuffer konsolu, PCI tarama
 - [ ] Kullanıcı modu (ring 3), `syscall`, yetenek (capability) tabanlı izinler
 - **Taşı:** iki süreç aynı anda çalışır, biri çökerse diğeri etkilenmez
@@ -119,7 +124,7 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 ./run.ps1            # QEMU + OVMF ile açar, seri çıktı bu terminale düşer
 ./tools/boot-testi.ps1   # pencere açmadan başlatır, seri çıktıyı denetler,
                          # build/test/ekran.png'ye ekran görüntüsü alır
-./tools/tum-testler.ps1  # 19 senaryo: normal, 6 GB, her çökme türü; her biri
+./tools/tum-testler.ps1  # 20 senaryo: normal, 6 GB, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv

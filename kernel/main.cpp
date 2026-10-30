@@ -15,6 +15,7 @@
 #include "bellek/sanal.hpp"
 #include "bellek/yigin.hpp"
 #include "cokme.hpp"
+#include "gorev.hpp"
 #include "surucu/seri.hpp"
 #include "zaman.hpp"
 
@@ -189,6 +190,10 @@ void kuruculari_cagir()
     zaman::bekle_ms(2000);      // 200. tikte zaman.cpp'deki işleyici panik eder
 #elif defined(RAIDEN_TEST_KESMEYOK)
     __asm__ volatile("int $0x99");  // işleyicisi olmayan vektör: sessizce yutulmamalı
+#elif defined(RAIDEN_TEST_GOREVPANIK)
+    // Döküm hangi görevin çöktüğünü söylemeli; iz görevin başına uzanmalı.
+    gorev::olustur("panikci", [](void*) { cokme::panik("gorev icinde kasitli panik"); }, nullptr);
+    zaman::bekle_ms(1000);
 #endif
 }
 
@@ -200,6 +205,55 @@ void kalp_atisi(const BootFramebuffer& e, bool yanik)
     for (uint32_t y = 16; y < 32; y++)
         for (uint32_t x = e.genislik - 32; x < e.genislik - 16; x++)
             fb[y * e.satir_piksel + x] = r;
+}
+
+// Kilometre taşı gösterisi: iki görev ekrana aynı anda çizer. İkisi de hiç
+// vazgeçmez; ikisinin de çubuğu ilerliyorsa bunu yalnızca zamanlayıcının
+// önlemesi sağlıyor. Çubuklar aynı hızda doluyorsa paylaşım adil.
+struct Boyaci {
+    const BootFramebuffer* ekran;
+    uint32_t y;                     // çubuğun üst kenarı
+    uint8_t r, g, b;
+    volatile uint64_t sutun = 0;    // açılıştan beri çizilen sütun
+    volatile uint64_t sonuc = 0;    // hesabın gözlenen çıktısı (aşağıya bkz.)
+};
+
+// İşlemciyi meşgul eden hesap. Sonucu volatile bir alana yazılmazsa clang
+// zincirin tamamını ölü kod sayıp siler (noinline bunu engellemez).
+// Miktar gözle izlenebilsin diye: QEMU'da yarım işlemciyle ~300 sütun/s,
+// çubuk ~4 saniyede dolar. Daha hızlısı pencerede yırtılma (tearing) yapar.
+[[gnu::noinline]] uint64_t hesap(uint64_t x)
+{
+    for (int i = 0; i < 1000000; i++) {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+    }
+    return x;
+}
+
+void boyaci(void* arg)
+{
+    auto* p = static_cast<Boyaci*>(arg);
+    const BootFramebuffer& e = *p->ekran;
+    auto* fb = vmm::fiz<volatile uint32_t>(e.taban);
+    constexpr uint32_t SOL = 64, YUKSEKLIK = 24;
+    const uint32_t genislik = e.genislik - 2 * SOL;
+    const uint32_t dolu = renk(e, p->r, p->g, p->b), bos = renk(e, 24, 24, 40);
+
+    uint64_t x = p->y + 1;
+    for (;;) {
+        const uint32_t s = static_cast<uint32_t>(p->sutun % genislik);
+        if (s == 0)     // yeni tur: çubuğu boşalt
+            for (uint32_t yy = 0; yy < YUKSEKLIK; yy++)
+                for (uint32_t xx = 0; xx < genislik; xx++)
+                    fb[(p->y + yy) * e.satir_piksel + SOL + xx] = bos;
+        x = hesap(x);
+        p->sonuc = x;
+        for (uint32_t yy = 0; yy < YUKSEKLIK; yy++)
+            fb[(p->y + yy) * e.satir_piksel + SOL + s] = dolu;
+        p->sutun = p->sutun + 1;
+    }
 }
 
 // Yükleyicinin verdiği BootInfo kimlik eşlemeli bir adreste; vmm::kur() o
@@ -261,15 +315,36 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     zaman::kur();
     kesme::ac();
     zaman::oz_sinama();
+    gorev::kur();
+    gorev::oz_sinama();
 
     ekrani_devral(bi->ekran);
     test_cokmesi(bi);
 
+    // Ana görev bitmez; yerel değişkenleri sonsuza dek yaşar.
+    Boyaci mavi{&bi->ekran, 120, 47, 229, 255};
+    Boyaci turuncu{&bi->ekran, 170, 255, 140, 0};
+    if (!gorev::olustur("boyaci-mavi", boyaci, &mavi) || !gorev::olustur("boyaci-turuncu", boyaci, &turuncu))
+        cokme::panik("gosteri gorevleri olusturulamadi");
+
     seri::yaz("Cekirdek bekliyor.\n");
-    // Boşta: işlemci tikler arasında hlt ile uyur; ekranın sağ üstündeki
-    // kare yarım saniyede bir yanıp sönerek zamanlayıcının çalıştığını gösterir.
-    for (bool yanik = true;; yanik = !yanik) {
-        kalp_atisi(bi->ekran, yanik);
+    // Ana görev beklerken işlemciyi boyacılara bırakır; sağ üstteki kare
+    // yarım saniyede bir yanıp söner. 2 saniyede bir ilerleme yazılır.
+    uint64_t mavi_once = 0, turuncu_once = 0, gecis_once = gorev::gecis_sayisi();
+    for (uint64_t n = 0;; n++) {
+        kalp_atisi(bi->ekran, n % 2 == 0);
         zaman::bekle_ms(500);
+        if (n % 4 != 3) continue;
+        const uint64_t m = mavi.sutun, t = turuncu.sutun, g = gorev::gecis_sayisi();
+        seri::yaz("Gorevler: mavi ");
+        seri::yaz_sayi((m - mavi_once) / 2);
+        seri::yaz(" sutun/s, turuncu ");
+        seri::yaz_sayi((t - turuncu_once) / 2);
+        seri::yaz(" sutun/s, ");
+        seri::yaz_sayi((g - gecis_once) / 2);
+        seri::yaz(" gecis/s\n");
+        mavi_once = m;
+        turuncu_once = t;
+        gecis_once = g;
     }
 }

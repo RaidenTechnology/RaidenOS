@@ -1,6 +1,7 @@
 #include "obek.hpp"
 #include "fiziksel.hpp"
 #include "sanal.hpp"
+#include "../arch/x86_64/cpu.hpp"
 #include "../cokme.hpp"
 #include "../surucu/seri.hpp"
 
@@ -178,6 +179,7 @@ void* buyuk_ayir(size_t boyut)
 
 void* ayir(size_t boyut)
 {
+    cpu::KesmesizBolge bolge;
     if (boyut == 0) boyut = 1;
     if (boyut > BUYUK_ESIK) return buyuk_ayir(boyut);
     int sinif = 0;
@@ -188,6 +190,7 @@ void* ayir(size_t boyut)
 void birak(void* p)
 {
     if (!p) return;
+    cpu::KesmesizBolge bolge;
     const uint64_t a = reinterpret_cast<uint64_t>(p);
     if (a < TABAN || a >= sanal_ust) bozuk(p, "obekten gelmemis isaretci");
 

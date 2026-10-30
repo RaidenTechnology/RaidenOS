@@ -43,6 +43,37 @@ inline void msr_yaz(uint32_t no, uint64_t d)
     __asm__ volatile("wrmsr" :: "c"(no), "a"(static_cast<uint32_t>(d)), "d"(static_cast<uint32_t>(d >> 32)) : "memory");
 }
 
+inline uint64_t tsc()
+{
+    uint32_t alt, ust;
+    __asm__ volatile("rdtsc" : "=a"(alt), "=d"(ust));
+    return static_cast<uint64_t>(ust) << 32 | alt;
+}
+
+inline bool kesmeler_acik()
+{
+    uint64_t rflags;
+    __asm__ volatile("pushfq; popq %0" : "=r"(rflags));
+    return rflags & (1 << 9);
+}
+
+// Tek çekirdekte kritik bölge: kurucu kesmeleri kapatır, yıkıcı ÖNCEKİ
+// durumu geri getirir (iç içe kullanılabilir; zaten kapalıysa kapalı kalır).
+// Önleyici zamanlayıcıyla birlikte paylaşılan her yapı (pmm, öbek, vmm,
+// görev listesi) buna muhtaç: görev bir listenin ortasında kesilip başka
+// bir görev aynı listeye dokunursa liste bozulur. Çok çekirdekte yetmez;
+// o zaman bunun yanına bir döner kilit (spinlock) gelecek.
+class KesmesizBolge {
+public:
+    KesmesizBolge() : acikti_(kesmeler_acik()) { __asm__ volatile("cli" ::: "memory"); }
+    ~KesmesizBolge() { if (acikti_) __asm__ volatile("sti" ::: "memory"); }
+    KesmesizBolge(const KesmesizBolge&) = delete;
+    KesmesizBolge& operator=(const KesmesizBolge&) = delete;
+
+private:
+    bool acikti_;
+};
+
 struct CpuidSonucu { uint32_t eax, ebx, ecx, edx; };
 
 inline CpuidSonucu cpuid(uint32_t yaprak)

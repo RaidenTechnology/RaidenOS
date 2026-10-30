@@ -1,7 +1,9 @@
 #include "zaman.hpp"
 #include "arch/x86_64/apic.hpp"
+#include "arch/x86_64/cpu.hpp"
 #include "arch/x86_64/kesme.hpp"
 #include "cokme.hpp"
+#include "gorev.hpp"
 #include "surucu/pit.hpp"
 #include "surucu/seri.hpp"
 
@@ -19,19 +21,8 @@ uint64_t tsc_frekansi = 0;
 uint64_t tsc_khz = 0;       // milisaniyedeki TSC adımı; ms hesabında taşmayı önler
 uint64_t tsc_acilis = 0;
 
-uint64_t tsc()
-{
-    uint32_t alt, ust;
-    __asm__ volatile("rdtsc" : "=a"(alt), "=d"(ust));
-    return static_cast<uint64_t>(ust) << 32 | alt;
-}
-
-bool kesmeler_acik()
-{
-    uint64_t rflags;
-    __asm__ volatile("pushfq; popq %0" : "=r"(rflags));
-    return rflags & (1 << 9);
-}
+using cpu::kesmeler_acik;
+using cpu::tsc;
 
 void zamanlayici_kesmesi(kesme::Cerceve&)
 {
@@ -41,7 +32,10 @@ void zamanlayici_kesmesi(kesme::Cerceve&)
     // öz sınamadan sonra, main.cpp'deki test beklemesinin içine düşer.
     if (tikler == 200) cokme::panik("zamanlayici kesmesinde kasitli panik");
 #endif
+    // EOI önce: gorev::tik() başka bir göreve geçerse bu işleyiciye o görevin
+    // sırası yeniden gelene kadar dönülmez; o sürede APIC yeni tik vermeli.
     apic::eoi();
+    gorev::tik();
 }
 
 void mhz_yaz(uint64_t hz)
@@ -90,12 +84,14 @@ uint64_t ms() { return (tsc() - tsc_acilis) / tsc_khz; }
 
 // Süre TSC'den ölçülür; tik yalnızca hlt'ten uyandırır. Tik saymak sanal
 // makinede yanlış olurdu: ev sahibi geç kalınca kaçan tikler birleşir.
-// Bekleme en fazla bir tik periyodu kadar uzar.
+// Beklerken işlemci başka hazır görevlere bırakılır; kimse yoksa hlt.
+// Bekleme en fazla bir dilim (başka görev varsa) ya da bir tik kadar uzar.
 void bekle_ms(uint64_t sure)
 {
     if (!kesmeler_acik()) cokme::panik("zaman: bekle_ms kesmeler kapaliyken cagrildi");
     const uint64_t hedef = tsc() + sure * tsc_khz;
-    while (tsc() < hedef) __asm__ volatile("hlt");
+    while (tsc() < hedef)
+        if (!gorev::vazgec()) __asm__ volatile("hlt");
 }
 
 void oz_sinama()

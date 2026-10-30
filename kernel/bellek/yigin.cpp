@@ -1,6 +1,7 @@
 #include "yigin.hpp"
 #include "fiziksel.hpp"
 #include "sanal.hpp"
+#include "../arch/x86_64/cpu.hpp"
 #include "../cokme.hpp"
 #include "../surucu/seri.hpp"
 
@@ -50,6 +51,7 @@ void sayfalari_kaldir(uint64_t alt, uint64_t sayfa)
 Yigin ayir(uint64_t boyut)
 {
     if (boyut == 0 || boyut > AZAMI) cokme::panik("yigin: gecersiz boyut");
+    cpu::KesmesizBolge bolge;
     const uint64_t sayfa = (boyut + SAYFA - 1) / SAYFA;
 
     const uint64_t i = yuva_bul();
@@ -74,6 +76,7 @@ Yigin ayir(uint64_t boyut)
 
 void birak(const Yigin& y)
 {
+    cpu::KesmesizBolge bolge;
     if (y.ust <= TABAN || y.ust > SON || (y.ust - TABAN) % YUVA)
         cokme::panik("yigin: bolge disi ya da yuva tepesi olmayan yigin birakildi");
     const uint64_t i = (y.ust - TABAN) / YUVA - 1;

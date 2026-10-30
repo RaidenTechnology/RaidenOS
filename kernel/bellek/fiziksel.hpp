@@ -15,7 +15,8 @@
 //   vmm::kur()              tabloları bu sayfalardan kurar, HHDM'e geçer
 //   pmm::ust_bellegi_ekle() 4 GiB üstündeki RAM'i de dağıtıma açar
 //
-// Sınır (bilinçli, sonra kalkacak): kilit yok; tek çekirdek, kesmeler kapalı.
+// ayir/birak kesmeleri kapatarak çalışır (cpu::KesmesizBolge): önleyici
+// zamanlayıcıya karşı güvenli, çok çekirdeğe karşı henüz değil.
 namespace pmm {
 
 constexpr uint64_t SAYFA = 4096;
