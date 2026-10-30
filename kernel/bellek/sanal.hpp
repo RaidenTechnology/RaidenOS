@@ -35,6 +35,7 @@ enum : uint64_t {
     YAZILIR        = 1ULL << 1,
     KULLANICI      = 1ULL << 2,
     YAZ_BIRLESTIR  = 1ULL << 3,     // PWT; PAT1'i WC yaptığımız için write-combining
+    ONBELLEKSIZ    = 3ULL << 3,     // PCD | PWT → PAT3 = UC: aygıt yazmaçları (MMIO)
     BUYUK          = 1ULL << 7,     // PD seviyesinde: 2 MiB sayfa
     CALISTIRILAMAZ = 1ULL << 63,
 };

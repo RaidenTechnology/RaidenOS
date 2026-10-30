@@ -1,0 +1,137 @@
+#include "zaman.hpp"
+#include "arch/x86_64/apic.hpp"
+#include "arch/x86_64/kesme.hpp"
+#include "cokme.hpp"
+#include "surucu/pit.hpp"
+#include "surucu/seri.hpp"
+
+namespace zaman {
+
+namespace {
+
+constexpr uint32_t OLCUM_US = 50000;    // PIT'in 16 bitine sığan en uzun yuvarlak süre
+
+// Kesme işleyicisi yazar, ana akış okur: volatile olmazsa derleyici
+// bekleme döngüsündeki okumayı döngü dışına çıkarıp sonsuz döngü yapabilir.
+volatile uint64_t tikler = 0;
+uint64_t sayac_hz = 0;      // APIC zamanlayıcı sayacı, bölen 16 sonrası
+uint64_t tsc_frekansi = 0;
+uint64_t tsc_khz = 0;       // milisaniyedeki TSC adımı; ms hesabında taşmayı önler
+uint64_t tsc_acilis = 0;
+
+uint64_t tsc()
+{
+    uint32_t alt, ust;
+    __asm__ volatile("rdtsc" : "=a"(alt), "=d"(ust));
+    return static_cast<uint64_t>(ust) << 32 | alt;
+}
+
+bool kesmeler_acik()
+{
+    uint64_t rflags;
+    __asm__ volatile("pushfq; popq %0" : "=r"(rflags));
+    return rflags & (1 << 9);
+}
+
+void zamanlayici_kesmesi(kesme::Cerceve&)
+{
+    tikler = tikler + 1;
+#if defined(RAIDEN_TEST_KESMEPANIK)
+    // Kesme içinden çökme: yığın izi kesilen koda kadar uzanmalı. 200. tik
+    // öz sınamadan sonra, main.cpp'deki test beklemesinin içine düşer.
+    if (tikler == 200) cokme::panik("zamanlayici kesmesinde kasitli panik");
+#endif
+    apic::eoi();
+}
+
+void mhz_yaz(uint64_t hz)
+{
+    seri::yaz_sayi(hz / 1000000);
+    seri::yaz(".");
+    seri::yaz_sayi(hz / 100000 % 10);
+    seri::yaz(" MHz");
+}
+
+} // namespace
+
+void kur()
+{
+    // PIT'in bilinen 50 ms'si boyunca APIC sayacı ve TSC kaç ilerliyor?
+    pit::geri_say(OLCUM_US);
+    apic::sayac_tek_atis(0xFFFFFFFF);
+    const uint64_t tsc_bas = tsc();
+    while (!pit::bitti()) __asm__ volatile("pause");
+    const uint32_t kalan = apic::sayac_oku();
+    const uint64_t tsc_son = tsc();
+
+    if (kalan == 0) cokme::panik("zaman: APIC sayaci olcum bitmeden sifira indi");
+    sayac_hz = (0xFFFFFFFFULL - kalan) * 1000000 / OLCUM_US;
+    tsc_frekansi = (tsc_son - tsc_bas) * 1000000 / OLCUM_US;
+    if (sayac_hz < HZ * 100) cokme::panik("zaman: APIC sayaci olculemedi");
+    tsc_khz = tsc_frekansi / 1000;
+    if (tsc_khz == 0) cokme::panik("zaman: TSC olculemedi");
+    tsc_acilis = tsc_son;
+
+    kesme::isleyici_kaydet(kesme::VEKTOR_ZAMANLAYICI, zamanlayici_kesmesi);
+    apic::periyodik_baslat(kesme::VEKTOR_ZAMANLAYICI, static_cast<uint32_t>(sayac_hz / HZ));
+
+    seri::yaz("Zamanlayici: APIC sayaci ");
+    mhz_yaz(sayac_hz);
+    seri::yaz(" (bolen 16), TSC ");
+    mhz_yaz(tsc_frekansi);
+    seri::yaz("; ");
+    seri::yaz_sayi(HZ);
+    seri::yaz(" Hz periyodik tik (PIT ile olculdu)\n");
+}
+
+uint64_t tik() { return tikler; }
+uint64_t tsc_hz() { return tsc_frekansi; }
+uint64_t ms() { return (tsc() - tsc_acilis) / tsc_khz; }
+
+// Süre TSC'den ölçülür; tik yalnızca hlt'ten uyandırır. Tik saymak sanal
+// makinede yanlış olurdu: ev sahibi geç kalınca kaçan tikler birleşir.
+// Bekleme en fazla bir tik periyodu kadar uzar.
+void bekle_ms(uint64_t sure)
+{
+    if (!kesmeler_acik()) cokme::panik("zaman: bekle_ms kesmeler kapaliyken cagrildi");
+    const uint64_t hedef = tsc() + sure * tsc_khz;
+    while (tsc() < hedef) __asm__ volatile("hlt");
+}
+
+void oz_sinama()
+{
+    if (!kesmeler_acik()) cokme::panik("zaman oz sinama: kesmeler kapali");
+
+    // 1. Tikler akıyor mu? PIT'in bağımsız 50 ms'sinde kaç tik geldi. Kayıp
+    //    bilgi amaçlı basılır; yarıdan azı gelmiyorsa bir şey gerçekten bozuk.
+    const uint64_t once = tikler;
+    pit::geri_say(OLCUM_US);
+    while (!pit::bitti()) __asm__ volatile("pause");
+    const uint64_t gelen = tikler - once;
+    const uint64_t beklenen = static_cast<uint64_t>(OLCUM_US) * HZ / 1000000;
+
+    // 2. bekle_ms TSC'ye, TSC ölçümü PIT'e dayanıyor; PIT'e karşı sına:
+    //    50 ms'lik geri sayım bekle_ms(20) bittiğinde sürmeli, +40 ms sonra bitmiş olmalı.
+    pit::geri_say(OLCUM_US);
+    bekle_ms(20);
+    const bool erken_bitti = pit::bitti();
+    bekle_ms(40);
+    const bool sonra_bitti = pit::bitti();
+
+    seri::yaz("Zamanlayici sinamasi: PIT'in 50 ms'sinde ");
+    seri::yaz_sayi(gelen);
+    seri::yaz(" tik geldi (ideal ");
+    seri::yaz_sayi(beklenen);
+    seri::yaz("); bekle_ms PIT ile ");
+    seri::yaz(!erken_bitti && sonra_bitti ? "tutarli" : "TUTARSIZ");
+    seri::yaz("; acilistan beri ");
+    seri::yaz_sayi(ms());
+    seri::yaz(" ms\n");
+
+    if (gelen < beklenen / 2 || gelen > beklenen * 13 / 10)
+        cokme::panik("zaman oz sinama: tik hizi PIT ile uyusmuyor");
+    if (erken_bitti || !sonra_bitti)
+        cokme::panik("zaman oz sinama: bekle_ms suresi PIT ile uyusmuyor");
+}
+
+} // namespace zaman

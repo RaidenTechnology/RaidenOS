@@ -12,8 +12,8 @@ $kok = Split-Path $PSScriptRoot
 
 # Ad, -Test değeri, bellek, beklenen metin (hepsi aynı çıktıda geçmeli).
 $senaryolar = @(
-    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "Cekirdek bekliyor") }
-    @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "obek oz sinama:", "Cekirdek bekliyor") }
+    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "Zamanlayici sinamasi:", "Cekirdek bekliyor") }
+    @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "obek oz sinama:", "Zamanlayici sinamasi:", "Cekirdek bekliyor") }
     @{ Ad = "sayfa";     Test = "sayfa";     Bellek = "512M"; Bekle = @("Sayfa hatasi (#PF)", "sayfa yok, yazma, cekirdek") }
     @{ Ad = "ud";        Test = "ud";        Bellek = "512M"; Bekle = @("Gecersiz komut (#UD)") }
     @{ Ad = "bolme";     Test = "bolme";     Bellek = "512M"; Bekle = @("Bolme hatasi (#DE)") }
@@ -28,6 +28,8 @@ $senaryolar = @(
     @{ Ad = "obekcift";  Test = "obekcift";  Bellek = "512M"; Bekle = @("-> cift birakma", "obek: bellek hatasi yakalandi") }
     @{ Ad = "obekuaf";   Test = "obekuaf";   Bellek = "512M"; Bekle = @("birakildiktan sonra yazilmis (use-after-free)") }
     @{ Ad = "obektasma"; Test = "obektasma"; Bellek = "512M"; Bekle = @("sayfa yok, yazma", "obekte eslenmemis adres") }
+    @{ Ad = "kesmepanik"; Test = "kesmepanik"; Bellek = "512M"; Bekle = @("zamanlayici kesmesinde kasitli panik", "zamanlayici_kesmesi", "kesme_isle", "kesilen kod, vektor 48", "zaman::bekle_ms", "test_cokmesi") }
+    @{ Ad = "kesmeyok";  Test = "kesmeyok";  Bellek = "512M"; Bekle = @("Isleyicisi olmayan kesme  vektor 153") }
 )
 if ($Yalniz.Count) { $senaryolar = $senaryolar | Where-Object { $Yalniz -contains $_.Ad } }
 
@@ -42,7 +44,8 @@ $sonuclar = foreach ($s in $senaryolar) {
         "$_" | Add-Content $gunluk
         $acilis = $false
     }
-    $metin = Get-Content (Join-Path $kok "build\test\seri.log") -Raw -ErrorAction SilentlyContinue
+    # Seri çıktı + günlük: günlükte sembolleştirilmiş yığın izi (işlev adları) da var.
+    $metin = "$(Get-Content (Join-Path $kok "build\test\seri.log") -Raw -ErrorAction SilentlyContinue)`n$(Get-Content $gunluk -Raw -ErrorAction SilentlyContinue)"
     $eksik = @($s.Bekle | Where-Object { -not $metin -or -not $metin.Contains($_) })
     $gecti = $acilis -and $eksik.Count -eq 0
     $renk = if ($gecti) { "Green" } else { "Red" }

@@ -18,6 +18,20 @@ static_assert(sizeof(Cerceve) == 22 * 8);
 
 constexpr int ISTISNA_SAYISI = 32;
 
+// Vektör yerleşimi. 8259 PIC kapatılır ama yine de sahte (spurious) IRQ7/15
+// üretebilir; onları istisnalardan ve APIC vektörlerinden uzağa alıyoruz.
+constexpr uint8_t VEKTOR_ZAMANLAYICI = 0x30;
+constexpr uint8_t VEKTOR_PIC_TABANI  = 0xE0;   // 0xE0–0xEF, hepsi maskeli
+constexpr uint8_t VEKTOR_APIC_SAHTE  = 0xFF;
+
+// Bir donanım kesmesinin işleyicisi. Kesmeler kapalı çalışır; APIC'ten
+// gelen bir kesmeyse işini bitirince apic::eoi() çağırmak işleyicinin görevi.
+using Isleyici = void (*)(Cerceve& c);
+
 void kur();
+void isleyici_kaydet(uint8_t vektor, Isleyici isleyici);
+
+inline void ac() { __asm__ volatile("sti" ::: "memory"); }
+inline void kapat() { __asm__ volatile("cli" ::: "memory"); }
 
 } // namespace kesme

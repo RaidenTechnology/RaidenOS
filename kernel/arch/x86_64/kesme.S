@@ -58,6 +58,23 @@ HATA_KODLU  30      /* #SX güvenlik */
 HATA_KODSUZ 31
 
 /*
+ * Donanım ve yazılım kesmeleri (32–255): hiçbiri hata kodu itmez. 224 ayrı
+ * ad yerine her giriş 16 bayta hizalı; vektör v'nin girişi
+ * kesme_donanim_basi + (v - 32) * 16 (kesme.cpp böyle hesaplar).
+ */
+    .balign 16
+    .global kesme_donanim_basi
+kesme_donanim_basi:
+    .set vektor, 32
+    .rept 224
+    .balign 16
+    pushq   $0
+    pushq   $vektor
+    jmp     kesme_ortak
+    .set vektor, vektor + 1
+    .endr
+
+/*
  * Buraya gelindiğinde CPU'nun ittiği 5 sözcük + hata kodu + vektör = 56 bayt.
  * 15 yazmaç daha (120 bayt) → 176 bayt; CPU girişte yığını 16'ya hizaladığı
  * için call anında rsp yine 16'nın katı, System V'nin istediği gibi.
@@ -82,6 +99,10 @@ kesme_ortak:
     movq    %rsp, %rdi          /* KesmeCercevesi* */
     cld                         /* System V: yön bayrağı temiz */
     call    kesme_isle
+    /* Yığın izinde bu dönüş adresi görülürse altında bir Cerceve vardır:
+     * cokme.cpp oradan kesilen kodun RIP'ini de basar. */
+    .global kesme_ortak_donus
+kesme_ortak_donus:
 
     popq    %r15
     popq    %r14

@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "../boot/bootinfo.h"
+#include "arch/x86_64/apic.hpp"
 #include "arch/x86_64/gdt.hpp"
 #include "arch/x86_64/io.hpp"
 #include "arch/x86_64/kesme.hpp"
@@ -14,6 +15,7 @@
 #include "bellek/sanal.hpp"
 #include "cokme.hpp"
 #include "surucu/seri.hpp"
+#include "zaman.hpp"
 
 namespace {
 
@@ -172,7 +174,21 @@ void kuruculari_cagir()
     // Büyük nesnenin arkasında eşlenmemiş boşluk var: taşma sayfa hatası.
     auto* a = static_cast<volatile uint8_t*>(obek::ayir(8000));
     for (uint32_t i = 0; i < 64 * 1024; i++) a[i] = 0x41;
+#elif defined(RAIDEN_TEST_KESMEPANIK)
+    zaman::bekle_ms(2000);      // 200. tikte zaman.cpp'deki işleyici panik eder
+#elif defined(RAIDEN_TEST_KESMEYOK)
+    __asm__ volatile("int $0x99");  // işleyicisi olmayan vektör: sessizce yutulmamalı
 #endif
+}
+
+// Sağ üst köşede küçük bir kare: yanıyorsa camgöbeği, sönükse zemin rengi.
+void kalp_atisi(const BootFramebuffer& e, bool yanik)
+{
+    auto* fb = vmm::fiz<volatile uint32_t>(e.taban);
+    const uint32_t r = yanik ? renk(e, 47, 229, 255) : renk(e, 10, 10, 18);
+    for (uint32_t y = 16; y < 32; y++)
+        for (uint32_t x = e.genislik - 32; x < e.genislik - 16; x++)
+            fb[y * e.satir_piksel + x] = r;
 }
 
 // Yükleyicinin verdiği BootInfo kimlik eşlemeli bir adreste; vmm::kur() o
@@ -229,9 +245,19 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     pmm::oz_sinama(*bi);
     obek::oz_sinama();
 
+    apic::kur();
+    zaman::kur();
+    kesme::ac();
+    zaman::oz_sinama();
+
     ekrani_devral(bi->ekran);
     test_cokmesi(bi);
 
     seri::yaz("Cekirdek bekliyor.\n");
-    io::durdur();
+    // Boşta: işlemci tikler arasında hlt ile uyur; ekranın sağ üstündeki
+    // kare yarım saniyede bir yanıp sönerek zamanlayıcının çalıştığını gösterir.
+    for (bool yanik = true;; yanik = !yanik) {
+        kalp_atisi(bi->ekran, yanik);
+        zaman::bekle_ms(500);
+    }
 }

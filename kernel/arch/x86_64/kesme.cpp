@@ -37,17 +37,29 @@ void kapi_kur(uint8_t vektor, uint64_t giris, uint8_t ist)
     k._ayrilmis = 0;
 }
 
+Isleyici isleyiciler[256];
+
 } // namespace
 
 extern "C" const uint64_t kesme_girisleri[ISTISNA_SAYISI];
+extern "C" char kesme_donanim_basi[];
 
 void kur()
 {
     for (int v = 0; v < ISTISNA_SAYISI; v++)
         kapi_kur(static_cast<uint8_t>(v), kesme_girisleri[v], v == CIFT_HATA ? gdt::IST_CIFT_HATA : 0);
+    for (int v = ISTISNA_SAYISI; v < 256; v++)
+        kapi_kur(static_cast<uint8_t>(v), reinterpret_cast<uint64_t>(kesme_donanim_basi) + (v - ISTISNA_SAYISI) * 16, 0);
 
     const cpu::TabloIsaretcisi isaretci{sizeof(tablo) - 1, reinterpret_cast<uint64_t>(tablo)};
     cpu::idt_yukle(&isaretci);
+}
+
+void isleyici_kaydet(uint8_t vektor, Isleyici isleyici)
+{
+    if (vektor < ISTISNA_SAYISI) cokme::panik("kesme: istisna vektorune isleyici kaydedilemez");
+    if (isleyiciler[vektor] && isleyici) cokme::panik("kesme: vektorun zaten bir isleyicisi var");
+    isleyiciler[vektor] = isleyici;
 }
 
 } // namespace kesme
@@ -56,5 +68,11 @@ void kur()
 extern "C" void kesme_isle(kesme::Cerceve* c)
 {
     if (c->vektor < kesme::ISTISNA_SAYISI) cokme::istisna(*c);
-    // Donanım kesmeleri (32+) APIC adımında gelecek.
+    if (kesme::Isleyici f = kesme::isleyiciler[c->vektor]) {
+        f(*c);
+        return;
+    }
+    // Sahibi olmayan bir kesme: ya bir aygıtı yanlış yapılandırdık ya da
+    // tabloda bir vektörü unuttuk. Sessizce yutmak ikisini de gizlerdi.
+    cokme::istisna(*c);
 }

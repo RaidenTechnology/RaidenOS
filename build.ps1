@@ -5,7 +5,7 @@
 
 param(
     # Kasıtlı çökme senaryosu (kernel/main.cpp: test_cokmesi). Boş = normal derleme.
-    [ValidateSet("", "sayfa", "ud", "bolme", "cift", "panik", "ciftbirak", "ramdisi", "null", "yazkod", "nx", "yigin", "obekcift", "obekuaf", "obektasma")]
+    [ValidateSet("", "sayfa", "ud", "bolme", "cift", "panik", "ciftbirak", "ramdisi", "null", "yazkod", "nx", "yigin", "obekcift", "obekuaf", "obektasma", "kesmepanik", "kesmeyok")]
     [string]$Test = ""
 )
 
@@ -66,7 +66,9 @@ $ortak = @(
     "-fno-stack-protector",
     "-fno-asynchronous-unwind-tables",
     "-fno-omit-frame-pointer",              # çökme dökümünde rbp zinciriyle yığın izi
-    "-fno-optimize-sibling-calls"           # son çağrı jmp'ye dönüşüp çerçeve izden kaybolmasın
+    "-fno-optimize-sibling-calls",          # son çağrı jmp'ye dönüşüp çerçeve izden kaybolmasın
+    "-mllvm", "-enable-shrink-wrap=false"   # çerçeve kurulumu yavaş dala taşınmasın: hızlı
+                                            # yolda kesilen işlevin çağıranı izden düşüyordu
 )
 # ToUpper() Türkçe yerelde "cift" → "CİFT" (noktalı İ) yapar ve makro adı bozulur.
 if ($Test) { $ortak += "-DRAIDEN_TEST_$($Test.ToUpperInvariant())" }

@@ -79,7 +79,11 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       nesneler, `new`/`delete` bağlı. Çift bırakma, use-after-free (zehir
       denetimi) ve büyük nesne taşması yakalanır (`-Test obekcift|obekuaf|obektasma`)
 - [ ] Bitmap → buddy ayırıcı; öbek sanal adreslerinin yeniden kullanımı
-- [ ] APIC zamanlayıcı, kesmeler, önleyici (preemptive) zamanlayıcı
+- [x] Yerel APIC + 1000 Hz periyodik tik; 8259 PIC kapalı. APIC sayacı ve TSC
+      PIT'e karşı ölçülür, süre TSC'den (QEMU/Windows tik kaybediyor). Kesme
+      içi çökmede yığın izi kesilen koda uzanır (`-Test kesmepanik|kesmeyok`)
+- [ ] I/O APIC (ACPI MADT), aygıt kesmeleri
+- [ ] Önleyici (preemptive) zamanlayıcı: bağlam değiştirme, çekirdek iş parçacıkları
 - [ ] Sürücüler: seri, PS/2 klavye, framebuffer konsolu, PCI tarama
 - [ ] Kullanıcı modu (ring 3), `syscall`, yetenek (capability) tabanlı izinler
 - **Taşı:** iki süreç aynı anda çalışır, biri çökerse diğeri etkilenmez
@@ -109,7 +113,7 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 ./run.ps1            # QEMU + OVMF ile açar, seri çıktı bu terminale düşer
 ./tools/boot-testi.ps1   # pencere açmadan başlatır, seri çıktıyı denetler,
                          # build/test/ekran.png'ye ekran görüntüsü alır
-./tools/tum-testler.ps1  # 16 senaryo: normal, 6 GB, her çökme türü; her biri
+./tools/tum-testler.ps1  # 18 senaryo: normal, 6 GB, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ```
 

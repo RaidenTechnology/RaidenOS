@@ -7,7 +7,8 @@
 
 extern "C" char __cekirdek_basi[];
 extern "C" char __cekirdek_sonu[];
-extern "C" char yigin_koruma[];     // giris.S: yığının hemen altındaki eşlenmemiş sayfa
+extern "C" char yigin_koruma[];
+extern "C" char kesme_ortak_donus[];   // kesme.S: call kesme_isle'nin dönüş adresi     // giris.S: yığının hemen altındaki eşlenmemiş sayfa
 
 namespace cokme {
 
@@ -38,6 +39,8 @@ constexpr int SAYFA_HATASI = 14;
 
 void baslik()
 {
+    // Panik kesmeler açıkken de gelebilir; döküm yarıda zamanlayıcıyla bölünmesin.
+    __asm__ volatile("cli" ::: "memory");
     seri::yaz("\n!!! RaidenOS CEKIRDEK COKTU !!!\n");
 }
 
@@ -98,6 +101,23 @@ void yigin_izi(uint64_t rip, uint64_t rbp)
         // sembolleştirici bir bayt geriye bakmalı. O işi host tarafı yapar.
         seri::yaz_hex(donus);
         seri::yaz("\n");
+
+        // kesme_isle'nin çerçevesi: [rbp+8] dönüş adresi, hemen üstünde
+        // kesme_ortak'ın yığına dizdiği Cerceve. Zincir rbp ile devam eder
+        // ama kesilen işlevin kendisi (RIP) zincirde yoktur; onu buradan al.
+        // Kaydedilen RIP sıradaki komutu gösterdiği için host'un 1 geri
+        // bakması, kesilen komuta denk gelir.
+        if (donus == reinterpret_cast<uint64_t>(kesme_ortak_donus) && derinlik < 15) {
+            const auto* k = reinterpret_cast<const kesme::Cerceve*>(rbp + 16);
+            derinlik++;
+            seri::yaz("  iz #");
+            seri::yaz_sayi(static_cast<uint64_t>(derinlik));
+            seri::yaz(" ");
+            seri::yaz_hex(k->rip);
+            seri::yaz("  (kesilen kod, vektor ");
+            seri::yaz_sayi(k->vektor);
+            seri::yaz(")\n");
+        }
         rbp = cerceve[0];
     }
 }
@@ -136,7 +156,7 @@ void istisna(const kesme::Cerceve& c)
 {
     baslik();
     seri::yaz("Istisna  : ");
-    seri::yaz(ISTISNA_ADLARI[c.vektor]);
+    seri::yaz(c.vektor < kesme::ISTISNA_SAYISI ? ISTISNA_ADLARI[c.vektor] : "Isleyicisi olmayan kesme");
     seri::yaz("  vektor ");
     seri::yaz_sayi(c.vektor);
     seri::yaz("  hata kodu ");
