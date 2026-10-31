@@ -24,13 +24,17 @@ uint64_t tsc_acilis = 0;
 using cpu::kesmeler_acik;
 using cpu::tsc;
 
+#if defined(RAIDEN_TEST_KESMEPANIK)
+volatile uint64_t panik_tiki = 0;   // 0: kurulmadı
+#endif
+
 void zamanlayici_kesmesi(kesme::Cerceve&)
 {
     tikler = tikler + 1;
 #if defined(RAIDEN_TEST_KESMEPANIK)
-    // Kesme içinden çökme: yığın izi kesilen koda kadar uzanmalı. 200. tik
-    // öz sınamadan sonra, main.cpp'deki test beklemesinin içine düşer.
-    if (tikler == 200) cokme::panik("zamanlayici kesmesinde kasitli panik");
+    // Kesme içinden çökme: yığın izi kesilen koda (main.cpp'deki test
+    // beklemesi) kadar uzanmalı.
+    if (panik_tiki && tikler == panik_tiki) cokme::panik("zamanlayici kesmesinde kasitli panik");
 #endif
     // EOI önce: gorev::tik() başka bir göreve geçerse bu işleyiciye o görevin
     // sırası yeniden gelene kadar dönülmez; o sürede APIC yeni tik vermeli.
@@ -78,20 +82,24 @@ void kur()
     seri::yaz(" Hz periyodik tik (PIT ile olculdu)\n");
 }
 
+#if defined(RAIDEN_TEST_KESMEPANIK)
+void kesmede_panik_kur() { panik_tiki = tikler + 50; }
+#endif
+
 uint64_t tik() { return tikler; }
 uint64_t tsc_hz() { return tsc_frekansi; }
 uint64_t ms() { return (tsc() - tsc_acilis) / tsc_khz; }
 
 // Süre TSC'den ölçülür; tik yalnızca hlt'ten uyandırır. Tik saymak sanal
 // makinede yanlış olurdu: ev sahibi geç kalınca kaçan tikler birleşir.
-// Beklerken işlemci başka hazır görevlere bırakılır; kimse yoksa hlt.
-// Bekleme en fazla bir dilim (başka görev varsa) ya da bir tik kadar uzar.
+// Görevler kurulduysa beklerken uyunur: sıra bekleyene hiç gelmez, kimse
+// hazır değilse işlemci hlt'te. Kurulmadıysa (açılışın başı) düz hlt.
 void bekle_ms(uint64_t sure)
 {
     if (!kesmeler_acik()) cokme::panik("zaman: bekle_ms kesmeler kapaliyken cagrildi");
     const uint64_t hedef = tsc() + sure * tsc_khz;
     while (tsc() < hedef)
-        if (!gorev::vazgec()) __asm__ volatile("hlt");
+        if (!gorev::uyu(hedef)) __asm__ volatile("hlt");
 }
 
 void oz_sinama()

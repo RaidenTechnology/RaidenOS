@@ -12,7 +12,7 @@ namespace gorev {
 
 namespace {
 
-enum class Durum : uint8_t { HAZIR, CALISIYOR, BITTI };
+enum class Durum : uint8_t { HAZIR, CALISIYOR, UYUYOR, BITTI };
 
 struct Gorev {
     uint64_t rsp = 0;               // görev çalışmıyorken kaydedilmiş yığın tepesi
@@ -22,6 +22,7 @@ struct Gorev {
     Durum durum = Durum::HAZIR;
     Gorev* sonraki = nullptr;       // halkada sıradaki; bitince ölüler listesinde
     uint64_t dilim_basi = 0;        // şu anki diliminin başladığı TSC
+    uint64_t uyanma = 0;            // UYUYOR iken: bu TSC'ye gelince HAZIR olur
 };
 
 Gorev ana;
@@ -30,6 +31,8 @@ Gorev* olular = nullptr;            // bitmiş ama yığını henüz geri verilm
 uint64_t son_kimlik = 0;
 uint64_t gecisler = 0;
 uint64_t dilim_tsc = 0;
+bool bosta = false;                 // gec() kimse hazır değilken hlt'te bekliyor
+uint64_t bosta_sayisi = 0;          // açılıştan beri kaç kez hlt'te beklendi
 
 // Neden 10 ms: QEMU tiklerin ~%65'ini teslim ediyor (~1,5 ms'de bir), 1 ms'lik
 // dilim bu gürültüde kaybolurdu; 10 ms ~7 tik demek, tik kaybına dayanıklı.
@@ -42,9 +45,24 @@ constexpr uint64_t DILIM_MS = 10;
 // Herkese aynı dilim; ana görev dahil, ayrıcalık yok: sonsuz döngüye giren
 // bir görev (ana bile olsa) sistemi kilitleyememeli. Öncelik gerekince
 // dilim görev başına olur, karar yine burada verilir.
+//
+// Uyanan görev çalışanı kesmez, sırasını bekler: sık uyanan bir görev
+// başkalarının dilimini bölemesin. Bedeli, meşgul bir sistemde uykunun bir
+// dilim (10 ms) kadar uzayabilmesi; asıl çare uyananı boştaki başka bir
+// çekirdekte çalıştırmak (SMP, README'deki yol haritası).
 bool onle_mi(const Gorev& g, uint64_t simdi)
 {
     return simdi - g.dilim_basi >= dilim_tsc;
+}
+
+// Vakti gelen uyuyanları HAZIR yap.
+void uyandir(uint64_t simdi)
+{
+    Gorev* g = simdiki;
+    do {
+        if (g->durum == Durum::UYUYOR && simdi >= g->uyanma) g->durum = Durum::HAZIR;
+        g = g->sonraki;
+    } while (g != simdiki);
 }
 
 // Yeni görev çalışanın hemen arkasına girer: ilk sıra ona gelir.
@@ -73,28 +91,45 @@ void olulari_gom()
     }
 }
 
+Gorev* siradaki_hazir(Gorev* eski)
+{
+    for (Gorev* g = eski->sonraki; g != eski; g = g->sonraki)
+        if (g->durum == Durum::HAZIR) return g;
+    return nullptr;
+}
+
 // Sıradaki hazır göreve geç. Kesmeler kapalı çağrılır. Geçildiyse true;
 // çağıran görev buraya ancak sırası yeniden geldiğinde döner.
+//
+// Çağıran uyuyorsa ya da bittiyse ve kimse hazır değilse, biri uyanana dek
+// burada, çağıranın yığınında hlt ile beklenir (ayrı bir boşta görevi yok).
 bool gec()
 {
     Gorev* eski = simdiki;
-    Gorev* yeni = nullptr;
-    for (Gorev* g = eski->sonraki; g != eski; g = g->sonraki)
-        if (g->durum == Durum::HAZIR) {
-            yeni = g;
-            break;
+    Gorev* yeni = siradaki_hazir(eski);
+    while (!yeni) {
+        if (eski->durum == Durum::CALISIYOR || eski->durum == Durum::HAZIR) {
+            // Yalnız ya da kendi uykusundan uyandı: devam, yeni bir dilimle.
+            eski->durum = Durum::CALISIYOR;
+            eski->dilim_basi = cpu::tsc();
+            return false;
         }
-    if (!yeni) {
-        if (eski->durum == Durum::BITTI) cokme::panik("gorev: calisacak gorev kalmadi");
-        eski->dilim_basi = cpu::tsc();      // yalnız: yeni bir dilim
-        return false;
+        if (eski->durum == Durum::BITTI && eski->sonraki == eski)
+            cokme::panik("gorev: calisacak gorev kalmadi");
+        // sti'nin gölgesi: kesme ancak hlt başladıktan sonra gelebilir, uyandırma
+        // kaçmaz. bosta iken tik() yalnızca uyandırır, gec()'e yeniden girmez.
+        bosta = true;
+        bosta_sayisi++;
+        __asm__ volatile("sti; hlt; cli" ::: "memory");
+        bosta = false;
+        yeni = siradaki_hazir(eski);
     }
 
     if (eski->durum == Durum::BITTI) {
         halkadan_cikar(eski);
         eski->sonraki = olular;
         olular = eski;
-    } else {
+    } else if (eski->durum == Durum::CALISIYOR) {
         eski->durum = Durum::HAZIR;
     }
     yeni->durum = Durum::CALISIYOR;
@@ -169,9 +204,22 @@ bool vazgec()
     return gec();
 }
 
+bool uyu(uint64_t uyanma_tsc)
+{
+    if (!simdiki) return false;
+    cpu::KesmesizBolge bolge;
+    simdiki->uyanma = uyanma_tsc;
+    simdiki->durum = Durum::UYUYOR;
+    gec();
+    return true;
+}
+
 void tik()
 {
-    if (simdiki && onle_mi(*simdiki, cpu::tsc())) gec();
+    if (!simdiki) return;
+    const uint64_t simdi = cpu::tsc();
+    uyandir(simdi);
+    if (!bosta && onle_mi(*simdiki, simdi)) gec();
 }
 
 bool yasiyor_mu(uint64_t kimlik)
@@ -211,14 +259,37 @@ void inatci(void* arg)
     while (!inatci_dur) *sayac = *sayac + 1;
 }
 
+bool biri_yasiyor(const uint64_t* kimlik, int adet)
+{
+    for (int i = 0; i < adet; i++)
+        if (yasiyor_mu(kimlik[i])) return true;
+    return false;
+}
+
 void bitmelerini_bekle(const uint64_t* kimlik, int adet)
 {
-    for (;;) {
-        bool biri_yasiyor = false;
-        for (int i = 0; i < adet; i++)
-            if (yasiyor_mu(kimlik[i])) biri_yasiyor = true;
-        if (!biri_yasiyor) return;
-        vazgec();
+    while (biri_yasiyor(kimlik, adet)) vazgec();
+}
+
+constexpr int UYKU_TUR = 10;
+constexpr uint64_t UYKU_MS = 10;
+
+struct Uykucu {
+    uint64_t ms = UYKU_MS;              // her uykunun süresi
+    volatile uint64_t uyanis = 0;
+    volatile uint64_t en_gec_tsc = 0;   // hedeften sonra en çok kaç TSC adımı geç uyandı
+};
+
+void uykucu(void* arg)
+{
+    auto* u = static_cast<Uykucu*>(arg);
+    for (int i = 0; i < UYKU_TUR; i++) {
+        const uint64_t hedef = cpu::tsc() + zaman::tsc_hz() / 1000 * u->ms;
+        uyu(hedef);
+        const uint64_t simdi = cpu::tsc();
+        if (simdi < hedef) cokme::panik("gorev oz sinama: uyuyan gorev erken uyandi");
+        if (simdi - hedef > u->en_gec_tsc) u->en_gec_tsc = simdi - hedef;
+        u->uyanis = u->uyanis + 1;
     }
 }
 
@@ -259,7 +330,43 @@ void oz_sinama()
     bitmelerini_bekle(kimlik, 2);
     if (!a || !b) cokme::panik("gorev oz sinama: inatci gorevlerden biri hic calismadi");
 
-    // 3. Biten her görevin yığını geri dönmüş olmalı.
+    // 3. Uyuyan görevler: ana da 5 ms'lik uykularla bekler, yani çoğu an
+    //    herkes uyur ve işlemci hlt'te boşta kalmalı. Uyku yerine sürekli
+    //    vazgeçilseydi bu 100 ms'de binlerce geçiş olurdu.
+    Uykucu uyku[2];
+    once = gecisler;
+    const uint64_t bosta_once = bosta_sayisi;
+    for (int i = 0; i < 2; i++) {
+        kimlik[i] = olustur("uykucu", uykucu, &uyku[i]);
+        if (!kimlik[i]) cokme::panik("gorev oz sinama: gorev olusturulamadi");
+    }
+    while (biri_yasiyor(kimlik, 2)) zaman::bekle_ms(5);
+    const uint64_t uyku_gecis = gecisler - once;
+    const uint64_t bosta_kez = bosta_sayisi - bosta_once;
+    for (int i = 0; i < 2; i++)
+        if (uyku[i].uyanis != UYKU_TUR) cokme::panik("gorev oz sinama: uyuyan gorev isini bitirmedi");
+    if (!bosta_kez) cokme::panik("gorev oz sinama: herkes uyurken islemci bosta beklemedi");
+    uint64_t en_gec = uyku[0].en_gec_tsc > uyku[1].en_gec_tsc ? uyku[0].en_gec_tsc : uyku[1].en_gec_tsc;
+    en_gec = en_gec * 1000000 / zaman::tsc_hz();     // mikrosaniye
+
+    // 3b. Aynı uyku, yanında hiç vazgeçmeyen bir görevle: uyanan görev
+    //     Uyanan çalışanı kesmediği için (onle_mi) en çok bir dilim kadar.
+    //     3 ms: dilimin (10 ms) katı olursa uyanış dilim sonuna denk gelir ve
+    //     gecikme görünmez. Ana da seyrek (20 ms) uyanır ki ölçüme karışmasın.
+    Uykucu mesgul_uyku;
+    mesgul_uyku.ms = 3;
+    volatile uint64_t inat_uyku = 0;
+    inatci_dur = false;
+    kimlik[0] = olustur("uykucu", uykucu, &mesgul_uyku);
+    kimlik[1] = olustur("inatci", inatci, const_cast<uint64_t*>(&inat_uyku));
+    if (!kimlik[0] || !kimlik[1]) cokme::panik("gorev oz sinama: gorev olusturulamadi");
+    while (yasiyor_mu(kimlik[0])) zaman::bekle_ms(20);
+    inatci_dur = true;
+    bitmelerini_bekle(kimlik, 2);
+    if (mesgul_uyku.uyanis != UYKU_TUR) cokme::panik("gorev oz sinama: uyuyan gorev isini bitirmedi");
+    const uint64_t mesgul_en_gec = mesgul_uyku.en_gec_tsc * 1000000 / zaman::tsc_hz();
+
+    // 4. Biten her görevin yığını geri dönmüş olmalı.
     if (yigin::verilen() != yigin_once) cokme::panik("gorev oz sinama: biten gorevlerin yiginlari geri donmedi");
 
     seri::yaz("gorev oz sinama: ");
@@ -274,7 +381,19 @@ void oz_sinama()
     seri::yaz_sayi(b);
     seri::yaz(" tur dondu (");
     seri::yaz_sayi(onleme_gecis);
-    seri::yaz(" gecis, onleme calisiyor); yiginlar geri dondu.\n");
+    seri::yaz(" gecis, onleme calisiyor); 2 uykucu ");
+    seri::yaz_sayi(UYKU_TUR);
+    seri::yaz(" x ");
+    seri::yaz_sayi(UYKU_MS);
+    seri::yaz(" ms uyudu (");
+    seri::yaz_sayi(uyku_gecis);
+    seri::yaz(" gecis, ");
+    seri::yaz_sayi(bosta_kez);
+    seri::yaz(" kez bosta, en gec uyanis +");
+    seri::yaz_sayi(en_gec);
+    seri::yaz(" us; inatci yanindayken +");
+    seri::yaz_sayi(mesgul_en_gec);
+    seri::yaz(" us); yiginlar geri dondu.\n");
 }
 
 // Görev işlevi döndüğünde gorev_baslangic buraya gelir (baglam.S). C

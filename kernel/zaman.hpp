@@ -34,4 +34,10 @@ void bekle_ms(uint64_t sure);
 // Kesmeler açıkken: tik akışını ve bekle_ms'i PIT'in bağımsız ölçümüyle sınar.
 void oz_sinama();
 
+#if defined(RAIDEN_TEST_KESMEPANIK)
+// Test: bundan sonraki 50. tikte işleyici panik eder. Açılıştan sayılan sabit
+// bir tik numarası öz sınamalar uzayınca testin dışına kayıyordu.
+void kesmede_panik_kur();
+#endif
+
 } // namespace zaman

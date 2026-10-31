@@ -187,7 +187,8 @@ void kuruculari_cagir()
     auto* a = static_cast<volatile uint8_t*>(obek::ayir(8000));
     for (uint32_t i = 0; i < 64 * 1024; i++) a[i] = 0x41;
 #elif defined(RAIDEN_TEST_KESMEPANIK)
-    zaman::bekle_ms(2000);      // 200. tikte zaman.cpp'deki işleyici panik eder
+    zaman::kesmede_panik_kur(); // 50 tik sonra zaman.cpp'deki işleyici panik eder
+    zaman::bekle_ms(2000);
 #elif defined(RAIDEN_TEST_KESMEYOK)
     __asm__ volatile("int $0x99");  // işleyicisi olmayan vektör: sessizce yutulmamalı
 #elif defined(RAIDEN_TEST_GOREVPANIK)

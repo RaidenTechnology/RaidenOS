@@ -29,6 +29,12 @@ uint64_t olustur(const char* ad, Islev islev, void* arg);
 // kur()'dan önce de çağrılabilir (hiçbir şey yapmaz).
 bool vazgec();
 
+// Çalışan görevi TSC uyanma_tsc'ye kadar uyut: o sürede sıra hiç ona gelmez.
+// Vakti gelince zamanlayıcı kesmesi onu HAZIR yapar; kimse hazır değilse
+// işlemci hlt'te bekler. Erken dönmez ama bir tik ve (onle_mi'ye göre) bir
+// dilim kadar geç dönebilir. kur()'dan önce hiçbir şey yapmaz, false döner.
+bool uyu(uint64_t uyanma_tsc);
+
 // Zamanlayıcı kesmesinden, EOI'den sonra çağrılır (kesmeler kapalı).
 void tik();
 
@@ -37,8 +43,8 @@ const char* simdiki_ad();           // kur()'dan önce nullptr
 uint64_t simdiki_kimlik();
 uint64_t gecis_sayisi();            // açılıştan beri bağlam değişimi
 
-// İşbirlikçi (vazgeçen) ve inatçı (hiç vazgeçmeyen) görevlerle sıranın,
-// önlemenin ve yığın geri dönüşünün çalıştığını doğrular.
+// İşbirlikçi (vazgeçen), inatçı (hiç vazgeçmeyen) ve uyuyan görevlerle
+// sıranın, önlemenin, uykunun ve yığın geri dönüşünün çalıştığını doğrular.
 void oz_sinama();
 
 } // namespace gorev

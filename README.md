@@ -94,7 +94,22 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       port önlemeye karşı korumalı (`cpu::KesmesizBolge`). Döküm çöken görevi
       söyler (`-Test gorevpanik`). Gösteri: hiç vazgeçmeyen iki görev ekrana
       aynı anda, eşit hızda çizer
-- [ ] Uyku: `bekle_ms` görevi süre dolana kadar sıradan çıkarsın (şimdi yokluyor)
+- [x] Uyku: `bekle_ms` görevi süre dolana kadar sıradan çıkarır; tik vakti
+      geleni uyandırır, kimse hazır değilse işlemci `hlt`'te bekler. Uyanan
+      görev çalışanı kesmez, sırasını bekler (meşgulken en çok bir dilim geç)
+- [ ] Çok çekirdek (SMP): uyanan görev, çalışanı kesmek yerine boştaki başka
+      bir çekirdekte hemen çalışsın. Sırasıyla:
+      1. MADT'den işlemci listesi (I/O APIC ile aynı tablo), QEMU'da `-smp 4`
+      2. Uygulama işlemcilerini (AP) INIT–SIPI–SIPI ile uyandırma; 16 bit
+         başlangıç kodu 1 MB altında bir sayfada
+      3. Çekirdek başına veri (`gs` tabanı): kendi `simdiki`, TSS, APIC tiki
+      4. `cpu::KesmesizBolge` artık yetmez (yalnız kendi çekirdeğini durdurur):
+         pmm/öbek/vmm/yığın/seri ve görev halkası için döndürmeli kilit
+         (spinlock) + kesmesiz bölge
+      5. Görevleri çekirdeklere dağıtma, boştaki çekirdeği IPI ile dürtme;
+         sayfa tablosu değişince TLB vurusu (shootdown)
+      **Azami sınır:** `CEKIRDEK_AZAMI` (ör. 8) sabit dizi boyu; MADT daha
+      fazlasını bildirse de fazlası uyutulmaz, yalnızca uyarı yazılır
 - [ ] Sürücüler: seri, PS/2 klavye, framebuffer konsolu, PCI tarama
 - [ ] Kullanıcı modu (ring 3), `syscall`, yetenek (capability) tabanlı izinler
 - **Taşı:** iki süreç aynı anda çalışır, biri çökerse diğeri etkilenmez
