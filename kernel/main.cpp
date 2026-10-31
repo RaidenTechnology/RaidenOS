@@ -6,7 +6,9 @@
 #include <stdint.h>
 
 #include "../boot/bootinfo.h"
+#include "acpi.hpp"
 #include "arch/x86_64/apic.hpp"
+#include "arch/x86_64/ioapic.hpp"
 #include "arch/x86_64/gdt.hpp"
 #include "arch/x86_64/io.hpp"
 #include "arch/x86_64/kesme.hpp"
@@ -312,12 +314,15 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     obek::oz_sinama();
     yigin::oz_sinama();
 
+    acpi::kur(bi->acpi_rsdp);
     apic::kur();
+    ioapic::kur();
     zaman::kur();
     kesme::ac();
     zaman::oz_sinama();
     gorev::kur();
     gorev::oz_sinama();
+    ioapic::oz_sinama();
 
     ekrani_devral(bi->ekran);
     test_cokmesi(bi);

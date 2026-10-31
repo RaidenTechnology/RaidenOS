@@ -84,7 +84,12 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 - [x] Yerel APIC + 1000 Hz periyodik tik; 8259 PIC kapalı. APIC sayacı ve TSC
       PIT'e karşı ölçülür, süre TSC'den (QEMU/TCG tik kaybediyor). Kesme
       içi çökmede yığın izi kesilen koda uzanır (`-Test kesmepanik|kesmeyok`)
-- [ ] I/O APIC (ACPI MADT), aygıt kesmeleri
+- [x] ACPI: RSDP → XSDT/RSDT → MADT, sağlama toplamları denetlenir; işlemci
+      listesi, I/O APIC'ler ve ISA yeniden eşlemeleri (QEMU'da IRQ0 → GSI 2)
+- [x] I/O APIC: bütün girişler maskeli başlar; ISA IRQ n → vektör `0x40 + n`.
+      ISO kutup/tetik bayrakları çözülür, ayrılmış değer paniktir. Öz sınama
+      PIT'in tek atışını I/O APIC'ten alır, maskeliyken almadığını doğrular
+- [ ] Aygıt kesmeleri: PS/2 klavye (IRQ1), seri port alımı (IRQ4)
 - [x] İş parçacığı yığınları: 64 KiB'lık yuvaların tepesinde, altı eşlenmemiş
       koruma bölgesi; döngüsel yuva seçimi (bırakılmış yığına sarkan işaretçi
       sayfa hatası verir). Taşmada döküm hangi yığın olduğunu söyler, özyineleme
