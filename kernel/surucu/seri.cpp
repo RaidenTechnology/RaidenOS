@@ -64,4 +64,24 @@ void yaz_hex(uint64_t n)
     for (int i = 60; i >= 0; i -= 4) yaz(hane[(n >> i) & 0xF]);
 }
 
+void yaz_utf8(uint32_t k)
+{
+    cpu::KesmesizBolge bolge;   // çok baytlı karakter başka bir satırla bölünmesin
+    if (k < 0x80) {
+        yaz(static_cast<char>(k));
+    } else if (k < 0x800) {
+        yaz(static_cast<char>(0xC0 | k >> 6));
+        yaz(static_cast<char>(0x80 | (k & 0x3F)));
+    } else if (k < 0x10000) {
+        yaz(static_cast<char>(0xE0 | k >> 12));
+        yaz(static_cast<char>(0x80 | (k >> 6 & 0x3F)));
+        yaz(static_cast<char>(0x80 | (k & 0x3F)));
+    } else {
+        yaz(static_cast<char>(0xF0 | k >> 18));
+        yaz(static_cast<char>(0x80 | (k >> 12 & 0x3F)));
+        yaz(static_cast<char>(0x80 | (k >> 6 & 0x3F)));
+        yaz(static_cast<char>(0x80 | (k & 0x3F)));
+    }
+}
+
 } // namespace seri

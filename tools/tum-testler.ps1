@@ -17,8 +17,8 @@ $kok = Split-Path $PSScriptRoot
 
 # Ad, -Test değeri, bellek, beklenen metin (hepsi aynı çıktıda geçmeli).
 $senaryolar = @(
-    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "Cekirdek bekliyor") }
-    @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "Cekirdek bekliyor") }
+    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "Cekirdek bekliyor") }
+    @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "Cekirdek bekliyor") }
     @{ Ad = "sayfa";     Test = "sayfa";     Bellek = "512M"; Bekle = @("Sayfa hatasi (#PF)", "sayfa yok, yazma, cekirdek") }
     @{ Ad = "ud";        Test = "ud";        Bellek = "512M"; Bekle = @("Gecersiz komut (#UD)") }
     @{ Ad = "bolme";     Test = "bolme";     Bellek = "512M"; Bekle = @("Bolme hatasi (#DE)") }
@@ -37,6 +37,10 @@ $senaryolar = @(
     @{ Ad = "kesmeyok";  Test = "kesmeyok";  Bellek = "512M"; Bekle = @("Isleyicisi olmayan kesme  vektor 153") }
     @{ Ad = "isyigini";  Test = "isyigini";  Bellek = "512M"; Bekle = @("Cift hata (#DF)", "is parcacigi yigini tasti", "16 KB)", "yigini_tasir", "test_cokmesi") }
     @{ Ad = "gorevpanik"; Test = "gorevpanik"; Bellek = "512M"; Bekle = @("Gorev    : panikci", "gorev icinde kasitli panik", "gorev_baslangic") }
+    # Tuşlar QEMU monitöründen basılır: Türkçe harfler, Caps XOR Shift, AltGr, geri silme.
+    # AltGr = "alt_r" (E0 38); QEMU'nun "altgr" adı PS/2'de hiç bayt üretmiyor.
+    @{ Ad = "klavye";    Test = "";          Bellek = "512M"; Bekle = @("Klavye    : PS/2", "[U+0131 U+0049 U+0069 U+0130 U+015F U+011F U+00FC U+00F6 U+00E7 U+0020 U+0040 U+0027 U+002A U+0130 U+0131]")
+       Tuslar = @("i", "shift-i", "apostrophe", "shift-apostrophe", "semicolon", "bracket_left", "bracket_right", "comma", "dot", "spc", "alt_r-q", "shift-2", "minus", "caps_lock", "apostrophe", "shift-i", "caps_lock", "x", "backspace", "ret") }
 )
 if ($Yalniz.Count) { $senaryolar = $senaryolar | Where-Object { $Yalniz -contains $_.Ad } }
 
@@ -53,7 +57,8 @@ $turlar = foreach ($s in $senaryolar) {
         $saat = [Diagnostics.Stopwatch]::StartNew()
         try {
             if ($tur -gt 1 -and -not $derlendi) { throw "ilk turda derlenemedi" }
-            & "$kok\tools\boot-testi.ps1" -Test $s.Test -Bellek $s.Bellek -Derlemeden:($tur -gt 1) *> $gunluk
+            $ek = if ($s.Tuslar) { @{ Tuslar = $s.Tuslar; Bekle = "klavye satiri:" } } else { @{} }
+            & "$kok\tools\boot-testi.ps1" -Test $s.Test -Bellek $s.Bellek -Derlemeden:($tur -gt 1) @ek *> $gunluk
             $acilis = $LASTEXITCODE -eq 0
             $derlendi = $true
         } catch {

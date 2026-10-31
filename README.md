@@ -89,7 +89,14 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 - [x] I/O APIC: bütün girişler maskeli başlar; ISA IRQ n → vektör `0x40 + n`.
       ISO kutup/tetik bayrakları çözülür, ayrılmış değer paniktir. Öz sınama
       PIT'in tek atışını I/O APIC'ten alır, maskeliyken almadığını doğrular
-- [ ] Aygıt kesmeleri: PS/2 klavye (IRQ1), seri port alımı (IRQ4)
+- [x] PS/2 klavye (IRQ1 → vektör `0x41`): 8042 öz sınaması, sıfırlama (FA AA),
+      set 1 çevirisi, Türkçe Q (KBDTUQ), Shift/Caps/AltGr, 0xE0 ve Pause dizileri.
+      Kesme işleyicisi çözüp 64'lük halkaya koyar; "satir" görevi Enter'da satırı
+      seri porta UTF-8 + `U+` kodlarıyla yazar. Çözücü öz sınaması 12 dizi; `klavye`
+      senaryosu QEMU monitöründen `sendkey` ile 20 tuş basar
+- [ ] Klavye: Caps/Num LED'leri (0xED), ölü tuşlar (¨ ~ ´), Num Lock kapalı
+      tuş takımı; AltGr sütununun KBDTUQ'ya karşı tam doğrulaması
+- [ ] Aygıt kesmeleri: seri port alımı (IRQ4)
 - [x] İş parçacığı yığınları: 64 KiB'lık yuvaların tepesinde, altı eşlenmemiş
       koruma bölgesi; döngüsel yuva seçimi (bırakılmış yığına sarkan işaretçi
       sayfa hatası verir). Taşmada döküm hangi yığın olduğunu söyler, özyineleme
@@ -115,7 +122,7 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
          sayfa tablosu değişince TLB vurusu (shootdown)
       **Azami sınır:** `CEKIRDEK_AZAMI` (ör. 8) sabit dizi boyu; MADT daha
       fazlasını bildirse de fazlası uyutulmaz, yalnızca uyarı yazılır
-- [ ] Sürücüler: seri, PS/2 klavye, framebuffer konsolu, PCI tarama
+- [ ] Sürücüler: framebuffer konsolu, PCI tarama
 - [ ] Kullanıcı modu (ring 3), `syscall`, yetenek (capability) tabanlı izinler
 - **Taşı:** iki süreç aynı anda çalışır, biri çökerse diğeri etkilenmez
 
@@ -144,7 +151,7 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 ./run.ps1            # QEMU + OVMF ile açar, seri çıktı bu terminale düşer
 ./tools/boot-testi.ps1   # pencere açmadan başlatır, seri çıktıyı denetler,
                          # build/test/ekran.png'ye ekran görüntüsü alır
-./tools/tum-testler.ps1  # 20 senaryo: normal, 6 GB, her çökme türü; her biri
+./tools/tum-testler.ps1  # 21 senaryo: normal, 6 GB, klavye, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv

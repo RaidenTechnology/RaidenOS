@@ -13,6 +13,10 @@ param(
     [string]$Test = "",
     [int]$Sure = 30,
     [string]$Bellek = "512M",
+    # "Cekirdek bekliyor" görülünce QEMU monitöründen sırayla basılacak
+    # tuşlar (sendkey adları: "shift-a", "alt_r-q", "apostrophe", "ret"…).
+    # Ardından $Bekle aranır.
+    [string[]]$Tuslar = @(),
     [switch]$Derlemeden     # build/esp'deki imajı olduğu gibi aç (tekrarlı ölçüm)
 )
 
@@ -54,11 +58,31 @@ function Monitor([string]$komut) {
     $istemci.Close()
 }
 
+# Bütün tuşlar tek bağlantıdan: Monitor()'ün komut başına 500 ms'si uzun
+# bir dizide saniyeleri bulur. sendkey tuşu 100 ms basılı tutar; araya pay.
+function Tuslari-Gonder([string[]]$tuslar) {
+    $istemci = New-Object System.Net.Sockets.TcpClient("127.0.0.1", $port)
+    $yazici = New-Object System.IO.StreamWriter($istemci.GetStream())
+    foreach ($tus in $tuslar) {
+        $yazici.Write("sendkey $tus`n"); $yazici.Flush()
+        Start-Sleep -Milliseconds 150
+    }
+    Start-Sleep -Milliseconds 300
+    $istemci.Close()
+}
+
 $basari = $false
+$gonderildi = $Tuslar.Count -eq 0
 $bitis = (Get-Date).AddSeconds($Sure)
 while ((Get-Date) -lt $bitis -and -not $surec.HasExited) {
     Start-Sleep -Milliseconds 500
-    if ((Test-Path $seri) -and ((Get-Content $seri -Raw -ErrorAction SilentlyContinue) -match [regex]::Escape($Bekle))) {
+    $okunan = if (Test-Path $seri) { Get-Content $seri -Raw -ErrorAction SilentlyContinue } else { "" }
+    if (-not $gonderildi -and $okunan -match "Cekirdek bekliyor") {
+        Tuslari-Gonder $Tuslar
+        $gonderildi = $true
+        continue
+    }
+    if ($gonderildi -and $okunan -match [regex]::Escape($Bekle)) {
         $basari = $true
         break
     }
@@ -73,7 +97,10 @@ if (-not $surec.HasExited) {
 
 Write-Host "--- seri cikti ---"
 # OVMF konsolu seri porta VT100 kaçış dizileriyle yansıtır; okunur hâle getir.
-$metin = if (Test-Path $seri) { (Get-Content $seri -Raw) -replace "\x1b\[[0-9;?]*[A-Za-z]", "" } else { "" }
+# Boş dosyada Get-Content -Raw $null döner; [string] onu "" yapar, yoksa
+# aşağıdaki Matches asıl nedeni ("hiç çıktı yok") istisnayla örter.
+$metin = if (Test-Path $seri) { [string](Get-Content $seri -Raw) -replace "\x1b\[[0-9;?]*[A-Za-z]", "" } else { "" }
+if (-not $metin) { Write-Host "(seri cikti bos: QEMU yukleyiciye bile gelmedi)" }
 Write-Host $metin
 
 # Çekirdek yığın izini çıplak adres olarak verir; burada işlev ve dosya:satır'a

@@ -8,6 +8,7 @@
 #include "../boot/bootinfo.h"
 #include "acpi.hpp"
 #include "arch/x86_64/apic.hpp"
+#include "arch/x86_64/cpu.hpp"
 #include "arch/x86_64/ioapic.hpp"
 #include "arch/x86_64/gdt.hpp"
 #include "arch/x86_64/io.hpp"
@@ -18,6 +19,7 @@
 #include "bellek/yigin.hpp"
 #include "cokme.hpp"
 #include "gorev.hpp"
+#include "surucu/klavye.hpp"
 #include "surucu/seri.hpp"
 #include "zaman.hpp"
 
@@ -259,6 +261,49 @@ void boyaci(void* arg)
     }
 }
 
+void yaz_kod_noktasi(uint32_t k)
+{
+    static constexpr char hane[] = "0123456789ABCDEF";
+    seri::yaz("U+");
+    for (int i = k > 0xFFFF ? 20 : 12; i >= 0; i -= 4) seri::yaz(hane[k >> i & 0xF]);
+}
+
+// Klavyeden gelen satırı Enter'da seri porta yazar: UTF-8 metin ve kod
+// noktaları. Test betiği seri günlüğü ASCII okur; Türkçe harfleri U+ ile arar.
+// Kabuk (shell) gelene kadar klavyenin tek okuyucusu.
+void satir_gorevi(void*)
+{
+    constexpr int AZAMI = 120;
+    uint32_t satir[AZAMI];
+    int n = 0;
+    for (;;) {
+        klavye::Olay o;
+        if (!klavye::oku(o)) {
+            zaman::bekle_ms(10);
+            continue;
+        }
+        if (!o.basildi || !o.karakter) continue;
+        if (o.karakter == '\b') {
+            if (n) n--;
+            continue;
+        }
+        if (o.karakter != '\n') {
+            if (n < AZAMI) satir[n++] = o.karakter;
+            continue;
+        }
+        cpu::KesmesizBolge bolge;   // satır, boyacıların ilerleme satırıyla karışmasın
+        seri::yaz("klavye satiri: ");
+        for (int i = 0; i < n; i++) seri::yaz_utf8(satir[i]);
+        seri::yaz("  [");
+        for (int i = 0; i < n; i++) {
+            if (i) seri::yaz(" ");
+            yaz_kod_noktasi(satir[i]);
+        }
+        seri::yaz("]\n");
+        n = 0;
+    }
+}
+
 // Yükleyicinin verdiği BootInfo kimlik eşlemeli bir adreste; vmm::kur() o
 // eşlemeyi kaldırınca işaretçi geçersizleşir. Değerleri buraya kopyalıyoruz.
 BootInfo bilgi;
@@ -323,6 +368,8 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     gorev::kur();
     gorev::oz_sinama();
     ioapic::oz_sinama();
+    klavye::oz_sinama();
+    const bool klavye_var = klavye::kur();
 
     ekrani_devral(bi->ekran);
     test_cokmesi(bi);
@@ -332,6 +379,10 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     Boyaci turuncu{&bi->ekran, 170, 255, 140, 0};
     if (!gorev::olustur("boyaci-mavi", boyaci, &mavi) || !gorev::olustur("boyaci-turuncu", boyaci, &turuncu))
         cokme::panik("gosteri gorevleri olusturulamadi");
+    if (klavye_var) {
+        if (!gorev::olustur("satir", satir_gorevi, nullptr)) cokme::panik("satir gorevi olusturulamadi");
+        seri::yaz("Satir gorevi: QEMU penceresinde yazip Enter'a basin; satir buraya duser.\n");
+    }
 
     seri::yaz("Cekirdek bekliyor.\n");
     // Ana görev beklerken işlemciyi boyacılara bırakır; sağ üstteki kare
