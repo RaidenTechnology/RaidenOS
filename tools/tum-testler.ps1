@@ -41,6 +41,11 @@ $senaryolar = @(
     # AltGr = "alt_r" (E0 38); QEMU'nun "altgr" adı PS/2'de hiç bayt üretmiyor.
     @{ Ad = "klavye";    Test = "";          Bellek = "512M"; Bekle = @("Klavye    : PS/2", "[U+0131 U+0049 U+0069 U+0130 U+015F U+011F U+00FC U+00F6 U+00E7 U+0020 U+0040 U+0027 U+002A U+0130 U+0131]")
        Tuslar = @("i", "shift-i", "apostrophe", "shift-apostrophe", "semicolon", "bracket_left", "bracket_right", "comma", "dot", "spc", "alt_r-q", "shift-2", "minus", "caps_lock", "apostrophe", "shift-i", "caps_lock", "x", "backspace", "ret") }
+    # Seri terminalden (RaidenTerminal) UTF-8: Türkçe harfler, yutulan ok tuşu
+    # kaçış dizisi (ESC [ A), DEL ile geri silme, CR LF tek Enter. Harfler kod
+    # noktasından: BOM'suz .ps1'i PowerShell 5.1 ANSI (cp1254) okur.
+    @{ Ad = "seri";      Test = "";          Bellek = "512M"; Bekle = @("Seri alim : COM1 IRQ4", "seri satiri:", "[U+011F U+00FC U+015F U+0130 U+0131 U+0020 U+006F]")
+       SeriGirdi = "$([char]0x11F)$([char]0xFC)$([char]0x15F)$([char]0x130)$([char]0x131)$([char]0x1B)[A ok$([char]0x7F)`r`n" }
 )
 if ($Yalniz.Count) { $senaryolar = $senaryolar | Where-Object { $Yalniz -contains $_.Ad } }
 
@@ -57,7 +62,9 @@ $turlar = foreach ($s in $senaryolar) {
         $saat = [Diagnostics.Stopwatch]::StartNew()
         try {
             if ($tur -gt 1 -and -not $derlendi) { throw "ilk turda derlenemedi" }
-            $ek = if ($s.Tuslar) { @{ Tuslar = $s.Tuslar; Bekle = "klavye satiri:" } } else { @{} }
+            $ek = if ($s.Tuslar) { @{ Tuslar = $s.Tuslar; Bekle = "klavye satiri:" } }
+                  elseif ($s.SeriGirdi) { @{ SeriGirdi = $s.SeriGirdi; Bekle = "seri satiri:" } }
+                  else { @{} }
             & "$kok\tools\boot-testi.ps1" -Test $s.Test -Bellek $s.Bellek -Derlemeden:($tur -gt 1) @ek *> $gunluk
             $acilis = $LASTEXITCODE -eq 0
             $derlendi = $true

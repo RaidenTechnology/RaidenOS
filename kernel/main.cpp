@@ -268,38 +268,66 @@ void yaz_kod_noktasi(uint32_t k)
     for (int i = k > 0xFFFF ? 20 : 12; i >= 0; i -= 4) seri::yaz(hane[k >> i & 0xF]);
 }
 
-// Klavyeden gelen satırı Enter'da seri porta yazar: UTF-8 metin ve kod
-// noktaları. Test betiği seri günlüğü ASCII okur; Türkçe harfleri U+ ile arar.
-// Kabuk (shell) gelene kadar klavyenin tek okuyucusu.
+// Klavyeden ya da seri terminalden (RaidenTerminal) gelen karakter; 0 = yok.
+// Satırı bitiren Enter'ın kaynağı satırın etiketi olur.
+uint32_t girdi_al(const char*& kaynak)
+{
+    klavye::Olay o;
+    while (klavye::oku(o))
+        if (o.basildi && o.karakter) {
+            kaynak = "klavye";
+            return o.karakter;
+        }
+    uint32_t k;
+    if (seri::oku(k)) {
+        kaynak = "seri";
+        return k;
+    }
+    return 0;
+}
+
+// Satır düzenleyici: yazılanı terminale geri yansıtır (QEMU'nun stdio'su
+// Windows konsolunu ham kipe alır, yerel yankı yok), geri silmeyi işler,
+// Enter'da satırı UTF-8 ve kod noktalarıyla yazar. Test betiği seri günlüğü
+// ASCII okur; Türkçe harfleri U+ ile arar. Kabuk (shell) gelene kadar
+// klavyenin ve seri alımın tek okuyucusu.
 void satir_gorevi(void*)
 {
     constexpr int AZAMI = 120;
     uint32_t satir[AZAMI];
     int n = 0;
+    seri::yaz("raiden> ");
     for (;;) {
-        klavye::Olay o;
-        if (!klavye::oku(o)) {
+        const char* kaynak = "";
+        const uint32_t k = girdi_al(kaynak);
+        if (!k) {
             zaman::bekle_ms(10);
             continue;
         }
-        if (!o.basildi || !o.karakter) continue;
-        if (o.karakter == '\b') {
-            if (n) n--;
+        if (k == '\b') {
+            if (n) {
+                n--;
+                seri::yaz("\b \b");
+            }
             continue;
         }
-        if (o.karakter != '\n') {
-            if (n < AZAMI) satir[n++] = o.karakter;
+        if (k != '\n') {
+            if (k < 0x20 || n == AZAMI) continue;   // Tab, Esc… satıra girmez
+            satir[n++] = k;
+            seri::yaz_utf8(k);
             continue;
         }
-        cpu::KesmesizBolge bolge;   // satır, boyacıların ilerleme satırıyla karışmasın
-        seri::yaz("klavye satiri: ");
+        cpu::KesmesizBolge bolge;   // satır, başka bir görevin satırıyla karışmasın
+        seri::yaz("\n");
+        seri::yaz(kaynak);
+        seri::yaz(" satiri: ");
         for (int i = 0; i < n; i++) seri::yaz_utf8(satir[i]);
         seri::yaz("  [");
         for (int i = 0; i < n; i++) {
             if (i) seri::yaz(" ");
             yaz_kod_noktasi(satir[i]);
         }
-        seri::yaz("]\n");
+        seri::yaz("]\nraiden> ");
         n = 0;
     }
 }
@@ -369,7 +397,8 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     gorev::oz_sinama();
     ioapic::oz_sinama();
     klavye::oz_sinama();
-    const bool klavye_var = klavye::kur();
+    klavye::kur();      // yoksa uyarır; satır görevi seri terminalle yine çalışır
+    seri::alim_ac();
 
     ekrani_devral(bi->ekran);
     test_cokmesi(bi);
@@ -379,19 +408,22 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     Boyaci turuncu{&bi->ekran, 170, 255, 140, 0};
     if (!gorev::olustur("boyaci-mavi", boyaci, &mavi) || !gorev::olustur("boyaci-turuncu", boyaci, &turuncu))
         cokme::panik("gosteri gorevleri olusturulamadi");
-    if (klavye_var) {
-        if (!gorev::olustur("satir", satir_gorevi, nullptr)) cokme::panik("satir gorevi olusturulamadi");
-        seri::yaz("Satir gorevi: QEMU penceresinde yazip Enter'a basin; satir buraya duser.\n");
-    }
 
     seri::yaz("Cekirdek bekliyor.\n");
     // Ana görev beklerken işlemciyi boyacılara bırakır; sağ üstteki kare
-    // yarım saniyede bir yanıp söner. 2 saniyede bir ilerleme yazılır.
+    // yarım saniyede bir yanıp söner. İlk 4 saniyede iki kez ilerleme yazılır,
+    // sonra terminal satır görevine kalır: etkileşimli bir terminalde periyodik
+    // satır, yazılan satırın ortasına düşerdi. O arada basılan tuşlar halkada
+    // bekler.
     uint64_t mavi_once = 0, turuncu_once = 0, gecis_once = gorev::gecis_sayisi();
     for (uint64_t n = 0;; n++) {
         kalp_atisi(bi->ekran, n % 2 == 0);
         zaman::bekle_ms(500);
-        if (n % 4 != 3) continue;
+        if (n == 8) {   // ipucu önce: istem ("raiden> ") onun altında kalsın
+            seri::yaz("Satir gorevi: bu terminale ya da QEMU penceresine yazip Enter'a basin.\n");
+            if (!gorev::olustur("satir", satir_gorevi, nullptr)) cokme::panik("satir gorevi olusturulamadi");
+        }
+        if (n > 8 || n % 4 != 3) continue;
         const uint64_t m = mavi.sutun, t = turuncu.sutun, g = gorev::gecis_sayisi();
         seri::yaz("Gorevler: mavi ");
         seri::yaz_sayi((m - mavi_once) / 2);

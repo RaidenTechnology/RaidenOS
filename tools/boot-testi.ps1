@@ -17,6 +17,10 @@ param(
     # tuşlar (sendkey adları: "shift-a", "alt_r-q", "apostrophe", "ret"…).
     # Ardından $Bekle aranır.
     [string[]]$Tuslar = @(),
+    # Aynı anda seri porta (RaidenTerminal'e yazılmış gibi) UTF-8 olarak
+    # gönderilecek metin. Verilirse seri port bir TCP soketine bağlanır;
+    # çekirdeğin çıktısı soketin logfile'ından yine seri.log'a düşer.
+    [string]$SeriGirdi = "",
     [switch]$Derlemeden     # build/esp'deki imajı olduğu gibi aç (tekrarlı ölçüm)
 )
 
@@ -37,15 +41,21 @@ $ekran = Join-Path $test_klasoru "ekran.png"
 Remove-Item $seri, $ekran -ErrorAction SilentlyContinue
 
 $port = 4455
-$surec = Start-Process $qemu -PassThru -WindowStyle Hidden -ArgumentList @(
+$seri_port = 4456
+$seri_arg = if ($SeriGirdi) {
+    "-chardev", "socket,id=seri0,host=127.0.0.1,port=$seri_port,server=on,wait=off,logfile=build/test/seri.log",
+    "-serial", "chardev:seri0"
+} else {
+    "-serial", "file:build/test/seri.log"
+}
+$surec = Start-Process $qemu -PassThru -WindowStyle Hidden -ArgumentList (@(
     "-machine", "q35", "-m", $Bellek,
     "-drive", "if=pflash,format=raw,readonly=on,file=`"$ovmf`"",
     "-drive", "format=raw,file=fat:rw:build/esp",
-    "-display", "none",
-    "-serial", "file:build/test/seri.log",
+    "-display", "none") + $seri_arg + @(
     "-monitor", "tcp:127.0.0.1:${port},server,nowait",
     "-net", "none", "-no-reboot"
-)
+))
 . "$kok\tools\zamanlayici-cozunurlugu.ps1"
 Zamanlayiciyi-Kisma $surec
 
@@ -71,14 +81,28 @@ function Tuslari-Gonder([string[]]$tuslar) {
     $istemci.Close()
 }
 
+# Terminal gibi: bayt bayt, aralarda kısa bekleme (FIFO zaman aşımı
+# kesmesi de sınansın; tek parça gönderim yalnızca eşik kesmesini dener).
+function Seriye-Gonder([string]$metin) {
+    $istemci = New-Object System.Net.Sockets.TcpClient("127.0.0.1", $seri_port)
+    $akis = $istemci.GetStream()
+    foreach ($b in [Text.Encoding]::UTF8.GetBytes($metin)) {
+        $akis.WriteByte($b); $akis.Flush()
+        Start-Sleep -Milliseconds 20
+    }
+    Start-Sleep -Milliseconds 300
+    $istemci.Close()
+}
+
 $basari = $false
-$gonderildi = $Tuslar.Count -eq 0
+$gonderildi = $Tuslar.Count -eq 0 -and -not $SeriGirdi
 $bitis = (Get-Date).AddSeconds($Sure)
 while ((Get-Date) -lt $bitis -and -not $surec.HasExited) {
     Start-Sleep -Milliseconds 500
     $okunan = if (Test-Path $seri) { Get-Content $seri -Raw -ErrorAction SilentlyContinue } else { "" }
     if (-not $gonderildi -and $okunan -match "Cekirdek bekliyor") {
-        Tuslari-Gonder $Tuslar
+        if ($Tuslar.Count) { Tuslari-Gonder $Tuslar }
+        if ($SeriGirdi) { Seriye-Gonder $SeriGirdi }
         $gonderildi = $true
         continue
     }

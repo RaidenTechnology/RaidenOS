@@ -96,7 +96,11 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       senaryosu QEMU monitöründen `sendkey` ile 20 tuş basar
 - [ ] Klavye: Caps/Num LED'leri (0xED), ölü tuşlar (¨ ~ ´), Num Lock kapalı
       tuş takımı; AltGr sütununun KBDTUQ'ya karşı tam doğrulaması
-- [ ] Aygıt kesmeleri: seri port alımı (IRQ4)
+- [x] Seri port alımı (IRQ4 → vektör `0x44`): RaidenTerminal'e yazılan UTF-8
+      çözülür (bozuksa U+FFFD), CR/LF tek Enter, DEL/BS geri silme, ok tuşu
+      kaçış dizileri yutulur. Satır görevi klavyeyi ve seri terminali birlikte
+      okur, yazılanı yansıtır (`raiden> ` istemi); `seri` senaryosu TCP soketinden
+      bayt bayt yazar
 - [x] İş parçacığı yığınları: 64 KiB'lık yuvaların tepesinde, altı eşlenmemiş
       koruma bölgesi; döngüsel yuva seçimi (bırakılmış yığına sarkan işaretçi
       sayfa hatası verir). Taşmada döküm hangi yığın olduğunu söyler, özyineleme
@@ -148,10 +152,11 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 
 ```powershell
 ./build.ps1          # build/esp/EFI/BOOT/BOOTX64.EFI üretir
-./run.ps1            # QEMU + OVMF ile açar, seri çıktı bu terminale düşer
+./run.ps1            # QEMU + OVMF ile açar; seri port bu terminal: çıktı buraya
+                     # düşer, yazılan çekirdeğe gider (Ctrl-C kapatır)
 ./tools/boot-testi.ps1   # pencere açmadan başlatır, seri çıktıyı denetler,
                          # build/test/ekran.png'ye ekran görüntüsü alır
-./tools/tum-testler.ps1  # 21 senaryo: normal, 6 GB, klavye, her çökme türü; her biri
+./tools/tum-testler.ps1  # 22 senaryo: normal, 6 GB, klavye, seri, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv

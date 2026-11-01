@@ -1,6 +1,9 @@
 #include "seri.hpp"
+#include "../arch/x86_64/apic.hpp"
 #include "../arch/x86_64/cpu.hpp"
 #include "../arch/x86_64/io.hpp"
+#include "../arch/x86_64/ioapic.hpp"
+#include "../arch/x86_64/kesme.hpp"
 
 namespace seri {
 
@@ -17,12 +20,78 @@ constexpr uint16_t MODEM       = COM1 + 4;
 constexpr uint16_t HAT_DURUM   = COM1 + 5;
 
 constexpr uint8_t VERICI_BOS = 0x20;
+constexpr uint8_t VERI_HAZIR = 0x01;    // HAT_DURUM: alıcıda bayt var
+
+constexpr uint8_t IRQ = 4;              // COM1
+
+// ---- Alım ----------------------------------------------------------------
+
+constexpr int HALKA = 128;
+uint32_t halka[HALKA];
+volatile uint32_t bas = 0, son = 0;
+
+void halkaya_koy(uint32_t k)
+{
+    const uint32_t s = son;
+    if ((s + 1) % HALKA == bas) return;     // dolu: terminal hızında olmaz
+    halka[s] = k;
+    son = (s + 1) % HALKA;
+}
+
+// Bayt bayt UTF-8 + terminal çözücüsü. Yalnızca kesme işleyicisinden.
+struct Cozucu {
+    uint32_t kod = 0;
+    int kalan = 0;          // beklenen devam baytı
+    int kacis = 0;          // 0 yok, 1 ESC görüldü, 2 ESC [ içinde
+    bool cr_oldu = false;   // CR LF'nin LF'si ikinci bir Enter olmasın
+
+    void bayt(uint8_t b)
+    {
+        if (kalan) {
+            if ((b & 0xC0) == 0x80) {
+                kod = kod << 6 | (b & 0x3F);
+                if (--kalan == 0) karakter(kod);
+                return;
+            }
+            kalan = 0;
+            karakter(0xFFFD);   // dizi yarıda kesildi; bu bayt baştan değerlendirilir
+        }
+        if (b < 0x80)               karakter(b);
+        else if ((b & 0xE0) == 0xC0) { kod = b & 0x1F; kalan = 1; }
+        else if ((b & 0xF0) == 0xE0) { kod = b & 0x0F; kalan = 2; }
+        else if ((b & 0xF8) == 0xF0) { kod = b & 0x07; kalan = 3; }
+        else                         karakter(0xFFFD);
+    }
+
+    void karakter(uint32_t k)
+    {
+        if (kacis == 1) { kacis = k == '[' ? 2 : 0; return; }
+        if (kacis == 2) { if (k >= 0x40 && k <= 0x7E) kacis = 0; return; }   // CSI son baytı
+        const bool cr = cr_oldu;
+        cr_oldu = k == '\r';
+        if (k == 0x1B) { kacis = 1; return; }
+        if (k == 0) return;
+        if (k == '\n' && cr) return;
+        if (k == '\r' || k == '\n') k = '\n';
+        if (k == 0x7F || k == 0x08) k = '\b';
+        halkaya_koy(k);
+    }
+};
+
+Cozucu cozucu;
+
+void isleyici(kesme::Cerceve&)
+{
+    // FIFO'da birden çok bayt olabilir: eşik (14) ya da zaman aşımı kesmesi.
+    while (io::inb(HAT_DURUM) & VERI_HAZIR) cozucu.bayt(io::inb(VERI));
+    apic::eoi();
+}
 
 } // namespace
 
 void baslat()
 {
-    io::outb(KESME, 0x00);          // UART kesmeleri kapalı; şimdilik yoklama (polling)
+    io::outb(KESME, 0x00);          // kesmeler kapalı; alım sonra alim_ac() ile açılır
     io::outb(HAT_DENETIM, 0x80);    // DLAB=1: bölen yazmaçlarına geç
     io::outb(VERI, 0x01);           // bölen 1 → 115200 baud
     io::outb(KESME, 0x00);
@@ -82,6 +151,30 @@ void yaz_utf8(uint32_t k)
         yaz(static_cast<char>(0x80 | (k >> 6 & 0x3F)));
         yaz(static_cast<char>(0x80 | (k & 0x3F)));
     }
+}
+
+void alim_ac()
+{
+    kesme::isleyici_kaydet(kesme::VEKTOR_ISA_TABANI + IRQ, isleyici);
+    ioapic::isa_ac(IRQ);
+    // OUT2 (bit 3): PC'de UART'ın kesme hattı bu kapıdan geçer; kapalıyken
+    // IRQ4 hiç yükselmez (QEMU bunu taklit etmese de gerçek kart eder).
+    io::outb(MODEM, 0x0B);
+    io::outb(KESME, 0x01);          // yalnızca "alınan veri hazır" kesmesi
+    while (io::inb(HAT_DURUM) & VERI_HAZIR) io::inb(VERI);  // açılıştan kalanlar
+
+    yaz("Seri alim : COM1 IRQ4 -> vektor ");
+    yaz_hex(kesme::VEKTOR_ISA_TABANI + IRQ);
+    yaz(", UTF-8; terminale yazilan satir gorevine gider\n");
+}
+
+bool oku(uint32_t& k)
+{
+    cpu::KesmesizBolge bolge;
+    if (bas == son) return false;
+    k = halka[bas];
+    bas = (bas + 1) % HALKA;
+    return true;
 }
 
 } // namespace seri

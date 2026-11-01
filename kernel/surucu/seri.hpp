@@ -15,4 +15,13 @@ void yaz_hex(uint64_t n);
 // Unicode kod noktasını UTF-8 baytları olarak yazar (ğ → C4 9F).
 void yaz_utf8(uint32_t kod_noktasi);
 
+// Alım (ISA IRQ4 → vektör 0x44): gelen baytlar UTF-8 çözülüp 128'lik bir
+// halkaya kod noktası olarak girer. Terminal kurallarına çevrilir: CR (ya da
+// tek başına LF) → '\n', DEL/BS → '\b'. Kaçış dizileri (ok tuşları:
+// ESC [ A) ve NUL yutulur; bozuk UTF-8 U+FFFD olur. ioapic::kur()'dan sonra.
+void alim_ac();
+
+// Bekleyen kod noktasını alır; yoksa hemen false.
+bool oku(uint32_t& kod_noktasi);
+
 } // namespace seri
