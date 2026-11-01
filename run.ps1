@@ -1,10 +1,24 @@
 # RaidenOS'u QEMU'da açar. Seri çıktı bu terminale düşer; pencereyi kapatınca biter.
+#
+#   ./run.ps1                          # çözünürlük bu ekrana göre
+#   ./run.ps1 -Cozunurluk 1920x1080    # bu kutuya sığan en büyük mod
+
+param(
+    [string]$Cozunurluk = ""
+)
 
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
 # Her seferinde derle: bir önceki boot-testi -Test derlemesi kalmış olabilir.
 & "$PSScriptRoot\build.ps1"
+
+# Pencere ekrana sığsın ve ekranın oranında açılsın (tools/pencere.ps1).
+# Yükleyici bu kutuya sığan, oranı en yakın GOP modunu seçer (boot/main.c).
+. "$PSScriptRoot\tools\pencere.ps1"
+if (-not $Cozunurluk) { $Cozunurluk = Ekran-Kutusu }
+[IO.File]::WriteAllText("$PSScriptRoot\build\esp\raiden\ekran.txt", $Cozunurluk)
+Write-Host "Ekran kutusu: $Cozunurluk" -ForegroundColor Cyan
 
 $qemu = Get-Command qemu-system-x86_64 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
 if (-not $qemu -and (Test-Path "C:\Program Files\qemu\qemu-system-x86_64.exe")) {
@@ -33,10 +47,14 @@ try {
         "-drive", "if=pflash,format=raw,readonly=on,file=`"$ovmf`"",
         "-drive", "format=raw,file=fat:rw:build/esp",
         "-serial", "stdio",
+        # zoom-to-fit: pencere büyütülünce/küçültülünce görüntü oranını
+        # koruyarak ölçeklenir.
+        "-display", "gtk,zoom-to-fit=on",
         "-net", "none", "-no-reboot"
     )
     . "$PSScriptRoot\tools\zamanlayici-cozunurlugu.ps1"
     Zamanlayiciyi-Kisma $surec
+    Pencereyi-Yerlestir $surec $Cozunurluk
     $surec.WaitForExit()
 } finally {
     [Console]::OutputEncoding = $eski_cikis

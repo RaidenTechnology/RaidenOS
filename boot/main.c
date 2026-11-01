@@ -206,8 +206,9 @@ static void serit_ciz(EFI_GRAPHICS_OUTPUT_PROTOCOL *gop)
 
 /* ---- Dosya ------------------------------------------------------------ */
 
-/* Yükleyicinin okunduğu diskten (ESP) bir dosyayı belleğe alır. */
-static void *dosya_oku(EFI_HANDLE imaj, const CHAR16 *yol, UINT64 *boyut)
+/* Yükleyicinin okunduğu diskten (ESP) bir dosyayı belleğe alır. Dosya yoksa
+ * zorunlu değilse NULL döner, zorunluysa durur. */
+static void *dosya_oku(EFI_HANDLE imaj, const CHAR16 *yol, UINT64 *boyut, BOOLEAN zorunlu)
 {
     static EFI_GUID imaj_guid = EFI_LOADED_IMAGE_PROTOCOL_GUID;
     static EFI_GUID dosya_sistemi_guid = EFI_SIMPLE_FILE_SYSTEM_PROTOCOL_GUID;
@@ -222,7 +223,11 @@ static void *dosya_oku(EFI_HANDLE imaj, const CHAR16 *yol, UINT64 *boyut)
     s = dosya_sistemi->OpenVolume(dosya_sistemi, &kok);
     if (EFI_ERROR(s)) hata(u"OpenVolume", s);
     s = kok->Open(kok, &dosya, (CHAR16 *)yol, EFI_FILE_MODE_READ, 0);
-    if (EFI_ERROR(s)) hata(u"Cekirdek dosyasi acilamadi", s);
+    if (EFI_ERROR(s) && !zorunlu) {
+        kok->Close(kok);
+        return NULL;
+    }
+    if (EFI_ERROR(s)) hata(u"Dosya acilamadi", s);
 
     /* Boyutu öğrenmenin en kısa yolu: sona git, konumu oku, başa dön. */
     dosya->SetPosition(dosya, ~0ULL);
@@ -231,14 +236,76 @@ static void *dosya_oku(EFI_HANDLE imaj, const CHAR16 *yol, UINT64 *boyut)
 
     void *tampon;
     s = BS->AllocatePool(EfiLoaderData, *boyut, &tampon);
-    if (EFI_ERROR(s)) hata(u"AllocatePool (cekirdek)", s);
+    if (EFI_ERROR(s)) hata(u"AllocatePool (dosya)", s);
     UINTN okunan = *boyut;
     s = dosya->Read(dosya, &okunan, tampon);
-    if (EFI_ERROR(s) || okunan != *boyut) hata(u"Cekirdek okunamadi", s);
+    if (EFI_ERROR(s) || okunan != *boyut) hata(u"Dosya okunamadi", s);
 
     dosya->Close(dosya);
     kok->Close(kok);
     return tampon;
+}
+
+/* ---- Çözünürlük --------------------------------------------------------- */
+
+/* "1290x726" gibi bir metni okur; olmazsa 0. */
+static BOOLEAN olcu_coz(const char *m, UINT64 n, UINT32 *g, UINT32 *y)
+{
+    UINT32 d[2] = {0, 0};
+    int i = 0;
+    for (UINT64 k = 0; k < n; k++) {
+        if (m[k] >= '0' && m[k] <= '9') {
+            if (d[i] > 100000) return 0;
+            d[i] = d[i] * 10 + (UINT32)(m[k] - '0');
+        } else if (m[k] == 'x' && i == 0 && d[0]) {
+            i = 1;
+        } else {
+            break;                      /* satır sonu ya da çöp */
+        }
+    }
+    if (i != 1 || !d[0] || !d[1]) return 0;
+    *g = d[0];
+    *y = d[1];
+    return 1;
+}
+
+/* \raiden\ekran.txt varsa ("GxY"; run.ps1 ana makinenin ekranından yazar)
+ * bu kutuya sığan modlardan en-boy oranı kutununkine en yakın olanların en
+ * büyüğünü seçer. Dosya yoksa (testler) firmware'in seçtiği mod kalır. */
+static void cozunurluk_sec(EFI_HANDLE imaj, EFI_GRAPHICS_OUTPUT_PROTOCOL *gop)
+{
+    UINT64 n;
+    char *metin = dosya_oku(imaj, u"\\raiden\\ekran.txt", &n, 0);
+    if (!metin) return;
+    UINT32 kg = 0, ky = 0;
+    BOOLEAN gecerli = olcu_coz(metin, n, &kg, &ky);
+    BS->FreePool(metin);
+    if (!gecerli) return;
+
+    UINT32 en_iyi = gop->Mode->Mode;
+    UINT64 en_iyi_sapma = ~0ULL, en_iyi_alan = 0;
+    for (UINT32 m = 0; m < gop->Mode->MaxMode; m++) {
+        UINTN boyut;
+        EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *b;
+        if (EFI_ERROR(gop->QueryMode(gop, m, &boyut, &b))) continue;
+        UINT32 g = b->HorizontalResolution, y = b->VerticalResolution;
+        BOOLEAN uygun = (b->PixelFormat == PixelRedGreenBlueReserved8BitPerColor ||
+                         b->PixelFormat == PixelBlueGreenRedReserved8BitPerColor) &&
+                        g <= kg && y <= ky;
+        BS->FreePool(b);
+        if (!uygun) continue;
+        /* Oran farkı binde: |g/y - kg/ky| / (kg/ky). %2'ye kadarı aynı sayılır. */
+        INT64 fark = (INT64)g * ky - (INT64)y * kg;
+        UINT64 sapma = (UINT64)(fark < 0 ? -fark : fark) * 1000 / ((UINT64)y * kg);
+        if (sapma <= 20) sapma = 0;
+        UINT64 alan = (UINT64)g * y;
+        if (sapma < en_iyi_sapma || (sapma == en_iyi_sapma && alan > en_iyi_alan)) {
+            en_iyi = m;
+            en_iyi_sapma = sapma;
+            en_iyi_alan = alan;
+        }
+    }
+    if (en_iyi != gop->Mode->Mode) gop->SetMode(gop, en_iyi);
 }
 
 /* ---- ELF -------------------------------------------------------------- */
@@ -417,6 +484,10 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE imaj, EFI_SYSTEM_TABLE *st)
 
     /* Firmware 5 dakika sonra makineyi yeniden başlatır; bekleyeceğimiz için kapat. */
     BS->SetWatchdogTimer(0, 0, 0, NULL);
+
+    /* Mod değişimi konsolu sıfırlar: her şeyden önce. */
+    EFI_GRAPHICS_OUTPUT_PROTOCOL *gop = ekran_bul();
+    cozunurluk_sec(imaj, gop);
     ST->ConOut->ClearScreen(ST->ConOut);
 
     renk(EFI_LIGHTCYAN);
@@ -431,7 +502,6 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE imaj, EFI_SYSTEM_TABLE *st)
     yaz_sayi(ST->Hdr.Revision & 0xFFFF);
     yaz(u")\r\n");
 
-    EFI_GRAPHICS_OUTPUT_PROTOCOL *gop = ekran_bul();
     yaz(u"Ekran     : ");
     yaz_sayi(gop->Mode->Info->HorizontalResolution);
     yaz(u"x");
@@ -452,7 +522,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE imaj, EFI_SYSTEM_TABLE *st)
     UINT64 yigin = (UINT64)(UINTN)&yigin;
 
     UINT64 dosya_boyutu;
-    const UINT8 *dosya = dosya_oku(imaj, u"\\raiden\\cekirdek.elf", &dosya_boyutu);
+    const UINT8 *dosya = dosya_oku(imaj, u"\\raiden\\cekirdek.elf", &dosya_boyutu, 1);
     CekirdekImaji k = elf_yukle(dosya, dosya_boyutu);
 
     yaz(u"Cekirdek  : ");

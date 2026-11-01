@@ -21,6 +21,9 @@ param(
     # gönderilecek metin. Verilirse seri port bir TCP soketine bağlanır;
     # çekirdeğin çıktısı soketin logfile'ından yine seri.log'a düşer.
     [string]$SeriGirdi = "",
+    # Yükleyiciden istenecek çözünürlük kutusu ("1280x720"); run.ps1'in
+    # yaptığı gibi build/esp/raiden/ekran.txt'ye yazılır.
+    [string]$Cozunurluk = "",
     [switch]$Derlemeden     # build/esp'deki imajı olduğu gibi aç (tekrarlı ölçüm)
 )
 
@@ -31,6 +34,7 @@ Set-Location $kok
 if (-not $Bekle) { $Bekle = if ($Test) { "Sistem durduruldu" } else { "Cekirdek bekliyor" } }
 
 if (-not $Derlemeden) { & "$kok\build.ps1" -Test $Test }
+if ($Cozunurluk) { [IO.File]::WriteAllText((Join-Path $kok "build\esp\raiden\ekran.txt"), $Cozunurluk) }
 
 $qemu = "C:\Program Files\qemu\qemu-system-x86_64.exe"
 $ovmf = "C:\Program Files\qemu\share\edk2-x86_64-code.fd"

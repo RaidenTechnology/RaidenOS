@@ -108,8 +108,20 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 - [x] Önleyici zamanlayıcı: çekirdek görevleri, 6 yazmaçlık bağlam değiştirme,
       sıra dönüşümlü 10 ms dilim (TSC ile ölçülür). pmm/öbek/vmm/yığın ve seri
       port önlemeye karşı korumalı (`cpu::KesmesizBolge`). Döküm çöken görevi
-      söyler (`-Test gorevpanik`). Gösteri: hiç vazgeçmeyen iki görev ekrana
-      aynı anda, eşit hızda çizer
+      söyler (`-Test gorevpanik`). Gösteri (`kernel/gosteri/`): hiç vazgeçmeyen
+      iki görev, 0/1 hanelerinden kırmızı dama desenli iki çubuğu aynı anda,
+      eşit hızda doldurur. Altta 0/1'lerden siyah bir karga (arkadan, başı
+      sola dönük; maske `tools/karga-uret.py`); gözünden dümdüz yukarı kırmızı
+      bir alev yükselir. Alevi üçüncü bir görev 0.75 saniyede bir kare olarak
+      çizer ve arada uyur (rüzgârsız, tamsayı DOOM ateşi). Düzen 1280x800
+      için çizildi; başka çözünürlükte her ölçü (hücre, hane bit eşlemi dahil)
+      oranla ölçeklenir
+- [x] Ekran oranı: `run.ps1` ana makinenin ekranını fiziksel pikselde ölçer
+      ve pencereye sığan, ekranla aynı oranda bir kutu (ör. 1920x1080 ekranda
+      1600x900) `raiden/ekran.txt`'ye yazar. Yükleyici bu kutuya sığan, oranı
+      en yakın GOP modunu seçer. QEMU penceresi bu boyutta ortalanmış açılır,
+      elle büyütülüp küçültülünce görüntü oranını koruyarak ölçeklenir
+      (`tools/pencere.ps1`). Testler dosyasız, firmware'in 1280x800'ünde açılır
 - [x] Uyku: `bekle_ms` görevi süre dolana kadar sıradan çıkarır; tik vakti
       geleni uyandırır, kimse hazır değilse işlemci `hlt`'te bekler. Uyanan
       görev çalışanı kesmez, sırasını bekler (meşgulken en çok bir dilim geç)
@@ -153,9 +165,12 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 ```powershell
 ./build.ps1          # build/esp/EFI/BOOT/BOOTX64.EFI üretir
 ./run.ps1            # QEMU + OVMF ile açar; seri port bu terminal: çıktı buraya
-                     # düşer, yazılan çekirdeğe gider (Ctrl-C kapatır)
+                     # düşer, yazılan çekirdeğe gider (Ctrl-C kapatır);
+                     # çözünürlük ekrana göre
+./run.ps1 -Cozunurluk 1920x1080   # bu kutuya sığan en büyük mod
 ./tools/boot-testi.ps1   # pencere açmadan başlatır, seri çıktıyı denetler,
                          # build/test/ekran.png'ye ekran görüntüsü alır
+                         # (-Cozunurluk 1280x720: başka çözünürlükte dene)
 ./tools/tum-testler.ps1  # 22 senaryo: normal, 6 GB, klavye, seri, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,

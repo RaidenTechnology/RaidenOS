@@ -54,6 +54,9 @@ Write-Host "Tamam: build\esp\EFI\BOOT\BOOTX64.EFI" -ForegroundColor Cyan
 $nesne_klasoru = Join-Path $kok "build\kernel"
 $cekirdek_klasoru = Join-Path $kok "build\esp\raiden"
 New-Item -ItemType Directory -Force $nesne_klasoru, $cekirdek_klasoru | Out-Null
+# Yükleyicinin çözünürlük isteği (run.ps1 yazar). Her derleme siler: testler
+# firmware'in varsayılan modunda (1280x800) açılsın.
+Remove-Item (Join-Path $cekirdek_klasoru "ekran.txt") -ErrorAction SilentlyContinue
 
 $ortak = @(
     "--target=x86_64-unknown-none-elf",

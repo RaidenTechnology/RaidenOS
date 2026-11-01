@@ -18,6 +18,7 @@
 #include "bellek/sanal.hpp"
 #include "bellek/yigin.hpp"
 #include "cokme.hpp"
+#include "gosteri/gosteri.hpp"
 #include "gorev.hpp"
 #include "surucu/klavye.hpp"
 #include "surucu/seri.hpp"
@@ -76,31 +77,6 @@ void bellek_dokumu(const BootInfo* bi)
     satir("  yukleyici + cekirdek    : ", yukleyici);
     satir("  ACPI geri kazanilabilir : ", acpi);
     satir("  diger (MMIO, rezerve..) : ", diger);
-}
-
-uint32_t renk(const BootFramebuffer& e, uint8_t r, uint8_t g, uint8_t b)
-{
-    if (e.bicim == PIKSEL_RGBX) return r | g << 8 | b << 16;
-    return b | g << 8 | r << 16;
-}
-
-// Ekranı devraldığımızın kanıtı: firmware'in yazılarını sil, koyu zemin
-// üstüne üstte bir şerit çiz. Yazı tipi Faz 1'de gelecek.
-void ekrani_devral(const BootFramebuffer& e)
-{
-    auto* fb = vmm::fiz<volatile uint32_t>(e.taban);
-    const uint32_t zemin = renk(e, 10, 10, 18);
-    for (uint32_t y = 0; y < e.yukseklik; y++)
-        for (uint32_t x = 0; x < e.genislik; x++)
-            fb[y * e.satir_piksel + x] = zemin;
-
-    for (uint32_t y = 0; y < 6; y++) {
-        for (uint32_t x = 0; x < e.genislik; x++) {
-            uint32_t t = x * 255 / e.genislik;
-            fb[y * e.satir_piksel + x] =
-                renk(e, static_cast<uint8_t>(123 - t * 123 / 255), static_cast<uint8_t>(47 + t * 182 / 255), 255);
-        }
-    }
 }
 
 // Global nesnelerin kurucuları. Freestanding ortamda bunları kimse bizim
@@ -200,65 +176,6 @@ void kuruculari_cagir()
     gorev::olustur("panikci", [](void*) { cokme::panik("gorev icinde kasitli panik"); }, nullptr);
     zaman::bekle_ms(1000);
 #endif
-}
-
-// Sağ üst köşede küçük bir kare: yanıyorsa camgöbeği, sönükse zemin rengi.
-void kalp_atisi(const BootFramebuffer& e, bool yanik)
-{
-    auto* fb = vmm::fiz<volatile uint32_t>(e.taban);
-    const uint32_t r = yanik ? renk(e, 47, 229, 255) : renk(e, 10, 10, 18);
-    for (uint32_t y = 16; y < 32; y++)
-        for (uint32_t x = e.genislik - 32; x < e.genislik - 16; x++)
-            fb[y * e.satir_piksel + x] = r;
-}
-
-// Kilometre taşı gösterisi: iki görev ekrana aynı anda çizer. İkisi de hiç
-// vazgeçmez; ikisinin de çubuğu ilerliyorsa bunu yalnızca zamanlayıcının
-// önlemesi sağlıyor. Çubuklar aynı hızda doluyorsa paylaşım adil.
-struct Boyaci {
-    const BootFramebuffer* ekran;
-    uint32_t y;                     // çubuğun üst kenarı
-    uint8_t r, g, b;
-    volatile uint64_t sutun = 0;    // açılıştan beri çizilen sütun
-    volatile uint64_t sonuc = 0;    // hesabın gözlenen çıktısı (aşağıya bkz.)
-};
-
-// İşlemciyi meşgul eden hesap. Sonucu volatile bir alana yazılmazsa clang
-// zincirin tamamını ölü kod sayıp siler (noinline bunu engellemez).
-// Miktar gözle izlenebilsin diye: QEMU'da yarım işlemciyle ~300 sütun/s,
-// çubuk ~4 saniyede dolar. Daha hızlısı pencerede yırtılma (tearing) yapar.
-[[gnu::noinline]] uint64_t hesap(uint64_t x)
-{
-    for (int i = 0; i < 1000000; i++) {
-        x ^= x << 13;
-        x ^= x >> 7;
-        x ^= x << 17;
-    }
-    return x;
-}
-
-void boyaci(void* arg)
-{
-    auto* p = static_cast<Boyaci*>(arg);
-    const BootFramebuffer& e = *p->ekran;
-    auto* fb = vmm::fiz<volatile uint32_t>(e.taban);
-    constexpr uint32_t SOL = 64, YUKSEKLIK = 24;
-    const uint32_t genislik = e.genislik - 2 * SOL;
-    const uint32_t dolu = renk(e, p->r, p->g, p->b), bos = renk(e, 24, 24, 40);
-
-    uint64_t x = p->y + 1;
-    for (;;) {
-        const uint32_t s = static_cast<uint32_t>(p->sutun % genislik);
-        if (s == 0)     // yeni tur: çubuğu boşalt
-            for (uint32_t yy = 0; yy < YUKSEKLIK; yy++)
-                for (uint32_t xx = 0; xx < genislik; xx++)
-                    fb[(p->y + yy) * e.satir_piksel + SOL + xx] = bos;
-        x = hesap(x);
-        p->sonuc = x;
-        for (uint32_t yy = 0; yy < YUKSEKLIK; yy++)
-            fb[(p->y + yy) * e.satir_piksel + SOL + s] = dolu;
-        p->sutun = p->sutun + 1;
-    }
 }
 
 void yaz_kod_noktasi(uint32_t k)
@@ -400,40 +317,36 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     klavye::kur();      // yoksa uyarır; satır görevi seri terminalle yine çalışır
     seri::alim_ac();
 
-    ekrani_devral(bi->ekran);
+    gosteri::ekrani_devral(bi->ekran);
     test_cokmesi(bi);
 
-    // Ana görev bitmez; yerel değişkenleri sonsuza dek yaşar.
-    Boyaci mavi{&bi->ekran, 120, 47, 229, 255};
-    Boyaci turuncu{&bi->ekran, 170, 255, 140, 0};
-    if (!gorev::olustur("boyaci-mavi", boyaci, &mavi) || !gorev::olustur("boyaci-turuncu", boyaci, &turuncu))
-        cokme::panik("gosteri gorevleri olusturulamadi");
+    gosteri::baslat();
 
     seri::yaz("Cekirdek bekliyor.\n");
-    // Ana görev beklerken işlemciyi boyacılara bırakır; sağ üstteki kare
+    // Ana görev beklerken işlemciyi çubuklara bırakır; sağ üstteki kare
     // yarım saniyede bir yanıp söner. İlk 4 saniyede iki kez ilerleme yazılır,
     // sonra terminal satır görevine kalır: etkileşimli bir terminalde periyodik
     // satır, yazılan satırın ortasına düşerdi. O arada basılan tuşlar halkada
     // bekler.
-    uint64_t mavi_once = 0, turuncu_once = 0, gecis_once = gorev::gecis_sayisi();
+    uint64_t ust_once = 0, alt_once = 0, gecis_once = gorev::gecis_sayisi();
     for (uint64_t n = 0;; n++) {
-        kalp_atisi(bi->ekran, n % 2 == 0);
+        gosteri::kalp_atisi(n % 2 == 0);
         zaman::bekle_ms(500);
         if (n == 8) {   // ipucu önce: istem ("raiden> ") onun altında kalsın
             seri::yaz("Satir gorevi: bu terminale ya da QEMU penceresine yazip Enter'a basin.\n");
             if (!gorev::olustur("satir", satir_gorevi, nullptr)) cokme::panik("satir gorevi olusturulamadi");
         }
         if (n > 8 || n % 4 != 3) continue;
-        const uint64_t m = mavi.sutun, t = turuncu.sutun, g = gorev::gecis_sayisi();
-        seri::yaz("Gorevler: mavi ");
-        seri::yaz_sayi((m - mavi_once) / 2);
-        seri::yaz(" sutun/s, turuncu ");
-        seri::yaz_sayi((t - turuncu_once) / 2);
-        seri::yaz(" sutun/s, ");
+        const uint64_t u = gosteri::adim(0), a = gosteri::adim(1), g = gorev::gecis_sayisi();
+        seri::yaz("Gorevler: ust cubuk ");
+        seri::yaz_sayi((u - ust_once) / 2);
+        seri::yaz(" adim/s, alt cubuk ");
+        seri::yaz_sayi((a - alt_once) / 2);
+        seri::yaz(" adim/s, ");
         seri::yaz_sayi((g - gecis_once) / 2);
         seri::yaz(" gecis/s\n");
-        mavi_once = m;
-        turuncu_once = t;
+        ust_once = u;
+        alt_once = a;
         gecis_once = g;
     }
 }

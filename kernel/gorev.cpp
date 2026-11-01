@@ -36,7 +36,7 @@ uint64_t bosta_sayisi = 0;          // açılıştan beri kaç kez hlt'te beklen
 
 // Neden 10 ms: QEMU tiklerin ~%65'ini teslim ediyor (~1,5 ms'de bir), 1 ms'lik
 // dilim bu gürültüde kaybolurdu; 10 ms ~7 tik demek, tik kaybına dayanıklı.
-// Geçiş başına maliyet ihmal edilebilir (iki boyacıyla ~140 geçiş/s).
+// Geçiş başına maliyet ihmal edilebilir (iki çubuk göreviyle ~140 geçiş/s).
 constexpr uint64_t DILIM_MS = 10;
 
 // Zamanlayıcı kesmesinde: çalışan görev g kesilip sıra başkasına verilsin mi?
