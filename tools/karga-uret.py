@@ -4,7 +4,7 @@ tünemiş bir karga. Çıktı bir ASCII maske; çekirdek her hücreyi bir '0' ya
 '1' hanesi olarak, karakterine göre renkle çizer.
 
     python tools/karga-uret.py            # kernel/gosteri/karga.inc
-    python tools/karga-uret.py --onizle   # + build/karga-onizleme.png
+    python tools/karga-uret.py --onizle   # + build/karga*-onizleme.png
 
 Şekiller piksel uzayında tanımlanır (hücre 8x12; kare bir hücrede daire
 yumurtaya dönerdi), her hücrenin merkezi örneklenir. Maske karakterleri:
@@ -81,17 +81,25 @@ GERDAN = [(356, 128), (326, 146), (310, 138), (316, 162), (292, 170),
           (312, 186), (288, 198), (314, 206), (300, 222), (330, 222),
           (322, 240), (360, 232), (390, 196)]
 GOZ = (382, 76)
+# Baş sağa dönünce baş, gaga, gerdan ve göz bu eksende aynalanır; gövde
+# (kanatlar onun etrafında simetrik) yerinde kalır.
+EKSEN = 430
 
 
-def bolge(x, y):
+def bas_x(x, sag):
+    return 2 * EKSEN - x if sag else x
+
+
+def bolge(x, y, sag=False):
     """Bu pikselde ne var? Öndekinden arkadakine doğru sorulur."""
-    if math.hypot(x - GOZ[0], y - GOZ[1]) <= 9:
+    bx = bas_x(x, sag)
+    if math.hypot(bx - GOZ[0], y - GOZ[1]) <= 9:
         return "goz"
-    if cokgen(x, y, GAGA):
+    if cokgen(bx, y, GAGA):
         return "gaga"
-    if elips(x, y, 404, 86, 76, 66):
+    if elips(bx, y, 404, 86, 76, 66):
         return "bas"
-    if cokgen(x, y, GERDAN):
+    if cokgen(bx, y, GERDAN):
         return "gerdan"
     if elips(x, y, 424, 160, 80, 66):
         return "boyun"
@@ -108,8 +116,8 @@ def bolge(x, y):
 
 # ---- Gölgelendirme ----------------------------------------------------------
 
-def maske_uret():
-    b = [[bolge(*merkez(c, r)) for c in range(SUTUN)] for r in range(SATIR)]
+def maske_uret(sag=False):
+    b = [[bolge(*merkez(c, r), sag) for c in range(SUTUN)] for r in range(SATIR)]
     karga = lambda c, r: 0 <= c < SUTUN and 0 <= r < SATIR and b[r][c] not in (None, "dal")
 
     satirlar = []
@@ -118,6 +126,8 @@ def maske_uret():
         for c in range(SUTUN):
             x, y = merkez(c, r)
             k = b[r][c]
+            if k in ("goz", "gaga", "bas", "gerdan"):
+                x = bas_x(x, sag)               # dokular başın kendi uzayında
             if k is None:
                 s.append(".")
             elif k == "dal":
@@ -237,23 +247,27 @@ def onizle(maske, cikti):
 # ---- Çıktı ------------------------------------------------------------------
 
 def main():
-    maske = maske_uret()
+    maskeler = {"KARGA": maske_uret(), "KARGA_SAG": maske_uret(sag=True)}
     inc = KOK / "kernel" / "gosteri" / "karga.inc"
     inc.parent.mkdir(exist_ok=True)
     with open(inc, "w", encoding="utf-8", newline="\n") as f:
         f.write("// tools/karga-uret.py tarafından üretildi; karakterler o dosyanın başında.\n")
+        f.write("// KARGA: başı sola dönük; KARGA_SAG: aynı karga, başı sağa dönük.\n")
         f.write(f"constexpr int KARGA_SUTUN = {SUTUN}, KARGA_SATIR = {SATIR};\n")
-        f.write("constexpr const char* KARGA[KARGA_SATIR] = {\n")
-        for s in maske:
-            f.write(f'    "{s}",\n')
-        f.write("};\n")
-    print(f"{inc.relative_to(KOK)}: {SUTUN}x{SATIR}")
+        for ad, maske in maskeler.items():
+            f.write(f"constexpr const char* {ad}[KARGA_SATIR] = {{\n")
+            for s in maske:
+                f.write(f'    "{s}",\n')
+            f.write("};\n")
+    print(f"{inc.relative_to(KOK)}: {SUTUN}x{SATIR}, {len(maskeler)} maske")
     if "--onizle" in sys.argv:
-        cikti = KOK / "build" / "karga-onizleme.png"
-        onizle(maske, cikti)
-        print(f"{cikti.relative_to(KOK)}")
+        for ad, maske in maskeler.items():
+            cikti = KOK / "build" / f"{ad.lower()}-onizleme.png"
+            onizle(maske, cikti)
+            print(f"{cikti.relative_to(KOK)}")
     if "--yaz" in sys.argv:
-        print("\n".join(maske))
+        for maske in maskeler.values():
+            print("\n".join(maske) + "\n")
 
 
 if __name__ == "__main__":

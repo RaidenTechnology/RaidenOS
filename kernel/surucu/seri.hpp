@@ -24,4 +24,11 @@ void alim_ac();
 // Bekleyen kod noktasını alır; yoksa hemen false.
 bool oku(uint32_t& kod_noktasi);
 
+// Ayna: giden her bayt (satır sonu '\n' olarak, '\r' eklenmeden) bu işleve
+// de verilir; ekrandaki terminal böyle beslenir. Kurulurken son 8 KB'lık
+// çıktı geçmişi baştan oynatılır (açılış günlüğü). nullptr aynayı kapatır
+// (çökme ekranı kendi başına çizer). Ayna kesmesiz bölgede çağrılır.
+using Ayna = void (*)(uint8_t bayt);
+void ayna_kur(Ayna ayna);
+
 } // namespace seri

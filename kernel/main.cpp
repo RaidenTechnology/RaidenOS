@@ -332,6 +332,7 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     for (uint64_t n = 0;; n++) {
         gosteri::kalp_atisi(n % 2 == 0);
         zaman::bekle_ms(500);
+        if (n % 2 == 1) gosteri::durum(gorev::gecis_sayisi(), zaman::ms());
         if (n == 8) {   // ipucu önce: istem ("raiden> ") onun altında kalsın
             seri::yaz("Satir gorevi: bu terminale ya da QEMU penceresine yazip Enter'a basin.\n");
             if (!gorev::olustur("satir", satir_gorevi, nullptr)) cokme::panik("satir gorevi olusturulamadi");

@@ -10,19 +10,25 @@
 // birini hiç vazgeçmeyen ayrı bir görev çizer: ikisi de ilerliyorsa bunu
 // yalnızca önleme sağlıyor, aynı hızdalarsa paylaşım adil.
 //
-// Altta 0 ve 1'lerden siyah bir karga (maske: karga.inc, tools/karga-uret.py):
-// arkadan, başını sola çevirmiş. Gözünden dümdüz yukarı yükselen kırmızı
-// alev üçüncü bir görev; 0.75 saniyede bir kare çizer, arada uyur, çubukların
-// payına dokunmaz. Alev rüzgârsız bir DOOM ateşi: tamamen tamsayı
-// (çekirdekte FPU yok).
+// Sağ altta terminal: seri çıktının aynası (seri::ayna_kur), imleci kalp
+// atışıyla yanıp söner. Ekran darsa açılmaz.
 //
-// Yazı tipi yok: yalnızca '0' ve '1'in 6x10'luk bit eşlemleri (8x12 hücre).
+// Solda 0 ve 1'lerden siyah bir karga (maske: karga.inc, tools/karga-uret.py):
+// arkadan, başını sola çevirmiş. Gözünden dümdüz yukarı kırmızı bir alev
+// yükselir; ara sıra başını sağa çevirip geri döner, gözünü kırpar, tüyleri
+// kıpırdar. Hepsini üçüncü bir görev sürer: 0.75 saniyede bir kare çizer,
+// arada uyur, çubukların payına dokunmaz. Alev rüzgârsız bir DOOM ateşi:
+// tamamen tamsayı (çekirdekte FPU yok).
+//
+// Haneler: '0' ve '1'in 6x10'luk bit eşlemleri (boot/hane.h, 8x12 hücre).
+// Etiketler aynı hücreye 5x10'luk bir yazı tipiyle (yazi.inc,
+// tools/yazi-uret.py): ASCII ve Türkçe harfler.
 namespace gosteri {
 
 // Ekranı siler, üst şeridi ve kargayı çizer. Görev açmaz.
 void ekrani_devral(const BootFramebuffer& ekran);
 
-// Çubuk ve alev görevlerini başlatır. ekrani_devral()'dan sonra.
+// Çubuk ve karga görevlerini başlatır. ekrani_devral()'dan sonra.
 void baslat();
 
 // Sağ üstteki kalp atışı karesi.
@@ -30,5 +36,9 @@ void kalp_atisi(bool yanik);
 
 // i. çubuk görevinin açılıştan beri attığı adım (her adım bir hesap()).
 uint64_t adim(int i);
+
+// Etiketlerdeki sayıları yeniler: çubukların adım/s'si, geçiş/s, açık kalma
+// süresi. Hızlar bir önceki çağrıdan bu yana; saniyede bir çağrılmalı.
+void durum(uint64_t gecis_sayisi, uint64_t simdi_ms);
 
 } // namespace gosteri

@@ -110,12 +110,24 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       port önlemeye karşı korumalı (`cpu::KesmesizBolge`). Döküm çöken görevi
       söyler (`-Test gorevpanik`). Gösteri (`kernel/gosteri/`): hiç vazgeçmeyen
       iki görev, 0/1 hanelerinden kırmızı dama desenli iki çubuğu aynı anda,
-      eşit hızda doldurur. Altta 0/1'lerden siyah bir karga (arkadan, başı
-      sola dönük; maske `tools/karga-uret.py`); gözünden dümdüz yukarı kırmızı
-      bir alev yükselir. Alevi üçüncü bir görev 0.75 saniyede bir kare olarak
+      eşit hızda doldurur; yanlarında etiketler ve canlı sayılar (adım/s,
+      geçiş/s, açık kalma süresi). Solda 0/1'lerden siyah bir karga (arkadan,
+      başı sola dönük; maske `tools/karga-uret.py`); gözünden dümdüz yukarı
+      kırmızı bir alev yükselir, ara sıra başını yavaşça sağa çevirir (kızıl
+      bir cephe sütun sütun tarar, kenarlarda yavaşlar), gözünü kırpar,
+      tüyleri kıpırdar. Hepsini üçüncü bir görev 0.75 saniyede bir kare olarak
       çizer ve arada uyur (rüzgârsız, tamsayı DOOM ateşi). Düzen 1280x800
       için çizildi; başka çözünürlükte her ölçü (hücre, hane bit eşlemi dahil)
       oranla ölçeklenir
+- [x] Açılış ekranı: yükleyici GOP'a "RAIDEN OS" logosunu ve aşama aşama dolan
+      bir ilerleme çubuğu çizer; o sırada metin çıktısı yalnızca seri porta
+      gider (hata olursa ekrana da). 0/1 haneleri yükleyici ve çekirdekte
+      ortak (`boot/hane.h`)
+- [x] Ekranda terminal: seri çıktının aynası (`seri::ayna_kur`), sağ alt
+      bölgede çerçeveli bir konsol. Açılışta son 8 KB'lık günlük baştan
+      oynatılır; UTF-8 çözülür, Türkçe harfler 5x10'luk yazı tipiyle çizilir
+      (`tools/yazi-uret.py` → `kernel/gosteri/yazi.inc`), imleç kalp atışıyla
+      yanıp söner. Ekran darsa terminal açılmaz, karga ortalanır
 - [x] Ekran oranı: `run.ps1` ana makinenin ekranını fiziksel pikselde ölçer
       ve pencereye sığan, ekranla aynı oranda bir kutu (ör. 1920x1080 ekranda
       1600x900) `raiden/ekran.txt`'ye yazar. Yükleyici bu kutuya sığan, oranı
@@ -138,7 +150,7 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
          sayfa tablosu değişince TLB vurusu (shootdown)
       **Azami sınır:** `CEKIRDEK_AZAMI` (ör. 8) sabit dizi boyu; MADT daha
       fazlasını bildirse de fazlası uyutulmaz, yalnızca uyarı yazılır
-- [ ] Sürücüler: framebuffer konsolu, PCI tarama
+- [ ] Sürücüler: PCI tarama
 - [ ] Kullanıcı modu (ring 3), `syscall`, yetenek (capability) tabanlı izinler
 - **Taşı:** iki süreç aynı anda çalışır, biri çökerse diğeri etkilenmez
 
@@ -170,7 +182,9 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 ./run.ps1 -Cozunurluk 1920x1080   # bu kutuya sığan en büyük mod
 ./tools/boot-testi.ps1   # pencere açmadan başlatır, seri çıktıyı denetler,
                          # build/test/ekran.png'ye ekran görüntüsü alır
-                         # (-Cozunurluk 1280x720: başka çözünürlükte dene)
+                         # (-Cozunurluk 1280x720: başka çözünürlükte dene;
+                         #  -EkranBekle 3: görüntüyü 3 s daha geç al;
+                         #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
 ./tools/tum-testler.ps1  # 22 senaryo: normal, 6 GB, klavye, seri, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,

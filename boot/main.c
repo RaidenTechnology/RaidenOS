@@ -4,12 +4,15 @@
  * Akış: ekranı ve bellek haritasını oku → \raiden\cekirdek.elf'i ESP'den
  * yükle → kendi sayfa tablolarını kur → ExitBootServices → çekirdeğe atla.
  *
- * Ekrana giden metinler ASCII: OVMF'nin konsol fontunda ğ/ş/ı glifleri yok,
- * seri çıktıda da bozulurlar.
+ * Metinler ASCII: OVMF'nin konsol fontunda ğ/ş/ı glifleri yok, seri çıktıda
+ * da bozulurlar. Açılış ekranı çizildikten sonra metin ekrana değil yalnızca
+ * seri porta gider (RaidenTerminal ve testler aynı satırları görür); hata
+ * olursa yine ekrana da yazılır.
  */
 #include "efi.h"
 #include "elf.h"
 #include "bootinfo.h"
+#include "hane.h"
 
 #define DORT_GB 0x100000000ULL
 
@@ -35,14 +38,47 @@ void *memcpy(void *hedef, const void *kaynak, size_t n)
 
 /* ---- Konsol ----------------------------------------------------------- */
 
+/* Açılış ekranı ekrandayken 1: metin doğrudan COM1'e (firmware onu zaten
+ * kurmuş), firmware konsolu ekrana dokunmaz. */
+static BOOLEAN seri_konsol;
+
+static void outb(UINT16 port, UINT8 v) { __asm__ volatile("outb %0, %1" : : "a"(v), "Nd"(port)); }
+static UINT8 inb(UINT16 port)
+{
+    UINT8 v;
+    __asm__ volatile("inb %1, %0" : "=a"(v) : "Nd"(port));
+    return v;
+}
+
+static void seri_bayt(UINT8 b)
+{
+    for (int i = 0; i < 100000 && !(inb(0x3F8 + 5) & 0x20); i++) {}   /* LSR: verici boş */
+    outb(0x3F8, b);
+}
+
 static void yaz(const CHAR16 *s)
 {
-    ST->ConOut->OutputString(ST->ConOut, (CHAR16 *)s);
+    if (!seri_konsol) {
+        ST->ConOut->OutputString(ST->ConOut, (CHAR16 *)s);
+        return;
+    }
+    for (; *s; s++) seri_bayt(*s < 0x80 ? (UINT8)*s : '?');
 }
 
 static void renk(UINTN on_plan)
 {
-    ST->ConOut->SetAttribute(ST->ConOut, EFI_TEXT_ATTR(on_plan, EFI_BLACK));
+    if (!seri_konsol) {
+        ST->ConOut->SetAttribute(ST->ConOut, EFI_TEXT_ATTR(on_plan, EFI_BLACK));
+        return;
+    }
+    /* Firmware'in seri terminali gibi VT100: EFI renk sırası → ANSI kodu. */
+    static const UINT8 ANSI[16] = {30, 34, 32, 36, 31, 35, 33, 37, 90, 94, 92, 96, 91, 95, 93, 97};
+    UINT8 k = ANSI[on_plan & 0xF];
+    seri_bayt(0x1B);
+    seri_bayt('[');
+    seri_bayt((UINT8)('0' + k / 10));
+    seri_bayt((UINT8)('0' + k % 10));
+    seri_bayt('m');
 }
 
 static void yaz_sayi(UINT64 n)
@@ -76,6 +112,7 @@ static __attribute__((noreturn)) void durdur(void)
 
 static __attribute__((noreturn)) void hata(const CHAR16 *adim, EFI_STATUS durum)
 {
+    seri_konsol = 0;                    /* hata ekranda da görünsün */
     renk(EFI_YELLOW);
     yaz(u"\r\n[HATA] ");
     yaz(adim);
@@ -175,32 +212,129 @@ static EFI_GRAPHICS_OUTPUT_PROTOCOL *ekran_bul(void)
     return gop;
 }
 
-static UINT32 piksel(EFI_GRAPHICS_PIXEL_FORMAT bicim, UINT8 r, UINT8 g, UINT8 b)
+/* ---- Açılış ekranı ---------------------------------------------------- */
+
+/* Çekirdeğin gösterisiyle aynı dil: koyu zemin, üstte kızıldan turuncuya bir
+ * şerit, ortada 0/1 hanelerinden iri "RAIDEN OS", altında yükleme adımlarıyla
+ * dolan bir hane çubuğu. Ölçüler 1280x800 için; başka çözünürlükte oranla
+ * ölçeklenir (kernel/gosteri ile aynı kural). Çekirdek ekranı devralana dek
+ * ekranda bu kalır. */
+
+#define LOGO_HARF 9
+#define HARF_G 5
+#define HARF_Y 7
+#define ILERLEME_ADIM 5                 /* efi_main'deki ilerleme() çağrıları */
+
+static const char *const HARF[LOGO_HARF][HARF_Y] = {
+    {"####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"},   /* R */
+    {".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"},   /* A */
+    {"#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####"},   /* I */
+    {"####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."},   /* D */
+    {"#####", "#....", "#....", "####.", "#....", "#....", "#####"},   /* E */
+    {"#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"},   /* N */
+    {".....", ".....", ".....", ".....", ".....", ".....", "....."},
+    {".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."},   /* O */
+    {".####", "#....", "#....", ".###.", "....#", "....#", "####."},   /* S */
+};
+
+static struct {
+    UINT32 *fb;                         /* NULL: biçim desteklenmiyor, çizim yok */
+    UINT32 g, y, satir, olcek;
+    EFI_GRAPHICS_PIXEL_FORMAT bicim;
+    UINT32 hg, hy;                      /* çubuk hücresi */
+    UINT32 cubuk_x, cubuk_y, cubuk_n, dolu;
+} acilis;
+
+static UINT32 olcekli(UINT32 v) { return (v * acilis.olcek + 128) / 256; }
+
+static UINT32 piksel(UINT8 r, UINT8 g, UINT8 b)
 {
     /* Küçük-endian 32 bit sözcükte bayt 0 en düşük bayttır. BGR biçiminde
      * bayt 0 mavi, RGB biçiminde kırmızıdır. */
-    if (bicim == PixelRedGreenBlueReserved8BitPerColor)
+    if (acilis.bicim == PixelRedGreenBlueReserved8BitPerColor)
         return (UINT32)r | (UINT32)g << 8 | (UINT32)b << 16;
     return (UINT32)b | (UINT32)g << 8 | (UINT32)r << 16;
 }
 
-/* Ekranın altına mor→camgöbeği bir şerit çizer: framebuffer'a doğrudan
- * yazabildiğimizin kanıtı. Çekirdek ekranı bu adresten devralacak. */
-static void serit_ciz(EFI_GRAPHICS_OUTPUT_PROTOCOL *gop)
+/* (x, y) sol üst köşeli hg x hy hücreye h hanesini çizer. */
+static void hane_ciz(UINT32 x, UINT32 y, UINT32 hg, UINT32 hy, int h, UINT32 on, UINT32 zemin)
 {
-    EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *bilgi = gop->Mode->Info;
-    if (bilgi->PixelFormat != PixelRedGreenBlueReserved8BitPerColor &&
-        bilgi->PixelFormat != PixelBlueGreenRedReserved8BitPerColor)
-        return;
-
-    UINT32 *fb = (UINT32 *)(UINTN)gop->Mode->FrameBufferBase;
-    UINT32 g = bilgi->HorizontalResolution, y = bilgi->VerticalResolution;
-    for (UINT32 sat = y - 6; sat < y; sat++) {
-        for (UINT32 x = 0; x < g; x++) {
-            UINT32 t = x * 255 / g;
-            fb[sat * bilgi->PixelsPerScanLine + x] =
-                piksel(bilgi->PixelFormat, (UINT8)(123 - t * 123 / 255), (UINT8)(47 + t * 182 / 255), 255);
+    if (x + hg > acilis.g || y + hy > acilis.y) return;
+    for (UINT32 gy = 0; gy < hy; gy++) {
+        UINT32 v = (2 * gy + 1) * 12 / (2 * hy);
+        UINT8 bitler = v >= 1 && v <= HANE_Y ? HANE[h][v - 1] : 0;
+        UINT32 *p = acilis.fb + (UINTN)(y + gy) * acilis.satir + x;
+        for (UINT32 gx = 0; gx < hg; gx++) {
+            UINT32 u = (2 * gx + 1) * 8 / (2 * hg);
+            p[gx] = u >= 1 && u <= HANE_G && (bitler >> (HANE_G - u) & 1) ? on : zemin;
         }
+    }
+}
+
+static void acilis_ciz(EFI_GRAPHICS_OUTPUT_PROTOCOL *gop)
+{
+    EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *b = gop->Mode->Info;
+    if (b->PixelFormat != PixelRedGreenBlueReserved8BitPerColor &&
+        b->PixelFormat != PixelBlueGreenRedReserved8BitPerColor)
+        return;
+    acilis.fb = (UINT32 *)(UINTN)gop->Mode->FrameBufferBase;
+    acilis.g = b->HorizontalResolution;
+    acilis.y = b->VerticalResolution;
+    acilis.satir = b->PixelsPerScanLine;
+    acilis.bicim = b->PixelFormat;
+    UINT32 og = acilis.g * 256 / 1280, oy = acilis.y * 256 / 800;
+    acilis.olcek = og < oy ? og : oy;
+    if (acilis.olcek < 128) acilis.olcek = 128;
+
+    const UINT32 zemin = piksel(10, 10, 18);
+    for (UINT32 y = 0; y < acilis.y; y++)
+        for (UINT32 x = 0; x < acilis.g; x++) acilis.fb[(UINTN)y * acilis.satir + x] = zemin;
+    for (UINT32 y = 0; y < olcekli(6); y++)
+        for (UINT32 x = 0; x < acilis.g; x++) {
+            UINT32 t = x * 255 / acilis.g;
+            acilis.fb[(UINTN)y * acilis.satir + x] = piksel((UINT8)(90 + t * 165 / 255), (UINT8)(t * 110 / 255), 8);
+        }
+
+    /* Logo: harfin her pikseli çift boy bir hane; dama deseni çubuklardaki gibi. */
+    const UINT32 lg = olcekli(16), ly = olcekli(24);
+    const UINT32 sutun = LOGO_HARF * (HARF_G + 1) - 1;
+    acilis.hg = olcekli(8);
+    acilis.hy = olcekli(12);
+    const UINT32 bosluk = olcekli(36);
+    const UINT32 yukseklik = HARF_Y * ly + bosluk + acilis.hy;
+    const UINT32 x0 = acilis.g > sutun * lg ? (acilis.g - sutun * lg) / 2 : 0;
+    const UINT32 y0 = acilis.y > yukseklik ? (acilis.y - yukseklik) / 2 : 0;
+    for (UINT32 h = 0; h < LOGO_HARF; h++)
+        for (UINT32 r = 0; r < HARF_Y; r++)
+            for (UINT32 c = 0; c < HARF_G; c++) {
+                if (HARF[h][r][c] != '#') continue;
+                const UINT32 lc = h * (HARF_G + 1) + c;
+                /* RAIDEN kırmızı, yukarıdan aşağı koyulaşır; OS karganın grisi. */
+                const UINT32 on = h < 6 ? piksel((UINT8)(255 - r * 14), (UINT8)(48 - r * 6), (UINT8)(44 - r * 4))
+                                        : piksel((UINT8)(124 - r * 6), (UINT8)(124 - r * 6), (UINT8)(134 - r * 6));
+                hane_ciz(x0 + lc * lg, y0 + r * ly, lg, ly, (int)((lc + r) & 1), on, zemin);
+            }
+
+    acilis.cubuk_n = sutun * lg / acilis.hg;
+    acilis.cubuk_x = x0 + (sutun * lg - acilis.cubuk_n * acilis.hg) / 2;
+    acilis.cubuk_y = y0 + HARF_Y * ly + bosluk;
+    for (UINT32 i = 0; i < acilis.cubuk_n; i++)
+        hane_ciz(acilis.cubuk_x + i * acilis.hg, acilis.cubuk_y, acilis.hg, acilis.hy, (int)(i & 1), piksel(58, 10, 14), zemin);
+}
+
+/* Yükleme çubuğunu adım/ILERLEME_ADIM'a kadar doldurur; hücre hücre, kısa
+ * aralarla (yükleme bir saniyeden kısa sürer, çubuk göz kırpmasın). */
+static void ilerleme(UINT32 adim)
+{
+    if (!acilis.fb) return;
+    const UINT32 hedef = acilis.cubuk_n * adim / ILERLEME_ADIM;
+    const UINT32 zemin = piksel(10, 10, 18);
+    for (; acilis.dolu < hedef; acilis.dolu++) {
+        const UINT32 i = acilis.dolu;
+        hane_ciz(acilis.cubuk_x + i * acilis.hg, acilis.cubuk_y, acilis.hg, acilis.hy, (int)(i & 1), piksel(230, 30, 42), zemin);
+        if (i + 1 < acilis.cubuk_n)     /* ilerleyen uç akkor */
+            hane_ciz(acilis.cubuk_x + (i + 1) * acilis.hg, acilis.cubuk_y, acilis.hg, acilis.hy, (int)((i + 1) & 1), piksel(255, 190, 160), zemin);
+        BS->Stall(4000);
     }
 }
 
@@ -489,6 +623,8 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE imaj, EFI_SYSTEM_TABLE *st)
     EFI_GRAPHICS_OUTPUT_PROTOCOL *gop = ekran_bul();
     cozunurluk_sec(imaj, gop);
     ST->ConOut->ClearScreen(ST->ConOut);
+    acilis_ciz(gop);
+    seri_konsol = acilis.fb != NULL;
 
     renk(EFI_LIGHTCYAN);
     yaz(u"RaidenOS yukleyici  -  Faz 0b\r\n\r\n");
@@ -511,7 +647,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE imaj, EFI_SYSTEM_TABLE *st)
     yaz(u"\r\n");
 
     bellek_haritasi();
-    serit_ciz(gop);
+    ilerleme(1);
 
     /* CR3 değişince de kodumuz ve yığınımız eşli kalmalı: nerede olduklarını
      * sayfa tablolarına bildiriyoruz. */
@@ -523,7 +659,9 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE imaj, EFI_SYSTEM_TABLE *st)
 
     UINT64 dosya_boyutu;
     const UINT8 *dosya = dosya_oku(imaj, u"\\raiden\\cekirdek.elf", &dosya_boyutu, 1);
+    ilerleme(2);
     CekirdekImaji k = elf_yukle(dosya, dosya_boyutu);
+    ilerleme(3);
 
     yaz(u"Cekirdek  : ");
     yaz_sayi(dosya_boyutu / 1024);
@@ -532,6 +670,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE imaj, EFI_SYSTEM_TABLE *st)
     yaz(u"\r\n");
 
     UINT64 pml4 = sayfa_tablolari_kur(&k, gop->Mode, yukleyici, yigin);
+    ilerleme(4);
 
     BootInfo *bi = (BootInfo *)(UINTN)alt4g_ayir(1);
     bi->imza = BOOTINFO_IMZA;
@@ -547,6 +686,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE imaj, EFI_SYSTEM_TABLE *st)
     bi->cekirdek_sanal = k.sanal;
     bi->cekirdek_boyut = k.boyut;
     bi->acpi_rsdp = acpi_rsdp_bul();
+    ilerleme(5);
 
     renk(EFI_YELLOW);
     yaz(u"\r\nCekirdege geciliyor...\r\n");

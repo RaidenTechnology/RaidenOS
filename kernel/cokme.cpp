@@ -43,6 +43,9 @@ void baslik()
 {
     // Panik kesmeler açıkken de gelebilir; döküm yarıda zamanlayıcıyla bölünmesin.
     __asm__ volatile("cli" ::: "memory");
+    // Ekran artık çökme ekranının: terminal aynası dökümü onun üstüne yazmasın
+    // (çöken, terminalin kendisi de olabilir).
+    seri::ayna_kur(nullptr);
     seri::yaz("\n!!! RaidenOS CEKIRDEK COKTU !!!\n");
     if (const char* ad = gorev::simdiki_ad()) {
         seri::yaz("Gorev    : ");

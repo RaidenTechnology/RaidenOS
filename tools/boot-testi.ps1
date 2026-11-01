@@ -24,6 +24,11 @@ param(
     # Yükleyiciden istenecek çözünürlük kutusu ("1280x720"); run.ps1'in
     # yaptığı gibi build/esp/raiden/ekran.txt'ye yazılır.
     [string]$Cozunurluk = "",
+    # Beklenen metin görüldükten sonra ekran görüntüsünden önce kaç saniye
+    # beklensin (gösterinin ilerideki bir anını yakalamak için).
+    [int]$EkranBekle = 0,
+    # 1'den büyükse 150 ms arayla bu kadar görüntü (ekran-1.png…): animasyon için.
+    [int]$EkranAdet = 1,
     [switch]$Derlemeden     # build/esp'deki imajı olduğu gibi aç (tekrarlı ölçüm)
 )
 
@@ -117,7 +122,18 @@ while ((Get-Date) -lt $bitis -and -not $surec.HasExited) {
 }
 
 if (-not $surec.HasExited) {
-    Start-Sleep -Milliseconds 500          # son çizimlerin framebuffer'a düşmesi için
+    Start-Sleep -Milliseconds (500 + 1000 * $EkranBekle)   # son çizimler framebuffer'a düşsün
+    if ($EkranAdet -gt 1) {
+        # Tek bağlantıdan: Monitor()'ün komut başına 500 ms'si kareleri kaçırır.
+        $istemci = New-Object System.Net.Sockets.TcpClient("127.0.0.1", $port)
+        $yazici = New-Object System.IO.StreamWriter($istemci.GetStream())
+        for ($i = 1; $i -le $EkranAdet; $i++) {
+            $yazici.Write("screendump build/test/ekran-$i.png -f png`n"); $yazici.Flush()
+            Start-Sleep -Milliseconds 150
+        }
+        Start-Sleep -Milliseconds 300
+        $istemci.Close()
+    }
     Monitor "screendump build/test/ekran.png -f png"
     Monitor "quit"
     $surec.WaitForExit(5000) | Out-Null

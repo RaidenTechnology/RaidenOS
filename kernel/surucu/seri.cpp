@@ -87,7 +87,35 @@ void isleyici(kesme::Cerceve&)
     apic::eoi();
 }
 
+// ---- Ayna -----------------------------------------------------------------
+
+constexpr uint32_t GECMIS = 8192;
+uint8_t gecmis[GECMIS];
+uint64_t gecmis_yazilan = 0;            // toplam; halkadaki yer % GECMIS
+Ayna ayna = nullptr;
+bool aynada = false;                    // ayna kendi içinden yazarsa döngüye girmesin
+
+void aynala(uint8_t b)
+{
+    gecmis[gecmis_yazilan++ % GECMIS] = b;
+    if (!ayna || aynada) return;
+    aynada = true;
+    ayna(b);
+    aynada = false;
+}
+
 } // namespace
+
+void ayna_kur(Ayna a)
+{
+    cpu::KesmesizBolge bolge;
+    ayna = a;
+    if (!a) return;
+    aynada = true;
+    const uint64_t ilk = gecmis_yazilan > GECMIS ? gecmis_yazilan - GECMIS : 0;
+    for (uint64_t i = ilk; i < gecmis_yazilan; i++) a(gecmis[i % GECMIS]);
+    aynada = false;
+}
 
 void baslat()
 {
@@ -102,9 +130,15 @@ void baslat()
 
 void yaz(char c)
 {
-    if (c == '\n') yaz('\r');       // terminaller satır başını ayrıca ister
+    if (c == '\n') {
+        // Terminaller satır başını ayrıca ister; aynaya yalnızca '\n' gider.
+        while (!(io::inb(HAT_DURUM) & VERICI_BOS)) {}
+        io::outb(VERI, '\r');
+    }
     while (!(io::inb(HAT_DURUM) & VERICI_BOS)) {}
     io::outb(VERI, static_cast<uint8_t>(c));
+    cpu::KesmesizBolge bolge;           // ayna ve geçmiş, görevler arasında paylaşılıyor
+    aynala(static_cast<uint8_t>(c));
 }
 
 // Bir dizgi bütün olarak gider: iki görevin satırları harf harf karışmasın.
