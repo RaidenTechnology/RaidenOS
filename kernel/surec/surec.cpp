@@ -60,10 +60,12 @@ constexpr uint64_t RFLAGS_MASKE = 0x47700;  // syscall'da temizlenen: IF, DF, TF
 
 constexpr uint64_t hata(abi::Hata h) { return static_cast<uint64_t>(h); }
 constexpr uint64_t HATA_ADRES = hata(abi::HATA_ADRES), HATA_DEGER = hata(abi::HATA_DEGER), HATA_CAGRI = hata(abi::HATA_CAGRI);
-constexpr uint64_t HATA_IZIN = hata(abi::HATA_IZIN), HATA_TANITICI = hata(abi::HATA_TANITICI);
+constexpr uint64_t HATA_IZIN = hata(abi::HATA_IZIN), HATA_TANITICI = hata(abi::HATA_TANITICI), HATA_BELLEK = hata(abi::HATA_BELLEK);
 constexpr uint64_t YAZ_AZAMI = abi::GIRIS_CIKIS_AZAMI, UYU_AZAMI_MS = 3600000;
 constexpr uint32_t AG_PARCA = 512;          // kullanıcı belleğinden kopyanın çekirdek yığınındaki parçası
 constexpr uint32_t AG_KONTROL_MS = 50;      // bloklayan okumada öldürülme denetimi
+constexpr uint64_t OBEK_AZAMI = 256 * 1024 * 1024;              // süreç başına
+constexpr uint64_t OBEK_YEDEK_SAYFA = 32 * 1024 * 1024 / SAYFA; // çekirdeğe kalmalı: tek süreç sistemi aç bırakamaz
 
 // Ölüm sebebi: istisna vektörü ya da bunlardan biri.
 constexpr uint64_t OLUM_YOK = 0xFFFF, OLUM_OLDURME = 0xFFFE;
@@ -80,6 +82,7 @@ struct Surec {
     uint64_t giris, ilk_rsp;
     uint32_t yetenek;           // abi::Yetenek; başlarken verilir, değişmez
     uint32_t tcp_maske;         // sahip olduğu tcp tanıtıcıları
+    uint64_t obek_son;          // abi::OBEK_TABAN'dan buraya eşli
     uint64_t cikis_kodu;
     uint64_t olum, hata_kodu, adres, rip;
     alignas(16) uint8_t fpu[512];
@@ -270,6 +273,7 @@ uint64_t baslat_ic(const char* program, bool sessiz, uint32_t yetenek = 0, int a
     s->giris = giris;
     s->ilk_rsp = rsp;
     s->yetenek = yetenek;
+    s->obek_son = abi::OBEK_TABAN;
     s->olum = OLUM_YOK;
     for (unsigned i = 0; i < sizeof s->fpu; i++) s->fpu[i] = fpu_ilk[i];
     s->durum = Durum::Calisiyor;
@@ -445,6 +449,25 @@ uint64_t tara_cagrisi(Surec& s, uint64_t ip, uint64_t bas, uint64_t son, uint64_
     return r == tcp::Sonuc::Tamam ? h.adet : tcp_hatasi(r);
 }
 
+// Yarıda biterse (bellek o an bitti, süreç öldürülüyor) eşlenen kısım süreçte kalır;
+// son ona göre ilerler, süreç bitince hepsi geri döner.
+uint64_t obek_buyut_cagrisi(Surec& s, uint64_t bayt)
+{
+    const uint64_t eski = s.obek_son;
+    if (!bayt) return eski;
+    if (bayt & (SAYFA - 1) || bayt > abi::OBEK_PARCA_AZAMI) return HATA_DEGER;
+    if (eski - abi::OBEK_TABAN + bayt > OBEK_AZAMI) return HATA_BELLEK;
+    const uint64_t sayfa = bayt / SAYFA, bos = pmm::bos_sayfa();
+    if (bos < OBEK_YEDEK_SAYFA || bos - OBEK_YEDEK_SAYFA < sayfa) return HATA_BELLEK;
+    for (uint64_t i = 0; i < sayfa; i++) {
+        if (s.oldur) return hata(abi::HATA_KESILDI);
+        uint64_t f;
+        if (!vmm::alan_sayfa_ekle(s.kok, s.obek_son, vmm::YAZILIR | vmm::CALISTIRILAMAZ, f)) return HATA_BELLEK;
+        s.obek_son += SAYFA;
+    }
+    return eski;
+}
+
 } // namespace
 
 // syscall.S buraya kesmeler açık, sürecin çekirdek yığınında gelir.
@@ -468,6 +491,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_TCP_OKU: sonuc = ag_izni ? tcp_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_TCP_KAPAT: sonuc = ag_izni ? tcp_kapat_cagrisi(s, a1) : HATA_IZIN; break;
     case abi::SYS_TARA: sonuc = tara_izni ? tara_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
+    case abi::SYS_OBEK_BUYUT: sonuc = obek_buyut_cagrisi(s, a1); break;
     default: break;
     }
     donus_denetimi();
@@ -674,6 +698,8 @@ constexpr Beklenti BEKLENTILER[] = {
     // ELF: argümansız C++ programı, segment izinleri sayfaya geçmiş olmalı.
     {"cpp_sinama", OLUM_YOK, 0},
     {"rodata_yaz", 14, PF_U | PF_P | PF_W},
+    // Öbek: büyür, yazılır, kod olarak çalışmaz (son satır sınıyor), kötü boy reddedilir.
+    {"obek_sinama", 14, PF_U | PF_P | PF_I},
 };
 
 void yanlis(const char* program, const char* neden)

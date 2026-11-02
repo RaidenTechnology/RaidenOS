@@ -69,6 +69,12 @@ $senaryolar = @(
     # ayakta kalır, sonsuz döngü öldürülür, bilinmeyen program reddedilir.
     @{ Ad = "surec";     Test = "";          Bellek = "512M"; Sure = 60; Bekle = @("Merhaba, halka 3'ten!", "C++ ve ELF, halka 3'te calisiyor", "(rodata_yaz): Sayfa hatasi (#PF)", "basladi: sayac", "sayac: tik", "(null_oku): Sayfa hatasi (#PF)", "(cli_dene): Genel koruma hatasi (#GP)", "dongu: calisiyor", "(dongu): sonlandirildi", "dongu: olduruldu", "merhaba: bitti, cikis 0", "null_oku: coktu, Sayfa hatasi", "calistir: program yok", "seri satiri: bitti")
        SeriGirdi = "calistir cpp_sinama bir iki`rcalistir rodata_yaz`rcalistir sayac`rcalistir merhaba`rcalistir null_oku`rcalistir cli_dene`rcalistir dongu`rcalistir yok`rps`roldur dongu`rps`rbitti`r" }
+    # Öbek: süreç sınırında (512M) ve sistemin yedeğinde (128M) durur. Bellek tutulurken
+    # yeni süreç başlayabilmeli: yedeğin asıl işi bu; öldürülünce de geri dönmeli.
+    @{ Ad = "obek";      Test = "";          Bellek = "512M"; Sure = 90; Bekle = @("obek_sinama: sinirda durdu, 256 MB", "obek_sinama: olduruldu", "Merhaba, halka 3'ten!", "merhaba: bitti, cikis 0", "seri satiri: bitti")
+       SeriGirdi = "calistir obek_sinama tas`rbekle 8000`rcalistir merhaba`rbekle 500`roldur obek_sinama`rcalistir merhaba`rbekle 500`rps`rbitti`r" }
+    @{ Ad = "obek128";   Test = "";          Bellek = "128M"; Sure = 90; Bekle = @("obek_sinama: sinirda durdu", "obek_sinama: olduruldu", "Merhaba, halka 3'ten!", "merhaba: bitti, cikis 0", "seri satiri: bitti", "NOT:calistir: program yok")
+       SeriGirdi = "calistir obek_sinama tas`rbekle 8000`rcalistir merhaba`rbekle 500`roldur obek_sinama`rcalistir merhaba`rbekle 500`rps`rbitti`r" }
     # Yetenekler gerçek ağda: izinsiz reddedilir, izinliyle bağlantı çalışır; başkasının
     # tanıtıcısına dokunulamaz; öldürülen sürecin bağlantısı döner (4 yuva var, 5 kez tutulur).
     @{ Ad = "yetenek";   Test = "";          Bellek = "512M"; Dinleyici = 18081; Sure = 90; Bekle = @("tcp_sinama: izin yok", "RAIDEN-TEST-220", "YANKI:selam", "tcp_sinama: tamam", "baglanti tutuluyor", "4 yabanci tanitici reddedildi", "(tcp_sinama): sonlandirildi", "tcp_sinama: son baglanti tamam", "tcp_sinama +ag: bitti, cikis 0", "kullanim: calistir", "seri satiri: bitti")
@@ -149,7 +155,11 @@ $turlar = foreach ($s in $senaryolar) {
         $saat.Stop()
         # Seri çıktı + günlük: günlükte sembolleştirilmiş yığın izi (işlev adları) da var.
         $metin = "$(Get-Content (Join-Path $kok "build\test\seri.log") -Raw -ErrorAction SilentlyContinue)`n$(Get-Content $gunluk -Raw -ErrorAction SilentlyContinue)"
-        $eksik = @($s.Bekle | Where-Object { -not $metin -or -not $metin.Contains($_) })
+        # "NOT:" ile başlayan beklenti çıktıda bulunmamalı.
+        $eksik = @($s.Bekle | Where-Object {
+            if ($_.StartsWith("NOT:")) { $metin -and $metin.Contains($_.Substring(4)) }
+            else { -not $metin -or -not $metin.Contains($_) }
+        })
         $gecti = $acilis -and $eksik.Count -eq 0
         $not = if ($gecti) { "" } elseif (-not $acilis) { "bitis metni gelmedi" } else { "eksik: $($eksik -join ' | ')" }
         # Kalıcı kanıt: başarısız turun günlüğü bir sonraki turda ezilmesin.

@@ -18,6 +18,7 @@ enum Cagri : long {
     SYS_TCP_OKU,        // (tanıtıcı, adres, boy, ms) -> n, 0: karşı kapattı   YET_AG
     SYS_TCP_KAPAT,      // (tanıtıcı)                        YET_AG
     SYS_TARA,           // (ip, ilk port, son port, durum dizisi) -> port sayısı   YET_TARA
+    SYS_OBEK_BUYUT,     // (sayfa katı bayt) -> eski son; 0 yalnızca sonu sorar
 };
 
 // Süreci başlatan verir (kabukta `calistir +ag ...`); varsayılan hiçbiri.
@@ -30,6 +31,7 @@ enum Hata : long {
     HATA_IZIN = -1,         // yetenek yok ya da hedef izinli değil
     HATA_KESILDI = -4,      // süreç öldürülüyor
     HATA_TANITICI = -9,     // bu süreçte böyle bir bağlantı yok
+    HATA_BELLEK = -12,      // süreç sınırı doldu ya da sistemin yedeği kaldı
     HATA_ADRES = -14,
     HATA_MESGUL = -16,      // yer yok ya da başka bir tarama sürüyor
     HATA_DEGER = -22,
@@ -51,5 +53,8 @@ enum PortDurumu : unsigned char {
 };
 
 constexpr unsigned long TARA_AZAMI_PORT = 1024, GIRIS_CIKIS_AZAMI = 4096;
+
+// Süreç öbeği burada başlar, SYS_OBEK_BUYUT ile yukarı doğru büyür.
+constexpr unsigned long OBEK_TABAN = 0x10000000000, OBEK_PARCA_AZAMI = 64ul * 1024 * 1024;
 
 } // namespace abi

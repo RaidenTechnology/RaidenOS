@@ -34,6 +34,7 @@ inline long tcp_gonder(long t, const void* veri, uint64_t boy) { return cagri(SY
 inline long tcp_oku(long t, void* hedef, uint64_t boy, uint64_t ms) { return cagri(SYS_TCP_OKU, static_cast<uint64_t>(t), reinterpret_cast<uint64_t>(hedef), boy, ms); }
 inline long tcp_kapat(long t) { return cagri(SYS_TCP_KAPAT, static_cast<uint64_t>(t)); }
 inline long tara(uint64_t ip, uint64_t bas, uint64_t son, void* durum) { return cagri(SYS_TARA, ip, bas, son, reinterpret_cast<uint64_t>(durum)); }
+inline long obek_buyut(uint64_t bayt) { return cagri(SYS_OBEK_BUYUT, bayt); }
 
 inline uint64_t uzunluk(const char* s)
 {
@@ -103,6 +104,7 @@ inline const char* hata_metni(long h)
     case HATA_KESILDI: return "kesildi";
     case HATA_TANITICI: return "gecersiz tanitici";
     case HATA_ADRES: return "gecersiz adres";
+    case HATA_BELLEK: return "bellek yok";
     case HATA_MESGUL: return "mesgul";
     case HATA_DEGER: return "gecersiz deger";
     case HATA_CAGRI: return "bilinmeyen cagri";
