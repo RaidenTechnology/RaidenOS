@@ -85,6 +85,7 @@ function Tuslari-Gonder([string[]]$tuslar) {
     $istemci = New-Object System.Net.Sockets.TcpClient("127.0.0.1", $port)
     $yazici = New-Object System.IO.StreamWriter($istemci.GetStream())
     foreach ($tus in $tuslar) {
+        if ($tus -eq "bekle") { Start-Sleep -Seconds 2; continue }
         $yazici.Write("sendkey $tus`n"); $yazici.Flush()
         Start-Sleep -Milliseconds 150
     }
@@ -112,6 +113,7 @@ function Seriye-Gonder([string]$metin) {
             $gorulen = & $istem
             continue
         }
+        if ($b -eq 2) { Start-Sleep -Seconds 2; continue }    # süreç işe koyulsun
         $akis.WriteByte($b); $akis.Flush()
         Start-Sleep -Milliseconds 20
     }

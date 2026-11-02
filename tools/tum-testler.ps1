@@ -86,6 +86,17 @@ $senaryolar = @(
     # Bayt 1: kabuk istemi dönene dek bekle. Süzgeç: kaçış, C1, bozuk UTF-8 nokta olur.
     @{ Ad = "utf8";      Test = "";          Bellek = "512M"; Sure = 60; Bekle = @("yazi_sinama: a.[2Jb|..|..|.|...|....|.|$([char]0x11F)|$([char]0x250C)|$([char]0xD83D)$([char]0xDC26)|", "$(' ' * 510)$([char]0x11F)", "yazi_sinama: bitti, cikis 0", "yazi_sinama: izin yok", "seri satiri: bitti")
        SeriGirdi = "calistir yazi_sinama`rbekle 1000`rps`rbitti`r" }
+    # Etkilesimli kip: beklenenler yerli derlemenin ayni girdiye verdigi cevaplar. Tur
+    # arasi durum, cok satirli blok, Turkce harf, hatadan sonra devam; cikis uc yoldan:
+    # .cik, Ctrl+D (girdi biter) ve Ctrl+C (donen dongu oldurulur, istem geri gelir).
+    @{ Ad = "repl";      Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("RaidenScript 0.0.1-faz1", ">>> ", "1234000", "4101", "5929", "`"$([char]0x11F)$([char]0xFC)$([char]0x15F)$([char]0x130)`"", "ifade bekleniyordu", "tan$([char]0x131)ms$([char]0x131)z ad: 'tanimsiz'", "8200", "gorusuruz", "^C", "(rs): sonlandirildi", "rs: olduruldu", "rs: bitti, cikis 0", "seri satiri: bitti", "NOT:Sayfa hatasi", "NOT:terminate:")
+       SeriGirdi = ("rs`r1234 * 1000`rx = 4100`rx + 1`rfn kare(n):`r    return n * n`r`rkare(77)`r`"$([char]0x11F)$([char]0xFC)$([char]0x15F)`" + `"$([char]0x130)`"`r1 +`rtanimsiz`rx * 2`r.cik`r$([char]1)" +
+                    "rs`r$([char]2)$([char]4)$([char]1)" +
+                    "rs`rwhile true:`r    y = 1`r`r$([char]2)$([char]3)$([char]1)" +
+                    "ps`rbitti`r") }
+    # Ayni yollar klavyeden: sekiz bitlik tus olaylari da 3 ve 4'e donmeli.
+    @{ Ad = "replk";     Test = "";          Bellek = "512M"; Sure = 60; Bekle = @("gorusuruz", "^C", "rs: bitti, cikis 0", "rs: olduruldu", "klavye satiri: x")
+       Tuslar = @("r", "s", "ret", "bekle", "ctrl-d", "bekle", "r", "s", "ret", "bekle", "ctrl-c", "bekle", "p", "s", "ret", "bekle", "x", "ret") }
     @{ Ad = "rs";        Test = "";          Bellek = "512M"; Sure = 240; Bekle = @($rs_bekle) + @("rs: bitti, cikis 0", "rs: bitti, cikis 1", "seri satiri: bitti", "NOT:Sayfa hatasi", "NOT:terminate:", "NOT:rs: dustu")
        SeriGirdi = "$($rs_girdi)ps`rbitti`r" }
     @{ Ad = "stdk";      Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("std_sinama: ozet 11170893312430917491", "std_sinama: tamam", "std_sinama: bitti, cikis 0", "seri satiri: bitti", "NOT:std_sinama: dustu", "NOT:std_sinama: matematik")
