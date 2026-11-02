@@ -2,18 +2,19 @@
 
 #include <filesystem>
 #include <ostream>
+#include <string>
 
 namespace std {
 
-// Gömülü dosyanın içeriği; ostream << rdbuf() bunu yazar.
+// Okunan dosyanın içeriği; ostream << rdbuf() bunu yazar.
 class __okuma_tamponu {
 public:
     const char* b = nullptr;
     size_t n = 0;
 };
 
-// Dosya sistemi gelene dek okuma imaja gömülü .rai dosyalarından (build.ps1 üretir).
-// Arayüz gerçek ifstream'in alt kümesi: VFS gelince yalnızca bu dosya değişir.
+// Gerçek ifstream'in alt kümesi: açılışta dosyanın tamamı okunur. Çalışma dizini kavramı
+// yok, göreli yol /betik altındadır.
 class ifstream {
 public:
     ifstream(const filesystem::path& yol, ios_base::openmode = 0);
@@ -23,6 +24,7 @@ public:
     __okuma_tamponu* rdbuf() { return &t_; }
 
 private:
+    string v_;
     __okuma_tamponu t_;
     bool var_ = false;
 };

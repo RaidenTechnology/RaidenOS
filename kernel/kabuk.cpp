@@ -20,6 +20,15 @@ bool ayni(const char* a, const char* b)
     return *a == *b;
 }
 
+bool yetenek_coz(const char* s, uint32_t& yetenek)
+{
+    if (ayni(s, "+ag")) yetenek |= abi::YET_AG;
+    else if (ayni(s, "+tara")) yetenek |= abi::YET_TARA;
+    else if (ayni(s, "+yaz")) yetenek |= abi::YET_YAZ;
+    else return false;
+    return true;
+}
+
 bool sayi_coz(const char* s, uint32_t& v)
 {
     if (!*s) return false;
@@ -51,8 +60,8 @@ void yardim()
     seri::yaz("  ag                  adres, ARP tablosu, sayaclar\n");
     seri::yaz("  ping <ip> [adet]    yanki istegi (1-100, varsayilan 4)\n");
     seri::yaz("  programlar          gomulu kullanici programlari\n");
-    seri::yaz("  calistir [+ag] [+tara] <program> [arg]  halka 3'te surec; izinler + ile verilir\n");
-    seri::yaz("  rs [+ag] [+tara] [dosya.rai]  RaidenScript: dosya yoksa etkilesimli; terminal ona gecer\n");
+    seri::yaz("  calistir [+ag] [+tara] [+yaz] <program> [arg]  halka 3'te surec; izinler + ile verilir\n");
+    seri::yaz("  rs [+ag] [+tara] [+yaz] [dosya.rai]  RaidenScript: dosya yoksa etkilesimli; terminal ona gecer\n");
     seri::yaz("  bekle <ms>          betikte sira icin kabugu bekletir\n");
     seri::yaz("  ps                  surecler\n");
     seri::yaz("  oldur <kimlik|ad>   sureci sonlandirir\n");
@@ -122,13 +131,9 @@ void calistir_komutu(int n, char* const* s)
     int i = 1;
     uint32_t yetenek = 0;
     bool iyi = true;
-    for (; i < n && s[i][0] == '+'; i++) {
-        if (ayni(s[i], "+ag")) yetenek |= abi::YET_AG;
-        else if (ayni(s[i], "+tara")) yetenek |= abi::YET_TARA;
-        else iyi = false;
-    }
+    for (; i < n && s[i][0] == '+'; i++) iyi = yetenek_coz(s[i], yetenek) && iyi;
     if (!iyi || i >= n) {
-        seri::yaz("kullanim: calistir [+ag] [+tara] <program> [argumanlar]; liste icin: programlar\n");
+        seri::yaz("kullanim: calistir [+ag] [+tara] [+yaz] <program> [argumanlar]; liste icin: programlar\n");
         return;
     }
     const uint64_t k = surec::baslat(s[i], yetenek, n - i - 1, s + i + 1);
@@ -149,10 +154,8 @@ void rs_komutu(int n, char* const* s)
     int i = 1;
     uint32_t yetenek = 0;
     for (; i < n && s[i][0] == '+'; i++) {
-        if (ayni(s[i], "+ag")) yetenek |= abi::YET_AG;
-        else if (ayni(s[i], "+tara")) yetenek |= abi::YET_TARA;
-        else {
-            seri::yaz("kullanim: rs [+ag] [+tara] [dosya.rai]\n");
+        if (!yetenek_coz(s[i], yetenek)) {
+            seri::yaz("kullanim: rs [+ag] [+tara] [+yaz] [dosya.rai]\n");
             return;
         }
     }

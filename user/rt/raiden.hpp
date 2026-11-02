@@ -37,6 +37,15 @@ inline long tcp_kapat(long t) { return cagri(SYS_TCP_KAPAT, static_cast<uint64_t
 inline long tara(uint64_t ip, uint64_t bas, uint64_t son, void* durum) { return cagri(SYS_TARA, ip, bas, son, reinterpret_cast<uint64_t>(durum)); }
 inline long obek_buyut(uint64_t bayt) { return cagri(SYS_OBEK_BUYUT, bayt); }
 
+inline long dosya_ac(const char* yol, uint64_t boy, uint64_t kip) { return cagri(SYS_DOSYA_AC, reinterpret_cast<uint64_t>(yol), boy, kip); }
+inline long dosya_oku(long t, void* hedef, uint64_t boy) { return cagri(SYS_DOSYA_OKU, static_cast<uint64_t>(t), reinterpret_cast<uint64_t>(hedef), boy); }
+inline long dosya_yaz(long t, const void* veri, uint64_t boy) { return cagri(SYS_DOSYA_YAZ, static_cast<uint64_t>(t), reinterpret_cast<uint64_t>(veri), boy); }
+inline long dosya_kapat(long t) { return cagri(SYS_DOSYA_KAPAT, static_cast<uint64_t>(t)); }
+inline long dosya_sil(const char* yol, uint64_t boy) { return cagri(SYS_DOSYA_SIL, reinterpret_cast<uint64_t>(yol), boy); }
+inline long dizin_olustur(const char* yol, uint64_t boy) { return cagri(SYS_DIZIN_OLUSTUR, reinterpret_cast<uint64_t>(yol), boy); }
+inline long dizin_oku(const char* yol, uint64_t boy, uint64_t sira, DizinGirdisi* g) { return cagri(SYS_DIZIN_OKU, reinterpret_cast<uint64_t>(yol), boy, sira, reinterpret_cast<uint64_t>(g)); }
+inline long dosya_bilgi(const char* yol, uint64_t boy, DizinGirdisi* g) { return cagri(SYS_DOSYA_BILGI, reinterpret_cast<uint64_t>(yol), boy, reinterpret_cast<uint64_t>(g)); }
+
 inline uint64_t uzunluk(const char* s)
 {
     uint64_t n = 0;
@@ -102,6 +111,12 @@ inline const char* hata_metni(long h)
 {
     switch (h) {
     case HATA_IZIN: return "izin yok";
+    case HATA_YOK: return "dosya yok";
+    case HATA_VAR: return "zaten var";
+    case HATA_DIZIN: return "bu bir dizin";
+    case HATA_DIZIN_DEGIL: return "dizin degil";
+    case HATA_YER: return "yer kalmadi";
+    case HATA_DOLU: return "dizin bos degil";
     case HATA_KESILDI: return "kesildi";
     case HATA_TANITICI: return "gecersiz tanitici";
     case HATA_ADRES: return "gecersiz adres";

@@ -8,6 +8,7 @@
 #include "../bellek/fiziksel.hpp"
 #include "../bellek/sanal.hpp"
 #include "../cokme.hpp"
+#include "../dosya/dosya.hpp"
 #include "../gorev.hpp"
 #include "../surucu/seri.hpp"
 #include "../zaman.hpp"
@@ -72,6 +73,12 @@ constexpr uint64_t OLUM_YOK = 0xFFFF, OLUM_OLDURME = 0xFFFE;
 
 enum class Durum : uint8_t { Bos, Calisiyor, Bitti };
 
+struct AcikDosya {
+    uint16_t dugum_art;         // düğüm + 1; 0: boş
+    uint8_t kip;
+    uint64_t konum;
+};
+
 struct Surec {
     Durum durum;
     bool sessiz;                // öz sınama: yazısı ve ölüm satırı seriye gitmez
@@ -82,6 +89,7 @@ struct Surec {
     uint64_t giris, ilk_rsp;
     uint32_t yetenek;           // abi::Yetenek; başlarken verilir, değişmez
     uint32_t tcp_maske;         // sahip olduğu tcp tanıtıcıları
+    AcikDosya dosyalar[abi::DOSYA_TANITICI_AZAMI];
     uint64_t obek_son;          // abi::OBEK_TABAN'dan buraya eşli
     uint64_t cikis_kodu;
     uint64_t olum, hata_kodu, adres, rip;
@@ -149,6 +157,10 @@ Surec* yuva_al()
     for (int t = 0; t < 32; t++)
         if (s.tcp_maske >> t & 1) tcp::birak(t);
     s.tcp_maske = 0;
+    for (auto& d : s.dosyalar) {
+        if (d.dugum_art) dosya::kapat(d.dugum_art - 1, d.kip);
+        d.dugum_art = 0;
+    }
     // Kendi tablolarını yıkmadan önce onlardan in; çekirdek yığını üst yarıda, durur.
     gorev::fpu_kur(nullptr);
     gorev::alan_kur(vmm::cekirdek_koku());
@@ -536,6 +548,123 @@ uint64_t tara_cagrisi(Surec& s, uint64_t ip, uint64_t bas, uint64_t son, uint64_
     return r == tcp::Sonuc::Tamam ? h.adet : tcp_hatasi(r);
 }
 
+// Yol denetimle kullanım arasında değişemesin: çekirdek kopyası üzerinde çalışılır.
+uint64_t yol_al(const Surec& s, uint64_t adres, uint64_t boy, char* hedef)
+{
+    if (!boy || boy > abi::YOL_AZAMI) return HATA_DEGER;
+    if (!kullanici_okunur(s.kok, adres, boy)) return HATA_ADRES;
+    kullanicidan_al(s.kok, adres, reinterpret_cast<uint8_t*>(hedef), boy);
+    return 0;
+}
+
+AcikDosya* dosya_tanitici(Surec& s, uint64_t t)
+{
+    return t < abi::DOSYA_TANITICI_AZAMI && s.dosyalar[t].dugum_art ? &s.dosyalar[t] : nullptr;
+}
+
+uint64_t dosya_ac_cagrisi(Surec& s, uint64_t adres, uint64_t boy, uint64_t kip)
+{
+    if (kip > abi::KIP_EKLE) return HATA_DEGER;
+    char yol[abi::YOL_AZAMI];
+    if (const uint64_t h = yol_al(s, adres, boy, yol)) return h;
+    uint64_t t = 0;
+    while (t < abi::DOSYA_TANITICI_AZAMI && s.dosyalar[t].dugum_art) t++;
+    if (t == abi::DOSYA_TANITICI_AZAMI) return hata(abi::HATA_MESGUL);
+    const long d = dosya::ac(yol, boy, kip);
+    if (d < 0) return static_cast<uint64_t>(d);
+    s.dosyalar[t] = AcikDosya{static_cast<uint16_t>(d + 1), static_cast<uint8_t>(kip), 0};
+    return t;
+}
+
+uint64_t dosya_oku_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy)
+{
+    AcikDosya* a = dosya_tanitici(s, t);
+    if (!a) return HATA_TANITICI;
+    if (a->kip != abi::KIP_OKU) return HATA_IZIN;
+    if (boy > YAZ_AZAMI) return HATA_DEGER;
+    if (!kullanici_yazilir(s.kok, adres, boy)) return HATA_ADRES;
+    uint8_t parca[AG_PARCA];
+    uint64_t okunan = 0;
+    while (okunan < boy) {
+        const uint64_t kac = boy - okunan < AG_PARCA ? boy - okunan : AG_PARCA;
+        const long n = dosya::oku(a->dugum_art - 1, a->konum, parca, kac);
+        if (n <= 0) break;
+        kullaniciya_ver(s.kok, adres + okunan, parca, static_cast<uint64_t>(n));
+        a->konum += static_cast<uint64_t>(n);
+        okunan += static_cast<uint64_t>(n);
+    }
+    return okunan;
+}
+
+uint64_t dosya_yaz_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy)
+{
+    AcikDosya* a = dosya_tanitici(s, t);
+    if (!a) return HATA_TANITICI;
+    if (a->kip == abi::KIP_OKU) return HATA_IZIN;
+    if (boy > YAZ_AZAMI) return HATA_DEGER;
+    if (!kullanici_okunur(s.kok, adres, boy)) return HATA_ADRES;
+    uint8_t parca[AG_PARCA];
+    for (uint64_t yazilan = 0; yazilan < boy;) {
+        const uint64_t kac = boy - yazilan < AG_PARCA ? boy - yazilan : AG_PARCA;
+        kullanicidan_al(s.kok, adres + yazilan, parca, kac);
+        const long r = dosya::yaz(a->dugum_art - 1, parca, kac);
+        if (r < 0) return yazilan ? yazilan : static_cast<uint64_t>(r);
+        yazilan += kac;
+    }
+    return boy;
+}
+
+uint64_t dosya_kapat_cagrisi(Surec& s, uint64_t t)
+{
+    AcikDosya* a = dosya_tanitici(s, t);
+    if (!a) return HATA_TANITICI;
+    dosya::kapat(a->dugum_art - 1, a->kip);
+    a->dugum_art = 0;
+    return 0;
+}
+
+uint64_t dosya_sil_cagrisi(const Surec& s, uint64_t adres, uint64_t boy)
+{
+    char yol[abi::YOL_AZAMI];
+    if (const uint64_t h = yol_al(s, adres, boy, yol)) return h;
+    return static_cast<uint64_t>(dosya::sil(yol, boy));
+}
+
+uint64_t dizin_olustur_cagrisi(const Surec& s, uint64_t adres, uint64_t boy)
+{
+    char yol[abi::YOL_AZAMI];
+    if (const uint64_t h = yol_al(s, adres, boy, yol)) return h;
+    return static_cast<uint64_t>(dosya::dizin_olustur(yol, boy));
+}
+
+uint64_t girdi_ver(const Surec& s, uint64_t cikti, const abi::DizinGirdisi& g)
+{
+    if (!kullanici_yazilir(s.kok, cikti, sizeof g)) return HATA_ADRES;
+    kullaniciya_ver(s.kok, cikti, reinterpret_cast<const uint8_t*>(&g), sizeof g);
+    return 0;
+}
+
+uint64_t dizin_oku_cagrisi(const Surec& s, uint64_t adres, uint64_t boy, uint64_t sira, uint64_t cikti)
+{
+    char yol[abi::YOL_AZAMI];
+    if (const uint64_t h = yol_al(s, adres, boy, yol)) return h;
+    abi::DizinGirdisi g;
+    const long r = dosya::dizin_oku(yol, boy, sira, g);
+    if (r <= 0) return static_cast<uint64_t>(r);
+    if (const uint64_t h = girdi_ver(s, cikti, g)) return h;
+    return 1;
+}
+
+uint64_t dosya_bilgi_cagrisi(const Surec& s, uint64_t adres, uint64_t boy, uint64_t cikti)
+{
+    char yol[abi::YOL_AZAMI];
+    if (const uint64_t h = yol_al(s, adres, boy, yol)) return h;
+    abi::DizinGirdisi g;
+    const long r = dosya::bilgi(yol, boy, g);
+    if (r < 0) return static_cast<uint64_t>(r);
+    return girdi_ver(s, cikti, g);
+}
+
 // Yarıda biterse (bellek o an bitti, süreç öldürülüyor) eşlenen kısım süreçte kalır;
 // son ona göre ilerler, süreç bitince hepsi geri döner.
 uint64_t obek_buyut_cagrisi(Surec& s, uint64_t bayt)
@@ -563,7 +692,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     Surec& s = simdiki();
     uint64_t sonuc = HATA_CAGRI;
     // İzin her şeyden önce: yetkisiz süreç argümanlarının geçerliliğini de öğrenemez.
-    const bool ag_izni = s.yetenek & abi::YET_AG, tara_izni = s.yetenek & abi::YET_TARA;
+    const bool ag_izni = s.yetenek & abi::YET_AG, tara_izni = s.yetenek & abi::YET_TARA, yaz_izni = s.yetenek & abi::YET_YAZ;
     switch (no) {
     case abi::SYS_CIKIS:
         s.cikis_kodu = a1;
@@ -580,6 +709,14 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_TARA: sonuc = tara_izni ? tara_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_OBEK_BUYUT: sonuc = obek_buyut_cagrisi(s, a1); break;
     case abi::SYS_SATIR_OKU: sonuc = satir_oku_cagrisi(s, a1, a2); break;
+    case abi::SYS_DOSYA_AC: sonuc = a3 == abi::KIP_OKU || yaz_izni ? dosya_ac_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
+    case abi::SYS_DOSYA_OKU: sonuc = dosya_oku_cagrisi(s, a1, a2, a3); break;
+    case abi::SYS_DOSYA_YAZ: sonuc = dosya_yaz_cagrisi(s, a1, a2, a3); break;
+    case abi::SYS_DOSYA_KAPAT: sonuc = dosya_kapat_cagrisi(s, a1); break;
+    case abi::SYS_DOSYA_SIL: sonuc = yaz_izni ? dosya_sil_cagrisi(s, a1, a2) : HATA_IZIN; break;
+    case abi::SYS_DIZIN_OLUSTUR: sonuc = yaz_izni ? dizin_olustur_cagrisi(s, a1, a2) : HATA_IZIN; break;
+    case abi::SYS_DIZIN_OKU: sonuc = dizin_oku_cagrisi(s, a1, a2, a3, a4); break;
+    case abi::SYS_DOSYA_BILGI: sonuc = dosya_bilgi_cagrisi(s, a1, a2, a3); break;
     default: break;
     }
     donus_denetimi();
@@ -722,6 +859,7 @@ void listele()
         seri::yaz(s.ad);
         if (s.yetenek & abi::YET_AG) seri::yaz(" +ag");
         if (s.yetenek & abi::YET_TARA) seri::yaz(" +tara");
+        if (s.yetenek & abi::YET_YAZ) seri::yaz(" +yaz");
         if (s.durum == Durum::Calisiyor) {
             seri::yaz(s.oldur ? ": oluyor\n" : ": calisiyor\n");
         } else if (s.olum == OLUM_YOK) {

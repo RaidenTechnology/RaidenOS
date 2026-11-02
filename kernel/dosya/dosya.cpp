@@ -1,0 +1,386 @@
+#include "dosya.hpp"
+#include "../arch/x86_64/cpu.hpp"
+#include "../bellek/fiziksel.hpp"
+#include "../bellek/obek.hpp"
+#include "../cokme.hpp"
+#include "../surucu/seri.hpp"
+
+// build.ps1 üretir (bkz. gomulu_dosyalar.S); son girdi {0, 0, 0}.
+struct GomuluDosya {
+    const char* yol;
+    const uint8_t* bas;
+    const uint8_t* son;
+};
+extern "C" const GomuluDosya gomulu_dosya_tablosu[];
+
+namespace dosya {
+
+namespace {
+
+constexpr int DUGUM_AZAMI = 256;
+constexpr uint64_t SAYFA = 4096, YEDEK_SAYFA = 32 * 1024 * 1024 / SAYFA;   // çekirdeğe kalmalı
+
+struct Dugum {
+    bool dolu, dizin, salt_okunur, yaziliyor;
+    uint16_t okuyan;
+    int16_t ust;
+    uint8_t ad_boy;
+    char ad[abi::AD_AZAMI];
+    uint8_t* veri;              // salt okunursa imajın içi, bırakılmaz
+    uint64_t boy, kapasite;
+};
+
+Dugum tablo[DUGUM_AZAMI];
+uint64_t toplam_kapasite;
+
+bool ad_gecerli(const char* ad, uint64_t n)
+{
+    if (!n || n >= abi::AD_AZAMI) return false;
+    if (ad[0] == '.' && (n == 1 || (n == 2 && ad[1] == '.'))) return false;
+    for (uint64_t i = 0; i < n; i++) {
+        const uint8_t k = static_cast<uint8_t>(ad[i]);
+        if (k < 0x20 || k == 0x7F) return false;
+    }
+    return true;
+}
+
+int ara(int ust, const char* ad, uint64_t n)
+{
+    for (int i = 1; i < DUGUM_AZAMI; i++) {
+        const Dugum& d = tablo[i];
+        if (!d.dolu || d.ust != ust || d.ad_boy != n) continue;
+        uint64_t j = 0;
+        while (j < n && d.ad[j] == ad[j]) j++;
+        if (j == n) return i;
+    }
+    return -1;
+}
+
+struct Cozum {
+    int ust, dugum;     // dugum -1: son bileşen yok, oluşturulabilir
+    const char* ad;
+    uint64_t ad_boy;
+};
+
+long coz(const char* yol, uint64_t boy, Cozum& c)
+{
+    if (!boy || boy > abi::YOL_AZAMI || yol[0] != '/') return abi::HATA_DEGER;
+    if (boy > 1 && yol[boy - 1] == '/') boy--;
+    c = Cozum{-1, 0, nullptr, 0};
+    for (uint64_t i = 1; i < boy;) {
+        uint64_t j = i;
+        while (j < boy && yol[j] != '/') j++;
+        if (!ad_gecerli(yol + i, j - i)) return abi::HATA_DEGER;
+        if (c.dugum < 0) return abi::HATA_YOK;
+        if (!tablo[c.dugum].dizin) return abi::HATA_DIZIN_DEGIL;
+        c.ust = c.dugum;
+        c.ad = yol + i;
+        c.ad_boy = j - i;
+        c.dugum = ara(c.ust, c.ad, c.ad_boy);
+        i = j + 1;
+    }
+    return 0;
+}
+
+int yeni_dugum(const Cozum& c, bool dizin, bool salt_okunur)
+{
+    for (int i = 1; i < DUGUM_AZAMI; i++) {
+        Dugum& d = tablo[i];
+        if (d.dolu) continue;
+        d = Dugum{};
+        d.dolu = true;
+        d.dizin = dizin;
+        d.salt_okunur = salt_okunur;
+        d.ust = static_cast<int16_t>(c.ust);
+        d.ad_boy = static_cast<uint8_t>(c.ad_boy);
+        for (uint64_t j = 0; j < c.ad_boy; j++) d.ad[j] = c.ad[j];
+        return i;
+    }
+    return -1;
+}
+
+void veriyi_birak(Dugum& d)
+{
+    obek::birak(d.veri);
+    toplam_kapasite -= d.kapasite;
+    d.veri = nullptr;
+    d.boy = d.kapasite = 0;
+}
+
+void girdi_doldur(const Dugum& d, abi::DizinGirdisi& g)
+{
+    g = abi::DizinGirdisi{};
+    g.boy = d.boy;
+    g.dizin = d.dizin;
+    g.salt_okunur = d.salt_okunur;
+    for (int j = 0; j < d.ad_boy; j++) g.ad[j] = d.ad[j];
+}
+
+// Açılışta: üst dizinler de salt okunur oluşur. Eksik kalan betik sistemi sessizce eksiltmesin.
+void tohum_ekle(const GomuluDosya& g)
+{
+    uint64_t boy = 0;
+    while (g.yol[boy]) boy++;
+    for (uint64_t i = 1; i <= boy; i++) {
+        if (i < boy && g.yol[i] != '/') continue;
+        Cozum c;
+        if (coz(g.yol, i, c) < 0) cokme::panik("dosya: gomulu dosya yolu gecersiz");
+        if (i == boy && c.dugum >= 0) cokme::panik("dosya: gomulu dosya iki kez");
+        if (c.dugum >= 0) continue;
+        const int d = yeni_dugum(c, i < boy, true);
+        if (d < 0) cokme::panik("dosya: gomulu dosyalar tabloya sigmadi");
+        if (i == boy) {
+            tablo[d].veri = const_cast<uint8_t*>(g.bas);
+            tablo[d].boy = static_cast<uint64_t>(g.son - g.bas);
+        }
+    }
+}
+
+} // namespace
+
+long ac(const char* yol, uint64_t boy, uint64_t kip)
+{
+    cpu::KesmesizBolge bolge;
+    Cozum c;
+    if (const long r = coz(yol, boy, c)) return r;
+    if (kip == abi::KIP_OKU) {
+        if (c.dugum < 0) return abi::HATA_YOK;
+        Dugum& d = tablo[c.dugum];
+        if (d.dizin) return abi::HATA_DIZIN;
+        if (d.yaziliyor) return abi::HATA_MESGUL;
+        d.okuyan++;
+        return c.dugum;
+    }
+    if (c.dugum < 0) {
+        if (tablo[c.ust].salt_okunur) return abi::HATA_IZIN;
+        c.dugum = yeni_dugum(c, false, false);
+        if (c.dugum < 0) return abi::HATA_YER;
+    } else {
+        Dugum& d = tablo[c.dugum];
+        if (d.dizin) return abi::HATA_DIZIN;
+        if (d.salt_okunur) return abi::HATA_IZIN;
+        if (d.okuyan || d.yaziliyor) return abi::HATA_MESGUL;
+        if (kip == abi::KIP_YAZ) veriyi_birak(d);
+    }
+    tablo[c.dugum].yaziliyor = true;
+    return c.dugum;
+}
+
+void kapat(int dugum, uint64_t kip)
+{
+    cpu::KesmesizBolge bolge;
+    if (kip == abi::KIP_OKU) tablo[dugum].okuyan--;
+    else tablo[dugum].yaziliyor = false;
+}
+
+long uzunluk(int dugum) { return static_cast<long>(tablo[dugum].boy); }
+
+long oku(int dugum, uint64_t konum, uint8_t* hedef, uint64_t boy)
+{
+    const Dugum& d = tablo[dugum];
+    if (konum >= d.boy) return 0;
+    const uint64_t kac = d.boy - konum < boy ? d.boy - konum : boy;
+    for (uint64_t i = 0; i < kac; i++) hedef[i] = d.veri[konum + i];
+    return static_cast<long>(kac);
+}
+
+long yaz(int dugum, const uint8_t* kaynak, uint64_t boy)
+{
+    Dugum& d = tablo[dugum];
+    if (boy > DOSYA_AZAMI - d.boy) return abi::HATA_YER;
+    const uint64_t gereken = d.boy + boy;
+    if (gereken > d.kapasite) {
+        uint64_t yeni = d.kapasite < 256 ? 256 : d.kapasite * 2;
+        if (yeni < gereken) yeni = gereken;
+        if (yeni > DOSYA_AZAMI) yeni = DOSYA_AZAMI;
+        {
+            cpu::KesmesizBolge bolge;
+            const uint64_t artis = yeni - d.kapasite, bos = pmm::bos_sayfa();
+            if (artis > TOPLAM_AZAMI - toplam_kapasite) return abi::HATA_YER;
+            if (bos < YEDEK_SAYFA || bos - YEDEK_SAYFA < yeni / SAYFA + 1) return abi::HATA_YER;
+            toplam_kapasite += artis;
+        }
+        auto* v = static_cast<uint8_t*>(obek::ayir(yeni));
+        if (!v) {
+            cpu::KesmesizBolge bolge;
+            toplam_kapasite -= yeni - d.kapasite;
+            return abi::HATA_YER;
+        }
+        for (uint64_t i = 0; i < d.boy; i++) v[i] = d.veri[i];
+        obek::birak(d.veri);
+        d.veri = v;
+        d.kapasite = yeni;
+    }
+    for (uint64_t i = 0; i < boy; i++) d.veri[d.boy + i] = kaynak[i];
+    d.boy = gereken;
+    return static_cast<long>(boy);
+}
+
+long sil(const char* yol, uint64_t boy)
+{
+    cpu::KesmesizBolge bolge;
+    Cozum c;
+    if (const long r = coz(yol, boy, c)) return r;
+    if (c.dugum < 0) return abi::HATA_YOK;
+    if (!c.dugum) return abi::HATA_IZIN;
+    Dugum& d = tablo[c.dugum];
+    if (d.salt_okunur) return abi::HATA_IZIN;
+    if (d.okuyan || d.yaziliyor) return abi::HATA_MESGUL;
+    if (d.dizin) {
+        for (const Dugum& a : tablo)
+            if (a.dolu && a.ust == c.dugum) return abi::HATA_DOLU;
+    }
+    veriyi_birak(d);
+    d.dolu = false;
+    return 0;
+}
+
+long dizin_olustur(const char* yol, uint64_t boy)
+{
+    cpu::KesmesizBolge bolge;
+    Cozum c;
+    if (const long r = coz(yol, boy, c)) return r;
+    if (c.dugum >= 0) return abi::HATA_VAR;
+    if (tablo[c.ust].salt_okunur) return abi::HATA_IZIN;
+    return yeni_dugum(c, true, false) < 0 ? abi::HATA_YER : 0;
+}
+
+long bilgi(const char* yol, uint64_t boy, abi::DizinGirdisi& g)
+{
+    cpu::KesmesizBolge bolge;
+    Cozum c;
+    if (const long r = coz(yol, boy, c)) return r;
+    if (c.dugum < 0) return abi::HATA_YOK;
+    girdi_doldur(tablo[c.dugum], g);
+    return 0;
+}
+
+long dizin_oku(const char* yol, uint64_t boy, uint64_t sira, abi::DizinGirdisi& g)
+{
+    cpu::KesmesizBolge bolge;
+    Cozum c;
+    if (const long r = coz(yol, boy, c)) return r;
+    if (c.dugum < 0) return abi::HATA_YOK;
+    if (!tablo[c.dugum].dizin) return abi::HATA_DIZIN_DEGIL;
+    for (int i = 1; i < DUGUM_AZAMI; i++) {
+        if (!tablo[i].dolu || tablo[i].ust != c.dugum) continue;
+        if (!sira--) {
+            girdi_doldur(tablo[i], g);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void kur()
+{
+    tablo[0].dolu = true;
+    tablo[0].dizin = true;
+    tablo[0].ust = -1;
+    for (const GomuluDosya* g = gomulu_dosya_tablosu; g->yol; g++) tohum_ekle(*g);
+    if (dizin_olustur("/veri", 5) < 0) cokme::panik("dosya: /veri olusturulamadi");
+}
+
+void oz_sinama()
+{
+    int durum = 0;
+    const auto sina = [&durum](bool iyi, const char* neden) {
+        if (!iyi) {
+            seri::yaz("dosya oz sinama: ");
+            seri::yaz(neden);
+            seri::yaz('\n');
+            cokme::panik("dosya oz sinama basarisiz");
+        }
+        durum++;
+    };
+    const auto metin = [](const char* m) {
+        uint64_t n = 0;
+        while (m[n]) n++;
+        return n;
+    };
+    const auto ac_m = [&metin](const char* y, uint64_t k) { return ac(y, metin(y), k); };
+    const auto sil_m = [&metin](const char* y) { return sil(y, metin(y)); };
+    const auto dizin_m = [&metin](const char* y) { return dizin_olustur(y, metin(y)); };
+
+    const uint64_t sayfa_bas = obek::eslenen_sayfa(), kapasite_bas = toplam_kapasite;
+
+    // Yollar: tırmanma ve bozuk ad hiçbir düğüme ulaşmamalı.
+    const char* const bozuk[] = {"", "veri", "/veri/../veri", "/veri/.", "/veri//a", "/ve\x01ri", "/veri/\x7F"};
+    for (const char* y : bozuk) sina(ac_m(y, abi::KIP_OKU) == abi::HATA_DEGER, "bozuk yol kabul edildi");
+    char uzun[abi::AD_AZAMI + 8];
+    uzun[0] = '/';
+    for (uint64_t i = 1; i < sizeof uzun; i++) uzun[i] = 'a';
+    sina(ac(uzun, sizeof uzun, abi::KIP_YAZ) == abi::HATA_DEGER, "uzun ad kabul edildi");
+    sina(ac("/\0a", 3, abi::KIP_OKU) == abi::HATA_DEGER, "NUL iceren yol kabul edildi");
+    sina(ac_m("/yok", abi::KIP_OKU) == abi::HATA_YOK, "olmayan dosya acildi");
+    sina(ac_m("/yok/a", abi::KIP_YAZ) == abi::HATA_YOK, "ustu olmayan dosya olustu");
+    sina(ac_m("/veri", abi::KIP_OKU) == abi::HATA_DIZIN, "dizin dosya gibi acildi");
+    sina(ac_m("/", abi::KIP_YAZ) == abi::HATA_DIZIN, "kok yazilmak icin acildi");
+    sina(sil_m("/") == abi::HATA_IZIN, "kok silindi");
+
+    // Yazma, okuma, ekleme, kırpma; kilit.
+    const long d = ac_m("/veri/oz", abi::KIP_YAZ);
+    sina(d > 0, "dosya olusmadi");
+    sina(ac_m("/veri/oz/a", abi::KIP_YAZ) == abi::HATA_DIZIN_DEGIL, "dosya dizin gibi kullanildi");
+    sina(ac_m("/veri/oz", abi::KIP_OKU) == abi::HATA_MESGUL, "yazilan dosya okundu");
+    sina(ac_m("/veri/oz", abi::KIP_YAZ) == abi::HATA_MESGUL, "iki yazan");
+    sina(sil_m("/veri/oz") == abi::HATA_MESGUL, "acik dosya silindi");
+    static uint8_t veri[70000], geri[70000];
+    for (uint64_t i = 0; i < sizeof veri; i++) veri[i] = static_cast<uint8_t>(i * 7 + (i >> 8));
+    // Parça parça: her büyüme eskiyi taşımalı.
+    for (uint64_t i = 0; i < sizeof veri; i += 5000) sina(yaz(static_cast<int>(d), veri + i, 5000) == 5000, "yazilamadi");
+    kapat(static_cast<int>(d), abi::KIP_YAZ);
+    const long o = ac_m("/veri/oz", abi::KIP_OKU);
+    sina(o == d && uzunluk(static_cast<int>(o)) == sizeof veri, "boy yanlis");
+    const long o2 = ac_m("/veri/oz", abi::KIP_OKU);
+    sina(o2 == d, "ikinci okuyan alinmadi");
+    sina(ac_m("/veri/oz", abi::KIP_EKLE) == abi::HATA_MESGUL, "okunan dosya yazildi");
+    sina(oku(static_cast<int>(o), 0, geri, sizeof geri) == sizeof geri, "okunamadi");
+    bool ayni = true;
+    for (uint64_t i = 0; i < sizeof veri; i++) ayni = ayni && veri[i] == geri[i];
+    sina(ayni, "okunan yazilanla ayni degil");
+    sina(oku(static_cast<int>(o), sizeof veri, geri, 1) == 0, "sondan sonra veri dondu");
+    kapat(static_cast<int>(o), abi::KIP_OKU);
+    kapat(static_cast<int>(o2), abi::KIP_OKU);
+    const long e = ac_m("/veri/oz", abi::KIP_EKLE);
+    sina(e == d && yaz(static_cast<int>(e), veri, 1) == 1 && uzunluk(static_cast<int>(e)) == sizeof veri + 1, "ekleme yanlis");
+    kapat(static_cast<int>(e), abi::KIP_YAZ);
+    const long k = ac_m("/veri/oz", abi::KIP_YAZ);
+    sina(k == d && uzunluk(static_cast<int>(k)) == 0, "kirpma yanlis");
+    kapat(static_cast<int>(k), abi::KIP_YAZ);
+
+    // Dizinler.
+    sina(dizin_m("/veri/d") == 0, "dizin olusmadi");
+    sina(dizin_m("/veri/d") == abi::HATA_VAR, "ayni dizin iki kez");
+    sina(dizin_m("/veri/oz/d") == abi::HATA_DIZIN_DEGIL, "dosya altinda dizin");
+    const long a = ac_m("/veri/d/a", abi::KIP_YAZ);
+    sina(a > 0, "dizinde dosya olusmadi");
+    kapat(static_cast<int>(a), abi::KIP_YAZ);
+    sina(sil_m("/veri/d") == abi::HATA_DOLU, "dolu dizin silindi");
+    abi::DizinGirdisi g;
+    sina(dizin_oku("/veri/d/", metin("/veri/d/"), 0, g) == 1 && g.ad[0] == 'a' && !g.ad[1], "liste yanlis");
+    sina(dizin_oku("/veri/d", metin("/veri/d"), 1, g) == 0, "liste bitmedi");
+    sina(dizin_oku("/veri/oz", metin("/veri/oz"), 0, g) == abi::HATA_DIZIN_DEGIL, "dosya listelendi");
+    sina(sil_m("/veri/d/a") == 0 && sil_m("/veri/d") == 0 && sil_m("/veri/oz") == 0, "silinemedi");
+    sina(sil_m("/veri/oz") == abi::HATA_YOK, "iki kez silindi");
+
+    // Gömülü dosyalar değişmez.
+    int gomulu = 0;
+    for (const GomuluDosya* t = gomulu_dosya_tablosu; t->yol; t++, gomulu++) {
+        sina(ac_m(t->yol, abi::KIP_YAZ) == abi::HATA_IZIN, "gomulu dosya yazilmak icin acildi");
+        sina(sil_m(t->yol) == abi::HATA_IZIN, "gomulu dosya silindi");
+        const long b = ac_m(t->yol, abi::KIP_OKU);
+        sina(b > 0 && uzunluk(static_cast<int>(b)) == t->son - t->bas, "gomulu dosya boyu yanlis");
+        kapat(static_cast<int>(b), abi::KIP_OKU);
+    }
+    sina(ac_m("/betik/yeni", abi::KIP_YAZ) == abi::HATA_IZIN && dizin_m("/betik/yeni") == abi::HATA_IZIN, "salt okunur dizine yazildi");
+
+    if (obek::eslenen_sayfa() != sayfa_bas || toplam_kapasite != kapasite_bas) cokme::panik("dosya oz sinama: bellek geri donmedi");
+    seri::yaz("dosya oz sinama: ");
+    seri::yaz_sayi(static_cast<uint64_t>(durum));
+    seri::yaz(" durum dogru; ");
+    seri::yaz_sayi(static_cast<uint64_t>(gomulu));
+    seri::yaz(" gomulu dosya salt okunur; bellek geri dondu.\n");
+}
+
+} // namespace dosya

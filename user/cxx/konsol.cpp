@@ -1,16 +1,8 @@
-// std::cout ve gömülü dosyalar: sistem çağrısı ve build.ps1'in ürettiği tablo.
+// std::cout, std::cin ve std::ifstream: sistem çağrılarının üstü.
 #include <fstream>
 #include <iostream>
 
 #include "../rt/raiden.hpp"
-
-// build.ps1 üretir (bkz. gomulu_dosyalar.S); son girdi {0, 0, 0}.
-struct GomuluDosya {
-    const char* ad;
-    const char* bas;
-    const char* son;
-};
-extern "C" const GomuluDosya gomulu_dosya_tablosu[] __attribute__((weak));
 
 namespace std {
 
@@ -43,15 +35,18 @@ void __konsol_cikisi::flush()
 
 ifstream::ifstream(const filesystem::path& yol, ios_base::openmode)
 {
-    if (!gomulu_dosya_tablosu) return;
-    for (const GomuluDosya* d = gomulu_dosya_tablosu; d->ad; d++) {
-        if (yol.string() == d->ad) {
-            t_.b = d->bas;
-            t_.n = static_cast<size_t>(d->son - d->bas);
-            var_ = true;
-            return;
-        }
-    }
+    string tam = yol.string();
+    if (tam.empty() || tam[0] != '/') tam = "/betik/" + tam;
+    const long t = raiden::dosya_ac(tam.data(), tam.size(), raiden::KIP_OKU);
+    if (t < 0) return;
+    char parca[4096];
+    long n;
+    while ((n = raiden::dosya_oku(t, parca, sizeof parca)) > 0) v_.append(parca, static_cast<size_t>(n));
+    raiden::dosya_kapat(t);
+    if (n < 0) return;
+    t_.b = v_.data();
+    t_.n = v_.size();
+    var_ = true;
 }
 
 // Çekirdek satır satır verir. Uzun satır parçalar halinde gelir, sonu '\n' olana dek eklenir.

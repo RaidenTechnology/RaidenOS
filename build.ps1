@@ -133,13 +133,13 @@ foreach ($kaynak in @(Get-ChildItem (Join-Path $kok "user\rs\src") -Filter *.cpp
     if ($LASTEXITCODE -ne 0) { throw "Derlenemedi: $($kaynak.Name)" }
 }
 
-# Dosya sistemi gelene dek betikler imajın içinde: <fstream> bu tablodan okur.
+# RAM diskin salt okunur tohumu: çekirdek açılışta bu tablodan düğüm kurar, kopyalamaz.
 $dosya_satirlari = @("    .section .rodata", "    .global gomulu_dosya_tablosu", "    .balign 8", "gomulu_dosya_tablosu:")
 $dosya_veri = @()
 $dosya_sira = 0
 foreach ($kaynak in @(Get-ChildItem (Join-Path $kok "user\rs\examples") -Filter *.rai) + @(Get-ChildItem (Join-Path $kok "user\rs\testler") -Filter *.rai) + @(Get-ChildItem (Join-Path $kok "user\rs\os_testler") -Filter *.rai)) {
     $dosya_satirlari += "    .quad dad_$dosya_sira, dveri_$dosya_sira, dveri_$($dosya_sira)_son"
-    $dosya_veri += "dad_${dosya_sira}: .asciz `"$($kaynak.Name)`""
+    $dosya_veri += "dad_${dosya_sira}: .asciz `"/betik/$($kaynak.Name)`""
     $dosya_veri += "dveri_${dosya_sira}: .incbin `"$($kaynak.FullName -replace '\\', '/')`""
     $dosya_veri += "dveri_$($dosya_sira)_son:"
     $dosya_sira++
@@ -147,8 +147,8 @@ foreach ($kaynak in @(Get-ChildItem (Join-Path $kok "user\rs\examples") -Filter 
 $dosya_satirlari += "    .quad 0, 0, 0"
 $dosya_kaynak = Join-Path $kullanici_klasoru "gomulu_dosyalar.S"
 [IO.File]::WriteAllText($dosya_kaynak, (($dosya_satirlari + $dosya_veri) -join "`n") + "`n")
-$dosya_nesne = Join-Path $kullanici_klasoru "gomulu_dosyalar.o"
-& clang @kullanici_bayraklari -c $dosya_kaynak -o $dosya_nesne
+$dosya_nesne = Join-Path $nesne_klasoru "gomulu_dosyalar.o"
+& clang @ortak -c $dosya_kaynak -o $dosya_nesne
 if ($LASTEXITCODE -ne 0) { throw "Gomulu dosyalar derlenemedi." }
 
 $gomulu = @("    .section .rodata", "    .global gomulu_elf_tablosu", "    .balign 8", "gomulu_elf_tablosu:")
@@ -156,7 +156,7 @@ $gomulu_veri = @()
 $sira = 0
 $programlar = @(Get-ChildItem (Join-Path $kok "user\programlar") -Filter *.cpp | ForEach-Object { @{ Kaynak = $_; Bayrak = $kullanici_bayraklari; Bagla = @($rt_nesneleri) } })
 $programlar += @(Get-ChildItem (Join-Path $kok "user\programlar_cxx") -Filter *.cpp | ForEach-Object { @{ Kaynak = $_; Bayrak = $cxx_bayraklari; Bagla = @("--eh-frame-hdr") + $rt_nesneleri + $cxx_nesneleri } })
-$programlar += @{ Kaynak = (Get-Item (Join-Path $kok "user\rs\rs.cpp")); Bayrak = $rs_bayraklari; Bagla = @("--eh-frame-hdr") + $rt_nesneleri + $cxx_nesneleri + $rs_nesneleri + @($dosya_nesne) }
+$programlar += @{ Kaynak = (Get-Item (Join-Path $kok "user\rs\rs.cpp")); Bayrak = $rs_bayraklari; Bagla = @("--eh-frame-hdr") + $rt_nesneleri + $cxx_nesneleri + $rs_nesneleri }
 foreach ($program in $programlar) {
     $kaynak = $program.Kaynak
     $nesne = Join-Path $kullanici_klasoru "$($kaynak.BaseName).o"
@@ -182,6 +182,7 @@ $gomulu_nesne = Join-Path $nesne_klasoru "gomulu.o"
 & clang @ortak -c $gomulu_dosya -o $gomulu_nesne
 if ($LASTEXITCODE -ne 0) { throw "Gomulu programlar derlenemedi." }
 $nesneler += $gomulu_nesne
+$nesneler += $dosya_nesne
 
 foreach ($kaynak in Get-ChildItem (Join-Path $kok "kernel") -Recurse -Include *.cpp, *.S) {
     $goreli = $kaynak.FullName.Substring($kok.Length + 1)

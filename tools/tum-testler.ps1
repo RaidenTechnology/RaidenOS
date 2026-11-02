@@ -86,6 +86,10 @@ $senaryolar = @(
     # Bayt 1: kabuk istemi dönene dek bekle. Süzgeç: kaçış, C1, bozuk UTF-8 nokta olur.
     @{ Ad = "utf8";      Test = "";          Bellek = "512M"; Sure = 60; Bekle = @("yazi_sinama: a.[2Jb|..|..|.|...|....|.|$([char]0x11F)|$([char]0x250C)|$([char]0xD83D)$([char]0xDC26)|", "$(' ' * 510)$([char]0x11F)", "yazi_sinama: bitti, cikis 0", "yazi_sinama: izin yok", "seri satiri: bitti")
        SeriGirdi = "calistir yazi_sinama`rbekle 1000`rps`rbitti`r" }
+    # Dosya sistemi kullanici tarafindan: bozuk isaretci ve yol, yetenek, kilit, 16 MB siniri;
+    # olen surecin kilidi birakilir (tutan oldurulunce baskasi acabilir).
+    @{ Ad = "dosya";     Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("dosya oz sinama:", "dosya_sinama: izinsiz tamam", "dosya_sinama: yazma tamam", "dosya_sinama: kilit tutuluyor", "dosya_sinama +yaz: olduruldu", "dosya_sinama: kilit birakilmis", "seri satiri: bitti", "NOT:dosya_sinama: adim", "NOT:Sayfa hatasi")
+       SeriGirdi = "calistir dosya_sinama`rbekle 3000`rcalistir +yaz dosya_sinama yaz`rbekle 30000`rcalistir +yaz dosya_sinama tut`rbekle 1000`roldur dosya_sinama`rcalistir +yaz dosya_sinama sonra`rbekle 1000`rps`rbitti`r" }
     # Etkilesimli kip: beklenenler yerli derlemenin ayni girdiye verdigi cevaplar. Tur
     # arasi durum, cok satirli blok, Turkce harf, hatadan sonra devam; cikis uc yoldan:
     # .cik, Ctrl+D (girdi biter) ve Ctrl+C (donen dongu oldurulur, istem geri gelir).

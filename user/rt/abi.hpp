@@ -20,23 +20,38 @@ enum Cagri : long {
     SYS_TARA,           // (ip, ilk port, son port, durum dizisi) -> port sayısı   YET_TARA
     SYS_OBEK_BUYUT,     // (sayfa katı bayt) -> eski son; 0 yalnızca sonu sorar
     SYS_SATIR_OKU,      // (adres, boy) -> n, 0: girdi bitti. Yalnızca ön plan süreci
+    SYS_DOSYA_AC,       // (yol, yol boyu, kip) -> tanıtıcı; yazan kip YET_YAZ
+    SYS_DOSYA_OKU,      // (tanıtıcı, adres, boy) -> n, 0: dosya bitti
+    SYS_DOSYA_YAZ,      // (tanıtıcı, adres, boy) -> boy
+    SYS_DOSYA_KAPAT,    // (tanıtıcı)
+    SYS_DOSYA_SIL,      // (yol, yol boyu)                   YET_YAZ
+    SYS_DIZIN_OLUSTUR,  // (yol, yol boyu)                   YET_YAZ
+    SYS_DIZIN_OKU,      // (yol, yol boyu, sıra, DizinGirdisi*) -> 1, 0: bitti
+    SYS_DOSYA_BILGI,    // (yol, yol boyu, DizinGirdisi*)
 };
 
 // Süreci başlatan verir (kabukta `calistir +ag ...`); varsayılan hiçbiri.
 enum Yetenek : unsigned {
     YET_AG = 1u << 0,       // TCP istemcisi
     YET_TARA = 1u << 1,     // aktif port taraması; hedef yalnızca yerel ağ
+    YET_YAZ = 1u << 2,      // dosya sistemine yazma; okumak herkese açık
 };
 
 enum Hata : long {
     HATA_IZIN = -1,         // yetenek yok ya da hedef izinli değil
+    HATA_YOK = -2,          // böyle bir dosya ya da dizin yok
     HATA_KESILDI = -4,      // süreç öldürülüyor
-    HATA_TANITICI = -9,     // bu süreçte böyle bir bağlantı yok
+    HATA_TANITICI = -9,     // bu süreçte böyle bir bağlantı ya da dosya yok
     HATA_BELLEK = -12,      // süreç sınırı doldu ya da sistemin yedeği kaldı
     HATA_ADRES = -14,
-    HATA_MESGUL = -16,      // yer yok ya da başka bir tarama sürüyor
+    HATA_MESGUL = -16,      // yer yok, başka bir tarama sürüyor ya da dosya kilitli
+    HATA_VAR = -17,
+    HATA_DIZIN_DEGIL = -20,
+    HATA_DIZIN = -21,
     HATA_DEGER = -22,
+    HATA_YER = -28,         // dosya, disk ya da düğüm sınırı
     HATA_CAGRI = -38,
+    HATA_DOLU = -39,        // dizin boş değil
     HATA_AG_YOK = -100,
     HATA_KOPTU = -104,
     HATA_KAPALI = -107,
@@ -54,6 +69,20 @@ enum PortDurumu : unsigned char {
 };
 
 constexpr unsigned long TARA_AZAMI_PORT = 1024, GIRIS_CIKIS_AZAMI = 4096;
+
+enum DosyaKipi : unsigned long {
+    KIP_OKU,
+    KIP_YAZ,            // yoksa oluşturur, varsa kırpar
+    KIP_EKLE,           // yoksa oluşturur, sonuna yazar
+};
+
+constexpr unsigned long YOL_AZAMI = 256, AD_AZAMI = 54, DOSYA_TANITICI_AZAMI = 8;
+
+struct DizinGirdisi {
+    unsigned long boy;
+    unsigned char dizin, salt_okunur;
+    char ad[AD_AZAMI];  // sonu sıfırlı
+};
 
 // Süreç öbeği burada başlar, SYS_OBEK_BUYUT ile yukarı doğru büyür.
 constexpr unsigned long OBEK_TABAN = 0x10000000000, OBEK_PARCA_AZAMI = 64ul * 1024 * 1024;
