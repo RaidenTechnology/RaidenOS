@@ -14,7 +14,7 @@
     X(null_oku) X(cekirdek_oku) X(hhdm_yaz) X(cekirdek_calistir) X(kod_yaz) X(yigin_calistir)  \
     X(yigin_tasma) X(kotu_rsp) X(kanonik_olmayan_rsp)                                          \
     X(cli_dene) X(hlt_dene) X(port_dene) X(cr3_dene) X(sysret_dene) X(int_dene) X(int3_dene)   \
-    X(fpu_dene) X(gecersiz_komut) X(sifira_bol)
+    X(fpu_sakla) X(fpu_temiz) X(sse_istisna) X(x87_istisna) X(gecersiz_komut) X(sifira_bol)
 
 #define BILDIR(ad) extern "C" const char prog_##ad[], prog_##ad##_son[];
 PROGRAMLAR(BILDIR)
@@ -64,10 +64,15 @@ struct Surec {
     uint64_t kok;               // PML4
     uint64_t cikis_kodu;
     uint64_t olum, hata_kodu, adres, rip;
+    alignas(16) uint8_t fpu[512];
 };
 
 constexpr int TABLO = 16;
 Surec tablo[TABLO];
+
+// Yeni sürecin FPU durumu: varsayılan denetim yazmaçları, sıfır yazmaçlar. Firmware'in
+// ya da önceki sürecin izi kalmasın.
+alignas(16) uint8_t fpu_ilk[512];
 
 const Program* program_bul(const char* ad)
 {
@@ -112,6 +117,7 @@ Surec* yuva_al()
 {
     __asm__ volatile("cli" ::: "memory");
     // Kendi tablolarını yıkmadan önce onlardan in; çekirdek yığını üst yarıda, durur.
+    gorev::fpu_kur(nullptr);
     gorev::alan_kur(vmm::cekirdek_koku());
     vmm::alan_yok_et(s.kok);
     s.kok = 0;
@@ -127,6 +133,7 @@ void surec_gorevi(void* arg)
         bitir(*s);
     }
     gorev::alan_kur(s->kok);
+    gorev::fpu_kur(s->fpu);
     kullaniciya_gir(KOD_TABAN, YIGIN_UST);
 }
 
@@ -170,6 +177,7 @@ uint64_t baslat_ic(const char* program, bool sessiz)
     s->ad = p->ad;
     s->kok = kok;
     s->olum = OLUM_YOK;
+    for (unsigned i = 0; i < sizeof s->fpu; i++) s->fpu[i] = fpu_ilk[i];
     s->durum = Durum::Calisiyor;
     s->kimlik = gorev::olustur(p->ad, surec_gorevi, s);
     if (!s->kimlik) {
@@ -246,11 +254,17 @@ void kur()
     msr_yaz(MSR_LSTAR, reinterpret_cast<uint64_t>(syscall_giris));
     msr_yaz(MSR_FMASK, RFLAGS_MASKE);
 
-    // Çekirdek FPU kullanmıyor (-mgeneral-regs-only), durumunu da saklamıyor.
-    // TS açıkken süreçteki ilk FPU/SSE komutu #NM olur: temiz bir ölüm.
+    // Çekirdek FPU kullanmıyor (-mgeneral-regs-only). Süreç için temiz bir durum
+    // hazırla; çekirdek görevlerinde TS açık kalır, kazara kullanım panik olur.
+    uint64_t cr4_yeni = cr4() | CR4_OSFXSR | CR4_OSXMMEXCPT;
+    cr4_yaz(cr4_yeni);
+    cr0_yaz((cr0() | CR0_MP | CR0_NE) & ~(CR0_EM | CR0_TS));
+    __asm__ volatile("fninit");
+    fxsave(fpu_ilk);
+    for (unsigned i = 32; i < 416; i++) fpu_ilk[i] = 0;     // ST0-7 ve XMM0-15
+    *reinterpret_cast<uint32_t*>(fpu_ilk + 24) = 0x1F80;    // MXCSR: hepsi maskeli
     cr0_yaz(cr0() | CR0_TS);
 
-    uint64_t cr4_yeni = cr4();
     bool smep = false, smap = false, umip = false;
     if (cpuid(0).eax >= 7) {
         const CpuidSonucu y = cpuid(7);
@@ -263,7 +277,7 @@ void kur()
     if (umip) cr4_yeni |= CR4_UMIP;
     cr4_yaz(cr4_yeni);
 
-    seri::yaz("Surecler  : syscall acik, FPU kapali; SMEP ");
+    seri::yaz("Surecler  : syscall acik, FPU/SSE surec basina; SMEP ");
     seri::yaz(smep ? "acik" : "yok");
     seri::yaz(", SMAP ");
     seri::yaz(smap ? "acik" : "yok");
@@ -422,7 +436,7 @@ constexpr Beklenti BEKLENTILER[] = {
     {"sysret_dene", 13, HERHANGI},
     {"int_dene", 13, HERHANGI},
     {"int3_dene", 13, HERHANGI},
-    {"fpu_dene", 7, HERHANGI},
+    {"x87_istisna", 16, HERHANGI},
     {"gecersiz_komut", 6, HERHANGI},
     {"sifira_bol", 0, HERHANGI},
 };
@@ -455,7 +469,14 @@ void oz_sinama()
 
     for (const auto& b : BEKLENTILER) {
         Surec& s = bitene_dek(b.program, baslat_ic(b.program, true));
-        if (s.olum != b.olum) yanlis(b.program, "beklenen sebeple bitmedi");
+        if (s.olum != b.olum) {
+            seri::yaz("surec oz sinama: olum ");
+            seri::yaz_hex(s.olum);
+            seri::yaz(", cikis ");
+            seri::yaz_sayi(s.cikis_kodu);
+            seri::yaz('\n');
+            yanlis(b.program, "beklenen sebeple bitmedi");
+        }
         if (b.olum == OLUM_YOK && s.cikis_kodu) yanlis(b.program, "cikis kodu sifir degil");
         if (b.olum != OLUM_YOK && b.hata != HERHANGI && s.hata_kodu != b.hata) yanlis(b.program, "hata kodu beklenen degil");
         adet++;
@@ -468,11 +489,20 @@ void oz_sinama()
         adet++;
     }
 
+    // Maskesiz SSE hatası gerçek işlemcide #XM ile öldürür; QEMU'nun yazılım
+    // emülasyonu (TCG) #XM üretmez, program sürer. İkisinde de çekirdek ayakta kalmalı.
+    {
+        Surec& s = bitene_dek("sse_istisna", baslat_ic("sse_istisna", true));
+        if (s.olum != 19 && !(s.olum == OLUM_YOK && s.cikis_kodu == 99)) yanlis("sse_istisna", "beklenen sebeple bitmedi");
+        adet++;
+    }
+
     // Aynı anda: iki süreç aynı sanal adreste farklı değer tutar, biri çökerken
     // öteki etkilenmez, sonsuz döngü işlemciyi alamaz.
     const uint64_t a = baslat_ic("ayni_adres", true), b = baslat_ic("ayni_adres", true);
     const uint64_t coken = baslat_ic("null_oku", true), inatci = baslat_ic("dongu", true);
-    if (!a || !b || !coken || !inatci) yanlis("eszamanli", "baslatilamadi");
+    const uint64_t f1 = baslat_ic("fpu_sakla", true), f2 = baslat_ic("fpu_sakla", true);
+    if (!a || !b || !coken || !inatci || !f1 || !f2) yanlis("eszamanli", "baslatilamadi");
     {
         uint64_t fa, fb, bayrak;
         Surec* sa = kimlikle_bul(a);
@@ -489,7 +519,20 @@ void oz_sinama()
     if (bitene_dek("ayni_adres", a).cikis_kodu || kimlikle_bul(a)->olum != OLUM_YOK) yanlis("ayni_adres", "deger bozuldu");
     if (bitene_dek("ayni_adres", b).cikis_kodu || kimlikle_bul(b)->olum != OLUM_YOK) yanlis("ayni_adres", "deger bozuldu");
     if (bitene_dek("null_oku", coken).olum != 14) yanlis("null_oku", "cokmedi");
-    adet += 3;
+    {
+        const Surec& s1 = bitene_dek("fpu_sakla", f1);
+        if (s1.olum != OLUM_YOK || s1.cikis_kodu) yanlis("fpu_sakla", "yazmaclar karisti");
+        const Surec& s2 = bitene_dek("fpu_sakla", f2);
+        if (s2.olum != OLUM_YOK || s2.cikis_kodu) yanlis("fpu_sakla", "yazmaclar karisti");
+    }
+    adet += 5;
+
+    // Öteki süreçlerin değerleri yazmaçlardayken başlayan süreç sıfır görmeli.
+    {
+        const Surec& t = bitene_dek("fpu_temiz", baslat_ic("fpu_temiz", true));
+        if (t.olum != OLUM_YOK || t.cikis_kodu) yanlis("fpu_temiz", "onceki surecin izi kaldi");
+        adet++;
+    }
 
     zaman::bekle_ms(20);                    // buraya dönebildik: döngü önlendi
     if (!oldur(inatci)) yanlis("dongu", "kendiliginden bitti");
@@ -506,7 +549,7 @@ void oz_sinama()
 
     seri::yaz("surec oz sinama: ");
     seri::yaz_sayi(adet);
-    seri::yaz(" program dogru bitti (cekirdek okuma, ayricalikli komut, W^X, kotu isaretci, kotu yigin); bellek geri dondu.\n");
+    seri::yaz(" program dogru bitti (cekirdek okuma, ayricalikli komut, W^X, kotu isaretci, kotu yigin, FPU ayrimi); bellek geri dondu.\n");
 }
 
 } // namespace surec

@@ -46,6 +46,11 @@ void tik();
 // sırası geldiğinde bu alanda çalışır. Süreçler için; yeni görev çekirdektedir.
 void alan_kur(uint64_t kok);
 
+// Çalışan görev FPU/SSE kullanacak: durumu bu 16 hizalı, 512 baytlık alanda
+// saklanır, her geçişte kaydedilip yüklenir (alan hazırlanmış olmalı; hemen
+// yüklenir). nullptr: bıraktı. Çekirdek görevleri kullanmaz; onlarda TS açıktır.
+void fpu_kur(void* alan);
+
 bool yasiyor_mu(uint64_t kimlik);   // bitmemiş bir görev mi?
 const char* simdiki_ad();           // kur()'dan önce nullptr
 uint64_t simdiki_kimlik();

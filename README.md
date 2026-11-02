@@ -175,7 +175,8 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 - [x] Kullanıcı modu: halka 3, `syscall`, süreç başına adres alanı ve çekirdek yığını
       (`kernel/surec/`). Süreç işaretçisi çekirdekte doğrudan okunmaz; sayfa tablosu
       yürünür, kopya HHDM'den. Öz sınama her kaçış yolunu gerçek bir süreçle dener:
-      çekirdeği okuma, ayrıcalıklı komut, W^X, kötü işaretçi, kötü yığın
+      çekirdeği okuma, ayrıcalıklı komut, W^X, kötü işaretçi, kötü yığın. FPU/SSE
+      durumu süreç başına ve hevesli (LazyFP'ye karşı); yeni süreç sıfır yazmaçla başlar
 - [ ] Yetenek (capability) tabanlı izinler; ELF yükleyici (dosya sistemiyle)
 - **Taşı:** iki süreç aynı anda çalışır, biri çökerse diğeri etkilenmez ✓
   (`surec` senaryosu: `calistir`, `ps`, `oldur`)

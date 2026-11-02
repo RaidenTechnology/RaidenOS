@@ -29,6 +29,11 @@ inline void cr4_yaz(uint64_t d) { __asm__ volatile("mov %0, %%cr4" :: "r"(d) : "
 // CR3'e yazmak bütün (global olmayan) TLB girdilerini de siler.
 inline void cr3_yaz(uint64_t d) { __asm__ volatile("mov %0, %%cr3" :: "r"(d) : "memory"); }
 
+// FPU/SSE durumu: 512 bayt, 16'ya hizalı.
+inline void fxsave(void* alan) { __asm__ volatile("fxsave64 (%0)" :: "r"(alan) : "memory"); }
+inline void fxrstor(const void* alan) { __asm__ volatile("fxrstor64 (%0)" :: "r"(alan) : "memory"); }
+inline void clts() { __asm__ volatile("clts" ::: "memory"); }
+
 // Tek bir sanal adresin TLB girdisini siler (eşleme kaldırıldıktan sonra).
 inline void invlpg(uint64_t sanal) { __asm__ volatile("invlpg (%0)" :: "r"(sanal) : "memory"); }
 
@@ -92,7 +97,12 @@ constexpr uint32_t MSR_FMASK = 0xC0000084;  // syscall'da temizlenecek RFLAGS bi
 constexpr uint64_t EFER_SCE = 1ULL << 0;    // syscall/sysret açık
 constexpr uint64_t EFER_NXE = 1ULL << 11;   // sayfa tablosunda bit 63 = çalıştırılamaz
 constexpr uint64_t CR0_WP   = 1ULL << 16;   // halka 0 da salt okunur sayfaya yazamaz
+constexpr uint64_t CR0_MP   = 1ULL << 1;    // fwait de TS'e uyar
+constexpr uint64_t CR0_EM   = 1ULL << 2;    // açıksa FPU yok sayılır
 constexpr uint64_t CR0_TS   = 1ULL << 3;    // FPU/SSE komutu #NM verir
+constexpr uint64_t CR0_NE   = 1ULL << 5;    // x87 hatası #MF olur, eski FERR hattı değil
+constexpr uint64_t CR4_OSFXSR     = 1ULL << 9;   // fxsave/SSE açık
+constexpr uint64_t CR4_OSXMMEXCPT = 1ULL << 10;  // SSE hatası #XM olur, #UD değil
 constexpr uint64_t CR4_UMIP = 1ULL << 11;   // halka 3 sgdt/sidt yapamaz
 constexpr uint64_t CR4_SMEP = 1ULL << 20;   // halka 0 kullanıcı sayfasını çalıştıramaz
 constexpr uint64_t CR4_SMAP = 1ULL << 21;   // halka 0 kullanıcı sayfasına dokunamaz

@@ -173,6 +173,89 @@ BAS cagri_sinama
     ud2
 SON cagri_sinama
 
+/* Kimliğini XMM0, XMM15 ve x87'ye koyar, uyur, geri okur. Süreç geçişi yazmaçları
+ * saklamasaydı öteki sürecin değerini görürdü. */
+BAS fpu_sakla
+    CAGRI   4
+    movq    %rax, %rbx
+    movq    %rax, %xmm0
+    movq    %rax, %xmm15
+    pushq   %rax
+    fildq   (%rsp)
+    movl    $20, %r12d
+3:  movl    $3, %edi
+    CAGRI   2
+    movq    %xmm0, %rax
+    cmpq    %rbx, %rax
+    jne     4f
+    movq    %xmm15, %rax
+    cmpq    %rbx, %rax
+    jne     4f
+    fistpq  (%rsp)
+    cmpq    %rbx, (%rsp)
+    jne     5f
+    fildq   (%rsp)
+    decl    %r12d
+    jnz     3b
+    BITIR   0
+4:  BITIR   1
+5:  BITIR   2
+SON fpu_sakla
+
+/* Yeni süreçte bütün XMM'ler sıfır, MXCSR varsayılan olmalı. */
+.macro XMM_TOPLA n
+    movdqu  %xmm\n, -16(%rsp)
+    orq     -16(%rsp), %rbx
+    orq     -8(%rsp), %rbx
+.endm
+
+BAS fpu_temiz
+    xorl    %ebx, %ebx
+    XMM_TOPLA 0
+    XMM_TOPLA 1
+    XMM_TOPLA 2
+    XMM_TOPLA 3
+    XMM_TOPLA 4
+    XMM_TOPLA 5
+    XMM_TOPLA 6
+    XMM_TOPLA 7
+    XMM_TOPLA 8
+    XMM_TOPLA 9
+    XMM_TOPLA 10
+    XMM_TOPLA 11
+    XMM_TOPLA 12
+    XMM_TOPLA 13
+    XMM_TOPLA 14
+    XMM_TOPLA 15
+    testq   %rbx, %rbx
+    jnz     4f
+    stmxcsr -4(%rsp)
+    cmpl    $0x1F80, -4(%rsp)
+    jne     5f
+    BITIR   0
+4:  BITIR   1
+5:  BITIR   2
+SON fpu_temiz
+
+BAS sse_istisna
+    movl    $0, -4(%rsp)                /* bütün SSE hataları maskesiz */
+    ldmxcsr -4(%rsp)
+    pxor    %xmm0, %xmm0
+    pxor    %xmm1, %xmm1
+    divsd   %xmm1, %xmm0
+    BITIR   99
+SON sse_istisna
+
+BAS x87_istisna
+    movw    $0x0040, -2(%rsp)           /* bütün x87 hataları maskesiz */
+    fldcw   -2(%rsp)
+    fldz
+    fldz
+    fdivrp
+    fwait
+    BITIR   99
+SON x87_istisna
+
 COKEN null_oku          movq 0, %rax
 BAS cekirdek_oku
     movabsq $0xFFFFFFFF80000000, %rax
@@ -223,7 +306,6 @@ COKEN cr3_dene          movq %cr3, %rax
 COKEN sysret_dene       sysretq
 COKEN int_dene          int $0x30
 COKEN int3_dene         int3
-COKEN fpu_dene          fninit
 COKEN gecersiz_komut    ud2
 BAS sifira_bol
     xorl    %ecx, %ecx

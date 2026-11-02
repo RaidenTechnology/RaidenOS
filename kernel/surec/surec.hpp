@@ -19,8 +19,8 @@
 // sistem çağrılarını yapabilir.
 namespace surec {
 
-// syscall MSR'larını açar, FPU'yu sürece kapatır (durumu saklanmıyor, süreçler
-// arasında sızardı), işlemcide varsa SMEP/SMAP/UMIP'i açar. gorev::kur()'dan sonra.
+// syscall MSR'larını ve SSE'yi açar (durum süreç başına, boş başlar), işlemcide
+// varsa SMEP/SMAP/UMIP'i açar. gorev::kur()'dan sonra.
 void kur();
 
 // Gömülü programı başlatır. Süreç kimliği; program yoksa ya da yer/bellek

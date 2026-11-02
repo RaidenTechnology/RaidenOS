@@ -26,6 +26,7 @@ struct Gorev {
     uint64_t dilim_basi = 0;        // şu anki diliminin başladığı TSC
     uint64_t uyanma = 0;            // UYUYOR iken: bu TSC'ye gelince HAZIR olur
     uint64_t kok = 0;               // adres alanı (PML4); çekirdek görevlerinde ortak olan
+    void* fpu = nullptr;            // FPU kullanıyorsa kayıt alanı (fpu_kur)
 };
 
 Gorev ana;
@@ -144,6 +145,16 @@ bool gec()
     if (yeni->yigin.ust) gdt::cekirdek_yigini_kur(yeni->yigin.ust);
     if (yeni->kok != eski->kok) cpu::cr3_yaz(yeni->kok);
 
+    // Hevesli geçiş: tembel olan (TS + #NM) spekülatif olarak önceki sürecin
+    // yazmaçlarını sızdırır (LazyFP, CVE-2018-3665).
+    if (eski->fpu) cpu::fxsave(eski->fpu);
+    if (yeni->fpu) {
+        if (!eski->fpu) cpu::clts();
+        cpu::fxrstor(yeni->fpu);
+    } else if (eski->fpu) {
+        cpu::cr0_yaz(cpu::cr0() | cpu::CR0_TS);
+    }
+
     baglam_degistir(&eski->rsp, yeni->rsp);
 
     // Buradayız: eski görevin sırası yeniden geldi (biten görev hiç dönmez).
@@ -247,6 +258,18 @@ void alan_kur(uint64_t kok)
     cpu::KesmesizBolge bolge;
     simdiki->kok = kok;
     cpu::cr3_yaz(kok);
+}
+
+void fpu_kur(void* alan)
+{
+    cpu::KesmesizBolge bolge;
+    simdiki->fpu = alan;
+    if (alan) {
+        cpu::clts();
+        cpu::fxrstor(alan);
+    } else {
+        cpu::cr0_yaz(cpu::cr0() | cpu::CR0_TS);
+    }
 }
 
 bool yasiyor_mu(uint64_t kimlik)
