@@ -1,4 +1,5 @@
 #include "surec.hpp"
+#include "elf.hpp"
 #include "../arch/x86_64/cpu.hpp"
 #include "../arch/x86_64/gdt.hpp"
 #include "../bellek/fiziksel.hpp"
@@ -24,6 +25,14 @@ extern "C" [[noreturn]] void kullaniciya_gir(uint64_t rip, uint64_t rsp);   // s
 extern "C" char syscall_giris[];                                            // syscall.S
 extern "C" [[noreturn]] void gorev_bitti();                                 // gorev.cpp
 
+// build.ps1 üretir: user/programlar/*.cpp'den ELF'ler. Son girdi {0, 0, 0}.
+struct GomuluElf {
+    const char* ad;
+    const uint8_t* bas;
+    const uint8_t* son;
+};
+extern "C" const GomuluElf gomulu_elf_tablosu[];
+
 namespace surec {
 
 namespace {
@@ -42,6 +51,7 @@ constexpr uint64_t SAYFA = pmm::SAYFA;
 constexpr uint64_t KOD_TABAN = 0x400000;
 constexpr uint64_t YIGIN_UST = 0x00007FFFFFF00000;
 constexpr uint64_t YIGIN_SAYFA = 8;         // altı eşlenmemiş: taşan #PF ile ölür
+constexpr int AZAMI_ARG = 8;
 
 constexpr uint64_t RFLAGS_MASKE = 0x47700;  // syscall'da temizlenen: IF, DF, TF, AC, NT, IOPL
 
@@ -62,6 +72,7 @@ struct Surec {
     const char* ad;
     uint64_t kimlik;            // görev kimliği
     uint64_t kok;               // PML4
+    uint64_t giris, ilk_rsp;
     uint64_t cikis_kodu;
     uint64_t olum, hata_kodu, adres, rip;
     alignas(16) uint8_t fpu[512];
@@ -74,17 +85,26 @@ Surec tablo[TABLO];
 // ya da önceki sürecin izi kalmasın.
 alignas(16) uint8_t fpu_ilk[512];
 
+bool ayni(const char* a, const char* b)
+{
+    while (*a && *a == *b) {
+        a++;
+        b++;
+    }
+    return *a == *b;
+}
+
 const Program* program_bul(const char* ad)
 {
-    for (const auto& p : PROGRAM_TABLOSU) {
-        const char* a = ad;
-        const char* b = p.ad;
-        while (*a && *a == *b) {
-            a++;
-            b++;
-        }
-        if (*a == *b) return &p;
-    }
+    for (const auto& p : PROGRAM_TABLOSU)
+        if (ayni(p.ad, ad)) return &p;
+    return nullptr;
+}
+
+const GomuluElf* elf_bul(const char* ad)
+{
+    for (const GomuluElf* e = gomulu_elf_tablosu; e->ad; e++)
+        if (ayni(e->ad, ad)) return e;
     return nullptr;
 }
 
@@ -134,7 +154,53 @@ void surec_gorevi(void* arg)
     }
     gorev::alan_kur(s->kok);
     gorev::fpu_kur(s->fpu);
-    kullaniciya_gir(KOD_TABAN, YIGIN_UST);
+    kullaniciya_gir(s->giris, s->ilk_rsp);
+}
+
+bool yigin_esle(uint64_t kok)
+{
+    for (uint64_t i = 1; i <= YIGIN_SAYFA; i++) {
+        uint64_t f;
+        if (!vmm::alan_sayfa_ekle(kok, YIGIN_UST - i * SAYFA, vmm::YAZILIR | vmm::CALISTIRILAMAZ, f)) return false;
+    }
+    return true;
+}
+
+// Yığının üstüne, _start'ın beklediği düzende: argc, argv[], NULL, metinler.
+// Sürecin kendi sayfası: HHDM'den yazılır, hepsi tek sayfaya sığmalı.
+bool argumanlari_diz(uint64_t kok, const char* ad, int adet, const char* const* arg, uint64_t& rsp)
+{
+    uint64_t f, b;
+    if (adet < 0 || adet + 1 > AZAMI_ARG || !vmm::alan_cevir(kok, YIGIN_UST - SAYFA, f, b)) return false;
+    auto* sayfa = vmm::fiz<uint8_t>(f);
+    uint64_t ust = SAYFA;
+    uint64_t adres[AZAMI_ARG];
+
+    const auto metin_koy = [&](const char* m) {
+        uint64_t n = 0;
+        while (m[n]) n++;
+        if (n + 1 + (AZAMI_ARG + 3) * 8 + 16 > ust) return false;
+        ust -= n + 1;
+        for (uint64_t i = 0; i <= n; i++) sayfa[ust + i] = static_cast<uint8_t>(m[i]);
+        return true;
+    };
+    if (!metin_koy(ad)) return false;
+    adres[0] = YIGIN_UST - SAYFA + ust;
+    for (int i = 0; i < adet; i++) {
+        if (!metin_koy(arg[i])) return false;
+        adres[i + 1] = YIGIN_UST - SAYFA + ust;
+    }
+
+    const uint64_t argc = static_cast<uint64_t>(adet) + 1;
+    ust &= ~15ull;
+    ust -= (argc + 2) * 8;
+    ust &= ~15ull;
+    auto* d = reinterpret_cast<uint64_t*>(sayfa + ust);
+    d[0] = argc;
+    for (uint64_t i = 0; i < argc; i++) d[1 + i] = adres[i];
+    d[1 + argc] = 0;
+    rsp = YIGIN_UST - SAYFA + ust;
+    return true;
 }
 
 // Adres alanını kurar: kod salt okunur + çalıştırılır, yığın yazılır + NX.
@@ -147,20 +213,35 @@ bool alan_doldur(uint64_t kok, const Program& p)
         auto* h = vmm::fiz<uint8_t>(f);
         for (uint64_t i = 0; i < SAYFA && ofs + i < boy; i++) h[i] = static_cast<uint8_t>(p.bas[ofs + i]);
     }
-    for (uint64_t i = 1; i <= YIGIN_SAYFA; i++) {
-        uint64_t f;
-        if (!vmm::alan_sayfa_ekle(kok, YIGIN_UST - i * SAYFA, vmm::YAZILIR | vmm::CALISTIRILAMAZ, f)) return false;
-    }
-    return true;
+    return yigin_esle(kok);
 }
 
-uint64_t baslat_ic(const char* program, bool sessiz)
+uint64_t baslat_ic(const char* program, bool sessiz, int arg_adet = 0, const char* const* arg = nullptr)
 {
     const Program* p = program_bul(program);
-    if (!p) return 0;
+    const GomuluElf* e = p ? nullptr : elf_bul(program);
+    if (!p && !e) return 0;
     const uint64_t kok = vmm::alan_olustur();
     if (!kok) return 0;
-    if (!alan_doldur(kok, *p)) {
+
+    // Ham programlar argüman almaz; yığın sınamaları rsp'nin tepede başlamasına güvenir.
+    uint64_t giris = KOD_TABAN, rsp = YIGIN_UST;
+    bool oldu;
+    if (p) {
+        oldu = alan_doldur(kok, *p);
+    } else {
+        const char* neden = nullptr;
+        oldu = elf::yukle(e->bas, static_cast<uint64_t>(e->son - e->bas), kok, giris, neden) && yigin_esle(kok) &&
+               argumanlari_diz(kok, e->ad, arg_adet, arg, rsp);
+        if (neden && !sessiz) {
+            seri::yaz("surec: ");
+            seri::yaz(e->ad);
+            seri::yaz(": ");
+            seri::yaz(neden);
+            seri::yaz('\n');
+        }
+    }
+    if (!oldu) {
         vmm::alan_yok_et(kok);
         return 0;
     }
@@ -174,12 +255,14 @@ uint64_t baslat_ic(const char* program, bool sessiz)
     }
     *s = Surec{};
     s->sessiz = sessiz;
-    s->ad = p->ad;
+    s->ad = p ? p->ad : e->ad;
     s->kok = kok;
+    s->giris = giris;
+    s->ilk_rsp = rsp;
     s->olum = OLUM_YOK;
     for (unsigned i = 0; i < sizeof s->fpu; i++) s->fpu[i] = fpu_ilk[i];
     s->durum = Durum::Calisiyor;
-    s->kimlik = gorev::olustur(p->ad, surec_gorevi, s);
+    s->kimlik = gorev::olustur(s->ad, surec_gorevi, s);
     if (!s->kimlik) {
         s->durum = Durum::Bos;
         vmm::alan_yok_et(kok);
@@ -286,7 +369,7 @@ void kur()
     seri::yaz('\n');
 }
 
-uint64_t baslat(const char* program) { return baslat_ic(program, false); }
+uint64_t baslat(const char* program, int arg_adet, const char* const* arg) { return baslat_ic(program, false, arg_adet, arg); }
 
 bool oldur(uint64_t kimlik)
 {
@@ -303,13 +386,7 @@ uint64_t ada_gore_bul(const char* ad)
     cpu::KesmesizBolge bolge;
     for (const auto& s : tablo) {
         if (s.durum != Durum::Calisiyor) continue;
-        const char* a = ad;
-        const char* b = s.ad;
-        while (*a && *a == *b) {
-            a++;
-            b++;
-        }
-        if (*a == *b) return s.kimlik;
+        if (ayni(s.ad, ad)) return s.kimlik;
     }
     return 0;
 }
@@ -328,6 +405,13 @@ bool bitmesini_bekle(uint64_t kimlik, uint32_t zaman_asimi_ms)
 void programlari_yaz()
 {
     int sutun = 0;
+    seri::yaz("  C++:");
+    for (const GomuluElf* e = gomulu_elf_tablosu; e->ad; e++) {
+        seri::yaz(sutun++ % 4 ? "  " : "\n  ");
+        seri::yaz(e->ad);
+    }
+    seri::yaz("\n  sinama:");
+    sutun = 0;
     for (const auto& p : PROGRAM_TABLOSU) {
         seri::yaz(sutun++ % 4 ? "  " : "\n  ");
         seri::yaz(p.ad);
@@ -439,6 +523,9 @@ constexpr Beklenti BEKLENTILER[] = {
     {"x87_istisna", 16, HERHANGI},
     {"gecersiz_komut", 6, HERHANGI},
     {"sifira_bol", 0, HERHANGI},
+    // ELF: argümansız C++ programı, segment izinleri sayfaya geçmiş olmalı.
+    {"cpp_sinama", OLUM_YOK, 0},
+    {"rodata_yaz", 14, PF_U | PF_P | PF_W},
 };
 
 void yanlis(const char* program, const char* neden)
@@ -487,6 +574,21 @@ void oz_sinama()
         Surec& s = bitene_dek("kanonik_olmayan_rsp", baslat_ic("kanonik_olmayan_rsp", true));
         if (s.olum != 12 && s.olum != 13) yanlis("kanonik_olmayan_rsp", "beklenen sebeple bitmedi");
         adet++;
+    }
+
+    // Argümanlar: yığından doğru okunmalı; fazlası ve dev metin reddedilmeli.
+    {
+        const char* const iki[] = {"bir", "iki"};
+        const Surec& s = bitene_dek("cpp_sinama", baslat_ic("cpp_sinama", true, 2, iki));
+        if (s.olum != OLUM_YOK || s.cikis_kodu) yanlis("cpp_sinama", "argumanlar yanlis");
+        adet++;
+
+        const char* const cok[AZAMI_ARG] = {"1", "2", "3", "4", "5", "6", "7", "8"};
+        if (baslat_ic("cpp_sinama", true, AZAMI_ARG, cok)) yanlis("cpp_sinama", "fazla arguman kabul edildi");
+        static char dev[SAYFA + 1];
+        for (uint64_t i = 0; i < SAYFA; i++) dev[i] = 'a';
+        const char* const buyuk[] = {dev};
+        if (baslat_ic("cpp_sinama", true, 1, buyuk)) yanlis("cpp_sinama", "dev arguman kabul edildi");
     }
 
     // Maskesiz SSE hatası gerçek işlemcide #XM ile öldürür; QEMU'nun yazılım

@@ -81,7 +81,53 @@ $cpp_bayraklari = $ortak + @(
     "-fno-threadsafe-statics"               # __cxa_guard_* çağrısı üretme
 )
 
+# ---- Kullanıcı programları --------------------------------------------------
+# Her user/programlar/*.cpp kendi ELF'i olur; çekirdek imajına gömülür (dosya
+# sistemi gelene dek). Çekirdekten farklı olarak SSE açık, adresler alt yarıda.
+
+$kullanici_klasoru = Join-Path $kok "build\user"
+New-Item -ItemType Directory -Force $kullanici_klasoru | Out-Null
+$kullanici_bayraklari = @(
+    "--target=x86_64-unknown-none-elf",
+    "-ffreestanding", "-nostdlib", "-std=c++20",
+    "-O2", "-Wall", "-Wextra", "-Werror",
+    "-fno-pic", "-fno-pie", "-fno-stack-protector",
+    "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics",
+    "-fno-asynchronous-unwind-tables"
+)
+$rt_nesneleri = @()
+foreach ($kaynak in Get-ChildItem (Join-Path $kok "user\rt") -Include *.cpp, *.S -Recurse) {
+    $nesne = Join-Path $kullanici_klasoru "rt_$($kaynak.Name).o"
+    & clang++ @kullanici_bayraklari -c $kaynak.FullName -o $nesne
+    if ($LASTEXITCODE -ne 0) { throw "Derlenemedi: $($kaynak.Name)" }
+    $rt_nesneleri += $nesne
+}
+$gomulu = @("    .section .rodata", "    .global gomulu_elf_tablosu", "    .balign 8", "gomulu_elf_tablosu:")
+$gomulu_veri = @()
+$sira = 0
+foreach ($kaynak in Get-ChildItem (Join-Path $kok "user\programlar") -Filter *.cpp) {
+    $nesne = Join-Path $kullanici_klasoru "$($kaynak.BaseName).o"
+    $elf = Join-Path $kullanici_klasoru "$($kaynak.BaseName).elf"
+    & clang++ @kullanici_bayraklari -c $kaynak.FullName -o $nesne
+    if ($LASTEXITCODE -ne 0) { throw "Derlenemedi: $($kaynak.Name)" }
+    & ld.lld -T (Join-Path $kok "user\kullanici.ld") -nostdlib -static -z max-page-size=0x1000 --no-undefined -o $elf @rt_nesneleri $nesne
+    if ($LASTEXITCODE -ne 0) { throw "Baglanamadi: $($kaynak.Name)" }
+    $gomulu += "    .quad ad_$sira, veri_$sira, veri_$($sira)_son"
+    $gomulu_veri += "ad_${sira}: .asciz `"$($kaynak.BaseName)`""
+    $gomulu_veri += "veri_${sira}: .incbin `"$($elf -replace '\\', '/')`""
+    $gomulu_veri += "veri_$($sira)_son:"
+    $sira++
+}
+$gomulu += "    .quad 0, 0, 0"
+$gomulu_dosya = Join-Path $kullanici_klasoru "gomulu.S"
+[IO.File]::WriteAllText($gomulu_dosya, (($gomulu + $gomulu_veri) -join "`n") + "`n")
+
 $nesneler = @()
+$gomulu_nesne = Join-Path $nesne_klasoru "gomulu.o"
+& clang @ortak -c $gomulu_dosya -o $gomulu_nesne
+if ($LASTEXITCODE -ne 0) { throw "Gomulu programlar derlenemedi." }
+$nesneler += $gomulu_nesne
+
 foreach ($kaynak in Get-ChildItem (Join-Path $kok "kernel") -Recurse -Include *.cpp, *.S) {
     $goreli = $kaynak.FullName.Substring($kok.Length + 1)
     $nesne = Join-Path $nesne_klasoru (($goreli -replace '[\\/]', '_') + ".o")

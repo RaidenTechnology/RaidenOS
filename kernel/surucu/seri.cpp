@@ -26,14 +26,16 @@ constexpr uint8_t IRQ = 4;              // COM1
 
 // ---- Alım ----------------------------------------------------------------
 
-constexpr int HALKA = 128;
+// Okuyucu 10 ms'de bir uyanır, 115200 baud'da bu ~115 bayt; satır görevi de
+// açılıştan ~4 s sonra başlar. O ana kadar gelen ya da yapıştırılan satır burada bekler.
+constexpr int HALKA = 1024;
 uint32_t halka[HALKA];
 volatile uint32_t bas = 0, son = 0;
 
 void halkaya_koy(uint32_t k)
 {
     const uint32_t s = son;
-    if ((s + 1) % HALKA == bas) return;     // dolu: terminal hızında olmaz
+    if ((s + 1) % HALKA == bas) return;     // dolu: bayt düşer, akış denetimi yok
     halka[s] = k;
     son = (s + 1) % HALKA;
 }

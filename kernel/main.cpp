@@ -24,6 +24,7 @@
 #include "gosteri/gosteri.hpp"
 #include "gorev.hpp"
 #include "kabuk.hpp"
+#include "surec/elf.hpp"
 #include "surec/surec.hpp"
 #include "surucu/klavye.hpp"
 #include "surucu/pci.hpp"
@@ -325,6 +326,7 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     gorev::kur();
     gorev::oz_sinama();
     surec::kur();
+    elf::oz_sinama();
     surec::oz_sinama();
     ioapic::oz_sinama();
     klavye::oz_sinama();

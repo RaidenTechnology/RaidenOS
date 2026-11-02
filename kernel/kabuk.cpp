@@ -9,7 +9,7 @@ namespace kabuk {
 
 namespace {
 
-constexpr int AZAMI_SOZCUK = 4;
+constexpr int AZAMI_SOZCUK = 8;
 constexpr uint32_t TARA_AZAMI_PORT = 1024;
 constexpr uint32_t BAGLAN_AZAMI_BAYT = 4096, BAGLAN_BEKLE_MS = 2000;
 
@@ -55,7 +55,7 @@ void yardim()
     seri::yaz("  baglan <ip> <port> [metin]  TCP baglantisi; geleni yazar\n");
     seri::yaz("  tara <ip> [bas-son] yerel agda port tarar (en cok 1024 port)\n");
     seri::yaz("  programlar          gomulu kullanici programlari\n");
-    seri::yaz("  calistir <program>  halka 3'te surec baslatir\n");
+    seri::yaz("  calistir <program> [arg]  halka 3'te surec baslatir\n");
     seri::yaz("  ps                  surecler\n");
     seri::yaz("  oldur <kimlik|ad>   sureci sonlandirir\n");
 }
@@ -270,11 +270,11 @@ void tara(int n, char* const* s)
 
 void calistir_komutu(int n, char* const* s)
 {
-    if (n != 2) {
-        seri::yaz("kullanim: calistir <program>; liste icin: programlar\n");
+    if (n < 2) {
+        seri::yaz("kullanim: calistir <program> [argumanlar]; liste icin: programlar\n");
         return;
     }
-    const uint64_t k = surec::baslat(s[1]);
+    const uint64_t k = surec::baslat(s[1], n - 2, s + 2);
     if (!k) {
         seri::yaz("calistir: program yok ya da yer kalmadi\n");
         return;

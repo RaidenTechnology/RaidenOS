@@ -14,18 +14,18 @@
 //
 // Süreç istisnası çekirdeği düşürmez: süreç sonlandırılır, belleği geri alınır.
 //
-// Dosya sistemi ve ELF yükleyici gelene dek programlar çekirdek imajında gömülü
-// (programlar.S). Yetenek (capability) tabanlı izin henüz yok: her süreç bütün
-// sistem çağrılarını yapabilir.
+// Dosya sistemi gelene dek programlar çekirdek imajında gömülü: C++ olanlar ELF
+// (user/programlar/), çekirdek sınamaları ham kod (programlar.S). Yetenek
+// (capability) tabanlı izin henüz yok: her süreç bütün çağrıları yapabilir.
 namespace surec {
 
 // syscall MSR'larını ve SSE'yi açar (durum süreç başına, boş başlar), işlemcide
 // varsa SMEP/SMAP/UMIP'i açar. gorev::kur()'dan sonra.
 void kur();
 
-// Gömülü programı başlatır. Süreç kimliği; program yoksa ya da yer/bellek
-// kalmadıysa 0.
-uint64_t baslat(const char* program);
+// Gömülü programı başlatır; argv[0] programın adıdır, arg ötekileri. Süreç
+// kimliği; program yoksa, geçersizse ya da yer/bellek kalmadıysa 0.
+uint64_t baslat(const char* program, int arg_adet = 0, const char* const* arg = nullptr);
 
 // Sonlanması için işaretler ve uyuyorsa uyandırır; süreç sırası gelince ölür.
 bool oldur(uint64_t kimlik);

@@ -177,7 +177,10 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       yürünür, kopya HHDM'den. Öz sınama her kaçış yolunu gerçek bir süreçle dener:
       çekirdeği okuma, ayrıcalıklı komut, W^X, kötü işaretçi, kötü yığın. FPU/SSE
       durumu süreç başına ve hevesli (LazyFP'ye karşı); yeni süreç sıfır yazmaçla başlar
-- [ ] Yetenek (capability) tabanlı izinler; ELF yükleyici (dosya sistemiyle)
+- [x] ELF yükleyici (`kernel/surec/elf.cpp`): dosya güvenilmez girdi; W+X, taşan adres,
+      çekirdek adresi, dinamik bağlama reddedilir. Programlar C++ (`user/programlar/`),
+      derlemede imaja gömülür; argümanlar yığından
+- [ ] Yetenek (capability) tabanlı izinler
 - **Taşı:** iki süreç aynı anda çalışır, biri çökerse diğeri etkilenmez ✓
   (`surec` senaryosu: `calistir`, `ps`, `oldur`)
 
