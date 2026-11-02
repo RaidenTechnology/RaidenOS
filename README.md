@@ -163,11 +163,14 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       Bozuk çerçeve, istenmemiş ARP cevabı ve parça reddedilir; öz sınama kartsız,
       elle kurulmuş çerçevelerle. Kabuk (`kernel/kabuk.cpp`): `yardim`, `ag`, `ping`
 - [x] TCP (`kernel/ag/tcp.cpp`): istemci, bekle-ve-gönder, yeniden gönderim, FIN ve
-      RST; `baglan <ip> <port> [metin]` selamı okur. Karşıdan gelen bayt terminale
-      temizlenerek yazılır. Sırası tutmayan RST ve sıra dışı veri kabul edilmez
-- [x] Port tarayıcı: `tara <ip> [bas-son]` yarı açık tarar (SYN; açık/kapalı/süzgeçli),
-      32 eş zamanlı yoklama, en çok 1024 port, yalnızca yerel ağ. `tcp` senaryosu
-      hostta bir dinleyici açar, tarayıcı onu bulur, `baglan` selamını okur
+      RST; `calistir +ag baglan <ip> <port> [metin]` selamı okur (halka 3). Karşıdan
+      gelen bayt terminale temizlenerek yazılır. Sırası tutmayan RST ve sıra dışı veri
+      kabul edilmez
+- [x] Port tarayıcı: `calistir +tara tara <ip> [bas-son]` yarı açık tarar (SYN;
+      açık/kapalı/süzgeçli), 32 eş zamanlı yoklama, en çok 1024 port. Araç halka 3'te
+      (`user/programlar/tara.cpp`), `oldur` ile durur; yalnızca yerel ağ sınırı
+      çekirdekte. `tcp` senaryosu hostta bir dinleyici açar, tarayıcı onu bulur,
+      `baglan` selamını okur
 - [x] Paket paneli: terminalin altında canlı trafik. Sürücünün izleme noktası her
       çerçeveyi özetler (`kernel/ag/paket.cpp`: ARP, IPv4, ICMP, TCP, UDP; bozuk ve
       kısa çerçeveler güvenle reddedilir, öz sınama elle kurulmuş çerçevelerle),

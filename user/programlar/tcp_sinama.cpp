@@ -2,6 +2,7 @@
 //   tcp_sinama <ip> <port> [son]   bağlan, selamı oku, yolla, cevabı oku, kapat
 //   tcp_sinama <ip> <port> tut     bağlan ve bekle: öldürülünce bağlantı dönmeli
 //   tcp_sinama yabanci             başka süreçlerin tanıtıcıları reddedilmeli
+//   tcp_sinama <ip> 1 tara_kes     tek çağrıda uzun tarama: oldur hemen kesmeli
 #include "../rt/raiden.hpp"
 
 using namespace raiden;
@@ -56,6 +57,11 @@ extern "C" long ana(long argc, char** argv)
     if (argc < 3 || !ip_coz(argv[1], ip) || !sayi_coz(argv[2], port)) return 1;
     const bool tut = argc == 4 && ayni(argv[3], "tut");
     const bool son = argc == 4 && ayni(argv[3], "son");
+    if (argc == 4 && ayni(argv[3], "tara_kes")) {
+        yaz("tcp_sinama: uzun tarama basliyor\n");
+        tara(ip, port, port + TARA_AZAMI_PORT - 1, tampon);
+        return 15;
+    }
 
     const long t = tcp_bagla(ip, port);
     if (t < 0) {

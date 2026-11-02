@@ -57,8 +57,14 @@ $senaryolar = @(
     # TCP: QEMU kullanıcı ağında 10.0.2.2 hostun kendisidir. Host tarafında bu
     # betiğin açtığı dinleyici tek açık porttur; tarayıcı onu bulmalı, gerçek
     # bağlantı selamı okuyup yankıyı almalı, yerel ağ dışı tarama reddedilmeli.
-    @{ Ad = "tcp";       Test = "";          Bellek = "512M"; Dinleyici = 18081; Sure = 90; Bekle = @("18081 acik", "--- 1 acik", "baglandi: 10.0.2.2:18081", "RAIDEN-TEST-220", "YANKI:selam", "[karsi taraf kapatti]", "tara: yalnizca yerel ag", "kullanim: tara", "seri satiri: bitti")
-       QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0"); SeriGirdi = "tara 10.0.2.2 18080-18083`rbaglan 10.0.2.2 18081 selam`rtara 8.8.8.8`rtara 10.0.2.2 1-9999`rbitti`r" }
+    @{ Ad = "tcp";       Test = "";          Bellek = "512M"; Dinleyici = 18081; Sure = 90; Bekle = @("tara: izin yok", "baglan: izin yok", "uzun tarama basliyor", "tcp_sinama +tara: olduruldu", "tara: mesgul", "(tara): sonlandirildi", "tara: yalnizca yerel ag", "kullanim: tara", "tara artik program", "18081 acik", "--- 1 acik", "baglandi: 10.0.2.2:18081", "RAIDEN-TEST-220", "YANKI:selam", "[karsi taraf kapatti]", "baglan: 30 bayt alindi", "tara +tara: bitti, cikis 0", "seri satiri: bitti")
+       QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0"); SeriGirdi = ("calistir tara 10.0.2.2 18081`rcalistir baglan 10.0.2.2 18081`rtara 10.0.2.2`rbekle 300`r" +
+                    # Tek çağrılık uzun tarama öldürülünce hemen bitmeli: ps "oluyor" değil "olduruldu" demeli.
+                    "calistir +tara tcp_sinama 10.0.2.2 1 tara_kes`rbekle 500`roldur tcp_sinama`rps`r" +
+                    # Aynı anda ikinci tarama reddedilir; öldürülen tarama yuvasını bırakır, sonraki çalışır.
+                    "calistir +tara tara 10.0.2.2 1-64`rbekle 300`rcalistir +tara tara 10.0.2.2 1-64`rbekle 300`roldur tara`r" +
+                    "calistir +tara tara 8.8.8.8`rcalistir +tara tara 10.0.2.2 1-9999`rbekle 300`r" +
+                    "calistir +tara tara 10.0.2.2 18080-18083`rbekle 7000`rcalistir +ag baglan 10.0.2.2 18081 selam`rbekle 4000`rps`rbitti`r") }
     # Süreçler: ikisi aynı anda; biri çökerken öteki yazmaya devam eder, kabuk
     # ayakta kalır, sonsuz döngü öldürülür, bilinmeyen program reddedilir.
     @{ Ad = "surec";     Test = "";          Bellek = "512M"; Sure = 60; Bekle = @("Merhaba, halka 3'ten!", "C++ ve ELF, halka 3'te calisiyor", "(rodata_yaz): Sayfa hatasi (#PF)", "basladi: sayac", "sayac: tik", "(null_oku): Sayfa hatasi (#PF)", "(cli_dene): Genel koruma hatasi (#GP)", "dongu: calisiyor", "(dongu): sonlandirildi", "dongu: olduruldu", "merhaba: bitti, cikis 0", "null_oku: coktu, Sayfa hatasi", "calistir: program yok", "seri satiri: bitti")
