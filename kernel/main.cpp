@@ -7,6 +7,7 @@
 
 #include "../boot/bootinfo.h"
 #include "acpi.hpp"
+#include "ag/ag.hpp"
 #include "ag/paket.hpp"
 #include "arch/x86_64/apic.hpp"
 #include "arch/x86_64/cpu.hpp"
@@ -21,6 +22,7 @@
 #include "cokme.hpp"
 #include "gosteri/gosteri.hpp"
 #include "gorev.hpp"
+#include "kabuk.hpp"
 #include "surucu/klavye.hpp"
 #include "surucu/pci.hpp"
 #include "surucu/seri.hpp"
@@ -237,8 +239,13 @@ void satir_gorevi(void*)
             seri::yaz_utf8(k);
             continue;
         }
-        cpu::KesmesizBolge bolge;   // satır, başka bir görevin satırıyla karışmasın
         seri::yaz("\n");
+        if (kabuk::calistir(satir, n)) {
+            seri::yaz("raiden> ");
+            n = 0;
+            continue;
+        }
+        cpu::KesmesizBolge bolge;   // satır, başka bir görevin satırıyla karışmasın
         seri::yaz(kaynak);
         seri::yaz(" satiri: ");
         for (int i = 0; i < n; i++) seri::yaz_utf8(satir[i]);
@@ -322,9 +329,11 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     pci::kur();
     pci::oz_sinama(bi->ekran);
     paket::oz_sinama();
+    ag::oz_sinama();
     paket::izle();
     virtio_ag::kur();
     virtio_ag::oz_sinama();
+    ag::kur();
 
     gosteri::ekrani_devral(bi->ekran, virtio_ag::var_mi());
     test_cokmesi(bi);

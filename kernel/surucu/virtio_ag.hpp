@@ -39,6 +39,10 @@ bool gonder(const void* cerceve, uint32_t uzunluk);
 
 Sayac sayac();
 
+// Son kesmenin TSC'si. Alım görevi sırasını beklerken geçen süre buna girmez:
+// gidiş-dönüş ölçümü zamanlayıcıyı değil ağı ölçsün diye.
+uint64_t son_kesme_tsc();
+
 // Geçidin (QEMU kullanıcı ağı, 10.0.2.2) MAC'ini ARP ile sorar: paketin karta
 // gidip cevabın kesmeyle döndüğünü uçtan uca sınar. Cevap yoksa bunu yazar;
 // hata değildir (kablo takılı olmayabilir). Kart yoksa bir şey yapmaz.

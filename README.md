@@ -159,6 +159,9 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 - [x] Ağ kartı (`kernel/surucu/virtio_ag.cpp`): virtio-net 1.0, ikişer 64 girdilik
       kuyruk, DMA, MSI-X kesmesi alım görevini dürter. Öz sınama geçide ARP sorar,
       cevabı bekler (`ag` senaryosu). `run.ps1` QEMU kullanıcı ağıyla açar
+- [x] Ağ yığını (`kernel/ag/ag.cpp`): ARP, IPv4, ICMP; sabit adres 10.0.2.15/24.
+      Bozuk çerçeve, istenmemiş ARP cevabı ve parça reddedilir; öz sınama kartsız,
+      elle kurulmuş çerçevelerle. Kabuk (`kernel/kabuk.cpp`): `yardim`, `ag`, `ping`
 - [x] Paket paneli: terminalin altında canlı trafik. Sürücünün izleme noktası her
       çerçeveyi özetler (`kernel/ag/paket.cpp`: ARP, IPv4, ICMP, TCP, UDP; bozuk ve
       kısa çerçeveler güvenle reddedilir, öz sınama elle kurulmuş çerçevelerle),
@@ -197,7 +200,7 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 24 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, her çökme türü; her biri
+./tools/tum-testler.ps1  # 25 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv

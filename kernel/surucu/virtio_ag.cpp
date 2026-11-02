@@ -113,8 +113,11 @@ void kuyruk_kur(Kuyruk& k, uint16_t no, uint32_t carpan, volatile uint8_t* bildi
     yaz<uint16_t>(KUYRUK_AC, 1);
 }
 
+volatile uint64_t kesme_tsc = 0;
+
 void kesme_isleyici(kesme::Cerceve&)
 {
+    kesme_tsc = cpu::tsc();
     gorev::durt(alim_gorevi_kimlik);
     apic::eoi();
 }
@@ -287,6 +290,8 @@ bool var_mi() { return kuruldu; }
 const uint8_t* mac() { return mac_; }
 void alici_kur(Alici a) { alici = a; }
 void izleyici_kur(Izleyici i) { izleyici = i; }
+
+uint64_t son_kesme_tsc() { return kesme_tsc; }
 
 Sayac sayac()
 {

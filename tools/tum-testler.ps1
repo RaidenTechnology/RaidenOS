@@ -17,8 +17,8 @@ $kok = Split-Path $PSScriptRoot
 
 # Ad, -Test değeri, bellek, beklenen metin (hepsi aynı çıktıda geçmeli).
 $senaryolar = @(
-    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "Cekirdek bekliyor") }
-    @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "Cekirdek bekliyor") }
+    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "Cekirdek bekliyor") }
+    @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "Cekirdek bekliyor") }
     @{ Ad = "sayfa";     Test = "sayfa";     Bellek = "512M"; Bekle = @("Sayfa hatasi (#PF)", "sayfa yok, yazma, cekirdek") }
     @{ Ad = "ud";        Test = "ud";        Bellek = "512M"; Bekle = @("Gecersiz komut (#UD)") }
     @{ Ad = "bolme";     Test = "bolme";     Bellek = "512M"; Bekle = @("Bolme hatasi (#DE)") }
@@ -50,6 +50,10 @@ $senaryolar = @(
     # ağının geçidi cevaplar, cevap kesmeyle gelir.
     @{ Ad = "ag";        Test = "";          Bellek = "512M"; Bekle = @("1AF4:1000 Ethernet", "Ag karti  : virtio-net, MAC 52:54:00:12:34:56", "10.0.2.2 ARP -> 52:55:0A:00:02:02", "Cekirdek bekliyor")
        QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0") }
+    # Kabuk: geçide ping cevap alır; kimsenin olmadığı adres ARP'de takılır,
+    # bozuk komut kullanım yazar, bilinmeyen satır eskisi gibi satır görevine düşer.
+    @{ Ad = "ping";      Test = "";          Bellek = "512M"; Bekle = @("Ag        : 10.0.2.15/24", "ttl=", "3 gitti, 3 geldi, %0 kayip", "adres cozulemedi", "1 gitti, 0 geldi, %100 kayip", "kullanim: ping", "10.0.2.2 = 52:55:0A:00:02:02", "seri satiri: selam")
+       QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0"); SeriGirdi = "ping 10.0.2.2 3`rping 10.0.2.99 1`rping 999`rag`rselam`r" }
     # Köprünün arkasında bir ağ kartı: tarama 0. veri yolunda kalmamalı, 64
     # bitlik BAR doğru ölçülmeli.
     @{ Ad = "pci";       Test = "";          Bellek = "512M"; Bekle = @("PCI       : 7 aygit, 2 veri yolu", "01:00.0 1AF4:1041 Ethernet", ", 64 bit", "framebuffer 00:01.0 BAR0", "10.0.2.2 ARP -> 52:55:0A:00:02:02", "Cekirdek bekliyor")
@@ -74,6 +78,7 @@ $turlar = foreach ($s in $senaryolar) {
                   elseif ($s.SeriGirdi) { @{ SeriGirdi = $s.SeriGirdi; Bekle = "seri satiri:" } }
                   else { @{} }
             if ($s.QemuEk) { $ek.QemuEk = $s.QemuEk }
+            if ($s.Ad -eq "ping") { $ek.Sure = 60 }
             & "$kok\tools\boot-testi.ps1" -Test $s.Test -Bellek $s.Bellek -Derlemeden:($tur -gt 1) @ek *> $gunluk
             $acilis = $LASTEXITCODE -eq 0
             $derlendi = $true
