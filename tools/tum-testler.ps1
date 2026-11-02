@@ -17,8 +17,8 @@ $kok = Split-Path $PSScriptRoot
 
 # Ad, -Test değeri, bellek, beklenen metin (hepsi aynı çıktıda geçmeli).
 $senaryolar = @(
-    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Cekirdek bekliyor") }
-    @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Cekirdek bekliyor") }
+    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "Cekirdek bekliyor") }
+    @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "Cekirdek bekliyor") }
     @{ Ad = "sayfa";     Test = "sayfa";     Bellek = "512M"; Bekle = @("Sayfa hatasi (#PF)", "sayfa yok, yazma, cekirdek") }
     @{ Ad = "ud";        Test = "ud";        Bellek = "512M"; Bekle = @("Gecersiz komut (#UD)") }
     @{ Ad = "bolme";     Test = "bolme";     Bellek = "512M"; Bekle = @("Bolme hatasi (#DE)") }
@@ -46,9 +46,13 @@ $senaryolar = @(
     # noktasından: BOM'suz .ps1'i PowerShell 5.1 ANSI (cp1254) okur.
     @{ Ad = "seri";      Test = "";          Bellek = "512M"; Bekle = @("Seri alim : COM1 IRQ4", "seri satiri:", "[U+011F U+00FC U+015F U+0130 U+0131 U+0020 U+006F]")
        SeriGirdi = "$([char]0x11F)$([char]0xFC)$([char]0x15F)$([char]0x130)$([char]0x131)$([char]0x1B)[A ok$([char]0x7F)`r`n" }
+    # Ağ kartı 0. veri yolunda (geçiş dönemi kimliği): ARP sorusu gider, kullanıcı
+    # ağının geçidi cevaplar, cevap kesmeyle gelir.
+    @{ Ad = "ag";        Test = "";          Bellek = "512M"; Bekle = @("1AF4:1000 Ethernet", "Ag karti  : virtio-net, MAC 52:54:00:12:34:56", "10.0.2.2 ARP -> 52:55:0A:00:02:02", "Cekirdek bekliyor")
+       QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0") }
     # Köprünün arkasında bir ağ kartı: tarama 0. veri yolunda kalmamalı, 64
     # bitlik BAR doğru ölçülmeli.
-    @{ Ad = "pci";       Test = "";          Bellek = "512M"; Bekle = @("PCI       : 7 aygit, 2 veri yolu", "01:00.0 1AF4:1041 Ethernet", ", 64 bit", "framebuffer 00:01.0 BAR0", "Cekirdek bekliyor")
+    @{ Ad = "pci";       Test = "";          Bellek = "512M"; Bekle = @("PCI       : 7 aygit, 2 veri yolu", "01:00.0 1AF4:1041 Ethernet", ", 64 bit", "framebuffer 00:01.0 BAR0", "10.0.2.2 ARP -> 52:55:0A:00:02:02", "Cekirdek bekliyor")
        QemuEk = @("-device", "pcie-root-port,id=rp1,chassis=1", "-netdev", "user,id=n0", "-device", "virtio-net-pci,bus=rp1,netdev=n0") }
 )
 if ($Yalniz.Count) { $senaryolar = $senaryolar | Where-Object { $Yalniz -contains $_.Ad } }

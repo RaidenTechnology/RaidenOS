@@ -35,6 +35,10 @@ bool vazgec();
 // dilim kadar geç dönebilir. kur()'dan önce hiçbir şey yapmaz, false döner.
 bool uyu(uint64_t uyanma_tsc);
 
+// Uyuyan görevi vakti gelmeden HAZIR yapar (aygıt kesmesinden güvenli);
+// çalışanı kesmez, sırasını bekler. Uyumuyorsa hiçbir şey yapmaz.
+void durt(uint64_t kimlik);
+
 // Zamanlayıcı kesmesinden, EOI'den sonra çağrılır (kesmeler kapalı).
 void tik();
 

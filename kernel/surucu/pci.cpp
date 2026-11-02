@@ -1,6 +1,7 @@
 #include "pci.hpp"
 #include "../arch/x86_64/cpu.hpp"
 #include "../arch/x86_64/io.hpp"
+#include "../bellek/sanal.hpp"
 #include "../cokme.hpp"
 #include "seri.hpp"
 
@@ -267,5 +268,40 @@ void oz_sinama(const BootFramebuffer& ekran)
 
 uint32_t adet() { return aygit_adedi; }
 const Aygit& aygit(uint32_t i) { return tablo[i]; }
+
+uint32_t oku32(const Aygit& a, uint8_t ofs) { return oku32(a.veri_yolu, a.aygit, a.islev, ofs); }
+uint16_t oku16(const Aygit& a, uint8_t ofs) { return static_cast<uint16_t>(oku32(a, ofs) >> ((ofs & 2) * 8)); }
+uint8_t oku8(const Aygit& a, uint8_t ofs) { return static_cast<uint8_t>(oku32(a, ofs) >> ((ofs & 3) * 8)); }
+void yaz16(const Aygit& a, uint8_t ofs, uint16_t deger) { yaz16(a.veri_yolu, a.aygit, a.islev, ofs, deger); }
+
+uint8_t yetenek_bul(const Aygit& a, uint8_t id, uint8_t onceki)
+{
+    constexpr uint16_t DURUM_YETENEK = 1 << 4;
+    constexpr uint8_t OFS_DURUM = 0x06, OFS_YETENEK = 0x34;
+    if (!onceki && !(oku16(a, OFS_DURUM) & DURUM_YETENEK)) return 0;
+    uint8_t o = oku8(a, onceki ? onceki + 1 : OFS_YETENEK) & 0xFC;
+    // 48: 256 baytlık alana sığan en çok girdi; bozuk aygıtta döngüye girmesin.
+    for (int i = 0; o && i < 48; i++) {
+        if (oku8(a, o) == id) return o;
+        o = oku8(a, o + 1) & 0xFC;
+    }
+    return 0;
+}
+
+void efendi_ac(const Aygit& a)
+{
+    constexpr uint16_t KOMUT_EFENDI = 1 << 2;
+    yaz16(a, OFS_KOMUT, oku16(a, OFS_KOMUT) | KOMUT_BELLEK | KOMUT_EFENDI);
+}
+
+volatile uint8_t* bar_esle(const Aygit& a, uint8_t i)
+{
+    if (i >= a.bar_adet) return nullptr;
+    const Bar& b = a.bar[i];
+    if (b.tur != BarTuru::Bellek32 && b.tur != BarTuru::Bellek64) return nullptr;
+    const uint64_t alt = b.taban & ~0xFFFull, ust = (b.taban + b.boyut + 0xFFF) & ~0xFFFull;
+    vmm::esle(vmm::HHDM_TABAN + alt, alt, ust - alt, vmm::YAZILIR | vmm::CALISTIRILAMAZ | vmm::ONBELLEKSIZ);
+    return vmm::fiz<volatile uint8_t>(b.taban);
+}
 
 } // namespace pci

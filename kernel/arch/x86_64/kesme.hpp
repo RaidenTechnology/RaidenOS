@@ -22,6 +22,7 @@ constexpr int ISTISNA_SAYISI = 32;
 // üretebilir; onları istisnalardan ve APIC vektörlerinden uzağa alıyoruz.
 constexpr uint8_t VEKTOR_ZAMANLAYICI = 0x30;
 constexpr uint8_t VEKTOR_ISA_TABANI  = 0x40;   // ISA IRQ n → 0x40 + n (I/O APIC)
+constexpr uint8_t VEKTOR_AG          = 0x50;   // ağ kartı, MSI-X
 constexpr uint8_t VEKTOR_PIC_TABANI  = 0xE0;   // 0xE0–0xEF, hepsi maskeli
 constexpr uint8_t VEKTOR_APIC_SAHTE  = 0xFF;
 

@@ -214,6 +214,17 @@ bool uyu(uint64_t uyanma_tsc)
     return true;
 }
 
+void durt(uint64_t kimlik)
+{
+    if (!simdiki) return;
+    cpu::KesmesizBolge bolge;
+    Gorev* g = simdiki;
+    do {
+        if (g->kimlik == kimlik && g->durum == Durum::UYUYOR) g->durum = Durum::HAZIR;
+        g = g->sonraki;
+    } while (g != simdiki);
+}
+
 void tik()
 {
     if (!simdiki) return;

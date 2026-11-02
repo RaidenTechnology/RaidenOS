@@ -156,6 +156,9 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 - [x] PCI tarama (`kernel/surucu/pci.cpp`): bütün veri yolları, aygıt tablosu, BAR
       adres ve boyutları. Öz sınama tabloyu aygıtlardan yeniden okur, framebuffer
       adresini ekran aygıtının BAR'ında arar (`pci` senaryosu: köprü arkasında ağ kartı)
+- [x] Ağ kartı (`kernel/surucu/virtio_ag.cpp`): virtio-net 1.0, ikişer 64 girdilik
+      kuyruk, DMA, MSI-X kesmesi alım görevini dürter. Öz sınama geçide ARP sorar,
+      cevabı bekler (`ag` senaryosu). `run.ps1` QEMU kullanıcı ağıyla açar
 - [ ] Kullanıcı modu (ring 3), `syscall`, yetenek (capability) tabanlı izinler
 - **Taşı:** iki süreç aynı anda çalışır, biri çökerse diğeri etkilenmez
 
@@ -190,7 +193,7 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 23 senaryo: normal, 6 GB, klavye, seri, PCI, her çökme türü; her biri
+./tools/tum-testler.ps1  # 24 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv

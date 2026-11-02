@@ -23,6 +23,7 @@
 #include "surucu/klavye.hpp"
 #include "surucu/pci.hpp"
 #include "surucu/seri.hpp"
+#include "surucu/virtio_ag.hpp"
 #include "zaman.hpp"
 
 namespace {
@@ -319,6 +320,8 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     seri::alim_ac();
     pci::kur();
     pci::oz_sinama(bi->ekran);
+    virtio_ag::kur();
+    virtio_ag::oz_sinama();
 
     gosteri::ekrani_devral(bi->ekran);
     test_cokmesi(bi);

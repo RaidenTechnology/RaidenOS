@@ -50,7 +50,8 @@ try {
         # zoom-to-fit: pencere büyütülünce/küçültülünce görüntü oranını
         # koruyarak ölçeklenir.
         "-display", "gtk,zoom-to-fit=on",
-        "-net", "none", "-no-reboot"
+        "-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0",
+        "-no-reboot"
     )
     . "$PSScriptRoot\tools\zamanlayici-cozunurlugu.ps1"
     Zamanlayiciyi-Kisma $surec
