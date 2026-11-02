@@ -42,6 +42,10 @@ void durt(uint64_t kimlik);
 // Zamanlayıcı kesmesinden, EOI'den sonra çağrılır (kesmeler kapalı).
 void tik();
 
+// Çalışan görevin adres alanını değiştirir (CR3). Görev bundan sonra her
+// sırası geldiğinde bu alanda çalışır. Süreçler için; yeni görev çekirdektedir.
+void alan_kur(uint64_t kok);
+
 bool yasiyor_mu(uint64_t kimlik);   // bitmemiş bir görev mi?
 const char* simdiki_ad();           // kur()'dan önce nullptr
 uint64_t simdiki_kimlik();

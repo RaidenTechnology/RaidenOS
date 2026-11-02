@@ -172,8 +172,13 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       çerçeveyi özetler (`kernel/ag/paket.cpp`: ARP, IPv4, ICMP, TCP, UDP; bozuk ve
       kısa çerçeveler güvenle reddedilir, öz sınama elle kurulmuş çerçevelerle),
       halkaya koyar; ayrı bir görev saniyede on kez çizer, ağ yolu ekranı beklemez
-- [ ] Kullanıcı modu (ring 3), `syscall`, yetenek (capability) tabanlı izinler
-- **Taşı:** iki süreç aynı anda çalışır, biri çökerse diğeri etkilenmez
+- [x] Kullanıcı modu: halka 3, `syscall`, süreç başına adres alanı ve çekirdek yığını
+      (`kernel/surec/`). Süreç işaretçisi çekirdekte doğrudan okunmaz; sayfa tablosu
+      yürünür, kopya HHDM'den. Öz sınama her kaçış yolunu gerçek bir süreçle dener:
+      çekirdeği okuma, ayrıcalıklı komut, W^X, kötü işaretçi, kötü yığın
+- [ ] Yetenek (capability) tabanlı izinler; ELF yükleyici (dosya sistemiyle)
+- **Taşı:** iki süreç aynı anda çalışır, biri çökerse diğeri etkilenmez ✓
+  (`surec` senaryosu: `calistir`, `ps`, `oldur`)
 
 ### Faz 2 — RaidenScript VM çekirdekte
 - [ ] Freestanding C++ çalışma zamanı: `new`/`delete`, `std::string`, `vector`…
@@ -206,7 +211,7 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 26 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, her çökme türü; her biri
+./tools/tum-testler.ps1  # 28 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv

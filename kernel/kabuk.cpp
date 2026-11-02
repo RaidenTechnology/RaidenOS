@@ -1,6 +1,7 @@
 #include "kabuk.hpp"
 #include "ag/ag.hpp"
 #include "ag/tcp.hpp"
+#include "surec/surec.hpp"
 #include "surucu/seri.hpp"
 #include "zaman.hpp"
 
@@ -53,6 +54,10 @@ void yardim()
     seri::yaz("  ping <ip> [adet]    yanki istegi (1-100, varsayilan 4)\n");
     seri::yaz("  baglan <ip> <port> [metin]  TCP baglantisi; geleni yazar\n");
     seri::yaz("  tara <ip> [bas-son] yerel agda port tarar (en cok 1024 port)\n");
+    seri::yaz("  programlar          gomulu kullanici programlari\n");
+    seri::yaz("  calistir <program>  halka 3'te surec baslatir\n");
+    seri::yaz("  ps                  surecler\n");
+    seri::yaz("  oldur <kimlik|ad>   sureci sonlandirir\n");
 }
 
 void ping(int n, const char* const* s)
@@ -263,6 +268,39 @@ void tara(int n, char* const* s)
     seri::yaz(" ms\n");
 }
 
+void calistir_komutu(int n, char* const* s)
+{
+    if (n != 2) {
+        seri::yaz("kullanim: calistir <program>; liste icin: programlar\n");
+        return;
+    }
+    const uint64_t k = surec::baslat(s[1]);
+    if (!k) {
+        seri::yaz("calistir: program yok ya da yer kalmadi\n");
+        return;
+    }
+    seri::yaz("surec ");
+    seri::yaz_sayi(k);
+    seri::yaz(" basladi: ");
+    seri::yaz(s[1]);
+    seri::yaz('\n');
+}
+
+void oldur_komutu(int n, char* const* s)
+{
+    uint32_t kimlik = 0;
+    if (n != 2) {
+        seri::yaz("kullanim: oldur <kimlik|ad>\n");
+        return;
+    }
+    const uint64_t k = sayi_coz(s[1], kimlik) ? kimlik : surec::ada_gore_bul(s[1]);
+    if (!k || !surec::oldur(k)) {
+        seri::yaz("oldur: boyle calisan bir surec yok\n");
+        return;
+    }
+    if (!surec::bitmesini_bekle(k, 1000)) seri::yaz("oldur: surec henuz bitmedi\n");
+}
+
 } // namespace
 
 bool calistir(const uint32_t* satir, int uzunluk)
@@ -295,6 +333,10 @@ bool calistir(const uint32_t* satir, int uzunluk)
     else if (ayni(sozcuk[0], "ping")) ping(n, sozcuk);
     else if (ayni(sozcuk[0], "baglan")) baglan(n, sozcuk);
     else if (ayni(sozcuk[0], "tara")) tara(n, sozcuk);
+    else if (ayni(sozcuk[0], "programlar")) surec::programlari_yaz();
+    else if (ayni(sozcuk[0], "calistir")) calistir_komutu(n, sozcuk);
+    else if (ayni(sozcuk[0], "ps")) surec::listele();
+    else if (ayni(sozcuk[0], "oldur")) oldur_komutu(n, sozcuk);
     else return false;
     return true;
 }

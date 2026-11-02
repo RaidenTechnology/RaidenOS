@@ -24,6 +24,7 @@
 #include "gosteri/gosteri.hpp"
 #include "gorev.hpp"
 #include "kabuk.hpp"
+#include "surec/surec.hpp"
 #include "surucu/klavye.hpp"
 #include "surucu/pci.hpp"
 #include "surucu/seri.hpp"
@@ -323,6 +324,8 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     zaman::oz_sinama();
     gorev::kur();
     gorev::oz_sinama();
+    surec::kur();
+    surec::oz_sinama();
     ioapic::oz_sinama();
     klavye::oz_sinama();
     klavye::kur();      // yoksa uyarır; satır görevi seri terminalle yine çalışır

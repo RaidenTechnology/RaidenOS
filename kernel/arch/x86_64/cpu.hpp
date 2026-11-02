@@ -25,6 +25,7 @@ inline uint64_t cr3() { uint64_t d; __asm__ volatile("mov %%cr3, %0" : "=r"(d));
 inline uint64_t cr4() { uint64_t d; __asm__ volatile("mov %%cr4, %0" : "=r"(d)); return d; }
 
 inline void cr0_yaz(uint64_t d) { __asm__ volatile("mov %0, %%cr0" :: "r"(d) : "memory"); }
+inline void cr4_yaz(uint64_t d) { __asm__ volatile("mov %0, %%cr4" :: "r"(d) : "memory"); }
 // CR3'e yazmak bütün (global olmayan) TLB girdilerini de siler.
 inline void cr3_yaz(uint64_t d) { __asm__ volatile("mov %0, %%cr3" :: "r"(d) : "memory"); }
 
@@ -85,7 +86,15 @@ inline CpuidSonucu cpuid(uint32_t yaprak)
 
 constexpr uint32_t MSR_EFER = 0xC0000080;
 constexpr uint32_t MSR_PAT  = 0x277;
+constexpr uint32_t MSR_STAR  = 0xC0000081;  // syscall/sysret segmentleri
+constexpr uint32_t MSR_LSTAR = 0xC0000082;  // syscall giriş adresi
+constexpr uint32_t MSR_FMASK = 0xC0000084;  // syscall'da temizlenecek RFLAGS bitleri
+constexpr uint64_t EFER_SCE = 1ULL << 0;    // syscall/sysret açık
 constexpr uint64_t EFER_NXE = 1ULL << 11;   // sayfa tablosunda bit 63 = çalıştırılamaz
 constexpr uint64_t CR0_WP   = 1ULL << 16;   // halka 0 da salt okunur sayfaya yazamaz
+constexpr uint64_t CR0_TS   = 1ULL << 3;    // FPU/SSE komutu #NM verir
+constexpr uint64_t CR4_UMIP = 1ULL << 11;   // halka 3 sgdt/sidt yapamaz
+constexpr uint64_t CR4_SMEP = 1ULL << 20;   // halka 0 kullanıcı sayfasını çalıştıramaz
+constexpr uint64_t CR4_SMAP = 1ULL << 21;   // halka 0 kullanıcı sayfasına dokunamaz
 
 } // namespace cpu

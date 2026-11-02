@@ -17,8 +17,8 @@ $kok = Split-Path $PSScriptRoot
 
 # Ad, -Test değeri, bellek, beklenen metin (hepsi aynı çıktıda geçmeli).
 $senaryolar = @(
-    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Cekirdek bekliyor") }
-    @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Cekirdek bekliyor") }
+    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "surec oz sinama:", "Cekirdek bekliyor") }
+    @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "surec oz sinama:", "Cekirdek bekliyor") }
     @{ Ad = "sayfa";     Test = "sayfa";     Bellek = "512M"; Bekle = @("Sayfa hatasi (#PF)", "sayfa yok, yazma, cekirdek") }
     @{ Ad = "ud";        Test = "ud";        Bellek = "512M"; Bekle = @("Gecersiz komut (#UD)") }
     @{ Ad = "bolme";     Test = "bolme";     Bellek = "512M"; Bekle = @("Bolme hatasi (#DE)") }
@@ -59,6 +59,14 @@ $senaryolar = @(
     # bağlantı selamı okuyup yankıyı almalı, yerel ağ dışı tarama reddedilmeli.
     @{ Ad = "tcp";       Test = "";          Bellek = "512M"; Dinleyici = 18081; Sure = 90; Bekle = @("18081 acik", "--- 1 acik", "baglandi: 10.0.2.2:18081", "RAIDEN-TEST-220", "YANKI:selam", "[karsi taraf kapatti]", "tara: yalnizca yerel ag", "kullanim: tara", "seri satiri: bitti")
        QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0"); SeriGirdi = "tara 10.0.2.2 18080-18083`rbaglan 10.0.2.2 18081 selam`rtara 8.8.8.8`rtara 10.0.2.2 1-9999`rbitti`r" }
+    # Süreçler: ikisi aynı anda; biri çökerken öteki yazmaya devam eder, kabuk
+    # ayakta kalır, sonsuz döngü öldürülür, bilinmeyen program reddedilir.
+    @{ Ad = "surec";     Test = "";          Bellek = "512M"; Sure = 60; Bekle = @("Merhaba, halka 3'ten!", "basladi: sayac", "sayac: tik", "(null_oku): Sayfa hatasi (#PF)", "(cli_dene): Genel koruma hatasi (#GP)", "dongu: calisiyor", "(dongu): sonlandirildi", "dongu: olduruldu", "merhaba: bitti, cikis 0", "null_oku: coktu, Sayfa hatasi", "calistir: program yok", "seri satiri: bitti")
+       SeriGirdi = "calistir sayac`rcalistir merhaba`rcalistir null_oku`rcalistir cli_dene`rcalistir dongu`rcalistir yok`rps`roldur dongu`rps`rbitti`r" }
+    # Aynı sınama her korumanın açık olduğu işlemciyle: SMEP ve SMAP altında da çekirdek
+    # süreç belleğine yalnızca HHDM'den dokunmalı; öz sınama burada da geçmeli.
+    @{ Ad = "smap";      Test = "";          Bellek = "512M"; Bekle = @("SMEP acik, SMAP acik", "surec oz sinama:", "Cekirdek bekliyor")
+       QemuEk = @("-cpu", "max") }
     # Köprünün arkasında bir ağ kartı: tarama 0. veri yolunda kalmamalı, 64
     # bitlik BAR doğru ölçülmeli.
     @{ Ad = "pci";       Test = "";          Bellek = "512M"; Bekle = @("PCI       : 7 aygit, 2 veri yolu", "01:00.0 1AF4:1041 Ethernet", ", 64 bit", "framebuffer 00:01.0 BAR0", "10.0.2.2 ARP -> 52:55:0A:00:02:02", "Cekirdek bekliyor")

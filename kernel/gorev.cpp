@@ -1,5 +1,7 @@
 #include "gorev.hpp"
 #include "arch/x86_64/cpu.hpp"
+#include "arch/x86_64/gdt.hpp"
+#include "bellek/sanal.hpp"
 #include "bellek/yigin.hpp"
 #include "cokme.hpp"
 #include "surucu/seri.hpp"
@@ -23,6 +25,7 @@ struct Gorev {
     Gorev* sonraki = nullptr;       // halkada sıradaki; bitince ölüler listesinde
     uint64_t dilim_basi = 0;        // şu anki diliminin başladığı TSC
     uint64_t uyanma = 0;            // UYUYOR iken: bu TSC'ye gelince HAZIR olur
+    uint64_t kok = 0;               // adres alanı (PML4); çekirdek görevlerinde ortak olan
 };
 
 Gorev ana;
@@ -137,6 +140,10 @@ bool gec()
     simdiki = yeni;
     gecisler++;
 
+    // Ana görev halka 3'e hiç inmez; açılış yığınının üstü burada lazım değil.
+    if (yeni->yigin.ust) gdt::cekirdek_yigini_kur(yeni->yigin.ust);
+    if (yeni->kok != eski->kok) cpu::cr3_yaz(yeni->kok);
+
     baglam_degistir(&eski->rsp, yeni->rsp);
 
     // Buradayız: eski görevin sırası yeniden geldi (biten görev hiç dönmez).
@@ -154,6 +161,7 @@ void kur()
     cpu::KesmesizBolge bolge;
     ana.kimlik = ++son_kimlik;
     ana.ad = "ana";
+    ana.kok = vmm::cekirdek_koku();
     ana.durum = Durum::CALISIYOR;
     ana.sonraki = &ana;
     ana.dilim_basi = cpu::tsc();
@@ -189,6 +197,7 @@ uint64_t olustur(const char* ad, Islev islev, void* arg)
     y[6] = reinterpret_cast<uint64_t>(gorev_baslangic); // ret buraya
     g->rsp = reinterpret_cast<uint64_t>(y);
     g->ad = ad;
+    g->kok = vmm::cekirdek_koku();
 
     cpu::KesmesizBolge bolge;
     g->kimlik = ++son_kimlik;
@@ -231,6 +240,13 @@ void tik()
     const uint64_t simdi = cpu::tsc();
     uyandir(simdi);
     if (!bosta && onle_mi(*simdiki, simdi)) gec();
+}
+
+void alan_kur(uint64_t kok)
+{
+    cpu::KesmesizBolge bolge;
+    simdiki->kok = kok;
+    cpu::cr3_yaz(kok);
 }
 
 bool yasiyor_mu(uint64_t kimlik)

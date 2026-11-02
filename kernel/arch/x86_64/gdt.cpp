@@ -1,6 +1,11 @@
 #include "gdt.hpp"
 #include "cpu.hpp"
 
+// syscall.S okur: syscall TSS'e bakmaz, yığını kendimiz yükleriz.
+extern "C" {
+uint64_t cekirdek_yigin_ust = 0;
+}
+
 namespace gdt {
 
 namespace {
@@ -58,6 +63,12 @@ void kur()
     const cpu::TabloIsaretcisi isaretci{sizeof(tablo) - 1, reinterpret_cast<uint64_t>(tablo)};
     cpu::gdt_yukle(&isaretci, CEKIRDEK_KOD, CEKIRDEK_VERI);
     cpu::tss_yukle(TSS);
+}
+
+void cekirdek_yigini_kur(uint64_t ust)
+{
+    tss.rsp[0] = ust;
+    cekirdek_yigin_ust = ust;
 }
 
 } // namespace gdt

@@ -87,8 +87,9 @@ void mb_yaz(uint64_t sayfa)
 }
 
 // Şu an kullanılan sayfa tablosu ağacının bütün tablo sayfalarını (yapraklar
-// hariç) toplar. Çekirdeğin ağacı birkaç düzine sayfa; sınır bol tutuldu.
-constexpr int AZAMI_TABLO = 256;
+// hariç) toplar. Çekirdeğin ağacı 256 PDPT (üst yarı önceden açık, sanal.hpp)
+// artı birkaç düzine sayfa; sınır bol tutuldu.
+constexpr int AZAMI_TABLO = 1024;
 constexpr uint64_t VAR = 0x1, BUYUK = 0x80, ADRES = 0x000FFFFFFFFFF000;
 
 int tablolari_topla(uint64_t* cikti)

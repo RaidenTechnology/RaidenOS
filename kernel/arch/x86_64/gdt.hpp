@@ -19,4 +19,8 @@ constexpr uint8_t IST_CIFT_HATA = 1;
 
 void kur();
 
+// Halka 3'ten çekirdeğe geçişte kullanılacak yığın (TSS.rsp0 ve syscall girişi).
+// Görev değişiminde çağrılır: her sürecin kendi çekirdek yığını var.
+void cekirdek_yigini_kur(uint64_t ust);
+
 } // namespace gdt

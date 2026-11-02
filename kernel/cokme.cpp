@@ -197,11 +197,16 @@ void ekran_ayarla(const BootFramebuffer& e)
     ekran = &e;
 }
 
+const char* istisna_adi(uint64_t vektor)
+{
+    return vektor < kesme::ISTISNA_SAYISI ? ISTISNA_ADLARI[vektor] : "Isleyicisi olmayan kesme";
+}
+
 void istisna(const kesme::Cerceve& c)
 {
     baslik();
     seri::yaz("Istisna  : ");
-    seri::yaz(c.vektor < kesme::ISTISNA_SAYISI ? ISTISNA_ADLARI[c.vektor] : "Isleyicisi olmayan kesme");
+    seri::yaz(istisna_adi(c.vektor));
     seri::yaz("  vektor ");
     seri::yaz_sayi(c.vektor);
     seri::yaz("  hata kodu ");

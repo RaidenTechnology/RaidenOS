@@ -23,6 +23,7 @@ constexpr uint64_t ADRES_2M  = 0x000FFFFFFFE00000;
 
 uint64_t kok = 0;               // yeni PML4'ün fiziksel adresi
 uint64_t tablolar = 0;
+uint64_t alan_sayfalari = 0;
 uint64_t sayfa_4k = 0, sayfa_2m = 0;
 
 uint64_t* tablo(uint64_t fiziksel) { return fiz<uint64_t>(fiziksel); }
@@ -42,6 +43,19 @@ uint64_t yeni_tablo()
 uint64_t* alt(uint64_t* t, unsigned i)
 {
     if (!(t[i] & VAR)) t[i] = yeni_tablo() | VAR | YAZILIR;
+    return tablo(t[i] & ADRES_4K);
+}
+
+// Süreç tarafında ara girdiler KULLANICI taşır; karar yine yaprakta verilir.
+uint64_t* alan_alt(uint64_t* t, unsigned i)
+{
+    if (!(t[i] & VAR)) {
+        const uint64_t yeni = pmm::ayir();
+        if (!yeni) return nullptr;
+        memset(tablo(yeni), 0, SAYFA);
+        alan_sayfalari++;
+        t[i] = yeni | VAR | YAZILIR | KULLANICI;
+    }
     return tablo(t[i] & ADRES_4K);
 }
 
@@ -188,9 +202,9 @@ void oz_sinama(const BootInfo& bi)
 
 } // namespace
 
-bool cevir(uint64_t sanal, uint64_t& fiziksel, uint64_t& bayrak)
+bool alan_cevir(uint64_t alan, uint64_t sanal, uint64_t& fiziksel, uint64_t& bayrak)
 {
-    const uint64_t* t = tablo(cpu::cr3() & ADRES_4K);
+    const uint64_t* t = tablo(alan);
     for (int seviye = 3; seviye >= 0; seviye--) {
         const uint64_t g = t[(sanal >> (12 + 9 * seviye)) & 511];
         if (!(g & VAR)) return false;
@@ -206,7 +220,77 @@ bool cevir(uint64_t sanal, uint64_t& fiziksel, uint64_t& bayrak)
     return false;
 }
 
+bool cevir(uint64_t sanal, uint64_t& fiziksel, uint64_t& bayrak)
+{
+    return alan_cevir(cpu::cr3() & ADRES_4K, sanal, fiziksel, bayrak);
+}
+
 uint64_t tablo_sayisi() { return tablolar; }
+
+uint64_t cekirdek_koku() { return kok; }
+
+uint64_t alan_olustur()
+{
+    cpu::KesmesizBolge bolge;
+    const uint64_t yeni = pmm::ayir();
+    if (!yeni) return 0;
+    alan_sayfalari++;
+    uint64_t* t = tablo(yeni);
+    const uint64_t* c = tablo(kok);
+    for (int i = 0; i < 256; i++) t[i] = 0;
+    for (int i = 256; i < 512; i++) t[i] = c[i];
+    return yeni;
+}
+
+bool alan_sayfa_ekle(uint64_t alan, uint64_t sanal, uint64_t bayrak, uint64_t& fiziksel)
+{
+    if (sanal >= KULLANICI_UST || sanal % SAYFA) return false;
+    cpu::KesmesizBolge bolge;
+    uint64_t* t = tablo(alan);
+    for (int seviye = 3; seviye >= 1 && t; seviye--) t = alan_alt(t, (sanal >> (12 + 9 * seviye)) & 511);
+    if (!t) return false;
+    uint64_t& pte = t[(sanal >> 12) & 511];
+    if (pte & VAR) return false;
+    const uint64_t yeni = pmm::ayir();
+    if (!yeni) return false;
+    memset(fiz<void>(yeni), 0, SAYFA);
+    alan_sayfalari++;
+    pte = yeni | bayrak | VAR | KULLANICI;
+    fiziksel = yeni;
+    return true;
+}
+
+void alan_yok_et(uint64_t alan)
+{
+    cpu::KesmesizBolge bolge;
+    if ((cpu::cr3() & ADRES_4K) == alan) cokme::panik("vmm: yuklu adres alani yikilamaz");
+    if (alan == kok) cokme::panik("vmm: cekirdek alani yikilamaz");
+    const auto birak = [](uint64_t f) {
+        pmm::birak(f);
+        alan_sayfalari--;
+    };
+    uint64_t* pml4 = tablo(alan);
+    for (int a = 0; a < 256; a++) {
+        if (!(pml4[a] & VAR)) continue;
+        uint64_t* pdpt = tablo(pml4[a] & ADRES_4K);
+        for (int b = 0; b < 512; b++) {
+            if (!(pdpt[b] & VAR)) continue;
+            uint64_t* pd = tablo(pdpt[b] & ADRES_4K);
+            for (int c = 0; c < 512; c++) {
+                if (!(pd[c] & VAR)) continue;
+                uint64_t* pt = tablo(pd[c] & ADRES_4K);
+                for (int d = 0; d < 512; d++)
+                    if (pt[d] & VAR) birak(pt[d] & ADRES_4K);
+                birak(pd[c] & ADRES_4K);
+            }
+            birak(pdpt[b] & ADRES_4K);
+        }
+        birak(pml4[a] & ADRES_4K);
+    }
+    birak(alan);
+}
+
+uint64_t alan_sayfa_sayisi() { return alan_sayfalari; }
 
 void esle(uint64_t sanal, uint64_t fiziksel, uint64_t boyut, uint64_t bayrak)
 {
@@ -243,6 +327,7 @@ void kur(const BootInfo& bi)
     uint64_t en_yuksek = 0;
     hhdm_kur(bi, en_yuksek);
     cekirdegi_esle(bi);
+    for (unsigned i = 256; i < 512; i++) alt(tablo(kok), i);
 
     // Bu satırdan sonra 0–4 GiB kimlik eşlemesi yok. Çekirdek kodu, yığını ve
     // global verisi yeni ağaçta da aynı sanal adreste; geriye kalan her
