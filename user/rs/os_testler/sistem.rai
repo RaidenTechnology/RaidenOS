@@ -1,0 +1,22 @@
+# sys modülü: çekirdeğin saati gerçekten akıyor, yanlış tip çekirdeğe ulaşmadan hata olur.
+include sys
+
+a = sys.saat()
+sys.uyu(120)
+print(f"uyudu: {sys.saat() - a >= 120}")
+print(f"kimlik: {sys.kimlik() > 0}")
+print("yetenek: [" + sys.yetenek() + "]")
+
+fn dene(f):
+    try:
+        f()
+        print("hata beklenirdi")
+    catch e:
+        print(f"yakalandi: {e.message}")
+
+dene(() => sys.uyu("x"))
+dene(() => sys.uyu(1.5))
+dene(() => sys.uyu(-1))
+dene(() => sys.uyu(99999999))
+dene(() => sys.uyu())
+print("sistem: tamam")

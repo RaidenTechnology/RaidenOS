@@ -1,0 +1,20 @@
+# Betikten port tarama: tek açık port dinleyici. Hedef yalnızca QEMU'nun kendi ağı;
+# 192.0.2.1 belgeleme adresi (TEST-NET-1): çekirdek paket yollamadan reddetmeli.
+include ag
+
+try:
+    print("acik: [" + ag.tara("10.0.2.2", 18070, 18090) + "]")
+catch e:
+    print(f"tarama hatasi: {e.message}")
+
+fn dene(f):
+    try:
+        f()
+        print("hata beklenirdi")
+    catch e:
+        print(f"yakalandi: {e.message}")
+
+dene(() => ag.tara("192.0.2.1", 80, 80))
+dene(() => ag.tara("10.0.2.2", 1, 5000))
+dene(() => ag.tara("10.0.2.2", 90, 80))
+print("tarayici: tamam")

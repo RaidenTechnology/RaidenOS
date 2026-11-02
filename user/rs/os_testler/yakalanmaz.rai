@@ -1,0 +1,5 @@
+# Yakalanmayan izin hatası süreci düzgün bitirir: çıkış 1, tanı yazılır, çekirdek etkilenmez.
+include ag
+
+ag.bagla("10.0.2.2", 18081)
+print("ulasilmamali")

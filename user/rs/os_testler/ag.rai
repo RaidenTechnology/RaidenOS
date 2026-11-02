@@ -1,0 +1,28 @@
+# ag modülü, test betiğinin kendi açtığı yerel dinleyiciyle (QEMU kullanıcı ağı).
+# İzin yoksa çekirdek reddeder, betik ölmez: hata yakalanır, devam eder.
+include ag
+
+try:
+    t = ag.bagla("10.0.2.2", 18081)
+    print("selam: " + ag.oku(t, 3000).trim())
+    print(ag.gonder(t, "selam"))
+    print("cevap: " + ag.oku(t, 3000).trim())
+    print(f"kapandi: {ag.oku(t, 3000).len() == 0}")
+    ag.kapat(t)
+    print("baglanti: tamam")
+    ag.oku(t, 10)
+catch e:
+    print(f"ag hatasi: {e.message}")
+
+fn dene(f):
+    try:
+        f()
+        print("hata beklenirdi")
+    catch e:
+        print(f"yakalandi: {e.message}")
+
+dene(() => ag.bagla("bozuk", 80))
+dene(() => ag.bagla("10.0.2.2", 70000))
+dene(() => ag.bagla("10.0.2.2", 0.5))
+dene(() => ag.oku(1.5))
+print("ag: tamam")

@@ -97,6 +97,12 @@ $senaryolar = @(
     # Ayni yollar klavyeden: sekiz bitlik tus olaylari da 3 ve 4'e donmeli.
     @{ Ad = "replk";     Test = "";          Bellek = "512M"; Sure = 60; Bekle = @("gorusuruz", "^C", "rs: bitti, cikis 0", "rs: olduruldu", "klavye satiri: x")
        Tuslar = @("r", "s", "ret", "bekle", "ctrl-d", "bekle", "r", "s", "ret", "bekle", "ctrl-c", "bekle", "p", "s", "ret", "bekle", "x", "ret") }
+    # Betikten cekirdege: yetenekler capraz sinanir (+tara baglanamaz, +ag tarayamaz);
+    # izinsiz cagri surec oldurmez, betigin yakaladigi hata olur. REPL de ayni kopruyu gorur.
+    @{ Ad = "rsag";      Test = "";          Bellek = "512M"; Dinleyici = 18081; Sure = 120; QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0")
+       Bekle = @("uyudu: true", "kimlik: true", "yetenek: []", "sys.uyu: kullanim", "sistem: tamam", "ag hatasi: ag.bagla: izin yok; rs +ag ile baslatin", "selam: RAIDEN-TEST-220", "cevap: YANKI:selam", "kapandi: true", "baglanti: tamam", "ag hatasi: ag.oku: gecersiz tanitici", "ag.bagla: kullanim", "ag.oku: ilk arguman", "ag: tamam", "tarama hatasi: ag.tara: izin yok; rs +tara ile baslatin", "acik: [18081]", "ag.tara: yalnizca yerel ag", "ag.tara: en cok 1024 port", "ag.tara: kullanim", "tarayici: tamam", "`"ag|k`"", "rs +ag: bitti, cikis 0", "rs +tara: bitti, cikis 0", "rs: bitti, cikis 1", "seri satiri: bitti", "NOT:hata beklenirdi", "NOT:ulasilmamali", "NOT:host geri", "NOT:Sayfa hatasi", "NOT:terminate:")
+       SeriGirdi = ("rs sistem.rai`r$([char]1)rs yakalanmaz.rai`r$([char]1)rs +tara ag.rai`r$([char]1)rs +ag ag.rai`r$([char]1)rs +ag tarayici.rai`r$([char]1)rs +tara tarayici.rai`r$([char]1)" +
+                    "rs +ag`rinclude sys`rsys.yetenek() + `"|k`"`r.cik`r$([char]1)ps`rbitti`r") }
     @{ Ad = "rs";        Test = "";          Bellek = "512M"; Sure = 240; Bekle = @($rs_bekle) + @("rs: bitti, cikis 0", "rs: bitti, cikis 1", "seri satiri: bitti", "NOT:Sayfa hatasi", "NOT:terminate:", "NOT:rs: dustu")
        SeriGirdi = "$($rs_girdi)ps`rbitti`r" }
     @{ Ad = "stdk";      Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("std_sinama: ozet 11170893312430917491", "std_sinama: tamam", "std_sinama: bitti, cikis 0", "seri satiri: bitti", "NOT:std_sinama: dustu", "NOT:std_sinama: matematik")

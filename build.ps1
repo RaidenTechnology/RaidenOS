@@ -137,7 +137,7 @@ foreach ($kaynak in @(Get-ChildItem (Join-Path $kok "user\rs\src") -Filter *.cpp
 $dosya_satirlari = @("    .section .rodata", "    .global gomulu_dosya_tablosu", "    .balign 8", "gomulu_dosya_tablosu:")
 $dosya_veri = @()
 $dosya_sira = 0
-foreach ($kaynak in @(Get-ChildItem (Join-Path $kok "user\rs\examples") -Filter *.rai) + @(Get-ChildItem (Join-Path $kok "user\rs\testler") -Filter *.rai)) {
+foreach ($kaynak in @(Get-ChildItem (Join-Path $kok "user\rs\examples") -Filter *.rai) + @(Get-ChildItem (Join-Path $kok "user\rs\testler") -Filter *.rai) + @(Get-ChildItem (Join-Path $kok "user\rs\os_testler") -Filter *.rai)) {
     $dosya_satirlari += "    .quad dad_$dosya_sira, dveri_$dosya_sira, dveri_$($dosya_sira)_son"
     $dosya_veri += "dad_${dosya_sira}: .asciz `"$($kaynak.Name)`""
     $dosya_veri += "dveri_${dosya_sira}: .incbin `"$($kaynak.FullName -replace '\\', '/')`""
