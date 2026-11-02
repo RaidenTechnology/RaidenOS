@@ -101,10 +101,11 @@ void harf(uint32_t x, uint32_t y, uint32_t kod, Rgb on)
 }
 
 // UTF-8 metni (x, y)'den başlayarak yazar; sonraki hücrenin x'ini döner.
-uint32_t yazi(uint32_t x, uint32_t y, const char* s, Rgb on)
+// sinir: bu x'i geçecek harfler yazılmaz (dar panelde kesmek için).
+uint32_t yazi(uint32_t x, uint32_t y, const char* s, Rgb on, uint32_t sinir = 0xFFFFFFFF)
 {
     auto b = [&s]() { return static_cast<uint8_t>(*s++); };
-    while (*s) {
+    while (*s && x + hg <= sinir) {
         uint32_t k = b();
         if (k >= 0xE0 && s[0] && s[1]) k = (k & 0x0F) << 12 | (b() & 0x3F) << 6 | (b() & 0x3F);
         else if (k >= 0xC0 && s[0]) k = (k & 0x1F) << 6 | (b() & 0x3F);
@@ -675,12 +676,12 @@ void dikdortgen_cerceve(uint32_t x0, uint32_t y0, uint32_t x1, uint32_t y1, Rgb 
 
 // Terminali (x, y)'den sağ alt köşeye kadar kurar, çerçevesini çizer ve
 // seri aynasına bağlar: açılış günlüğü oynatılır, son satırları görünür.
-bool konsol_kur(uint32_t x, uint32_t y)
+bool konsol_kur(uint32_t x, uint32_t y, uint32_t alt)
 {
     const uint32_t pay = olcekli(20);
-    if (ekran->genislik < x + pay || ekran->yukseklik < y + pay) return false;
+    if (ekran->genislik < x + pay || alt < y) return false;
     k.sutun = (ekran->genislik - pay - x) / hg;
-    k.satir = (ekran->yukseklik - pay - y) / hy;
+    k.satir = (alt - y) / hy;
     if (k.sutun > KONSOL_AZAMI_SUTUN) k.sutun = KONSOL_AZAMI_SUTUN;
     if (k.satir > KONSOL_AZAMI_SATIR) k.satir = KONSOL_AZAMI_SATIR;
     if (k.sutun < 24 || k.satir < 6) {  // sığmıyorsa hiç yok
@@ -706,9 +707,121 @@ bool konsol_kur(uint32_t x, uint32_t y)
     return true;
 }
 
+// ---- Paket paneli ---------------------------------------------------------
+
+// Ağ yolu özetleri halkaya koyar, panel görevi saniyede on kez toplayıp çizer:
+// paket seli kaç olursa olsun çizim payı sabit kalır, ağ yolu ekranı beklemez.
+constexpr uint32_t PANEL_SATIR = 10;
+constexpr Rgb GELEN_RENGI = {50, 215, 225};
+
+struct PaketKaydi {
+    uint64_t ms;
+    bool giden;
+    char ozet[64];
+};
+
+PaketKaydi paket_halkasi[32];
+uint32_t halka_bas = 0, halka_son = 0;      // son - bas: bekleyen; taşan eskiler atlanır
+uint64_t gelen_sayisi = 0, giden_sayisi = 0;
+
+struct PaketPaneli {
+    uint32_t x = 0, y = 0, sutun = 0;
+    PaketKaydi satir[PANEL_SATIR];
+    uint32_t adet = 0;
+} panel;
+
+void panel_satiri(uint32_t r)
+{
+    const uint32_t y = panel.y + r * hy, sinir = panel.x + panel.sutun * hg;
+    uint32_t x = panel.x;
+    if (r < panel.adet) {
+        const PaketKaydi& p = panel.satir[r];
+        const uint64_t s = p.ms / 1000;
+        const char saat[] = {static_cast<char>('0' + s / 36000 % 10), static_cast<char>('0' + s / 3600 % 10), ':',
+                             static_cast<char>('0' + s / 600 % 6), static_cast<char>('0' + s / 60 % 10), ':',
+                             static_cast<char>('0' + s / 10 % 6), static_cast<char>('0' + s % 10), ' ', 0};
+        x = yazi(x, y, saat, ETIKET_RENGI, sinir);
+        x = yazi(x, y, p.giden ? "> " : "< ", p.giden ? SAYI_RENGI : GELEN_RENGI, sinir);
+        x = yazi(x, y, p.ozet, KONSOL_YAZI, sinir);
+    }
+    for (; x + hg <= sinir; x += hg) harf(x, y, ' ', KONSOL_YAZI);
+}
+
+void panel_basligi()
+{
+    const uint32_t ic = olcekli(6), y = panel.y - ic - hy / 2;
+    uint64_t gelen, giden;
+    {
+        cpu::KesmesizBolge bolge;
+        gelen = gelen_sayisi;
+        giden = giden_sayisi;
+    }
+    uint32_t x = panel.x + panel.sutun * hg - 27 * hg;
+    x = yazi(x, y, " gelen ", ETIKET_RENGI);
+    x = sayi(x, y, gelen, 6, GELEN_RENGI);
+    x = yazi(x, y, " giden ", ETIKET_RENGI);
+    x = sayi(x, y, giden, 6, SAYI_RENGI);
+    yazi(x, y, " ", ETIKET_RENGI);
+}
+
+void panel_gorevi(void*)
+{
+    uint64_t son_gelen = ~0ull, son_giden = ~0ull;
+    for (;;) {
+        bool degisti = false;
+        for (;;) {
+            PaketKaydi p;
+            {
+                cpu::KesmesizBolge bolge;
+                if (halka_bas == halka_son) break;
+                p = paket_halkasi[halka_bas % 32];
+                halka_bas++;
+            }
+            if (panel.adet == PANEL_SATIR) {
+                for (uint32_t i = 1; i < PANEL_SATIR; i++) panel.satir[i - 1] = panel.satir[i];
+                panel.adet--;
+            }
+            panel.satir[panel.adet++] = p;
+            degisti = true;
+        }
+        if (degisti)
+            for (uint32_t r = 0; r < panel.adet; r++) panel_satiri(r);
+        if (gelen_sayisi != son_gelen || giden_sayisi != son_giden) {
+            son_gelen = gelen_sayisi;
+            son_giden = giden_sayisi;
+            panel_basligi();
+        }
+        zaman::bekle_ms(100);
+    }
+}
+
+void panel_kur(uint32_t x, uint32_t y, uint32_t sutun)
+{
+    panel.x = x;
+    panel.y = y;
+    panel.sutun = sutun;
+    const uint32_t ic = olcekli(6);
+    dikdortgen_cerceve(x - ic, y - ic, x + sutun * hg + ic, y + PANEL_SATIR * hy + ic, KONSOL_CERCEVE);
+    yazi(x, y - ic - hy / 2, " paketler ", ETIKET_RENGI);
+}
+
 } // namespace
 
-void ekrani_devral(const BootFramebuffer& e)
+void paket_ekle(bool giden, const char* ozet)
+{
+    cpu::KesmesizBolge bolge;
+    (giden ? giden_sayisi : gelen_sayisi)++;
+    PaketKaydi& p = paket_halkasi[halka_son % 32];
+    p.ms = zaman::ms();
+    p.giden = giden;
+    uint32_t i = 0;
+    for (; ozet[i] && i + 1 < sizeof p.ozet; i++) p.ozet[i] = ozet[i];
+    p.ozet[i] = 0;
+    halka_son++;
+    if (halka_son - halka_bas > 32) halka_bas = halka_son - 32;
+}
+
+void ekrani_devral(const BootFramebuffer& e, bool paket_paneli)
 {
     ekran = &e;
     fb = vmm::fiz<volatile uint32_t>(e.taban);
@@ -736,12 +849,22 @@ void ekrani_devral(const BootFramebuffer& e)
     yazi(sol + 14 * hg, durum_y, "açık", ETIKET_RENGI);
     yazi(sol + 19 * hg, durum_y, "00:00:00", SAYI_RENGI);
 
-    // Karga solda, çubuk etiketleriyle aynı hizada; sağında terminal. Ekran
-    // terminale yetmeyecek kadar darsa terminal açılmaz, karga ortalanır
-    // (o da sığmazsa kenarlardan kırpılır).
+    // Karga solda, çubuk etiketleriyle aynı hizada; sağında terminal, ağ kartı
+    // varsa altında paket paneli. Ekran terminale yetmeyecek kadar darsa terminal
+    // açılmaz, karga ortalanır (o da sığmazsa kenarlardan kırpılır).
     const uint32_t kg = KARGA_SUTUN * hg, ky = KARGA_SATIR * hy;
-    if (konsol_kur(sol + kg + olcekli(40), ust_alan + olcekli(16))) karga_x = sol;
-    else karga_x = e.genislik > kg ? (e.genislik - kg) / 2 : 0;
+    const uint32_t kx = sol + kg + olcekli(40), ky_ust = ust_alan + olcekli(16);
+    const uint32_t alt = e.yukseklik > olcekli(20) ? e.yukseklik - olcekli(20) : 0;
+    const uint32_t panel_y = alt > PANEL_SATIR * hy ? alt - PANEL_SATIR * hy : 0;
+    const uint32_t ara = olcekli(28);           // iki çerçeve ve panel başlığı
+    // Panel terminali en az 6 satırın altına düşürmesin.
+    const bool panel_sigar = paket_paneli && panel_y > ky_ust + ara + 6 * hy;
+    if (konsol_kur(kx, ky_ust, panel_sigar ? panel_y - ara : alt)) {
+        karga_x = sol;
+        if (panel_sigar) panel_kur(kx, panel_y, k.sutun);
+    } else {
+        karga_x = e.genislik > kg ? (e.genislik - kg) / 2 : 0;
+    }
     karga_y = ust_alan + (e.yukseklik > ust_alan + ky ? (e.yukseklik - ust_alan - ky) / 2 : 0);
     karga_ciz();
     goz_bul();
@@ -751,7 +874,8 @@ void baslat()
 {
     if (!gorev::olustur("cubuk-ust", cubuk_gorevi, &cubuklar[0]) ||
         !gorev::olustur("cubuk-alt", cubuk_gorevi, &cubuklar[1]) ||
-        !gorev::olustur("karga", karga_gorevi, nullptr))
+        !gorev::olustur("karga", karga_gorevi, nullptr) ||
+        (panel.sutun && !gorev::olustur("panel", panel_gorevi, nullptr)))
         cokme::panik("gosteri gorevleri olusturulamadi");
 }
 

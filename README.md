@@ -159,6 +159,10 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 - [x] Ağ kartı (`kernel/surucu/virtio_ag.cpp`): virtio-net 1.0, ikişer 64 girdilik
       kuyruk, DMA, MSI-X kesmesi alım görevini dürter. Öz sınama geçide ARP sorar,
       cevabı bekler (`ag` senaryosu). `run.ps1` QEMU kullanıcı ağıyla açar
+- [x] Paket paneli: terminalin altında canlı trafik. Sürücünün izleme noktası her
+      çerçeveyi özetler (`kernel/ag/paket.cpp`: ARP, IPv4, ICMP, TCP, UDP; bozuk ve
+      kısa çerçeveler güvenle reddedilir, öz sınama elle kurulmuş çerçevelerle),
+      halkaya koyar; ayrı bir görev saniyede on kez çizer, ağ yolu ekranı beklemez
 - [ ] Kullanıcı modu (ring 3), `syscall`, yetenek (capability) tabanlı izinler
 - **Taşı:** iki süreç aynı anda çalışır, biri çökerse diğeri etkilenmez
 

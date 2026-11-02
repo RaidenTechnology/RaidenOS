@@ -7,6 +7,7 @@
 
 #include "../boot/bootinfo.h"
 #include "acpi.hpp"
+#include "ag/paket.hpp"
 #include "arch/x86_64/apic.hpp"
 #include "arch/x86_64/cpu.hpp"
 #include "arch/x86_64/ioapic.hpp"
@@ -320,10 +321,12 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     seri::alim_ac();
     pci::kur();
     pci::oz_sinama(bi->ekran);
+    paket::oz_sinama();
+    paket::izle();
     virtio_ag::kur();
     virtio_ag::oz_sinama();
 
-    gosteri::ekrani_devral(bi->ekran);
+    gosteri::ekrani_devral(bi->ekran, virtio_ag::var_mi());
     test_cokmesi(bi);
 
     gosteri::baslat();

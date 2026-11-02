@@ -28,6 +28,11 @@ const uint8_t* mac();                   // 6 bayt; yalnızca kart varken
 // çağrı boyunca geçerli. nullptr: kimse dinlemiyor.
 void alici_kur(Alici a);
 
+// İzleme noktası: giden ve gelen her çerçeve için çağrılır (paket paneli). Hızlı
+// olmalı: gönderimde kesmesiz bölgede çağrılır. kur()'dan önce de kurulabilir.
+using Izleyici = void (*)(bool giden, const uint8_t* cerceve, uint32_t uzunluk);
+void izleyici_kur(Izleyici i);
+
 // Bir Ethernet çerçevesini kopyalayıp kuyruğa koyar. Kuyruk doluysa ya da
 // çerçeve fazla büyükse false (dusen sayılır). Her görevden çağrılabilir.
 bool gonder(const void* cerceve, uint32_t uzunluk);

@@ -67,6 +67,7 @@ uint8_t mac_[6];
 bool kuruldu = false;
 Kuyruk alim, gonderim;
 Alici alici = nullptr;
+Izleyici izleyici = nullptr;
 Sayac sayaclar = {};
 uint64_t alim_gorevi_kimlik = 0;
 
@@ -133,7 +134,9 @@ void alim_gorevi(void*)
             if (uzunluk > BASLIK) {
                 sayaclar.alinan++;
                 sayaclar.alinan_bayt += uzunluk - BASLIK;
-                if (Alici a = alici) a(vmm::fiz<const uint8_t>(alim.tampon[kimlik]) + BASLIK, uzunluk - BASLIK);
+                const uint8_t* veri = vmm::fiz<const uint8_t>(alim.tampon[kimlik]) + BASLIK;
+                if (Izleyici iz = izleyici) iz(false, veri, uzunluk - BASLIK);
+                if (Alici a = alici) a(veri, uzunluk - BASLIK);
             }
             const uint16_t v = alim.verilen[1];
             alim.verilen[2 + v % BOY] = static_cast<uint16_t>(kimlik);
@@ -283,6 +286,7 @@ bool kur()
 bool var_mi() { return kuruldu; }
 const uint8_t* mac() { return mac_; }
 void alici_kur(Alici a) { alici = a; }
+void izleyici_kur(Izleyici i) { izleyici = i; }
 
 Sayac sayac()
 {
@@ -313,6 +317,7 @@ bool gonder(const void* cerceve, uint32_t uzunluk)
     *gonderim.bildirim = gonderim.no;
     sayaclar.gonderilen++;
     sayaclar.gonderilen_bayt += uzunluk;
+    if (izleyici) izleyici(true, kaynak, uzunluk);
     return true;
 }
 
