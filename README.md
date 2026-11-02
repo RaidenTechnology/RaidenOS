@@ -16,18 +16,19 @@ for paket in net.raw("eth0"):      # siber güvenlik: ham paket akışı
 ```
 
 > `uart` ve `net.raw` henüz yok; bu hedef görünüş. Bugün çalışan: `include sys`
-> (saat, uyu, kimlik, yetenek) ve `include ag` (bağla, gönder, oku, kapat, tara).
+> (saat, uyu, kimlik, yetenek, arg, yaz, çık), `include fs` (oku, yaz, ekle, sil,
+> dizin, listele, onaltilik, boy) ve `include ag` (bağla, gönder, oku, kapat, tara).
 
 ## Katmanlar
 
 ```
 ┌────────────────────────────────────────────────────────┐
-│  Uygulamalar (.rai)  osilaskop · port tarayıcı · IDE    │  Faz 4
+│  Uygulamalar (.rai)  osilaskop · port tarayıcı · IDE   │  Faz 4
 ├────────────────────────────────────────────────────────┤
-│  Sistem araçları (.rai)  shell · ls · hexdump · netmon  │  Faz 3
+│  Sistem araçları (.rai)  ls · cat · hexdump · rm       │  Faz 3
 ├────────────────────────────────────────────────────────┤
-│  RaidenScript VM  ← halka 3'te süreç, host köprüsüyle   │  Faz 2
-│  sys.* · ag.*  (hedef: uart.* · net.raw · crypto.*)     │
+│  RaidenScript VM  ← halka 3'te süreç, host köprüsüyle  │  Faz 2
+│  sys.* · fs.* · ag.*  (hedef: uart · net.raw · kripto) │
 ├──────────── syscall + yetenek izinleri ────────────────┤
 │  Çekirdek  bellek · kesmeler · zamanlayıcı · sürücüler  │  Faz 1
 ├────────────────────────────────────────────────────────┤
@@ -217,15 +218,21 @@ raiden> rs +tara
 "18081"
 ```
 
-Bilinen sınırlar: betikler imaja gömülü, dosya sistemi yok. Köprü liste ve tamsayı taşımaz
+Bilinen sınırlar: köprü liste ve tamsayı taşımaz
 (açık portlar virgüllü metin, sayılar `5.0`). Yakalanmayan host hatası satır 1'i gösterir.
 `sin`/`cos` x87 ile, |x| ≥ 2³⁰ için indirgeme kaba. `sort` O(n²), `shared_ptr` atomik değil.
 Girdi satırı 120 kod noktası, ekran konsolu yalnızca BMP. Betiklerdeki `return` istisnayla
 döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara`'da var.
 
 ### Faz 3 — Araçlar
-- [ ] VFS + RAM disk, sonra FAT32 (Rust ayrıştırıcı)
-- [ ] Shell, `ls`, `cat`, `hexdump`, `ps`, `kill`, düzenleyici — hepsi `.rai`
+- [x] RAM disk: `/betik` ve `/bin` imajdan salt okunur, `/veri` yazılabilir (kapanınca gider).
+      Okumak açık, yazmak `+yaz`; bir yazan ya da birçok okuyan; ölen sürecin kilidi bırakılır.
+      Sınırlar: 16 MB dosya, 64 MB toplam, 256 düğüm, yol 255 bayt
+- [x] `ls`, `cat`, `hexdump`, `mkdir`, `rm`, `yaz` RaidenScript'te (`user/rs/araclar/`). Kabuk
+      bilmediği komutu `/bin/<ad>.rai`'de arar; izin başa yazılır: `+yaz rm /veri/a`
+- [ ] FAT32 (Rust ayrıştırıcı); kalıcı disk
+- [ ] Kabuğun kendisi, `ps`, `oldur` hâlâ çekirdekte C++: taşınacak. Düzenleyici yok.
+      Çalışma dizini yok, yollar mutlak; `..` bilerek desteklenmiyor
 - [ ] Ağ yığınını Rust'a taşı (şimdilik C++: `kernel/ag/`); `netmon`, `net.raw`
 - [ ] Gerçek donanım köprüsü: QEMU `-serial COM3` ile ESP32'ye erişim
 - **Taşı:** VM içinden host'a bağlı bir karta komut gönderilir
@@ -234,6 +241,8 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 - [ ] Elektronik: seri osiloskop/çizici, mantık analizörü görünümü, devre hesapları
 - [ ] Siber güvenlik: port tarayıcı, paket inceleyici, ikili dosya çözümleyici
 - [ ] Yazılım: sistem içi RaidenScript IDE, hata ayıklayıcı
+- [ ] Varsayılan diller: RaidenOS'a başka dil eklense de RaidenScript ön kurulu ve ilk seçenek
+      kalır (bugün `rs` imajda, `/bin` araçları `.rai`)
 
 ## Derleme ve çalıştırma
 
@@ -248,7 +257,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 37 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, her çökme türü; her biri
+./tools/tum-testler.ps1  # 39 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv
@@ -268,9 +277,8 @@ Gerekenler: w64devkit (yükleyici), LLVM (clang + lld, çekirdek), QEMU.
 boot/      UEFI yükleyici (C)
 kernel/    çekirdek (C++ + asm)          — Faz 0 sonu
 user/      kullanıcı tarafı: rt (başlangıç, syscall), cxx (istisna, öbek, sayı, konsol),
-           std (başlıklar), programlar, rs (RaidenScript) — Faz 1-2
+           std (başlıklar), programlar, rs (RaidenScript ve .rai araçları) — Faz 1-3
 rs/        Rust bileşenleri              — Faz 3
-userland/  .rai araçları ve uygulamaları — Faz 3
 tools/     host araçları (PowerShell, Python)
 build/     derleme çıktısı (git'e girmez)
 ```

@@ -1,0 +1,12 @@
+# +yaz mkdir <yol>
+include fs
+include sys
+
+if sys.argc() != 1:
+    print("kullanim: +yaz mkdir <yol>")
+    sys.cik(2)
+try:
+    fs.dizin(sys.arg(0))
+catch e:
+    print("mkdir: " + e.message)
+    sys.cik(1)

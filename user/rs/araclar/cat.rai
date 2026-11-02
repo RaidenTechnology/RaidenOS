@@ -1,0 +1,16 @@
+# cat <yol>...: dosyaları olduğu gibi yazar.
+include fs
+include sys
+
+if sys.argc() == 0:
+    print("kullanim: cat <yol>...")
+    sys.cik(2)
+
+i = 0
+while i < sys.argc():
+    try:
+        sys.yaz(fs.oku(sys.arg(i)))
+    catch e:
+        print("cat: " + e.message)
+        sys.cik(1)
+    i = i + 1

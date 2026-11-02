@@ -1,0 +1,12 @@
+# +yaz rm <yol>: dosya ya da boş dizin.
+include fs
+include sys
+
+if sys.argc() != 1:
+    print("kullanim: +yaz rm <yol>")
+    sys.cik(2)
+try:
+    fs.sil(sys.arg(0))
+catch e:
+    print("rm: " + e.message)
+    sys.cik(1)

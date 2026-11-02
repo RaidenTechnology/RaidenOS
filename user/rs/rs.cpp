@@ -1,10 +1,10 @@
 // RaidenScript yorumlayıcısının RaidenOS girişi. user/rs/src upstream'in değiştirilmemiş
 // kopyası (bkz. user/rs/UPSTREAM.md); yalnızca bu dosya bize ait.
 //   rs                  etkileşimli
-//   rs <dosya.rai>      imaja gömülü betiği çalıştırır
+//   rs <dosya.rai> [arg]  dosyadan çalıştırır; göreli yol /betik altındadır
 //   rs --version        sürüm
 //
-// Betikte `include sys` ve `include ag` çekirdeğe açılan kapıdır. Yetki kararı burada
+// Betikte `include sys`, `include fs` ve `include ag` çekirdeğe açılan kapıdır. Yetki kararı burada
 // verilmez: izinsiz çağrıyı çekirdek reddeder, biz reddi betiğin yakalayacağı hataya
 // çeviririz.
 #include <iostream>
@@ -59,9 +59,31 @@ bool tam(const Arg& a, uint64_t azami, uint64_t& d)
     return static_cast<double>(d) == a.sayi;
 }
 
+// Betiğin kendi argümanları: sys.arg ile okunur.
+long betik_argc;
+char** betik_argv;
+
 Sonuc sys_cagrisi(const std::string& fn, const std::vector<Arg>& a)
 {
     const std::string ad = "sys." + fn;
+    if (fn == "argc") return sayi_sonuc(static_cast<double>(betik_argc));
+    if (fn == "arg") {
+        uint64_t i = 0;
+        if (a.size() != 1 || !tam(a[0], 1024, i) || i >= static_cast<uint64_t>(betik_argc)) return hata_sonuc(ad, "boyle arguman yok");
+        return dize_sonuc(betik_argv[i]);
+    }
+    if (fn == "yaz") {
+        if (a.size() != 1 || !a[0].dize) return hata_sonuc(ad, "kullanim: sys.yaz(metin)");
+        std::cout << *a[0].dize << std::flush;
+        return sayi_sonuc(0);
+    }
+    if (fn == "cik") {
+        uint64_t kod = 0;
+        if (a.size() != 1 || !tam(a[0], 255, kod)) return hata_sonuc(ad, "kullanim: sys.cik(kod), 0-255");
+        std::cout.flush();
+        std::cerr.flush();
+        raiden::cikis(static_cast<long>(kod));
+    }
     if (fn == "saat") return sayi_sonuc(static_cast<double>(raiden::saat_ms()));
     if (fn == "kimlik") return sayi_sonuc(static_cast<double>(raiden::kimlik()));
     if (fn == "yetenek") {
@@ -69,6 +91,7 @@ Sonuc sys_cagrisi(const std::string& fn, const std::vector<Arg>& a)
         std::string s;
         if (y & raiden::YET_AG) s += "ag";
         if (y & raiden::YET_TARA) s += s.empty() ? "tara" : ",tara";
+        if (y & raiden::YET_YAZ) s += s.empty() ? "yaz" : ",yaz";
         return dize_sonuc(s);
     }
     uint64_t ms = 0;
@@ -152,16 +175,99 @@ Sonuc ag_cagrisi(const std::string& fn, const std::vector<Arg>& a)
     return dize_sonuc(std::string(tampon, static_cast<size_t>(k)));
 }
 
+// Bir dosyanın tamamı; okunamazsa negatif abi::Hata.
+long dosya_oku(const std::string& yol, std::string& cikti)
+{
+    const long t = raiden::dosya_ac(yol.data(), yol.size(), raiden::KIP_OKU);
+    if (t < 0) return t;
+    static char parca[4096];
+    long n;
+    while ((n = raiden::dosya_oku(t, parca, sizeof parca)) > 0) cikti.append(parca, static_cast<size_t>(n));
+    raiden::dosya_kapat(t);
+    return n;
+}
+
+Sonuc fs_cagrisi(const std::string& fn, const std::vector<Arg>& a)
+{
+    const std::string ad = "fs." + fn;
+    if (a.empty() || !a[0].dize) return hata_sonuc(ad, "ilk arguman yol olmali");
+    const std::string& yol = *a[0].dize;
+    const auto ret = [&ad, &yol](long r) {
+        std::string neden = raiden::hata_metni(r);
+        if (r == raiden::HATA_IZIN) neden = raiden::yetenekler() & raiden::YET_YAZ ? "salt okunur" : "izin yok; +yaz ile baslatin";
+        return hata_sonuc(ad, yol + ": " + neden);
+    };
+    if (fn == "oku") {
+        std::string s;
+        const long r = dosya_oku(yol, s);
+        return r < 0 ? ret(r) : dize_sonuc(std::move(s));
+    }
+    if (fn == "yaz" || fn == "ekle") {
+        if (a.size() != 2 || !a[1].dize) return hata_sonuc(ad, "kullanim: fs." + fn + "(yol, metin)");
+        const std::string& veri = *a[1].dize;
+        const long t = raiden::dosya_ac(yol.data(), yol.size(), fn == "yaz" ? raiden::KIP_YAZ : raiden::KIP_EKLE);
+        if (t < 0) return ret(t);
+        long g = 0;
+        for (uint64_t i = 0; i < veri.size() && g >= 0; i += static_cast<uint64_t>(g)) {
+            g = raiden::dosya_yaz(t, veri.data() + i, veri.size() - i < 4096 ? veri.size() - i : 4096);
+        }
+        raiden::dosya_kapat(t);
+        return g < 0 ? ret(g) : sayi_sonuc(static_cast<double>(veri.size()));
+    }
+    if (fn == "sil" || fn == "dizin") {
+        const long r = fn == "sil" ? raiden::dosya_sil(yol.data(), yol.size()) : raiden::dizin_olustur(yol.data(), yol.size());
+        return r < 0 ? ret(r) : sayi_sonuc(0);
+    }
+    if (fn == "listele") {
+        std::string s;
+        raiden::DizinGirdisi g;
+        for (uint64_t i = 0;; i++) {
+            const long r = raiden::dizin_oku(yol.data(), yol.size(), i, &g);
+            if (r < 0) return ret(r);
+            if (!r) return dize_sonuc(std::move(s));
+            if (i) s += '\n';
+            s += g.ad;
+            if (g.dizin) s += '/';
+        }
+    }
+    if (fn == "onaltilik") {
+        uint64_t azami = 4096;
+        if (a.size() > 2 || (a.size() == 2 && !tam(a[1], 1024 * 1024, azami))) return hata_sonuc(ad, "kullanim: fs.onaltilik(yol, azami)");
+        const long t = raiden::dosya_ac(yol.data(), yol.size(), raiden::KIP_OKU);
+        if (t < 0) return ret(t);
+        static unsigned char parca[4096];
+        std::string s;
+        long n = 1;
+        for (uint64_t kalan = azami; kalan && n > 0; kalan -= static_cast<uint64_t>(n)) {
+            n = raiden::dosya_oku(t, parca, kalan < sizeof parca ? kalan : sizeof parca);
+            for (long i = 0; i < n; i++) {
+                s += "0123456789abcdef"[parca[i] >> 4];
+                s += "0123456789abcdef"[parca[i] & 15];
+            }
+            if (n <= 0) break;
+        }
+        raiden::dosya_kapat(t);
+        return n < 0 ? ret(n) : dize_sonuc(std::move(s));
+    }
+    // boy, mevcut, dizin_mi: köprü bool taşımaz, 1 ya da 0.
+    raiden::DizinGirdisi g;
+    const long r = raiden::dosya_bilgi(yol.data(), yol.size(), &g);
+    if (fn == "mevcut") return r == raiden::HATA_YOK ? sayi_sonuc(0) : r < 0 ? ret(r) : sayi_sonuc(1);
+    if (r < 0) return ret(r);
+    return sayi_sonuc(fn == "boy" ? static_cast<double>(g.boy) : g.dizin);
+}
+
 void kopru_kur(rs::Interpreter& y)
 {
     std::vector<std::pair<std::string, std::string>> kayit;
-    for (const char* f : {"saat", "uyu", "kimlik", "yetenek"}) kayit.emplace_back("sys", f);
+    for (const char* f : {"saat", "uyu", "kimlik", "yetenek", "argc", "arg", "yaz", "cik"}) kayit.emplace_back("sys", f);
+    for (const char* f : {"oku", "yaz", "ekle", "sil", "dizin", "listele", "onaltilik", "boy", "mevcut", "dizin_mi"}) kayit.emplace_back("fs", f);
     for (const char* f : {"bagla", "gonder", "oku", "kapat", "tara"}) kayit.emplace_back("ag", f);
     // Köprünün hata kanalı metne gömme yapan içindir, betik yazarına "host kendi istisnasını
     // yakalamalı" der. Hata betiğin kendi Error'ı olarak atılır: burada yıkıcılar çalışır,
     // yorumlayıcının sayaçları istisnayla geri alınır (derin.rai sınar).
     y.setHostBridge(std::move(kayit), [&y](const std::string& modul, const std::string& fn, const std::vector<Arg>& a) {
-        Sonuc s = modul == "sys" ? sys_cagrisi(fn, a) : ag_cagrisi(fn, a);
+        Sonuc s = modul == "sys" ? sys_cagrisi(fn, a) : modul == "fs" ? fs_cagrisi(fn, a) : ag_cagrisi(fn, a);
         if (s.hataMi) {
             std::vector<rs::Value> arg{rs::makeStr(s.hata)};
             rs::Value hata;
@@ -318,6 +424,10 @@ extern "C" long ana(long argc, char** argv)
         std::cout << "RaidenScript 0.0.1-faz1\n";
         return 0;
     }
-    if (ilk == "run" && argc >= 3) return calistir(argv[2]);
-    return calistir(ilk);
+    const long atla = ilk == "run" && argc >= 3 ? 3 : 2;
+#ifndef YERLI_SINAMA
+    betik_argc = argc - atla;
+    betik_argv = argv + atla;
+#endif
+    return calistir(argv[atla - 1]);
 }

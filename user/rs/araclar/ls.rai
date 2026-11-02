@@ -1,0 +1,33 @@
+# ls [yol]: dizin içeriği ve boylar. Köprü liste taşımaz: adlar satır satır gelir.
+include fs
+include sys
+
+yol = "/"
+if sys.argc() > 0:
+    yol = sys.arg(0)
+
+fn kenar(s):
+    while s.len() < 10:
+        s = " " + s
+    return s
+
+fn satir(tam, ad):
+    if fs.dizin_mi(tam) == 1:
+        print(kenar("") + "  " + ad)
+    else:
+        print(kenar(str(int(fs.boy(tam)))) + "  " + ad)
+
+try:
+    if fs.dizin_mi(yol) == 1:
+        taban = yol
+        if not taban.endsWith("/"):
+            taban = taban + "/"
+        liste = fs.listele(yol)
+        if liste.len() > 0:
+            for ad in liste.split("\n"):
+                satir(taban + ad.replace("/", ""), ad)
+    else:
+        satir(yol, yol)
+catch e:
+    print("ls: " + e.message)
+    sys.cik(1)

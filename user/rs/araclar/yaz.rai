@@ -1,0 +1,17 @@
+# +yaz yaz <yol> <sözcükler...>: sözcükleri tek satır olarak dosyaya yazar.
+include fs
+include sys
+
+if sys.argc() < 2:
+    print("kullanim: +yaz yaz <yol> <metin>")
+    sys.cik(2)
+metin = sys.arg(1)
+i = 2
+while i < sys.argc():
+    metin = metin + " " + sys.arg(i)
+    i = i + 1
+try:
+    fs.yaz(sys.arg(0), metin + "\n")
+catch e:
+    print("yaz: " + e.message)
+    sys.cik(1)

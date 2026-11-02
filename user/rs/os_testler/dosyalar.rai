@@ -1,0 +1,53 @@
+# fs modülü: yazılan geri okunur, Türkçe içerik ve ad bozulmaz, red yakalanır.
+include fs
+include sys
+
+fn dene(f):
+    try:
+        f()
+        print("hata beklenirdi")
+    catch e:
+        print(f"yakalandi: {e.message}")
+
+print("yetenek: [" + sys.yetenek() + "]")
+print("betik var: " + str(fs.mevcut("/betik/sayilar.rai") == 1))
+print("yok yok: " + str(fs.mevcut("/yok") == 0))
+print("dizin: " + str(fs.dizin_mi("/betik") == 1))
+print("gomulu okundu: " + str(fs.oku("/betik/sayilar.rai").len() > 100))
+
+dene(() => fs.oku("/yok"))
+dene(() => fs.oku("goreli"))
+dene(() => fs.oku(5))
+dene(() => fs.oku("/betik/../betik"))
+dene(() => fs.yaz("/betik/sayilar.rai", "x"))
+dene(() => fs.sil("/betik/sayilar.rai"))
+dene(() => fs.yaz("/veri/a", 5))
+dene(() => fs.listele("/betik/sayilar.rai"))
+dene(() => fs.onaltilik("/betik/sayilar.rai", -1))
+
+if sys.argc() == 0:
+    dene(() => fs.dizin("/veri/izin"))
+else:
+    fs.dizin("/veri/alt")
+    metin = "Yıldırım ğüşİöç\n"
+    u = ""
+    i = 0
+    while i < 800:
+        u = u + metin
+        i = i + 1
+    print("yazildi: " + str(fs.yaz("/veri/alt/uzun.txt", u) >= 20000))
+    print("ayni: " + str(fs.oku("/veri/alt/uzun.txt") == u))
+    fs.ekle("/veri/alt/uzun.txt", "son")
+    print("eklendi: " + str(fs.oku("/veri/alt/uzun.txt") == u + "son"))
+    print("boy: " + str(fs.boy("/veri/alt/uzun.txt") > 20000))
+    fs.yaz("/veri/alt/ğ.txt", "ğ")
+    print("onaltilik: " + fs.onaltilik("/veri/alt/ğ.txt"))
+    print("liste: " + fs.listele("/veri/alt").split("\n").join(","))
+    dene(() => fs.sil("/veri/alt"))
+    fs.sil("/veri/alt/ğ.txt")
+    fs.sil("/veri/alt/uzun.txt")
+    fs.sil("/veri/alt")
+    print("silindi: " + str(fs.mevcut("/veri/alt") == 0))
+    # Sonraki süreçte çalıştırılacak betik.
+    fs.yaz("/veri/kendi.rai", "include sys\nprint(\"dosyadan: \" + sys.arg(0))\nsys.cik(7)\n")
+print("dosyalar: tamam")

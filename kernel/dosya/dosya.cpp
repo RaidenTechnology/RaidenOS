@@ -347,6 +347,8 @@ void oz_sinama()
     kapat(static_cast<int>(e), abi::KIP_YAZ);
     const long k = ac_m("/veri/oz", abi::KIP_YAZ);
     sina(k == d && uzunluk(static_cast<int>(k)) == 0, "kirpma yanlis");
+    // Dolu silinsin: bellek silmeyle de dönmeli, yalnızca kırpmayla değil.
+    sina(yaz(static_cast<int>(k), veri, 1000) == 1000, "yazilamadi");
     kapat(static_cast<int>(k), abi::KIP_YAZ);
 
     // Dizinler.

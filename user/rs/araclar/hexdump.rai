@@ -1,0 +1,57 @@
+# hexdump <yol> [azami bayt, varsayılan 4096]: konum, on altılık, yazılabilir karakterler.
+include fs
+include sys
+
+if sys.argc() == 0:
+    print("kullanim: hexdump <yol> [azami]")
+    sys.cik(2)
+
+D = "0123456789abcdef"
+Y = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+H = {}
+n = 0
+while n < 16:
+    H[D[n]] = n
+    n = n + 1
+
+fn konum(k):
+    s = ""
+    i = 0
+    while i < 8:
+        s = D[k % 16] + s
+        k = int((k - k % 16) / 16)
+        i = i + 1
+    return s
+
+fn satir(k, h):
+    onaltili = ""
+    yazi = ""
+    i = 0
+    while i < 16:
+        if i * 2 < h.len():
+            b = H[h[i * 2]] * 16 + H[h[i * 2 + 1]]
+            onaltili = onaltili + h[i * 2] + h[i * 2 + 1] + " "
+            if b >= 32 and b < 127:
+                yazi = yazi + Y[b - 32]
+            else:
+                yazi = yazi + "."
+        else:
+            onaltili = onaltili + "   "
+        i = i + 1
+    print(konum(k) + "  " + onaltili + " |" + yazi + "|")
+
+tum = ""
+try:
+    if sys.argc() > 1:
+        tum = fs.onaltilik(sys.arg(0), int(sys.arg(1)))
+    else:
+        tum = fs.onaltilik(sys.arg(0))
+catch e:
+    print("hexdump: " + e.message)
+    sys.cik(1)
+
+k = 0
+while k * 2 < tum.len():
+    satir(k, tum[k * 2..k * 2 + 32])
+    k = k + 16
+print(konum(int(tum.len() / 2)))

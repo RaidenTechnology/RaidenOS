@@ -1,6 +1,7 @@
 #include "../user/rt/abi.hpp"
 #include "kabuk.hpp"
 #include "ag/ag.hpp"
+#include "dosya/dosya.hpp"
 #include "surec/surec.hpp"
 #include "surucu/seri.hpp"
 #include "zaman.hpp"
@@ -62,6 +63,7 @@ void yardim()
     seri::yaz("  programlar          gomulu kullanici programlari\n");
     seri::yaz("  calistir [+ag] [+tara] [+yaz] <program> [arg]  halka 3'te surec; izinler + ile verilir\n");
     seri::yaz("  rs [+ag] [+tara] [+yaz] [dosya.rai]  RaidenScript: dosya yoksa etkilesimli; terminal ona gecer\n");
+    seri::yaz("  ls cat hexdump mkdir rm yaz  /bin'deki RaidenScript araclari; yazan: +yaz rm /veri/a\n");
     seri::yaz("  bekle <ms>          betikte sira icin kabugu bekletir\n");
     seri::yaz("  ps                  surecler\n");
     seri::yaz("  oldur <kimlik|ad>   sureci sonlandirir\n");
@@ -162,6 +164,35 @@ void rs_komutu(int n, char* const* s)
     if (!surec::baslat_on_plan("rs", yetenek, n - i, s + i)) seri::yaz("rs: baslatilamadi, yer kalmadi\n");
 }
 
+// Yerleşik olmayan komut: /bin/<ad>.rai varsa RaidenScript ön planda çalıştırır.
+// Başına izin yazılabilir: +yaz rm /veri/a
+bool arac_komutu(int n, char* const* s)
+{
+    int i = 0;
+    uint32_t yetenek = 0;
+    for (; i < n && s[i][0] == '+'; i++)
+        if (!yetenek_coz(s[i], yetenek)) return false;
+    if (i >= n) return false;
+    static char yol[abi::YOL_AZAMI];
+    constexpr char ON[] = "/bin/", SON[] = ".rai";
+    uint64_t y = 0;
+    for (const char* p = ON; *p; p++) yol[y++] = *p;
+    for (const char* p = s[i]; *p; p++) {
+        if (*p == '/' || y + sizeof SON >= sizeof yol) return false;
+        yol[y++] = *p;
+    }
+    for (const char* p = SON; *p; p++) yol[y++] = *p;
+    yol[y] = 0;
+    abi::DizinGirdisi g;
+    if (dosya::bilgi(yol, y, g) < 0 || g.dizin) return false;
+    const char* arg[AZAMI_SOZCUK + 1];
+    arg[0] = yol;
+    int adet = 1;
+    for (int j = i + 1; j < n; j++) arg[adet++] = s[j];
+    if (!surec::baslat_on_plan("rs", yetenek, adet, arg)) seri::yaz("rs: baslatilamadi, yer kalmadi\n");
+    return true;
+}
+
 void bekle_komutu(int n, char* const* s)
 {
     uint32_t ms;
@@ -189,16 +220,40 @@ void oldur_komutu(int n, char* const* s)
 
 } // namespace
 
+uint32_t utf8_yaz(uint32_t k, char* h)
+{
+    if (k < 0x80) {
+        h[0] = static_cast<char>(k);
+        return 1;
+    }
+    if (k < 0x800) {
+        h[0] = static_cast<char>(0xC0 | k >> 6);
+        h[1] = static_cast<char>(0x80 | (k & 0x3F));
+        return 2;
+    }
+    if (k < 0x10000) {
+        h[0] = static_cast<char>(0xE0 | k >> 12);
+        h[1] = static_cast<char>(0x80 | (k >> 6 & 0x3F));
+        h[2] = static_cast<char>(0x80 | (k & 0x3F));
+        return 3;
+    }
+    h[0] = static_cast<char>(0xF0 | k >> 18);
+    h[1] = static_cast<char>(0x80 | (k >> 12 & 0x3F));
+    h[2] = static_cast<char>(0x80 | (k >> 6 & 0x3F));
+    h[3] = static_cast<char>(0x80 | (k & 0x3F));
+    return 4;
+}
+
 bool calistir(const uint32_t* satir, int uzunluk)
 {
-    // ASCII dışı harf içeren satır komut olamaz; boşluklardan bölünür.
+    // Boşluklardan bölünür; Türkçe harf argümanlarda geçerli.
     static char tampon[128];
     char* sozcuk[AZAMI_SOZCUK];
     int n = 0, t = 0;
     bool icinde = false;
     for (int i = 0; i < uzunluk; i++) {
         const uint32_t k = satir[i];
-        if (k >= 0x7F || t + 2 >= static_cast<int>(sizeof tampon)) return false;
+        if (k == 0x7F || k > 0x10FFFF || t + 6 >= static_cast<int>(sizeof tampon)) return false;
         if (k == ' ') {
             if (icinde) tampon[t++] = 0;
             icinde = false;
@@ -209,7 +264,7 @@ bool calistir(const uint32_t* satir, int uzunluk)
             sozcuk[n++] = tampon + t;
             icinde = true;
         }
-        tampon[t++] = static_cast<char>(k);
+        t += static_cast<int>(utf8_yaz(k, tampon + t));
     }
     if (!n) return false;
     tampon[t] = 0;
@@ -225,7 +280,7 @@ bool calistir(const uint32_t* satir, int uzunluk)
     else if (ayni(sozcuk[0], "ps")) surec::listele();
     else if (ayni(sozcuk[0], "oldur")) oldur_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "bekle")) bekle_komutu(n, sozcuk);
-    else return false;
+    else return arac_komutu(n, sozcuk);
     return true;
 }
 
