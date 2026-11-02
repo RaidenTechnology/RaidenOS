@@ -16,7 +16,8 @@
 // Solda 0 ve 1'lerden siyah bir karga (maske: karga.inc, tools/karga-uret.py):
 // arkadan, başını sola çevirmiş. Gözünden dümdüz yukarı kırmızı bir alev
 // yükselir; ara sıra başını sağa çevirip geri döner, gözünü kırpar, tüyleri
-// kıpırdar. Hepsini üçüncü bir görev sürer: 0.75 saniyede bir kare çizer,
+// kıpırdar, kısa glitch'ler geçirir. Hepsini üçüncü bir görev sürer: 0.75
+// saniyede bir kare çizer,
 // arada uyur, çubukların payına dokunmaz. Alev rüzgârsız bir DOOM ateşi:
 // tamamen tamsayı (çekirdekte FPU yok).
 //

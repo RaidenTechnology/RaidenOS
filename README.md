@@ -115,14 +115,17 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       başı sola dönük; maske `tools/karga-uret.py`); gözünden dümdüz yukarı
       kırmızı bir alev yükselir, ara sıra başını yavaşça sağa çevirir (kızıl
       bir cephe sütun sütun tarar, kenarlarda yavaşlar), gözünü kırpar,
-      tüyleri kıpırdar. Hepsini üçüncü bir görev 0.75 saniyede bir kare olarak
-      çizer ve arada uyur (rüzgârsız, tamsayı DOOM ateşi). Düzen 1280x800
+      tüyleri kıpırdar, 3-9 saniyede bir kısa bir glitch geçirir (şeritler
+      kayar, kenarlar kızıl/camgöbeği ayrışır). Hepsini üçüncü bir görev 0.75
+      saniyede bir kare olarak çizer ve arada uyur (rüzgârsız, tamsayı DOOM ateşi). Düzen 1280x800
       için çizildi; başka çözünürlükte her ölçü (hücre, hane bit eşlemi dahil)
       oranla ölçeklenir
-- [x] Açılış ekranı: yükleyici GOP'a "RAIDEN OS" logosunu ve aşama aşama dolan
-      bir ilerleme çubuğu çizer; o sırada metin çıktısı yalnızca seri porta
-      gider (hata olursa ekrana da). 0/1 haneleri yükleyici ve çekirdekte
-      ortak (`boot/hane.h`)
+- [x] Açılış ekranı: yükleyici GOP'a bitişik "RaidenOS" logosunu (maske
+      `tools/logo-uret.py`; Raiden kırmızı, OS'nin dışı gri, içi siyaha yakın)
+      ve aşama aşama dolan bir ilerleme çubuğu çizer. Logo ~1 saniyede 0/1
+      yağmurundan çözülür, üzerinden bir ışık geçer. O sırada metin çıktısı
+      yalnızca seri porta gider (hata olursa ekrana da). 0/1 haneleri yükleyici
+      ve çekirdekte ortak (`boot/hane.h`)
 - [x] Ekranda terminal: seri çıktının aynası (`seri::ayna_kur`), sağ alt
       bölgede çerçeveli bir konsol. Açılışta son 8 KB'lık günlük baştan
       oynatılır; UTF-8 çözülür, Türkçe harfler 5x10'luk yazı tipiyle çizilir

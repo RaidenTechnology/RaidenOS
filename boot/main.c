@@ -215,33 +215,23 @@ static EFI_GRAPHICS_OUTPUT_PROTOCOL *ekran_bul(void)
 /* ---- Açılış ekranı ---------------------------------------------------- */
 
 /* Çekirdeğin gösterisiyle aynı dil: koyu zemin, üstte kızıldan turuncuya bir
- * şerit, ortada 0/1 hanelerinden iri "RAIDEN OS", altında yükleme adımlarıyla
- * dolan bir hane çubuğu. Ölçüler 1280x800 için; başka çözünürlükte oranla
- * ölçeklenir (kernel/gosteri ile aynı kural). Çekirdek ekranı devralana dek
- * ekranda bu kalır. */
+ * şerit, ortada 0/1 hanelerinden bitişik "RaidenOS" (maske: logo.inc,
+ * tools/logo-uret.py), altında yükleme adımlarıyla dolan bir hane çubuğu.
+ * Logo hanelerden çözülerek belirir, üzerinden bir ışık geçer. Ölçüler
+ * 1280x800 için; başka çözünürlükte oranla ölçeklenir (kernel/gosteri ile
+ * aynı kural). Çekirdek ekranı devralana dek ekranda bu kalır. */
 
-#define LOGO_HARF 9
-#define HARF_G 5
-#define HARF_Y 7
 #define ILERLEME_ADIM 5                 /* efi_main'deki ilerleme() çağrıları */
 
-static const char *const HARF[LOGO_HARF][HARF_Y] = {
-    {"####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"},   /* R */
-    {".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"},   /* A */
-    {"#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####"},   /* I */
-    {"####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."},   /* D */
-    {"#####", "#....", "#....", "####.", "#....", "#....", "#####"},   /* E */
-    {"#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"},   /* N */
-    {".....", ".....", ".....", ".....", ".....", ".....", "....."},
-    {".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."},   /* O */
-    {".####", "#....", "#....", ".###.", "....#", "....#", "####."},   /* S */
-};
+#include "logo.inc"
 
 static struct {
     UINT32 *fb;                         /* NULL: biçim desteklenmiyor, çizim yok */
     UINT32 g, y, satir, olcek;
     EFI_GRAPHICS_PIXEL_FORMAT bicim;
-    UINT32 hg, hy;                      /* çubuk hücresi */
+    UINT32 hg, hy;                      /* logo ve çubuk hücresi */
+    UINT32 zemin;
+    UINT32 logo_x, logo_y;
     UINT32 cubuk_x, cubuk_y, cubuk_n, dolu;
 } acilis;
 
@@ -271,6 +261,81 @@ static void hane_ciz(UINT32 x, UINT32 y, UINT32 hg, UINT32 hy, int h, UINT32 on,
     }
 }
 
+static UINT32 rastgele(void)            /* xorshift32 */
+{
+    static UINT32 t = 0x9E3779B9;
+    t ^= t << 13;
+    t ^= t >> 17;
+    t ^= t << 5;
+    return t;
+}
+
+/* Raiden yukarıdan aşağı koyulaşan kırmızı; OS'nin dışı gri, içi siyaha yakın. */
+static UINT32 logo_rengi(char ch, UINT32 r)
+{
+    switch (ch) {
+    case 'R': return piksel((UINT8)(255 - r * 6), (UINT8)(48 - r * 2), (UINT8)(44 - r));
+    case '1': return piksel(168, 168, 178);
+    case '2': return piksel(58, 58, 66);
+    default:  return piksel(22, 22, 28);
+    }
+}
+
+static void logo_hucresi(UINT32 c, UINT32 r, int h, UINT32 on)
+{
+    hane_ciz(acilis.logo_x + c * acilis.hg, acilis.logo_y + r * acilis.hy, acilis.hg, acilis.hy, h, on, acilis.zemin);
+}
+
+static void logo_yerine(UINT32 c, UINT32 r)
+{
+    const char ch = LOGO[r][c];
+    logo_hucresi(c, r, (int)((c + r) & 1), ch == '.' ? acilis.zemin : logo_rengi(ch, r));
+}
+
+/* Çözülme: logo kutusunda seyrek 0/1 yağmuru; soldan sağa ilerleyen akkor bir
+ * cephe harfleri açığa çıkarır, geride kalan sütunlar yerine oturur. ~1 sn. */
+static void logo_coz(void)
+{
+    enum { CEPHE = 10, ADIM = 3 };
+    const UINT32 yagmur = piksel(58, 10, 14), kor = piksel(110, 16, 20), akkor = piksel(255, 190, 160);
+    for (UINT32 on = 0; on < LOGO_SUTUN + CEPHE + ADIM; on += ADIM) {
+        for (UINT32 c = 0; c < LOGO_SUTUN; c++)
+            for (UINT32 r = 0; r < LOGO_SATIR; r++) {
+                if (c + CEPHE <= on) {          /* yerinde: bir kez çizilir */
+                    if (c + CEPHE + ADIM > on) logo_yerine(c, r);
+                    continue;
+                }
+                const UINT32 z = rastgele();
+                const int h = (int)(z >> 8 & 1);
+                if (c > on)                     logo_hucresi(c, r, h, z % 6 == 0 ? yagmur : acilis.zemin);
+                else if (LOGO[r][c] != '.')     logo_hucresi(c, r, h, akkor);
+                else                            logo_hucresi(c, r, h, z % 4 == 0 ? kor : acilis.zemin);
+            }
+        BS->Stall(18000);
+    }
+}
+
+/* Çözülme bitince harflerin üzerinden soldan sağa bir ışık şeridi geçer. */
+static void logo_parilti(void)
+{
+    enum { ENI = 6, ADIM = 3 };
+    const UINT32 isik = piksel(255, 225, 210);
+    for (UINT32 s = 0; s < LOGO_SUTUN + ENI + ADIM; s += ADIM) {
+        for (UINT32 i = 0; i < ADIM && i < s; i++) {            /* arkasında kalanlar */
+            const UINT32 c = s - i - 1;
+            if (c >= ENI && c - ENI < LOGO_SUTUN)
+                for (UINT32 r = 0; r < LOGO_SATIR; r++) logo_yerine(c - ENI, r);
+        }
+        for (UINT32 i = 0; i < ADIM; i++) {                     /* önüne eklenenler */
+            const UINT32 c = s + i;
+            if (c < LOGO_SUTUN)
+                for (UINT32 r = 0; r < LOGO_SATIR; r++)
+                    if (LOGO[r][c] != '.') logo_hucresi(c, r, (int)((c + r) & 1), isik);
+        }
+        BS->Stall(7000);
+    }
+}
+
 static void acilis_ciz(EFI_GRAPHICS_OUTPUT_PROTOCOL *gop)
 {
     EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *b = gop->Mode->Info;
@@ -286,7 +351,7 @@ static void acilis_ciz(EFI_GRAPHICS_OUTPUT_PROTOCOL *gop)
     acilis.olcek = og < oy ? og : oy;
     if (acilis.olcek < 128) acilis.olcek = 128;
 
-    const UINT32 zemin = piksel(10, 10, 18);
+    const UINT32 zemin = acilis.zemin = piksel(10, 10, 18);
     for (UINT32 y = 0; y < acilis.y; y++)
         for (UINT32 x = 0; x < acilis.g; x++) acilis.fb[(UINTN)y * acilis.satir + x] = zemin;
     for (UINT32 y = 0; y < olcekli(6); y++)
@@ -295,31 +360,22 @@ static void acilis_ciz(EFI_GRAPHICS_OUTPUT_PROTOCOL *gop)
             acilis.fb[(UINTN)y * acilis.satir + x] = piksel((UINT8)(90 + t * 165 / 255), (UINT8)(t * 110 / 255), 8);
         }
 
-    /* Logo: harfin her pikseli çift boy bir hane; dama deseni çubuklardaki gibi. */
-    const UINT32 lg = olcekli(16), ly = olcekli(24);
-    const UINT32 sutun = LOGO_HARF * (HARF_G + 1) - 1;
     acilis.hg = olcekli(8);
     acilis.hy = olcekli(12);
     const UINT32 bosluk = olcekli(36);
-    const UINT32 yukseklik = HARF_Y * ly + bosluk + acilis.hy;
-    const UINT32 x0 = acilis.g > sutun * lg ? (acilis.g - sutun * lg) / 2 : 0;
-    const UINT32 y0 = acilis.y > yukseklik ? (acilis.y - yukseklik) / 2 : 0;
-    for (UINT32 h = 0; h < LOGO_HARF; h++)
-        for (UINT32 r = 0; r < HARF_Y; r++)
-            for (UINT32 c = 0; c < HARF_G; c++) {
-                if (HARF[h][r][c] != '#') continue;
-                const UINT32 lc = h * (HARF_G + 1) + c;
-                /* RAIDEN kırmızı, yukarıdan aşağı koyulaşır; OS karganın grisi. */
-                const UINT32 on = h < 6 ? piksel((UINT8)(255 - r * 14), (UINT8)(48 - r * 6), (UINT8)(44 - r * 4))
-                                        : piksel((UINT8)(124 - r * 6), (UINT8)(124 - r * 6), (UINT8)(134 - r * 6));
-                hane_ciz(x0 + lc * lg, y0 + r * ly, lg, ly, (int)((lc + r) & 1), on, zemin);
-            }
+    const UINT32 genislik = LOGO_SUTUN * acilis.hg;
+    const UINT32 yukseklik = LOGO_SATIR * acilis.hy + bosluk + acilis.hy;
+    acilis.logo_x = acilis.g > genislik ? (acilis.g - genislik) / 2 : 0;
+    acilis.logo_y = acilis.y > yukseklik ? (acilis.y - yukseklik) / 2 : 0;
 
-    acilis.cubuk_n = sutun * lg / acilis.hg;
-    acilis.cubuk_x = x0 + (sutun * lg - acilis.cubuk_n * acilis.hg) / 2;
-    acilis.cubuk_y = y0 + HARF_Y * ly + bosluk;
+    acilis.cubuk_n = LOGO_SUTUN;
+    acilis.cubuk_x = acilis.logo_x;
+    acilis.cubuk_y = acilis.logo_y + LOGO_SATIR * acilis.hy + bosluk;
     for (UINT32 i = 0; i < acilis.cubuk_n; i++)
         hane_ciz(acilis.cubuk_x + i * acilis.hg, acilis.cubuk_y, acilis.hg, acilis.hy, (int)(i & 1), piksel(58, 10, 14), zemin);
+
+    logo_coz();
+    logo_parilti();
 }
 
 /* Yükleme çubuğunu adım/ILERLEME_ADIM'a kadar doldurur; hücre hücre, kısa

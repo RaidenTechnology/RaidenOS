@@ -107,7 +107,7 @@ $basari = $false
 $gonderildi = $Tuslar.Count -eq 0 -and -not $SeriGirdi
 $bitis = (Get-Date).AddSeconds($Sure)
 while ((Get-Date) -lt $bitis -and -not $surec.HasExited) {
-    Start-Sleep -Milliseconds 500
+    Start-Sleep -Milliseconds $(if ($EkranAdet -gt 1) { 50 } else { 500 })   # dizi kısa anları da yakalasın
     $okunan = if (Test-Path $seri) { Get-Content $seri -Raw -ErrorAction SilentlyContinue } else { "" }
     if (-not $gonderildi -and $okunan -match "Cekirdek bekliyor") {
         if ($Tuslar.Count) { Tuslari-Gonder $Tuslar }
@@ -122,7 +122,8 @@ while ((Get-Date) -lt $bitis -and -not $surec.HasExited) {
 }
 
 if (-not $surec.HasExited) {
-    Start-Sleep -Milliseconds (500 + 1000 * $EkranBekle)   # son çizimler framebuffer'a düşsün
+    if ($EkranAdet -le 1) { Start-Sleep -Milliseconds 500 }   # son çizimler framebuffer'a düşsün
+    Start-Sleep -Seconds $EkranBekle
     if ($EkranAdet -gt 1) {
         # Tek bağlantıdan: Monitor()'ün komut başına 500 ms'si kareleri kaçırır.
         $istemci = New-Object System.Net.Sockets.TcpClient("127.0.0.1", $port)

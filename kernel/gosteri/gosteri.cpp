@@ -418,25 +418,89 @@ void kipirti()
     }
 }
 
-// Kargayı canlı tutan görev: alev, kıpırtı, göz kırpma, baş çevirme. Hepsi
-// aynı görevde, böylece karganın hücrelerine tek bir yazar dokunur.
+// ---- Glitch ---------------------------------------------------------------
+
+// Bozuk sinyal: birkaç satır şeridi bir anlığına yana kayar, kimi şeritte
+// kenarlar kızıl ve camgöbeği ayrışır, haneler karışır; sonra yerine döner.
+// Terminalle arasındaki pay (40) en büyük kaymaya (4 hücre = 32) yeter. Alev
+// hücrelerine dokunulmaz: alev sinyalin üstünde kalır.
+constexpr int32_t KAYMA_AZAMI = 4;
+constexpr Rgb AYRISMA_KIZIL = {225, 28, 40}, AYRISMA_CAM = {50, 215, 225};
+
+// Sürüklenen kopya (d - s) ve ayrışıyorsa ters yöne kopya (d + s).
+void serit_boz(int32_t r, int32_t s, bool ayris)
+{
+    for (int32_t d = -KAYMA_AZAMI; d < KARGA_SUTUN + KAYMA_AZAMI; d++) {
+        uint32_t x, y;
+        if (alevde(d, r) || !karga_konumu(d, r, x, y)) continue;
+        const char a = maske(d - s, r), b = ayris ? maske(d + s, r) : '.';
+        if (a == '.' && b == '.') {
+            bos_hucre(x, y);
+            continue;
+        }
+        const int h = rastgele() & 1;
+        if (b == '.') hucre(x, y, h, ayris ? AYRISMA_KIZIL : karga_rengi(a, static_cast<uint32_t>(d - s)));
+        else if (a == '.') hucre(x, y, h, AYRISMA_CAM);
+        else hucre(x, y, h, karga_rengi(a, static_cast<uint32_t>(d - s)));
+    }
+}
+
+void serit_yenile(int32_t r)
+{
+    for (int32_t d = -KAYMA_AZAMI; d < KARGA_SUTUN + KAYMA_AZAMI; d++)
+        if (!alevde(d, r)) karga_hucresi(d, r);
+}
+
+// Bir patlama: 3-6 kare, kare başına 1-3 şerit. Harcanan süreyi (ms) döner.
+uint64_t glitch()
+{
+    struct Serit { int32_t r, boy; };
+    uint64_t sure = 0;
+    const uint32_t kareler = 3 + rastgele() % 4;
+    for (uint32_t kare = 0; kare < kareler; kare++) {
+        Serit s[3];
+        const uint32_t adet = 1 + rastgele() % 3;
+        for (uint32_t i = 0; i < adet; i++) {
+            s[i].r = static_cast<int32_t>(rastgele() % KARGA_SATIR);
+            s[i].boy = static_cast<int32_t>(1 + rastgele() % 4);
+            const int32_t kayma = static_cast<int32_t>(1 + rastgele() % KAYMA_AZAMI);
+            const int32_t yonlu = rastgele() & 1 ? kayma : -kayma;
+            const bool ayris = rastgele() & 1;
+            for (int32_t r = s[i].r; r < s[i].r + s[i].boy && r < KARGA_SATIR; r++) serit_boz(r, yonlu, ayris);
+        }
+        const uint64_t ms = 30 + rastgele() % 40;
+        zaman::bekle_ms(ms);
+        sure += ms;
+        for (uint32_t i = 0; i < adet; i++)
+            for (int32_t r = s[i].r; r < s[i].r + s[i].boy && r < KARGA_SATIR; r++) serit_yenile(r);
+    }
+    return sure;
+}
+
+// Kargayı canlı tutan görev: alev, kıpırtı, göz kırpma, baş çevirme, glitch.
+// Hepsi aynı görevde, böylece karganın hücrelerine tek bir yazar dokunur.
 void karga_gorevi(void*)
 {
     constexpr uint64_t KIRPMA_MS = 150;
+    uint32_t glitche_kalan = 4;
     for (uint32_t kare = 0;; kare++) {
         const uint32_t evre = kare % 24;     // 18 saniyelik döngü
         if (evre == 14) bas_cevir(KARGA_SAG);
         else if (evre == 19) bas_cevir(KARGA);   // ~3.75 saniye sağa bakar
         kipirti();
         alev_karesi();
+        uint64_t kalan = KARE_MS;
         if (kare % 9 == 4) {
             goz_kirp(true);
             zaman::bekle_ms(KIRPMA_MS);
             goz_kirp(false);
-            zaman::bekle_ms(KARE_MS - KIRPMA_MS);
-        } else {
-            zaman::bekle_ms(KARE_MS);   // uyurken işlemci çubuklarda
+            kalan -= KIRPMA_MS;
         }
+        if (--glitche_kalan == 0) {          // 3-9 saniyede bir
+            kalan -= glitch();
+            glitche_kalan = 4 + rastgele() % 9;
+        }
+        zaman::bekle_ms(kalan);              // uyurken işlemci çubuklarda
     }
 }
 
