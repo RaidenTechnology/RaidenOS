@@ -1,0 +1,93 @@
+#pragma once
+
+#include <new>
+#include <stdexcept>
+#include <utility>
+
+namespace std {
+
+struct nullopt_t {
+    explicit constexpr nullopt_t(int) {}
+};
+inline constexpr nullopt_t nullopt{0};
+
+template <class T>
+class optional {
+public:
+    constexpr optional() noexcept {}
+    constexpr optional(nullopt_t) noexcept {}
+    optional(const optional& o)
+    {
+        if (o.var_) kur(*o);
+    }
+    optional(optional&& o)
+    {
+        if (o.var_) kur(std::move(*o));
+    }
+    template <class U = T>
+        requires(!is_same_v<remove_cvref_t<U>, optional> && !is_same_v<remove_cvref_t<U>, nullopt_t> && is_constructible_v<T, U &&>)
+    optional(U&& d) { kur(std::forward<U>(d)); }
+    ~optional() { reset(); }
+    optional& operator=(const optional& o)
+    {
+        if (this != &o) {
+            reset();
+            if (o.var_) kur(*o);
+        }
+        return *this;
+    }
+    optional& operator=(optional&& o)
+    {
+        if (this != &o) {
+            reset();
+            if (o.var_) kur(std::move(*o));
+        }
+        return *this;
+    }
+    optional& operator=(nullopt_t) noexcept
+    {
+        reset();
+        return *this;
+    }
+    void reset() noexcept
+    {
+        if (var_) d_.~T();
+        var_ = false;
+    }
+    bool has_value() const noexcept { return var_; }
+    explicit operator bool() const noexcept { return var_; }
+    T& operator*() & { return d_; }
+    const T& operator*() const& { return d_; }
+    T&& operator*() && { return std::move(d_); }
+    T* operator->() { return &d_; }
+    const T* operator->() const { return &d_; }
+    T& value()
+    {
+        if (!var_) throw bad_optional_access();
+        return d_;
+    }
+    const T& value() const
+    {
+        if (!var_) throw bad_optional_access();
+        return d_;
+    }
+    template <class U>
+    T value_or(U&& y) const&
+    {
+        return var_ ? d_ : static_cast<T>(std::forward<U>(y));
+    }
+
+private:
+    template <class U>
+    void kur(U&& u)
+    {
+        new (&d_) T(std::forward<U>(u));
+        var_ = true;
+    }
+    union {
+        T d_;
+    };
+    bool var_ = false;
+};
+
+} // namespace std

@@ -1,0 +1,9 @@
+#pragma once
+
+namespace std {
+
+class ostream;
+class istream;
+class ostringstream;
+
+} // namespace std

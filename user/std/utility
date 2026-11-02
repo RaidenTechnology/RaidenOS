@@ -1,0 +1,84 @@
+#pragma once
+
+#include <initializer_list>
+#include <type_traits>
+
+namespace std {
+
+template <class T>
+constexpr remove_reference_t<T>&& move(T&& t) noexcept { return static_cast<remove_reference_t<T>&&>(t); }
+
+template <class T>
+constexpr T&& forward(remove_reference_t<T>& t) noexcept { return static_cast<T&&>(t); }
+template <class T>
+constexpr T&& forward(remove_reference_t<T>&& t) noexcept { return static_cast<T&&>(t); }
+
+template <class T>
+constexpr void swap(T& a, T& b) noexcept
+{
+    T t(std::move(a));
+    a = std::move(b);
+    b = std::move(t);
+}
+
+template <class A, class B>
+struct pair {
+    A first;
+    B second;
+
+    constexpr pair() = default;
+    constexpr pair(const pair&) = default;
+    constexpr pair(pair&&) = default;
+    constexpr pair& operator=(const pair&) = default;
+    constexpr pair& operator=(pair&&) = default;
+    template <class X = A, class Y = B>
+        requires(is_constructible_v<A, X &&> && is_constructible_v<B, Y &&>)
+    constexpr pair(X&& a, Y&& b) : first(std::forward<X>(a)), second(std::forward<Y>(b)) {}
+    template <class X, class Y>
+    constexpr pair(const pair<X, Y>& o) : first(o.first), second(o.second) {}
+    template <class X, class Y>
+    constexpr pair(pair<X, Y>&& o) : first(std::move(o.first)), second(std::move(o.second)) {}
+
+    constexpr bool operator==(const pair& o) const { return first == o.first && second == o.second; }
+};
+template <class A, class B>
+pair(A, B) -> pair<A, B>;
+
+template <class A, class B>
+constexpr pair<decay_t<A>, decay_t<B>> make_pair(A&& a, B&& b) { return {std::forward<A>(a), std::forward<B>(b)}; }
+
+// Yapısal bağlama (auto& [k, v]) için.
+template <class T> struct tuple_size;
+template <size_t I, class T> struct tuple_element;
+template <class A, class B> struct tuple_size<pair<A, B>> : integral_constant<size_t, 2> {};
+template <class A, class B> struct tuple_size<const pair<A, B>> : integral_constant<size_t, 2> {};
+template <class A, class B> struct tuple_element<0, pair<A, B>> { using type = A; };
+template <class A, class B> struct tuple_element<1, pair<A, B>> { using type = B; };
+template <class A, class B> struct tuple_element<0, const pair<A, B>> { using type = const A; };
+template <class A, class B> struct tuple_element<1, const pair<A, B>> { using type = const B; };
+
+template <size_t I, class A, class B>
+constexpr auto& get(pair<A, B>& p) noexcept
+{
+    if constexpr (I == 0) return p.first;
+    else return p.second;
+}
+template <size_t I, class A, class B>
+constexpr const auto& get(const pair<A, B>& p) noexcept
+{
+    if constexpr (I == 0) return p.first;
+    else return p.second;
+}
+template <size_t I, class A, class B>
+constexpr auto&& get(pair<A, B>&& p) noexcept
+{
+    if constexpr (I == 0) return std::move(p.first);
+    else return std::move(p.second);
+}
+
+template <class T, T... I> struct integer_sequence {};
+template <size_t... I> using index_sequence = integer_sequence<size_t, I...>;
+template <class T, T N> using make_integer_sequence = __make_integer_seq<integer_sequence, T, N>;
+template <size_t N> using make_index_sequence = make_integer_sequence<size_t, N>;
+
+} // namespace std

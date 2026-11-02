@@ -1,0 +1,35 @@
+#pragma once
+
+#include <ostream>
+#include <string>
+
+namespace std {
+
+// Satır sonunda ya da tampon dolunca SYS_YAZ. Tampon baytı çok baytlı UTF-8 harfini
+// bölmez: çekirdek çağrı başına tam diziler görür.
+class __konsol_cikisi : public ostream {
+public:
+    void __yaz(const char* s, size_t n) override;
+    void flush() override;
+
+private:
+    char t_[1024];
+    size_t n_ = 0;
+};
+
+class istream {
+public:
+    explicit operator bool() const { return !bitti_; }
+    bool operator!() const { return bitti_; }
+    bool __bitti() const { return bitti_; }
+    void __bitir() { bitti_ = true; }
+
+private:
+    bool bitti_ = false;
+};
+
+extern __konsol_cikisi cout;
+extern __konsol_cikisi cerr;
+extern istream cin;
+
+} // namespace std

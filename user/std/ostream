@@ -1,0 +1,99 @@
+#pragma once
+
+#include <string>
+#include <string_view>
+
+namespace std {
+
+class ios_base {
+public:
+    using fmtflags = unsigned;
+    using openmode = unsigned;
+    static constexpr fmtflags fixed = 1, floatfield = 1;
+    static constexpr openmode binary = 1, in = 2, out = 4;
+
+    fmtflags setf(fmtflags f)
+    {
+        const fmtflags e = bayrak_;
+        bayrak_ |= f;
+        return e;
+    }
+    void unsetf(fmtflags f) { bayrak_ &= ~f; }
+    int precision(int p)
+    {
+        const int e = duyarlik_;
+        duyarlik_ = p;
+        return e;
+    }
+    int precision() const { return duyarlik_; }
+
+protected:
+    fmtflags bayrak_ = 0;
+    int duyarlik_ = 6;
+};
+using ios = ios_base;
+
+class __okuma_tamponu;
+
+// Biçimlendirme burada, yazma alt sınıfta (cout: sistem çağrısı, ostringstream: dize).
+class ostream : public ios_base {
+public:
+    virtual ~ostream() = default;
+    virtual void __yaz(const char* s, size_t n) = 0;
+    virtual void flush() {}
+
+    ostream& write(const char* s, size_t n)
+    {
+        __yaz(s, n);
+        return *this;
+    }
+    ostream& put(char c)
+    {
+        __yaz(&c, 1);
+        return *this;
+    }
+    ostream& operator<<(const char* s)
+    {
+        __yaz(s, __builtin_strlen(s));
+        return *this;
+    }
+    ostream& operator<<(char c) { return put(c); }
+    ostream& operator<<(string_view v)
+    {
+        __yaz(v.data(), v.size());
+        return *this;
+    }
+    ostream& operator<<(const string& s)
+    {
+        __yaz(s.data(), s.size());
+        return *this;
+    }
+    ostream& operator<<(bool d) { return *this << (d ? '1' : '0'); }
+    ostream& operator<<(int d) { return *this << to_string(d); }
+    ostream& operator<<(unsigned d) { return *this << to_string(d); }
+    ostream& operator<<(long d) { return *this << to_string(d); }
+    ostream& operator<<(unsigned long d) { return *this << to_string(d); }
+    ostream& operator<<(long long d) { return *this << to_string(d); }
+    ostream& operator<<(unsigned long long d) { return *this << to_string(d); }
+    ostream& operator<<(double d);
+    ostream& operator<<(ostream& (*f)(ostream&)) { return f(*this); }
+    ostream& operator<<(__okuma_tamponu* t);
+};
+
+inline ostream& flush(ostream& o)
+{
+    o.flush();
+    return o;
+}
+inline ostream& endl(ostream& o)
+{
+    o.put('\n');
+    o.flush();
+    return o;
+}
+
+// printf'in %.{p}g ve %.{p}f'i: çift değerin tam ondalık açılımından, kesin yuvarlama.
+string __bicim_g(double d, int duyarlik);
+string __bicim_f(double d, int duyarlik);
+
+} // namespace std

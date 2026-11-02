@@ -1,0 +1,60 @@
+#pragma once
+
+#include <stddef.h>
+#include <type_traits>
+
+namespace std {
+
+template <class It>
+class reverse_iterator {
+public:
+    constexpr reverse_iterator() = default;
+    constexpr explicit reverse_iterator(It i) : i_(i) {}
+    constexpr It base() const { return i_; }
+    constexpr decltype(auto) operator*() const
+    {
+        It t = i_;
+        return *--t;
+    }
+    constexpr auto operator->() const { return &**this; }
+    constexpr reverse_iterator& operator++()
+    {
+        --i_;
+        return *this;
+    }
+    constexpr reverse_iterator operator++(int)
+    {
+        reverse_iterator t = *this;
+        --i_;
+        return t;
+    }
+    constexpr reverse_iterator& operator--()
+    {
+        ++i_;
+        return *this;
+    }
+    constexpr reverse_iterator operator+(ptrdiff_t n) const { return reverse_iterator(i_ - n); }
+    constexpr reverse_iterator operator-(ptrdiff_t n) const { return reverse_iterator(i_ + n); }
+    constexpr ptrdiff_t operator-(const reverse_iterator& o) const { return o.i_ - i_; }
+    constexpr bool operator==(const reverse_iterator& o) const { return i_ == o.i_; }
+    constexpr bool operator!=(const reverse_iterator& o) const { return i_ != o.i_; }
+
+private:
+    It i_{};
+};
+
+template <class It>
+constexpr ptrdiff_t distance(It a, It b) { return b - a; }
+
+template <class It>
+constexpr It next(It a, ptrdiff_t n = 1) { return a + n; }
+
+template <class It>
+constexpr It prev(It a, ptrdiff_t n = 1) { return a - n; }
+
+template <class C> constexpr auto begin(C& c) { return c.begin(); }
+template <class C> constexpr auto end(C& c) { return c.end(); }
+template <class T, size_t N> constexpr T* begin(T (&a)[N]) { return a; }
+template <class T, size_t N> constexpr T* end(T (&a)[N]) { return a + N; }
+
+} // namespace std

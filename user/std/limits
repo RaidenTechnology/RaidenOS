@@ -1,0 +1,32 @@
+#pragma once
+
+namespace std {
+
+template <class T> struct numeric_limits;
+
+template <> struct numeric_limits<int> {
+    static constexpr int min() noexcept { return -__INT_MAX__ - 1; }
+    static constexpr int max() noexcept { return __INT_MAX__; }
+};
+template <> struct numeric_limits<long> {
+    static constexpr long min() noexcept { return -__LONG_MAX__ - 1; }
+    static constexpr long max() noexcept { return __LONG_MAX__; }
+};
+template <> struct numeric_limits<long long> {
+    static constexpr long long min() noexcept { return -__LONG_LONG_MAX__ - 1; }
+    static constexpr long long max() noexcept { return __LONG_LONG_MAX__; }
+};
+template <> struct numeric_limits<unsigned long> {
+    static constexpr unsigned long min() noexcept { return 0; }
+    static constexpr unsigned long max() noexcept { return __LONG_MAX__ * 2ul + 1; }
+};
+template <> struct numeric_limits<double> {
+    static constexpr double min() noexcept { return __DBL_MIN__; }
+    static constexpr double max() noexcept { return __DBL_MAX__; }
+    static constexpr double lowest() noexcept { return -__DBL_MAX__; }
+    static constexpr double epsilon() noexcept { return __DBL_EPSILON__; }
+    static constexpr double infinity() noexcept { return __builtin_inf(); }
+    static constexpr double quiet_NaN() noexcept { return __builtin_nan(""); }
+};
+
+} // namespace std

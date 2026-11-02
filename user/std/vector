@@ -1,0 +1,204 @@
+#pragma once
+
+#include <algorithm>
+#include <initializer_list>
+#include <iterator>
+#include <new>
+#include <stdexcept>
+#include <utility>
+
+namespace std {
+
+template <class T>
+class vector {
+public:
+    using value_type = T;
+    using size_type = size_t;
+    using iterator = T*;
+    using const_iterator = const T*;
+    using reverse_iterator = std::reverse_iterator<T*>;
+    using const_reverse_iterator = std::reverse_iterator<const T*>;
+
+    vector() noexcept = default;
+    explicit vector(size_t n) { resize(n); }
+    vector(size_t n, const T& d)
+    {
+        reserve(n);
+        for (size_t i = 0; i < n; i++) new (b_ + i) T(d);
+        n_ = n;
+    }
+    vector(initializer_list<T> l)
+    {
+        reserve(l.size());
+        for (const T& d : l) new (b_ + n_++) T(d);
+    }
+    template <class It>
+        requires(!is_integral_v<It>)
+    vector(It bas, It son)
+    {
+        reserve(static_cast<size_t>(son - bas));
+        for (; bas != son; ++bas) new (b_ + n_++) T(*bas);
+    }
+    vector(const vector& o)
+    {
+        reserve(o.n_);
+        for (size_t i = 0; i < o.n_; i++) new (b_ + i) T(o.b_[i]);
+        n_ = o.n_;
+    }
+    vector(vector&& o) noexcept : b_(o.b_), n_(o.n_), k_(o.k_) { o.b_ = nullptr, o.n_ = o.k_ = 0; }
+    ~vector()
+    {
+        clear();
+        ::operator delete(b_);
+    }
+    vector& operator=(const vector& o)
+    {
+        if (this != &o) {
+            vector t(o);
+            swap(t);
+        }
+        return *this;
+    }
+    vector& operator=(vector&& o) noexcept
+    {
+        swap(o);
+        return *this;
+    }
+    void swap(vector& o) noexcept
+    {
+        std::swap(b_, o.b_);
+        std::swap(n_, o.n_);
+        std::swap(k_, o.k_);
+    }
+
+    size_t size() const noexcept { return n_; }
+    size_t capacity() const noexcept { return k_; }
+    bool empty() const noexcept { return !n_; }
+    T* data() noexcept { return b_; }
+    const T* data() const noexcept { return b_; }
+    T& operator[](size_t i) { return b_[i]; }
+    const T& operator[](size_t i) const { return b_[i]; }
+    T& at(size_t i)
+    {
+        if (i >= n_) throw out_of_range("vector::at");
+        return b_[i];
+    }
+    const T& at(size_t i) const
+    {
+        if (i >= n_) throw out_of_range("vector::at");
+        return b_[i];
+    }
+    T& front() { return b_[0]; }
+    const T& front() const { return b_[0]; }
+    T& back() { return b_[n_ - 1]; }
+    const T& back() const { return b_[n_ - 1]; }
+    T* begin() noexcept { return b_; }
+    T* end() noexcept { return b_ + n_; }
+    const T* begin() const noexcept { return b_; }
+    const T* end() const noexcept { return b_ + n_; }
+    const T* cbegin() const noexcept { return b_; }
+    const T* cend() const noexcept { return b_ + n_; }
+    reverse_iterator rbegin() noexcept { return reverse_iterator(end()); }
+    reverse_iterator rend() noexcept { return reverse_iterator(begin()); }
+    const_reverse_iterator rbegin() const noexcept { return const_reverse_iterator(end()); }
+    const_reverse_iterator rend() const noexcept { return const_reverse_iterator(begin()); }
+
+    void reserve(size_t k)
+    {
+        if (k <= k_) return;
+        T* y = static_cast<T*>(::operator new(k * sizeof(T)));
+        for (size_t i = 0; i < n_; i++) {
+            new (y + i) T(std::move(b_[i]));
+            b_[i].~T();
+        }
+        ::operator delete(b_);
+        b_ = y;
+        k_ = k;
+    }
+    void clear() noexcept
+    {
+        for (size_t i = n_; i > 0; i--) b_[i - 1].~T();
+        n_ = 0;
+    }
+    void resize(size_t n)
+    {
+        while (n_ > n) b_[--n_].~T();
+        reserve(n);
+        while (n_ < n) new (b_ + n_++) T();
+    }
+    void resize(size_t n, const T& d)
+    {
+        while (n_ > n) b_[--n_].~T();
+        reserve(n);
+        while (n_ < n) new (b_ + n_++) T(d);
+    }
+    void push_back(const T& d) { emplace_back(d); }
+    void push_back(T&& d) { emplace_back(std::move(d)); }
+    template <class... A>
+    T& emplace_back(A&&... a)
+    {
+        if (n_ == k_) {
+            // Yeni blok açılırken argüman bu dizinin elemanı olabilir (v.push_back(v[0])):
+            // önce yeni yerde kur, eskileri sonra taşı.
+            const size_t k = k_ ? k_ * 2 : 4;
+            T* y = static_cast<T*>(::operator new(k * sizeof(T)));
+            new (y + n_) T(std::forward<A>(a)...);
+            for (size_t i = 0; i < n_; i++) {
+                new (y + i) T(std::move(b_[i]));
+                b_[i].~T();
+            }
+            ::operator delete(b_);
+            b_ = y;
+            k_ = k;
+            return b_[n_++];
+        }
+        new (b_ + n_) T(std::forward<A>(a)...);
+        return b_[n_++];
+    }
+    void pop_back() { b_[--n_].~T(); }
+
+    T* erase(const T* p) { return erase(p, p + 1); }
+    T* erase(const T* bas, const T* son)
+    {
+        T* h = const_cast<T*>(bas);
+        T* k = const_cast<T*>(son);
+        if (h == k) return h;
+        T* y = h;
+        for (T* s = k; s != end(); ++s, ++y) *y = std::move(*s);
+        const size_t yeni = static_cast<size_t>(y - b_);
+        while (n_ > yeni) b_[--n_].~T();
+        return h;
+    }
+    T* insert(const T* p, T d)
+    {
+        const size_t i = static_cast<size_t>(p - b_);
+        emplace_back(std::move(d));
+        for (size_t j = n_ - 1; j > i; j--) std::swap(b_[j], b_[j - 1]);
+        return b_ + i;
+    }
+    template <class It>
+        requires(!is_integral_v<It>)
+    T* insert(const T* p, It bas, It son)
+    {
+        const size_t i = static_cast<size_t>(p - b_), eski = n_;
+        for (; bas != son; ++bas) emplace_back(*bas);
+        std::reverse(b_ + i, b_ + eski);
+        std::reverse(b_ + eski, b_ + n_);
+        std::reverse(b_ + i, b_ + n_);
+        return b_ + i;
+    }
+
+    bool operator==(const vector& o) const
+    {
+        if (n_ != o.n_) return false;
+        for (size_t i = 0; i < n_; i++)
+            if (!(b_[i] == o.b_[i])) return false;
+        return true;
+    }
+
+private:
+    T* b_ = nullptr;
+    size_t n_ = 0, k_ = 0;
+};
+
+} // namespace std

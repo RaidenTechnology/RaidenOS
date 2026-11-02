@@ -1,0 +1,130 @@
+#pragma once
+
+#include <utility>
+
+namespace std {
+
+template <class T> constexpr const T& min(const T& a, const T& b) { return b < a ? b : a; }
+template <class T> constexpr const T& max(const T& a, const T& b) { return a < b ? b : a; }
+
+template <class It, class T>
+constexpr It upper_bound(It bas, It son, const T& d)
+{
+    auto n = son - bas;
+    while (n > 0) {
+        const auto yarim = n / 2;
+        It orta = bas + yarim;
+        if (!(d < *orta)) {
+            bas = orta + 1;
+            n -= yarim + 1;
+        } else {
+            n = yarim;
+        }
+    }
+    return bas;
+}
+
+template <class It, class T>
+constexpr It lower_bound(It bas, It son, const T& d)
+{
+    auto n = son - bas;
+    while (n > 0) {
+        const auto yarim = n / 2;
+        It orta = bas + yarim;
+        if (*orta < d) {
+            bas = orta + 1;
+            n -= yarim + 1;
+        } else {
+            n = yarim;
+        }
+    }
+    return bas;
+}
+
+template <class It, class T>
+constexpr It find(It bas, It son, const T& d)
+{
+    for (; bas != son; ++bas)
+        if (*bas == d) return bas;
+    return son;
+}
+
+template <class It, class P>
+constexpr It find_if(It bas, It son, P p)
+{
+    for (; bas != son; ++bas)
+        if (p(*bas)) return bas;
+    return son;
+}
+
+template <class It, class T>
+constexpr It remove(It bas, It son, const T& d)
+{
+    bas = std::find(bas, son, d);
+    if (bas == son) return son;
+    for (It i = bas + 1; i != son; ++i)
+        if (!(*i == d)) *bas++ = std::move(*i);
+    return bas;
+}
+
+template <class It>
+constexpr void reverse(It bas, It son)
+{
+    while (bas != son && bas != --son) {
+        std::swap(*bas, *son);
+        ++bas;
+    }
+}
+
+// Araya sokmalı sıralama: kararlı ve kısa ama O(n^2). Yorumlayıcı std::sort kullanmıyor;
+// büyük diziler sıralayan bir program gelirse burası birleştirmeye dönmeli.
+template <class It, class K>
+void stable_sort(It bas, It son, K kucuk)
+{
+    const auto n = son - bas;
+    for (decltype(son - bas) i = 1; i < n; i++) {
+        auto d = std::move(bas[i]);
+        auto j = i;
+        while (j > 0 && kucuk(d, bas[j - 1])) {
+            bas[j] = std::move(bas[j - 1]);
+            j--;
+        }
+        bas[j] = std::move(d);
+    }
+}
+
+template <class It, class T>
+constexpr long count(It bas, It son, const T& d)
+{
+    long n = 0;
+    for (; bas != son; ++bas)
+        if (*bas == d) n++;
+    return n;
+}
+
+template <class It>
+constexpr bool is_sorted(It bas, It son)
+{
+    if (bas == son) return true;
+    for (It s = bas; ++s != son; bas = s)
+        if (*s < *bas) return false;
+    return true;
+}
+
+template <class It, class T>
+constexpr bool binary_search(It bas, It son, const T& d)
+{
+    It i = std::lower_bound(bas, son, d);
+    return i != son && !(d < *i);
+}
+
+template <class It, class K>
+void sort(It bas, It son, K kucuk) { std::stable_sort(bas, son, kucuk); }
+
+template <class It>
+void sort(It bas, It son)
+{
+    std::stable_sort(bas, son, [](const auto& a, const auto& b) { return a < b; });
+}
+
+} // namespace std

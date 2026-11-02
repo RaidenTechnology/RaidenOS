@@ -1,0 +1,21 @@
+#pragma once
+
+namespace std {
+
+constexpr int isspace(int c) noexcept { return c == ' ' || (c >= 9 && c <= 13); }
+constexpr int isdigit(int c) noexcept { return c >= '0' && c <= '9'; }
+constexpr int isalpha(int c) noexcept { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+constexpr int isalnum(int c) noexcept { return isalpha(c) || isdigit(c); }
+constexpr int isxdigit(int c) noexcept { return isdigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'); }
+constexpr int toupper(int c) noexcept { return c >= 'a' && c <= 'z' ? c - 32 : c; }
+constexpr int tolower(int c) noexcept { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
+
+} // namespace std
+
+using std::isalnum;
+using std::isalpha;
+using std::isdigit;
+using std::isspace;
+using std::isxdigit;
+using std::tolower;
+using std::toupper;

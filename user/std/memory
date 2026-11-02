@@ -1,0 +1,269 @@
+#pragma once
+
+#include <new>
+#include <utility>
+
+namespace std {
+
+template <class T>
+struct default_delete {
+    constexpr default_delete() noexcept = default;
+    template <class U>
+        requires is_convertible_v<U*, T*>
+    default_delete(const default_delete<U>&) noexcept {}
+    void operator()(T* p) const { delete p; }
+};
+
+template <class T, class D = default_delete<T>>
+class unique_ptr {
+public:
+    constexpr unique_ptr() noexcept = default;
+    constexpr unique_ptr(decltype(nullptr)) noexcept {}
+    explicit unique_ptr(T* p) noexcept : p_(p) {}
+    unique_ptr(const unique_ptr&) = delete;
+    unique_ptr& operator=(const unique_ptr&) = delete;
+    unique_ptr(unique_ptr&& o) noexcept : p_(o.release()) {}
+    template <class U>
+        requires is_convertible_v<U*, T*>
+    unique_ptr(unique_ptr<U>&& o) noexcept : p_(o.release()) {}
+    ~unique_ptr() { reset(); }
+    unique_ptr& operator=(unique_ptr&& o) noexcept
+    {
+        reset(o.release());
+        return *this;
+    }
+    template <class U>
+        requires is_convertible_v<U*, T*>
+    unique_ptr& operator=(unique_ptr<U>&& o) noexcept
+    {
+        reset(o.release());
+        return *this;
+    }
+    unique_ptr& operator=(decltype(nullptr)) noexcept
+    {
+        reset();
+        return *this;
+    }
+    T* get() const noexcept { return p_; }
+    T* release() noexcept
+    {
+        T* p = p_;
+        p_ = nullptr;
+        return p;
+    }
+    void reset(T* p = nullptr) noexcept
+    {
+        T* e = p_;
+        p_ = p;
+        if (e) D()(e);
+    }
+    T& operator*() const { return *p_; }
+    T* operator->() const noexcept { return p_; }
+    explicit operator bool() const noexcept { return p_; }
+    bool operator==(decltype(nullptr)) const noexcept { return !p_; }
+    bool operator==(const unique_ptr& o) const noexcept { return p_ == o.p_; }
+
+private:
+    T* p_ = nullptr;
+};
+
+template <class T, class... A>
+unique_ptr<T> make_unique(A&&... a) { return unique_ptr<T>(new T(std::forward<A>(a)...)); }
+
+// Süreç tek iş parçacıklı: sayaçlar atomik değil.
+struct __sayac_blogu {
+    long guclu = 1, zayif = 1;  // zayif: güçlülerin toplamı için 1 + zayıf işaretçiler
+    virtual ~__sayac_blogu() = default;
+    virtual void yok_et() noexcept = 0;
+};
+
+template <class T>
+struct __isaretci_blogu final : __sayac_blogu {
+    T* p;
+    explicit __isaretci_blogu(T* q) : p(q) {}
+    void yok_et() noexcept override { delete p; }
+};
+
+template <class T>
+struct __yerinde_blok final : __sayac_blogu {
+    alignas(T) unsigned char yer[sizeof(T)];
+    T* nesne() { return reinterpret_cast<T*>(yer); }
+    void yok_et() noexcept override { nesne()->~T(); }
+};
+
+template <class T> class weak_ptr;
+template <class T> class enable_shared_from_this;
+
+template <class T>
+class shared_ptr {
+public:
+    using element_type = T;
+
+    constexpr shared_ptr() noexcept = default;
+    constexpr shared_ptr(decltype(nullptr)) noexcept {}
+    template <class U>
+        requires is_convertible_v<U*, T*>
+    explicit shared_ptr(U* p) : p_(p), b_(new __isaretci_blogu<U>(p)) { baglan(p); }
+    shared_ptr(const shared_ptr& o) noexcept : p_(o.p_), b_(o.b_) { tut(); }
+    shared_ptr(shared_ptr&& o) noexcept : p_(o.p_), b_(o.b_) { o.p_ = nullptr, o.b_ = nullptr; }
+    template <class U>
+        requires is_convertible_v<U*, T*>
+    shared_ptr(const shared_ptr<U>& o) noexcept : p_(o.p_), b_(o.b_) { tut(); }
+    template <class U>
+        requires is_convertible_v<U*, T*>
+    shared_ptr(shared_ptr<U>&& o) noexcept : p_(o.p_), b_(o.b_) { o.p_ = nullptr, o.b_ = nullptr; }
+    template <class U>
+    shared_ptr(const shared_ptr<U>& o, T* p) noexcept : p_(p), b_(o.b_) { tut(); }
+    ~shared_ptr() { birak(); }
+
+    shared_ptr& operator=(const shared_ptr& o) noexcept
+    {
+        shared_ptr t(o);
+        swap(t);
+        return *this;
+    }
+    shared_ptr& operator=(shared_ptr&& o) noexcept
+    {
+        shared_ptr t(std::move(o));
+        swap(t);
+        return *this;
+    }
+    template <class U>
+        requires is_convertible_v<U*, T*>
+    shared_ptr& operator=(const shared_ptr<U>& o) noexcept
+    {
+        shared_ptr t(o);
+        swap(t);
+        return *this;
+    }
+    template <class U>
+        requires is_convertible_v<U*, T*>
+    shared_ptr& operator=(shared_ptr<U>&& o) noexcept
+    {
+        shared_ptr t(std::move(o));
+        swap(t);
+        return *this;
+    }
+    void swap(shared_ptr& o) noexcept
+    {
+        std::swap(p_, o.p_);
+        std::swap(b_, o.b_);
+    }
+    void reset() noexcept
+    {
+        shared_ptr t;
+        swap(t);
+    }
+    T* get() const noexcept { return p_; }
+    T& operator*() const noexcept { return *p_; }
+    T* operator->() const noexcept { return p_; }
+    explicit operator bool() const noexcept { return p_; }
+    long use_count() const noexcept { return b_ ? b_->guclu : 0; }
+
+    template <class U>
+    bool operator==(const shared_ptr<U>& o) const noexcept { return p_ == o.get(); }
+    bool operator==(decltype(nullptr)) const noexcept { return !p_; }
+
+private:
+    template <class U> friend class shared_ptr;
+    template <class U> friend class weak_ptr;
+    template <class U, class... A> friend shared_ptr<U> make_shared(A&&...);
+
+    void tut() noexcept
+    {
+        if (b_) b_->guclu++;
+    }
+    void birak() noexcept
+    {
+        if (!b_) return;
+        if (--b_->guclu == 0) {
+            b_->yok_et();
+            if (--b_->zayif == 0) delete b_;
+        }
+    }
+    template <class U>
+    void baglan(U* p) noexcept
+    {
+        if constexpr (requires { p->__zayif_kendi; }) {
+            if (p) p->__zayif_kendi = shared_ptr<remove_cv_t<typename U::__esft_turu>>(*this, const_cast<remove_cv_t<typename U::__esft_turu>*>(static_cast<const typename U::__esft_turu*>(p)));
+        }
+    }
+
+    T* p_ = nullptr;
+    __sayac_blogu* b_ = nullptr;
+};
+
+template <class T>
+class weak_ptr {
+public:
+    constexpr weak_ptr() noexcept = default;
+    weak_ptr(const weak_ptr& o) noexcept : p_(o.p_), b_(o.b_) { tut(); }
+    template <class U>
+    weak_ptr(const shared_ptr<U>& o) noexcept : p_(o.p_), b_(o.b_) { tut(); }
+    ~weak_ptr() { birak(); }
+    weak_ptr& operator=(const weak_ptr& o) noexcept
+    {
+        weak_ptr t(o);
+        std::swap(p_, t.p_);
+        std::swap(b_, t.b_);
+        return *this;
+    }
+    bool expired() const noexcept { return !b_ || !b_->guclu; }
+    shared_ptr<T> lock() const noexcept
+    {
+        shared_ptr<T> s;
+        if (b_ && b_->guclu) {
+            s.p_ = p_;
+            s.b_ = b_;
+            b_->guclu++;
+        }
+        return s;
+    }
+
+private:
+    void tut() noexcept
+    {
+        if (b_) b_->zayif++;
+    }
+    void birak() noexcept
+    {
+        if (b_ && --b_->zayif == 0) delete b_;
+    }
+    T* p_ = nullptr;
+    __sayac_blogu* b_ = nullptr;
+};
+
+template <class T>
+class enable_shared_from_this {
+public:
+    using __esft_turu = T;
+    weak_ptr<T> __zayif_kendi;
+    shared_ptr<T> shared_from_this() { return __zayif_kendi.lock(); }
+    shared_ptr<const T> shared_from_this() const { return __zayif_kendi.lock(); }
+
+protected:
+    enable_shared_from_this() noexcept = default;
+    enable_shared_from_this(const enable_shared_from_this&) noexcept {}
+    enable_shared_from_this& operator=(const enable_shared_from_this&) noexcept { return *this; }
+};
+
+template <class T, class U>
+shared_ptr<T> dynamic_pointer_cast(const shared_ptr<U>& s) noexcept
+{
+    T* p = dynamic_cast<T*>(s.get());
+    return p ? shared_ptr<T>(s, p) : shared_ptr<T>();
+}
+
+template <class T, class... A>
+shared_ptr<T> make_shared(A&&... a)
+{
+    auto* b = new __yerinde_blok<T>();
+    T* n = new (b->yer) T(std::forward<A>(a)...);
+    shared_ptr<T> s;
+    s.p_ = n;
+    s.b_ = b;
+    s.baglan(n);
+    return s;
+}
+
+} // namespace std

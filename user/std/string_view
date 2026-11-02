@@ -1,0 +1,109 @@
+#pragma once
+
+#include <iterator>
+#include <stddef.h>
+
+namespace std {
+
+class string_view {
+public:
+    using value_type = char;
+    using const_iterator = const char*;
+    using iterator = const char*;
+    static constexpr size_t npos = static_cast<size_t>(-1);
+
+    constexpr string_view() noexcept = default;
+    constexpr string_view(const char* s) noexcept : s_(s), n_(__builtin_strlen(s)) {}
+    constexpr string_view(const char* s, size_t n) noexcept : s_(s), n_(n) {}
+    string_view(decltype(nullptr)) = delete;
+
+    constexpr size_t size() const noexcept { return n_; }
+    constexpr size_t length() const noexcept { return n_; }
+    constexpr bool empty() const noexcept { return !n_; }
+    constexpr const char* data() const noexcept { return s_; }
+    constexpr const char* begin() const noexcept { return s_; }
+    constexpr const char* end() const noexcept { return s_ + n_; }
+    constexpr char operator[](size_t i) const noexcept { return s_[i]; }
+    constexpr char front() const noexcept { return s_[0]; }
+    constexpr char back() const noexcept { return s_[n_ - 1]; }
+    constexpr void remove_prefix(size_t k) noexcept
+    {
+        s_ += k;
+        n_ -= k;
+    }
+    constexpr void remove_suffix(size_t k) noexcept { n_ -= k; }
+
+    constexpr string_view substr(size_t p = 0, size_t k = npos) const noexcept
+    {
+        if (p > n_) p = n_;
+        return {s_ + p, k < n_ - p ? k : n_ - p};
+    }
+    constexpr int compare(string_view o) const noexcept
+    {
+        const size_t m = n_ < o.n_ ? n_ : o.n_;
+        for (size_t i = 0; i < m; i++) {
+            const auto a = static_cast<unsigned char>(s_[i]), b = static_cast<unsigned char>(o.s_[i]);
+            if (a != b) return a < b ? -1 : 1;
+        }
+        return n_ == o.n_ ? 0 : n_ < o.n_ ? -1 : 1;
+    }
+    constexpr bool starts_with(string_view o) const noexcept { return n_ >= o.n_ && substr(0, o.n_).compare(o) == 0; }
+    constexpr bool ends_with(string_view o) const noexcept { return n_ >= o.n_ && substr(n_ - o.n_).compare(o) == 0; }
+    constexpr size_t find(string_view o, size_t p = 0) const noexcept
+    {
+        if (o.n_ > n_) return npos;
+        for (size_t i = p; i + o.n_ <= n_; i++)
+            if (substr(i, o.n_).compare(o) == 0) return i;
+        return npos;
+    }
+    constexpr size_t find(char c, size_t p = 0) const noexcept
+    {
+        for (size_t i = p; i < n_; i++)
+            if (s_[i] == c) return i;
+        return npos;
+    }
+    constexpr size_t rfind(string_view o, size_t p = npos) const noexcept
+    {
+        if (o.n_ > n_) return npos;
+        size_t i = n_ - o.n_;
+        if (p < i) i = p;
+        for (;; i--) {
+            if (substr(i, o.n_).compare(o) == 0) return i;
+            if (!i) return npos;
+        }
+    }
+    constexpr size_t rfind(char c, size_t p = npos) const noexcept { return rfind(string_view(&c, 1), p); }
+    constexpr size_t find_first_of(string_view o, size_t p = 0) const noexcept
+    {
+        for (size_t i = p; i < n_; i++)
+            if (o.find(s_[i]) != npos) return i;
+        return npos;
+    }
+    constexpr size_t find_first_not_of(string_view o, size_t p = 0) const noexcept
+    {
+        for (size_t i = p; i < n_; i++)
+            if (o.find(s_[i]) == npos) return i;
+        return npos;
+    }
+    constexpr size_t find_last_of(string_view o, size_t p = npos) const noexcept
+    {
+        for (size_t i = n_; i > 0; i--)
+            if (i - 1 <= p && o.find(s_[i - 1]) != npos) return i - 1;
+        return npos;
+    }
+    constexpr size_t find_last_not_of(string_view o, size_t p = npos) const noexcept
+    {
+        for (size_t i = n_; i > 0; i--)
+            if (i - 1 <= p && o.find(s_[i - 1]) == npos) return i - 1;
+        return npos;
+    }
+
+    friend constexpr bool operator==(string_view a, string_view b) noexcept { return a.n_ == b.n_ && a.compare(b) == 0; }
+    friend constexpr bool operator<(string_view a, string_view b) noexcept { return a.compare(b) < 0; }
+
+private:
+    const char* s_ = nullptr;
+    size_t n_ = 0;
+};
+
+} // namespace std

@@ -1,0 +1,47 @@
+#pragma once
+
+#include <type_traits>
+
+// user/cxx/matematik.cpp. Ara hesap x87'de: işlemcide hazır, çift duyarlıklıdan geniş.
+extern "C" {
+double sin(double);
+double cos(double);
+double tan(double);
+double atan(double);
+double atan2(double, double);
+double exp(double);
+double log(double);
+double pow(double, double);
+double sqrt(double);
+double floor(double);
+double ceil(double);
+double fabs(double);
+double fmod(double, double);
+}
+
+namespace std {
+
+using ::atan;
+using ::atan2;
+using ::ceil;
+using ::cos;
+using ::exp;
+using ::fabs;
+using ::floor;
+using ::fmod;
+using ::log;
+using ::pow;
+using ::sin;
+using ::sqrt;
+using ::tan;
+
+template <class T> requires is_integral_v<T> inline double sqrt(T d) { return ::sqrt(static_cast<double>(d)); }
+template <class T> requires is_integral_v<T> inline double floor(T d) { return static_cast<double>(d); }
+template <class T> requires is_integral_v<T> inline double ceil(T d) { return static_cast<double>(d); }
+
+constexpr bool signbit(double d) noexcept { return __builtin_signbit(d); }
+constexpr bool isnan(double d) noexcept { return __builtin_isnan(d); }
+constexpr bool isinf(double d) noexcept { return __builtin_isinf(d); }
+constexpr bool isfinite(double d) noexcept { return __builtin_isfinite(d); }
+
+} // namespace std

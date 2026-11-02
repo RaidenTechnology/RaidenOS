@@ -246,10 +246,13 @@ extern "C" [[noreturn]] void __cxa_pure_virtual() { std::terminate(); }
 
 extern "C" [[noreturn]] void __cxa_deleted_virtual() { std::terminate(); }
 
+extern "C" void __raiden_cikis_kancasi() __attribute__((weak));
+
 namespace std {
 
 [[noreturn]] void terminate() noexcept
 {
+    if (__raiden_cikis_kancasi) __raiden_cikis_kancasi();
     raiden::yaz("terminate: islenmeyen C++ hatasi\n");
     raiden::cikis(134);
 }

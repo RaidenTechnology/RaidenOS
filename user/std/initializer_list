@@ -1,0 +1,25 @@
+#pragma once
+
+#include <stddef.h>
+
+namespace std {
+
+// Derleyici bu yerleşimi bilir: işaretçi + uzunluk.
+template <class T>
+class initializer_list {
+public:
+    using value_type = T;
+    using iterator = const T*;
+    using const_iterator = const T*;
+    constexpr initializer_list() noexcept = default;
+    constexpr size_t size() const noexcept { return n_; }
+    constexpr const T* begin() const noexcept { return b_; }
+    constexpr const T* end() const noexcept { return b_ + n_; }
+
+private:
+    constexpr initializer_list(const T* b, size_t n) noexcept : b_(b), n_(n) {}
+    const T* b_ = nullptr;
+    size_t n_ = 0;
+};
+
+} // namespace std

@@ -1,0 +1,30 @@
+#pragma once
+
+#include <filesystem>
+#include <ostream>
+
+namespace std {
+
+// Gömülü dosyanın içeriği; ostream << rdbuf() bunu yazar.
+class __okuma_tamponu {
+public:
+    const char* b = nullptr;
+    size_t n = 0;
+};
+
+// Dosya sistemi gelene dek okuma imaja gömülü .rai dosyalarından (build.ps1 üretir).
+// Arayüz gerçek ifstream'in alt kümesi: VFS gelince yalnızca bu dosya değişir.
+class ifstream {
+public:
+    ifstream(const filesystem::path& yol, ios_base::openmode = 0);
+    explicit operator bool() const { return var_; }
+    bool operator!() const { return !var_; }
+    bool is_open() const { return var_; }
+    __okuma_tamponu* rdbuf() { return &t_; }
+
+private:
+    __okuma_tamponu t_;
+    bool var_ = false;
+};
+
+} // namespace std

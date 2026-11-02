@@ -1,0 +1,17 @@
+#pragma once
+
+#include <ostream>
+
+namespace std {
+
+class ostringstream : public ostream {
+public:
+    void __yaz(const char* s, size_t n) override { d_.append(s, n); }
+    const string& str() const { return d_; }
+    void str(string s) { d_ = std::move(s); }
+
+private:
+    string d_;
+};
+
+} // namespace std

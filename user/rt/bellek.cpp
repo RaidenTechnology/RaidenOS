@@ -36,3 +36,10 @@ extern "C" int memcmp(const void* a, const void* b, size_t n)
         if (x[i] != y[i]) return x[i] < y[i] ? -1 : 1;
     return 0;
 }
+
+extern "C" size_t strlen(const char* s)
+{
+    const volatile char* p = s;
+    while (*p) p++;
+    return static_cast<size_t>(p - s);
+}

@@ -73,6 +73,9 @@ $senaryolar = @(
     # yeni süreç başlayabilmeli: yedeğin asıl işi bu; öldürülünce de geri dönmeli.
     @{ Ad = "obek";      Test = "";          Bellek = "512M"; Sure = 90; Bekle = @("obek_sinama: sinirda durdu, 256 MB", "obek_sinama: olduruldu", "Merhaba, halka 3'ten!", "merhaba: bitti, cikis 0", "seri satiri: bitti")
        SeriGirdi = "calistir obek_sinama tas`rbekle 8000`rcalistir merhaba`rbekle 500`roldur obek_sinama`rcalistir merhaba`rbekle 500`rps`rbitti`r" }
+    # Kütüphane gerçek libstdc++ ile aynı metni üretmeli (özet std_sinama.cpp'de).
+    @{ Ad = "stdk";      Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("std_sinama: ozet 11170893312430917491", "std_sinama: tamam", "std_sinama: bitti, cikis 0", "seri satiri: bitti", "NOT:std_sinama: dustu", "NOT:std_sinama: matematik")
+       SeriGirdi = "calistir std_sinama`rbekle 30000`rps`rbitti`r" }
     @{ Ad = "obek128";   Test = "";          Bellek = "128M"; Sure = 90; Bekle = @("obek_sinama: sinirda durdu", "obek_sinama: olduruldu", "Merhaba, halka 3'ten!", "merhaba: bitti, cikis 0", "seri satiri: bitti", "NOT:calistir: program yok")
        SeriGirdi = "calistir obek_sinama tas`rbekle 8000`rcalistir merhaba`rbekle 500`roldur obek_sinama`rcalistir merhaba`rbekle 500`rps`rbitti`r" }
     # Yetenekler gerçek ağda: izinsiz reddedilir, izinliyle bağlantı çalışır; başkasının

@@ -1,0 +1,180 @@
+#pragma once
+
+#include <new>
+#include <stdexcept>
+#include <utility>
+
+namespace std {
+
+// Değerin kendisi burada duruyor (yorumlayıcının Value'su): sık kopyalanır, çağrılar
+// işlev tablosundan değil, derleyicinin satıra alabildiği karşılaştırmalarla gider.
+struct monostate {};
+
+template <size_t I, class... T> struct __tur_sec;
+template <class B, class... T> struct __tur_sec<0, B, T...> { using type = B; };
+template <size_t I, class B, class... T> struct __tur_sec<I, B, T...> : __tur_sec<I - 1, T...> {};
+
+template <class U, class... T> struct __tur_sira;
+template <class U, class B, class... T>
+struct __tur_sira<U, B, T...> : integral_constant<size_t, is_same_v<U, B> ? 0 : 1 + __tur_sira<U, T...>::value> {};
+template <class U> struct __tur_sira<U> : integral_constant<size_t, 0> {};
+
+// Dönüştüren kurucunun seçimi (P0608, P1957): daraltma olan aday elenir; işaretçi ve
+// tamsayıdan bool da daraltma sayılır.
+template <class T> struct __dizi1 { T x[1]; };
+template <size_t I, class Ti>
+struct __aday {
+    template <class U>
+        requires requires(U&& u) { __dizi1<Ti>{{static_cast<U&&>(u)}}; }
+    integral_constant<size_t, I> operator()(Ti, U&&) const;
+};
+template <class Sira, class... T> struct __adaylar;
+template <size_t... I, class... T>
+struct __adaylar<index_sequence<I...>, T...> : __aday<I, T>... {
+    using __aday<I, T>::operator()...;
+};
+
+template <class U, class... T>
+using __secilen = decltype(declval<__adaylar<make_index_sequence<sizeof...(T)>, T...>>()(declval<U>(), declval<U>()));
+
+template <class... T>
+class variant {
+    using Sira = make_index_sequence<sizeof...(T)>;
+
+public:
+    variant() noexcept
+    {
+        new (yer_) typename __tur_sec<0, T...>::type();
+        i_ = 0;
+    }
+    variant(const variant& o) { o.gez([&]<size_t I>(const auto& d) { kur<I>(d); }, Sira{}); }
+    variant(variant&& o) noexcept { o.gez_h([&]<size_t I>(auto& d) { kur<I>(std::move(d)); }, Sira{}); }
+    template <class U, size_t K = __secilen<U, T...>::value>
+        requires(!is_same_v<remove_cvref_t<U>, variant>)
+    variant(U&& u) { kur<K>(std::forward<U>(u)); }
+    ~variant() { yik(); }
+
+    variant& operator=(const variant& o)
+    {
+        if (this == &o) return *this;
+        variant t(o);
+        return *this = std::move(t);
+    }
+    variant& operator=(variant&& o) noexcept
+    {
+        if (this == &o) return *this;
+        yik();
+        o.gez_h([&]<size_t I>(auto& d) { kur<I>(std::move(d)); }, Sira{});
+        return *this;
+    }
+    template <class U, size_t K = __secilen<U, T...>::value>
+        requires(!is_same_v<remove_cvref_t<U>, variant>)
+    variant& operator=(U&& u)
+    {
+        // Yeni değer eskinin içinden geliyor olabilir (v = get<List>(v)->items[0]).
+        typename __tur_sec<K, T...>::type t(std::forward<U>(u));
+        yik();
+        kur<K>(std::move(t));
+        return *this;
+    }
+
+    constexpr size_t index() const noexcept { return i_; }
+
+    template <size_t I>
+    typename __tur_sec<I, T...>::type* __al() noexcept { return reinterpret_cast<typename __tur_sec<I, T...>::type*>(yer_); }
+    template <size_t I>
+    const typename __tur_sec<I, T...>::type* __al() const noexcept { return reinterpret_cast<const typename __tur_sec<I, T...>::type*>(yer_); }
+
+private:
+    static constexpr size_t en_buyuk(initializer_list<size_t> l)
+    {
+        size_t m = 1;
+        for (size_t d : l)
+            if (d > m) m = d;
+        return m;
+    }
+
+    template <size_t I, class U>
+    void kur(U&& u)
+    {
+        new (yer_) typename __tur_sec<I, T...>::type(std::forward<U>(u));
+        i_ = static_cast<unsigned char>(I);
+    }
+
+    template <class F, size_t... I>
+    void gez(F&& f, index_sequence<I...>) const
+    {
+        (void)((i_ == I ? (f.template operator()<I>(*__al<I>()), true) : false) || ...);
+    }
+    template <class F, size_t... I>
+    void gez_h(F&& f, index_sequence<I...>)
+    {
+        (void)((i_ == I ? (f.template operator()<I>(*__al<I>()), true) : false) || ...);
+    }
+
+    void yik() noexcept
+    {
+        gez_h([]<size_t>(auto& d) {
+            using D = remove_cvref_t<decltype(d)>;
+            d.~D();
+        }, Sira{});
+    }
+
+    alignas(T...) unsigned char yer_[en_buyuk({sizeof(T)...})];
+    unsigned char i_ = 0;
+};
+
+template <class U, class... T>
+inline U* get_if(variant<T...>* v) noexcept
+{
+    constexpr size_t I = __tur_sira<U, T...>::value;
+    return v && v->index() == I ? v->template __al<I>() : nullptr;
+}
+template <class U, class... T>
+inline const U* get_if(const variant<T...>* v) noexcept
+{
+    constexpr size_t I = __tur_sira<U, T...>::value;
+    return v && v->index() == I ? v->template __al<I>() : nullptr;
+}
+template <class U, class... T>
+constexpr bool holds_alternative(const variant<T...>& v) noexcept { return v.index() == __tur_sira<U, T...>::value; }
+
+template <class U, class... T>
+U& get(variant<T...>& v)
+{
+    if (U* p = std::get_if<U>(&v)) return *p;
+    throw bad_variant_access();
+}
+template <class U, class... T>
+const U& get(const variant<T...>& v)
+{
+    if (const U* p = std::get_if<U>(&v)) return *p;
+    throw bad_variant_access();
+}
+template <class U, class... T>
+U&& get(variant<T...>&& v)
+{
+    if (U* p = std::get_if<U>(&v)) return std::move(*p);
+    throw bad_variant_access();
+}
+
+template <class F, class V, size_t I0, size_t... I>
+decltype(auto) __ziyaret(F&& f, V&& v, index_sequence<I0, I...>)
+{
+    if (v.index() == I0) return f(*v.template __al<I0>());
+    if constexpr (sizeof...(I)) return __ziyaret(std::forward<F>(f), std::forward<V>(v), index_sequence<I...>{});
+    else __builtin_unreachable();
+}
+
+template <class F, class... T>
+decltype(auto) visit(F&& f, variant<T...>& v)
+{
+    return __ziyaret(std::forward<F>(f), v, make_index_sequence<sizeof...(T)>{});
+}
+template <class F, class... T>
+decltype(auto) visit(F&& f, const variant<T...>& v)
+{
+    return __ziyaret(std::forward<F>(f), v, make_index_sequence<sizeof...(T)>{});
+}
+
+} // namespace std

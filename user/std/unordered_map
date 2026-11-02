@@ -1,0 +1,222 @@
+#pragma once
+
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace std {
+
+template <> struct hash<int> {
+    size_t operator()(int d) const noexcept { return static_cast<size_t>(d) * 0x9E3779B97F4A7C15; }
+};
+template <> struct hash<long> {
+    size_t operator()(long d) const noexcept { return static_cast<size_t>(d) * 0x9E3779B97F4A7C15; }
+};
+template <> struct hash<unsigned long> {
+    size_t operator()(unsigned long d) const noexcept { return d * 0x9E3779B97F4A7C15; }
+};
+template <class T> struct hash<T*> {
+    size_t operator()(T* d) const noexcept { return (reinterpret_cast<size_t>(d) >> 4) * 0x9E3779B97F4A7C15; }
+};
+template <> struct hash<string_view> {
+    size_t operator()(string_view s) const noexcept { return hash<string>{}(s); }
+};
+
+// Zincirli karma tablo. Düğümler sabit: yeniden karma başvuruları geçersiz kılmaz
+// (yorumlayıcı Value* tutar). Gezme sırası tanımsızdır, standarttaki gibi.
+template <class K, class V>
+class unordered_map {
+public:
+    using value_type = pair<const K, V>;
+    using key_type = K;
+    using mapped_type = V;
+
+private:
+    struct Dugum {
+        value_type d;
+        Dugum* sonraki;
+    };
+
+    template <bool Sabit>
+    class Gezgin {
+    public:
+        using Map = conditional_t<Sabit, const unordered_map, unordered_map>;
+        Gezgin() = default;
+        Gezgin(Map* m, size_t k, Dugum* n) : m_(m), k_(k), n_(n) {}
+        operator Gezgin<true>() const { return {m_, k_, n_}; }
+        auto& operator*() const { return n_->d; }
+        auto* operator->() const { return &n_->d; }
+        Gezgin& operator++()
+        {
+            n_ = n_->sonraki;
+            if (!n_) ilerle();
+            return *this;
+        }
+        Gezgin operator++(int)
+        {
+            Gezgin t = *this;
+            ++*this;
+            return t;
+        }
+        bool operator==(const Gezgin& o) const { return n_ == o.n_; }
+        bool operator!=(const Gezgin& o) const { return n_ != o.n_; }
+        void ilerle()
+        {
+            for (k_++; k_ < m_->kovalar_.size(); k_++) {
+                if (m_->kovalar_[k_]) {
+                    n_ = m_->kovalar_[k_];
+                    return;
+                }
+            }
+            n_ = nullptr;
+        }
+
+    private:
+        Map* m_ = nullptr;
+        size_t k_ = 0;
+        Dugum* n_ = nullptr;
+    };
+
+public:
+    using iterator = Gezgin<false>;
+    using const_iterator = Gezgin<true>;
+
+    unordered_map() = default;
+    unordered_map(const unordered_map& o)
+    {
+        for (const auto& d : o) emplace(d.first, d.second);
+    }
+    unordered_map(unordered_map&& o) noexcept { swap(o); }
+    ~unordered_map() { clear(); }
+    unordered_map& operator=(unordered_map o) noexcept
+    {
+        swap(o);
+        return *this;
+    }
+    void swap(unordered_map& o) noexcept
+    {
+        kovalar_.swap(o.kovalar_);
+        std::swap(n_, o.n_);
+    }
+
+    size_t size() const noexcept { return n_; }
+    bool empty() const noexcept { return !n_; }
+    void clear() noexcept
+    {
+        for (Dugum*& k : kovalar_) {
+            while (k) {
+                Dugum* s = k->sonraki;
+                delete k;
+                k = s;
+            }
+        }
+        n_ = 0;
+    }
+
+    iterator begin()
+    {
+        iterator i(this, static_cast<size_t>(-1), nullptr);
+        i.ilerle();
+        return i;
+    }
+    iterator end() { return {this, kovalar_.size(), nullptr}; }
+    const_iterator begin() const
+    {
+        const_iterator i(this, static_cast<size_t>(-1), nullptr);
+        i.ilerle();
+        return i;
+    }
+    const_iterator end() const { return {this, kovalar_.size(), nullptr}; }
+
+    iterator find(const K& a)
+    {
+        if (!n_) return end();
+        const size_t k = kova(a);
+        for (Dugum* d = kovalar_[k]; d; d = d->sonraki)
+            if (d->d.first == a) return {this, k, d};
+        return end();
+    }
+    const_iterator find(const K& a) const
+    {
+        if (!n_) return end();
+        const size_t k = kova(a);
+        for (Dugum* d = kovalar_[k]; d; d = d->sonraki)
+            if (d->d.first == a) return {this, k, d};
+        return end();
+    }
+    size_t count(const K& a) const { return find(a) != end(); }
+    V& operator[](const K& a)
+    {
+        auto i = find(a);
+        if (i != end()) return i->second;
+        return ekle(a, V{})->d.second;
+    }
+    V& at(const K& a)
+    {
+        auto i = find(a);
+        if (i == end()) throw out_of_range("unordered_map::at");
+        return i->second;
+    }
+    const V& at(const K& a) const
+    {
+        auto i = find(a);
+        if (i == end()) throw out_of_range("unordered_map::at");
+        return i->second;
+    }
+    template <class A, class B>
+    pair<iterator, bool> emplace(A&& a, B&& b)
+    {
+        K anahtar(std::forward<A>(a));
+        auto i = find(anahtar);
+        if (i != end()) return {i, false};
+        Dugum* d = ekle(std::move(anahtar), V(std::forward<B>(b)));
+        return {iterator(this, kova(d->d.first), d), true};
+    }
+    pair<iterator, bool> insert(value_type d) { return emplace(d.first, std::move(d.second)); }
+    size_t erase(const K& a)
+    {
+        if (!n_) return 0;
+        Dugum** y = &kovalar_[kova(a)];
+        for (; *y; y = &(*y)->sonraki) {
+            if ((*y)->d.first == a) {
+                Dugum* d = *y;
+                *y = d->sonraki;
+                delete d;
+                n_--;
+                return 1;
+            }
+        }
+        return 0;
+    }
+
+private:
+    size_t kova(const K& a) const { return hash<K>{}(a) & (kovalar_.size() - 1); }
+
+    Dugum* ekle(K a, V b)
+    {
+        if (n_ + 1 > kovalar_.size()) yeniden_karma(kovalar_.empty() ? 8 : kovalar_.size() * 2);
+        Dugum*& k = kovalar_[kova(a)];
+        k = new Dugum{value_type(std::move(a), std::move(b)), k};
+        n_++;
+        return k;
+    }
+    void yeniden_karma(size_t yeni)
+    {
+        vector<Dugum*> eski(yeni, nullptr);
+        eski.swap(kovalar_);
+        for (Dugum* k : eski) {
+            while (k) {
+                Dugum* s = k->sonraki;
+                Dugum*& y = kovalar_[kova(k->d.first)];
+                k->sonraki = y;
+                y = k;
+                k = s;
+            }
+        }
+    }
+
+    vector<Dugum*> kovalar_;
+    size_t n_ = 0;
+};
+
+} // namespace std

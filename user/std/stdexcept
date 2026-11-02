@@ -1,0 +1,57 @@
+#pragma once
+
+#include <exception>
+
+namespace std {
+
+// Metni tutmaz, değişmez işaretçisini taşır: çağıranlar hep sabit metin veriyor ve
+// bellek biterken istisna kurmak bellek istemesin.
+class logic_error : public exception {
+public:
+    explicit logic_error(const char* m) noexcept : m_(m) {}
+    const char* what() const noexcept override { return m_; }
+
+private:
+    const char* m_;
+};
+
+class runtime_error : public exception {
+public:
+    explicit runtime_error(const char* m) noexcept : m_(m) {}
+    const char* what() const noexcept override { return m_; }
+
+private:
+    const char* m_;
+};
+
+class invalid_argument : public logic_error {
+public:
+    using logic_error::logic_error;
+};
+
+class out_of_range : public logic_error {
+public:
+    using logic_error::logic_error;
+};
+
+class length_error : public logic_error {
+public:
+    using logic_error::logic_error;
+};
+
+class bad_function_call : public exception {
+public:
+    const char* what() const noexcept override { return "std::bad_function_call"; }
+};
+
+class bad_variant_access : public exception {
+public:
+    const char* what() const noexcept override { return "std::bad_variant_access"; }
+};
+
+class bad_optional_access : public exception {
+public:
+    const char* what() const noexcept override { return "std::bad_optional_access"; }
+};
+
+} // namespace std

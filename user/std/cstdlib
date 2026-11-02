@@ -1,0 +1,25 @@
+#pragma once
+
+#include <stddef.h>
+
+extern "C" {
+double strtod(const char*, char**);
+long long strtoll(const char*, char**, int);
+unsigned long long strtoull(const char*, char**, int);
+unsigned long strtoul(const char*, char**, int);
+long strtol(const char*, char**, int);
+int atoi(const char*);
+char* getenv(const char*);
+}
+
+namespace std {
+
+using ::atoi;
+using ::getenv;
+using ::strtod;
+using ::strtol;
+using ::strtoll;
+using ::strtoul;
+using ::strtoull;
+
+} // namespace std
