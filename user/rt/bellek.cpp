@@ -15,3 +15,24 @@ extern "C" void* memcpy(void* h, const void* k, size_t n)
     __asm__ volatile("rep movsb" : "+D"(h), "+S"(k), "+c"(n) : : "memory");
     return s;
 }
+
+// Hedef kaynağın üstünde örtüşüyorsa geriye doğru; DF'yi işi bitince geri alır.
+extern "C" void* memmove(void* h, const void* k, size_t n)
+{
+    const auto hedef = reinterpret_cast<unsigned long>(h), kaynak = reinterpret_cast<unsigned long>(k);
+    if (hedef <= kaynak || kaynak + n <= hedef) return memcpy(h, k, n);
+    if (!n) return h;
+    char* hs = static_cast<char*>(h) + n - 1;
+    const char* ks = static_cast<const char*>(k) + n - 1;
+    __asm__ volatile("std\n\trep movsb\n\tcld" : "+D"(hs), "+S"(ks), "+c"(n) : : "memory", "cc");
+    return h;
+}
+
+extern "C" int memcmp(const void* a, const void* b, size_t n)
+{
+    const auto* x = static_cast<const volatile unsigned char*>(a);
+    const auto* y = static_cast<const volatile unsigned char*>(b);
+    for (size_t i = 0; i < n; i++)
+        if (x[i] != y[i]) return x[i] < y[i] ? -1 : 1;
+    return 0;
+}

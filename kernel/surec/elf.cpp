@@ -53,8 +53,9 @@ const char* segment_yukle(const Segment& s, const uint8_t* veri, uint64_t kok)
     for (uint64_t a = bas; a < son; a += SAYFA) {
         uint64_t f;
         if (!vmm::alan_sayfa_ekle(kok, a, bayrak, f)) return "segmentler ust uste ya da bellek yok";
+        // Sayfa sıfır gelir; .bss ve büyük yığın için başka bir şey gerekmez.
+        if (a >= s.sanal && a - s.sanal >= s.dosya_boy) continue;
         auto* h = vmm::fiz<uint8_t>(f);
-        // Sayfa sıfır gelir; .bss için başka bir şey gerekmez.
         for (uint64_t i = 0; i < SAYFA; i++) {
             const uint64_t adr = a + i;
             if (adr >= s.sanal && adr - s.sanal < s.dosya_boy) h[i] = veri[s.ofs + (adr - s.sanal)];

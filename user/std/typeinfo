@@ -1,0 +1,34 @@
+#pragma once
+
+#include <exception>
+
+namespace std {
+
+// Yerleşim ABI'nin: derleyici bu nesneleri kendisi doldurur. Statik bağlıyız, her
+// türün tek tanımı var: işaretçi eşitliği yeter, ad karşılaştırmak anonim isim
+// uzayındaki aynı adlı türleri karıştırırdı.
+class type_info {
+public:
+    virtual ~type_info();
+    type_info(const type_info&) = delete;
+    type_info& operator=(const type_info&) = delete;
+    bool operator==(const type_info& o) const noexcept { return this == &o; }
+    const char* name() const noexcept { return __type_name; }
+
+protected:
+    const char* __type_name;
+};
+
+class bad_cast : public exception {
+public:
+    ~bad_cast() override;
+    const char* what() const noexcept override;
+};
+
+class bad_typeid : public exception {
+public:
+    ~bad_typeid() override;
+    const char* what() const noexcept override;
+};
+
+} // namespace std

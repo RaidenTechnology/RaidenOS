@@ -95,6 +95,16 @@ $kullanici_bayraklari = @(
     "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics",
     "-fno-asynchronous-unwind-tables"
 )
+# user/programlar_cxx: istisna ve RTTI açık, std user/std'den, büyük yığın. Çözücünün
+# tabloları olmayan bir kareden istisna geçemez: runtime de bunlarla derlenir.
+$cxx_bayraklari = @(
+    "--target=x86_64-unknown-none-elf",
+    "-ffreestanding", "-nostdlib", "-nostdinc++", "-std=c++20",
+    "-isystem", (Join-Path $kok "user\std"),
+    "-O2", "-Wall", "-Wextra", "-Werror",
+    "-fno-pic", "-fno-pie", "-fno-stack-protector",
+    "-fexceptions", "-frtti", "-fno-threadsafe-statics"
+)
 $rt_nesneleri = @()
 foreach ($kaynak in Get-ChildItem (Join-Path $kok "user\rt") -Include *.cpp, *.S -Recurse) {
     $nesne = Join-Path $kullanici_klasoru "rt_$($kaynak.Name).o"
@@ -102,15 +112,27 @@ foreach ($kaynak in Get-ChildItem (Join-Path $kok "user\rt") -Include *.cpp, *.S
     if ($LASTEXITCODE -ne 0) { throw "Derlenemedi: $($kaynak.Name)" }
     $rt_nesneleri += $nesne
 }
+$cxx_nesneleri = @()
+foreach ($kaynak in Get-ChildItem (Join-Path $kok "user\cxx") -Include *.cpp, *.S -Recurse) {
+    $nesne = Join-Path $kullanici_klasoru "cxx_$($kaynak.Name).o"
+    & clang++ @cxx_bayraklari -c $kaynak.FullName -o $nesne
+    if ($LASTEXITCODE -ne 0) { throw "Derlenemedi: $($kaynak.Name)" }
+    $cxx_nesneleri += $nesne
+}
 $gomulu = @("    .section .rodata", "    .global gomulu_elf_tablosu", "    .balign 8", "gomulu_elf_tablosu:")
 $gomulu_veri = @()
 $sira = 0
-foreach ($kaynak in Get-ChildItem (Join-Path $kok "user\programlar") -Filter *.cpp) {
+$programlar = @(Get-ChildItem (Join-Path $kok "user\programlar") -Filter *.cpp | ForEach-Object { @{ Kaynak = $_; Bayrak = $kullanici_bayraklari; Bagla = @($rt_nesneleri) } })
+$programlar += @(Get-ChildItem (Join-Path $kok "user\programlar_cxx") -Filter *.cpp | ForEach-Object { @{ Kaynak = $_; Bayrak = $cxx_bayraklari; Bagla = @("--eh-frame-hdr") + $rt_nesneleri + $cxx_nesneleri } })
+foreach ($program in $programlar) {
+    $kaynak = $program.Kaynak
     $nesne = Join-Path $kullanici_klasoru "$($kaynak.BaseName).o"
     $elf = Join-Path $kullanici_klasoru "$($kaynak.BaseName).elf"
-    & clang++ @kullanici_bayraklari -c $kaynak.FullName -o $nesne
+    $bayrak = $program.Bayrak
+    $bagla = $program.Bagla
+    & clang++ @bayrak -c $kaynak.FullName -o $nesne
     if ($LASTEXITCODE -ne 0) { throw "Derlenemedi: $($kaynak.Name)" }
-    & ld.lld -T (Join-Path $kok "user\kullanici.ld") -nostdlib -static -z max-page-size=0x1000 --no-undefined -o $elf @rt_nesneleri $nesne
+    & ld.lld -T (Join-Path $kok "user\kullanici.ld") -nostdlib -static -z max-page-size=0x1000 --no-undefined -o $elf @bagla $nesne
     if ($LASTEXITCODE -ne 0) { throw "Baglanamadi: $($kaynak.Name)" }
     $gomulu += "    .quad ad_$sira, veri_$sira, veri_$($sira)_son"
     $gomulu_veri += "ad_${sira}: .asciz `"$($kaynak.BaseName)`""

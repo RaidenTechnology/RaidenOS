@@ -1,0 +1,27 @@
+#pragma once
+
+#include <exception>
+#include <stddef.h>
+
+namespace std {
+
+class bad_alloc : public exception {
+public:
+    ~bad_alloc() override;
+    const char* what() const noexcept override;
+};
+
+} // namespace std
+
+// Bellek bitince süreç iletiyle biter (user/cxx/obek.cpp), new null dönmez.
+void* operator new(size_t);
+void* operator new[](size_t);
+void operator delete(void*) noexcept;
+void operator delete[](void*) noexcept;
+void operator delete(void*, size_t) noexcept;
+void operator delete[](void*, size_t) noexcept;
+
+inline void* operator new(size_t, void* p) noexcept { return p; }
+inline void* operator new[](size_t, void* p) noexcept { return p; }
+inline void operator delete(void*, void*) noexcept {}
+inline void operator delete[](void*, void*) noexcept {}

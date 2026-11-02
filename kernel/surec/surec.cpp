@@ -765,6 +765,44 @@ void oz_sinama()
         if (baslat_ic("cpp_sinama", true, 0, 1, buyuk)) yanlis("cpp_sinama", "dev arguman kabul edildi");
     }
 
+    // C++ çalışma zamanı: istisna, RTTI, kaçak; yakalanmayan istisna süreci bitirir.
+    {
+        const Surec& s = bitene_dek("istisna_sinama", baslat_ic("istisna_sinama", true));
+        if (s.olum != OLUM_YOK || s.cikis_kodu) {
+            seri::yaz("surec oz sinama: istisna_sinama, adim ");
+            seri::yaz_sayi(s.cikis_kodu);
+            seri::yaz(", olum ");
+            seri::yaz_hex(s.olum);
+            seri::yaz(", RIP ");
+            seri::yaz_hex(s.rip);
+            seri::yaz(", adres ");
+            seri::yaz_hex(s.adres);
+            seri::yaz('\n');
+            yanlis("istisna_sinama", "cozucu yanlis");
+        }
+        adet++;
+        const char* const kipler[] = {"yakalanmamis", "noexcept", "yalanci"};
+        for (int k = 0; k < 3; k++) {
+            const char* const arg[] = {kipler[k]};
+            const Surec& t = bitene_dek("istisna_sinama", baslat_ic("istisna_sinama", true, 0, 1, arg));
+            if (t.olum != OLUM_YOK || t.cikis_kodu != 134) {
+                seri::yaz("istisna_sinama ");
+                seri::yaz(kipler[k]);
+                seri::yaz(": olum ");
+                seri::yaz_sayi(static_cast<uint64_t>(t.olum));
+                seri::yaz(", cikis kodu ");
+                seri::yaz_sayi(static_cast<uint64_t>(t.cikis_kodu));
+                seri::yaz('\n');
+                yanlis("istisna_sinama", "terminate calismadi");
+            }
+            adet++;
+        }
+        const char* const yigin_arg[] = {"yigin"};
+        const Surec& y = bitene_dek("istisna_sinama", baslat_ic("istisna_sinama", true, 0, 1, yigin_arg));
+        if (y.olum != 14 || y.hata_kodu != (PF_U | PF_W)) yanlis("istisna_sinama", "yigin korumasi calismadi");
+        adet++;
+    }
+
     // Yetenekler: dört bileşimde de izinli çağrı açık, izinsiz olan kapalı olmalı.
     // Ağ kartı henüz kurulmadı, yani izinli çağrı "ağ yok"a kadar iner.
     {
