@@ -15,8 +15,8 @@ for paket in net.raw("eth0"):      # siber güvenlik: ham paket akışı
         print(f"SYN {paket.ip.src}")
 ```
 
-> `uart` ve `net` modülleri henüz yok; bu, Faz 2–3'te çekirdeğin
-> `rs_register` ile sunacağı API'nin hedef görünüşü.
+> `uart` ve `net.raw` henüz yok; bu hedef görünüş. Bugün çalışan: `include sys`
+> (saat, uyu, kimlik, yetenek) ve `include ag` (bağla, gönder, oku, kapat, tara).
 
 ## Katmanlar
 
@@ -26,9 +26,9 @@ for paket in net.raw("eth0"):      # siber güvenlik: ham paket akışı
 ├────────────────────────────────────────────────────────┤
 │  Sistem araçları (.rai)  shell · ls · hexdump · netmon  │  Faz 3
 ├────────────────────────────────────────────────────────┤
-│  RaidenScript VM  ← çekirdeğe gömülü, host bağlantıları │  Faz 2
-│  gpio.* · uart.* · net.raw · mem.peek · crypto.*        │
-├────────────────────────────────────────────────────────┤
+│  RaidenScript VM  ← halka 3'te süreç, host köprüsüyle   │  Faz 2
+│  sys.* · ag.*  (hedef: uart.* · net.raw · crypto.*)     │
+├──────────── syscall + yetenek izinleri ────────────────┤
 │  Çekirdek  bellek · kesmeler · zamanlayıcı · sürücüler  │  Faz 1
 ├────────────────────────────────────────────────────────┤
 │  Önyükleme  kendi UEFI yükleyicimiz                     │  Faz 0
@@ -45,7 +45,7 @@ birleşir.
 |---|---|---|
 | **Assembly** (x86-64) | CPU girişi, GDT/IDT yükleme, kesme girişleri, bağlam değiştirme, `syscall` girişi | Yazmaçlara ve özel komutlara (`lgdt`, `iretq`, `swapgs`) yalnızca o ulaşır |
 | **C** (C17) | UEFI yükleyici, çekirdeğin `mem*`/`str*` tabanı | UEFI spesifikasyonu bir C API'sidir; yükleyici çıplak ve öngörülebilir olmalı |
-| **C++20** (freestanding) | Çekirdek çekirdeği: bellek yöneticisi, zamanlayıcı, sürücüler, VFS, RaidenScript host'u | RaidenScript yorumlayıcısı da C++20; aynı dil, gömmeyi doğal kılar. Çekirdekte istisna yok |
+| **C++20** (freestanding) | Çekirdek çekirdeği: bellek yöneticisi, zamanlayıcı, sürücüler, VFS, RaidenScript host'u | RaidenScript yorumlayıcısı da C++20 ve halka 3'te kendi `std` alt kümemizle çalışır. İstisna yalnızca kullanıcı tarafında; çekirdekte yok |
 | **Rust** (`no_std`) | Güvenilmeyen girdiyi ayrıştıran her şey: ağ yığını, dosya sistemi imajı okuma, kriptografi | Dışarıdan gelen bayt dizisinin bellek hatasına dönüşmesini derleyici engeller |
 | **RaidenScript** | Shell, araçlar, uygulamalar, sistem yapılandırması, protokol kütüphaneleri (Modbus, I2C sensörleri…) | Sistemin kullanıcıya bakan yüzü; dilin kendisi |
 | **Python** (yalnızca host) | Disk imajı üretimi, QEMU'yu seri porttan süren test koşucusu | Geliştirme makinesinde çalışan araçlar; imaja girmez |
@@ -189,11 +189,39 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 - **Taşı:** iki süreç aynı anda çalışır, biri çökerse diğeri etkilenmez ✓
   (`surec` senaryosu: `calistir`, `ps`, `oldur`)
 
-### Faz 2 — RaidenScript VM çekirdekte
-- [ ] Freestanding C++ çalışma zamanı: `new`/`delete`, `std::string`, `vector`…
-- [ ] İstisna desteği (yorumlayıcı `throw` kullanıyor): unwinder taşıma
-- [ ] `rs_register` ile host bağlantıları: `sys.*`, `mem.*`, `uart.*`
-- **Taşı:** açılışta RaidenScript REPL gelir, `print(1 + 2)` çalışır
+### Faz 2 — RaidenScript VM halka 3'te
+Plan VM'i çekirdeğe gömmekti; halka 3'e alındı. Yorumlayıcı istisna atan, ağaç yürüyen,
+derin özyinelemeli bir C++ programı: çekirdekte bir taşma ya da hata tüm sistemi düşürürdü,
+süreçte yalnızca `rs` ölür. `mem.*` de bu yüzden yok; ham bellek betiğe açılmıyor.
+
+- [x] Süreç öbeği (`SYS_OBEK_BUYUT`, süreç başına sınır, çekirdeğe yedek pay)
+- [x] İstisna: `.eh_frame_hdr` üzerinden kendi çözücümüz, LSDA okuyucu, RTTI (`user/cxx/`).
+      Yerli g++ ile aynı sonuç; `istisna_sinama` her açılışta öz sınamada koşar
+- [x] `user/std/`: `string`, `vector`, `unordered_map`, `variant`, `optional`, `shared_ptr`,
+      `function`, `iostream`, `cmath`… Yorumlayıcının kullandığı kadarı. Sayı biçimleme ve
+      `strtod` tam ondalık aritmetikle, `std_sinama` çıktısının özeti yerli libstdc++'tan
+- [x] Yorumlayıcı ELF olarak (`user/rs/`): `src/` upstream'in değiştirilmemiş kopyası.
+      `rs` senaryosu 20 betiğin çıktısını yerli derlemeyle bayt bayt karşılaştırır
+- [x] Terminal sürece geçer: `rs` ön plana alınır, Ctrl+C keser, Ctrl+D girdiyi bitirir,
+      arka plan süreci girdi okuyamaz. Çıktı süzgeci geçerli UTF-8'i geçirir, kaçış
+      dizilerini ve bozuk baytları nokta yapar
+- [x] Host köprüsü: `include sys`, `include ag`. İzni çekirdek denetler, red betiğin
+      yakaladığı hata olur (`rs +ag betik.rai`, `rs +tara betik.rai`)
+- **Taşı:** `raiden> rs` ile REPL gelir, `print(1 + 2)` çalışır ✓ (`repl` senaryosu).
+  Plandan sapma: açılışta değil komutla, çünkü kabuk ve gösterim yerinde kalıyor
+
+```
+raiden> rs +tara
+>>> include ag
+>>> ag.tara("10.0.2.2", 18070, 18090)
+"18081"
+```
+
+Bilinen sınırlar: betikler imaja gömülü, dosya sistemi yok. Köprü liste ve tamsayı taşımaz
+(açık portlar virgüllü metin, sayılar `5.0`). Yakalanmayan host hatası satır 1'i gösterir.
+`sin`/`cos` x87 ile, |x| ≥ 2³⁰ için indirgeme kaba. `sort` O(n²), `shared_ptr` atomik değil.
+Girdi satırı 120 kod noktası, ekran konsolu yalnızca BMP. Betiklerdeki `return` istisnayla
+döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara`'da var.
 
 ### Faz 3 — Araçlar
 - [ ] VFS + RAM disk, sonra FAT32 (Rust ayrıştırıcı)
@@ -220,10 +248,11 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 31 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, her çökme türü; her biri
+./tools/tum-testler.ps1  # 37 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv
+./tools/rs-beklenen.ps1  # betiklerin beklenen çıktısını yerli g++ derlemesinden üretir
 ```
 
 Windows 11, ön planda olmayan QEMU'nun 1 ms zamanlayıcı isteğini birkaç saniye
@@ -238,8 +267,10 @@ Gerekenler: w64devkit (yükleyici), LLVM (clang + lld, çekirdek), QEMU.
 ```
 boot/      UEFI yükleyici (C)
 kernel/    çekirdek (C++ + asm)          — Faz 0 sonu
+user/      kullanıcı tarafı: rt (başlangıç, syscall), cxx (istisna, öbek, sayı, konsol),
+           std (başlıklar), programlar, rs (RaidenScript) — Faz 1-2
 rs/        Rust bileşenleri              — Faz 3
 userland/  .rai araçları ve uygulamaları — Faz 3
-tools/     host araçları (Python)
+tools/     host araçları (PowerShell, Python)
 build/     derleme çıktısı (git'e girmez)
 ```

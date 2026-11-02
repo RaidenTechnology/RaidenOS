@@ -24,4 +24,11 @@ while i < 2000:
     s = s + "x"
     i = i + 1
 print(s.len())
+# Çıkış tamponundan uzun satır: harf tampon sınırına denk gelince bölünmemeli.
+u = ""
+i = 0
+while i < 1500:
+    u = u + "ğ"
+    i = i + 1
+print(u)
 print(tanimsiz_ğüş + 1)

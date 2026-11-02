@@ -89,7 +89,7 @@ $senaryolar = @(
     # Etkilesimli kip: beklenenler yerli derlemenin ayni girdiye verdigi cevaplar. Tur
     # arasi durum, cok satirli blok, Turkce harf, hatadan sonra devam; cikis uc yoldan:
     # .cik, Ctrl+D (girdi biter) ve Ctrl+C (donen dongu oldurulur, istem geri gelir).
-    @{ Ad = "repl";      Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("RaidenScript 0.0.1-faz1", ">>> ", "1234000", "4101", "5929", "`"$([char]0x11F)$([char]0xFC)$([char]0x15F)$([char]0x130)`"", "ifade bekleniyordu", "tan$([char]0x131)ms$([char]0x131)z ad: 'tanimsiz'", "8200", "gorusuruz", "^C", "(rs): sonlandirildi", "rs: olduruldu", "rs: bitti, cikis 0", "seri satiri: bitti", "NOT:Sayfa hatasi", "NOT:terminate:")
+    @{ Ad = "repl";      Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("RaidenScript 0.0.1-faz1", ">>> ", "1234000", "4101", "5929", "`"$([char]0x11F)$([char]0xFC)$([char]0x15F)$([char]0x130)`"", "ifade bekleniyordu", "tan$([char]0x131)ms$([char]0x131)z ad: 'tanimsiz'", "8200", ">>> .cik", ">>> `ngorusuruz", "^C", "(rs): sonlandirildi", "rs: olduruldu", "rs: bitti, cikis 0", "seri satiri: bitti", "NOT:Sayfa hatasi", "NOT:terminate:")
        SeriGirdi = ("rs`r1234 * 1000`rx = 4100`rx + 1`rfn kare(n):`r    return n * n`r`rkare(77)`r`"$([char]0x11F)$([char]0xFC)$([char]0x15F)`" + `"$([char]0x130)`"`r1 +`rtanimsiz`rx * 2`r.cik`r$([char]1)" +
                     "rs`r$([char]2)$([char]4)$([char]1)" +
                     "rs`rwhile true:`r    y = 1`r`r$([char]2)$([char]3)$([char]1)" +
