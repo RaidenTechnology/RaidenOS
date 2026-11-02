@@ -1,31 +1,39 @@
 #pragma once
 
 #include <stdint.h>
+#include "abi.hpp"
 
-// Kullanıcı programlarının çekirdekle konuştuğu tek yer. Numaralar ve hata kodları
-// kernel/surec/surec.cpp ile aynı olmalı.
+// Kullanıcı programlarının çekirdekle konuştuğu tek yer.
 namespace raiden {
 
-constexpr long HATA_ADRES = -14, HATA_DEGER = -22, HATA_CAGRI = -38;
+using namespace abi;
 
-inline long cagri(long no, uint64_t a = 0, uint64_t b = 0)
+inline long cagri(long no, uint64_t a = 0, uint64_t b = 0, uint64_t c = 0, uint64_t d = 0)
 {
     // Çekirdek rdi, rsi, rdx, r8-r10'u sıfırlar; rcx ve r11'i işlemci bozar.
     long sonuc = no;
-    __asm__ volatile("syscall" : "+a"(sonuc), "+D"(a), "+S"(b) : : "rcx", "r11", "rdx", "r8", "r9", "r10", "memory");
+    register uint64_t r10 __asm__("r10") = d;
+    __asm__ volatile("syscall" : "+a"(sonuc), "+D"(a), "+S"(b), "+d"(c), "+r"(r10) : : "rcx", "r11", "r8", "r9", "memory");
     return sonuc;
 }
 
 [[noreturn]] inline void cikis(long kod)
 {
-    cagri(0, static_cast<uint64_t>(kod));
+    cagri(SYS_CIKIS, static_cast<uint64_t>(kod));
     __builtin_unreachable();
 }
 
-inline long yaz(const void* veri, uint64_t boy) { return cagri(1, reinterpret_cast<uint64_t>(veri), boy); }
-inline long uyu(uint64_t ms) { return cagri(2, ms); }
-inline uint64_t saat_ms() { return static_cast<uint64_t>(cagri(3)); }
-inline uint64_t kimlik() { return static_cast<uint64_t>(cagri(4)); }
+inline long yaz(const void* veri, uint64_t boy) { return cagri(SYS_YAZ, reinterpret_cast<uint64_t>(veri), boy); }
+inline long uyu(uint64_t ms) { return cagri(SYS_UYU, ms); }
+inline uint64_t saat_ms() { return static_cast<uint64_t>(cagri(SYS_SAAT)); }
+inline uint64_t kimlik() { return static_cast<uint64_t>(cagri(SYS_KIMLIK)); }
+inline long yetenekler() { return cagri(SYS_YETENEK); }
+
+inline long tcp_bagla(uint64_t ip, uint64_t port) { return cagri(SYS_TCP_BAGLA, ip, port); }
+inline long tcp_gonder(long t, const void* veri, uint64_t boy) { return cagri(SYS_TCP_GONDER, static_cast<uint64_t>(t), reinterpret_cast<uint64_t>(veri), boy); }
+inline long tcp_oku(long t, void* hedef, uint64_t boy, uint64_t ms) { return cagri(SYS_TCP_OKU, static_cast<uint64_t>(t), reinterpret_cast<uint64_t>(hedef), boy, ms); }
+inline long tcp_kapat(long t) { return cagri(SYS_TCP_KAPAT, static_cast<uint64_t>(t)); }
+inline long tara(uint64_t ip, uint64_t bas, uint64_t son, void* durum) { return cagri(SYS_TARA, ip, bas, son, reinterpret_cast<uint64_t>(durum)); }
 
 inline uint64_t uzunluk(const char* s)
 {
@@ -56,6 +64,56 @@ inline void yaz_sayi(uint64_t d)
     char t[20];
     for (int i = 0; i < n; i++) t[i] = b[n - 1 - i];
     yaz(t, static_cast<uint64_t>(n));
+}
+
+// Yalnızca rakamlar; taşan ya da boş metin reddedilir.
+inline bool sayi_coz(const char* s, uint32_t& d)
+{
+    if (!*s) return false;
+    uint64_t v = 0;
+    for (; *s; s++) {
+        if (*s < '0' || *s > '9') return false;
+        v = v * 10 + static_cast<uint64_t>(*s - '0');
+        if (v > 0xFFFFFFFF) return false;
+    }
+    d = static_cast<uint32_t>(v);
+    return true;
+}
+
+// "10.0.2.2"
+inline bool ip_coz(const char* s, uint32_t& ip)
+{
+    uint32_t sonuc = 0;
+    for (int i = 0; i < 4; i++) {
+        uint32_t oktet = 0;
+        int hane = 0;
+        for (; *s >= '0' && *s <= '9'; s++, hane++) oktet = oktet * 10 + static_cast<uint32_t>(*s - '0');
+        if (!hane || hane > 3 || oktet > 255) return false;
+        sonuc = sonuc << 8 | oktet;
+        if (i < 3 && *s++ != '.') return false;
+    }
+    ip = sonuc;
+    return !*s;
+}
+
+inline const char* hata_metni(long h)
+{
+    switch (h) {
+    case HATA_IZIN: return "izin yok";
+    case HATA_KESILDI: return "kesildi";
+    case HATA_TANITICI: return "gecersiz tanitici";
+    case HATA_ADRES: return "gecersiz adres";
+    case HATA_MESGUL: return "mesgul";
+    case HATA_DEGER: return "gecersiz deger";
+    case HATA_CAGRI: return "bilinmeyen cagri";
+    case HATA_AG_YOK: return "ag karti yok";
+    case HATA_KOPTU: return "baglanti koptu";
+    case HATA_KAPALI: return "baglanti kapali";
+    case HATA_ZAMAN_ASIMI: return "zaman asimi";
+    case HATA_REDDEDILDI: return "reddedildi (RST)";
+    case HATA_ADRES_YOK: return "adres cozulemedi (ARP cevabi yok)";
+    default: return "bilinmeyen hata";
+    }
 }
 
 } // namespace raiden

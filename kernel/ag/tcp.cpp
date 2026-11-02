@@ -418,16 +418,34 @@ void kapat(int t)
     c->durum = Durum::Bos;
 }
 
-Sonuc tara(uint32_t hedef, uint16_t bas, uint16_t son, TaramaBildirimi bildirim, TaramaOzeti& ozet)
+void birak(int t)
+{
+    Baglanti* c = tanitici(t);
+    if (!c) return;
+    cpu::KesmesizBolge bolge;
+    if (c->durum != Durum::Bitti && c->durum != Durum::Reddedildi && c->durum != Durum::Koptu) rst_gonder(*c);
+    c->durum = Durum::Bos;
+}
+
+Sonuc tara(uint32_t hedef, uint16_t bas, uint16_t son, TaramaBildirimi bildirim, void* baglam, TaramaOzeti& ozet, const volatile bool* iptal)
 {
     ozet = {0, 0, 0};
     if (!ag::hazir()) return Sonuc::AgYok;
     if (!ag::adres_coz(hedef)) return Sonuc::AdresYok;
 
-    tarama_hedefi = hedef;
-    tarama_acik = true;
+    {
+        cpu::KesmesizBolge bolge;
+        if (tarama_acik) return Sonuc::Dolu;
+        tarama_hedefi = hedef;
+        tarama_acik = true;
+    }
     uint32_t sonraki = bas, etkin = 0;
+    bool kesildi = false;
     while (sonraki <= son || etkin) {
+        if (iptal && *iptal) {
+            kesildi = true;
+            break;
+        }
         const uint64_t simdi = zaman::ms();
         for (auto& y : yoklamalar) {
             if (!y.dolu) {
@@ -464,13 +482,16 @@ Sonuc tara(uint32_t hedef, uint16_t bas, uint16_t son, TaramaBildirimi bildirim,
                 if (d == PortDurumu::Acik) ozet.acik++;
                 else if (d == PortDurumu::Kapali) ozet.kapali++;
                 else ozet.suzgecli++;
-                if (bildirim) bildirim(port, d);
+                if (bildirim) bildirim(baglam, port, d);
             }
         }
         zaman::bekle_ms(2);
     }
+    // Yarıda kaldıysa geç gelen SYN-ACK kapalı porta gelmiş gibi RST alır: yarı açık kalmaz.
+    cpu::KesmesizBolge bolge;
+    for (auto& y : yoklamalar) y.dolu = false;
     tarama_acik = false;
-    return Sonuc::Tamam;
+    return kesildi ? Sonuc::Iptal : Sonuc::Tamam;
 }
 
 void al(uint32_t kaynak, const uint8_t* s, uint32_t n)

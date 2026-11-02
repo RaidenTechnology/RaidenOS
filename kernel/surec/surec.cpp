@@ -1,5 +1,8 @@
 #include "surec.hpp"
 #include "elf.hpp"
+#include "../../user/rt/abi.hpp"
+#include "../ag/ag.hpp"
+#include "../ag/tcp.hpp"
 #include "../arch/x86_64/cpu.hpp"
 #include "../arch/x86_64/gdt.hpp"
 #include "../bellek/fiziksel.hpp"
@@ -55,10 +58,12 @@ constexpr int AZAMI_ARG = 8;
 
 constexpr uint64_t RFLAGS_MASKE = 0x47700;  // syscall'da temizlenen: IF, DF, TF, AC, NT, IOPL
 
-// Sistem çağrıları ve hata kodları (Linux'la aynı sayılar, tanıdık olsun diye).
-enum : uint64_t { SYS_CIKIS, SYS_YAZ, SYS_UYU, SYS_SAAT, SYS_KIMLIK };
-constexpr uint64_t HATA_ADRES = static_cast<uint64_t>(-14), HATA_DEGER = static_cast<uint64_t>(-22), HATA_CAGRI = static_cast<uint64_t>(-38);
-constexpr uint64_t YAZ_AZAMI = 4096, UYU_AZAMI_MS = 3600000;
+constexpr uint64_t hata(abi::Hata h) { return static_cast<uint64_t>(h); }
+constexpr uint64_t HATA_ADRES = hata(abi::HATA_ADRES), HATA_DEGER = hata(abi::HATA_DEGER), HATA_CAGRI = hata(abi::HATA_CAGRI);
+constexpr uint64_t HATA_IZIN = hata(abi::HATA_IZIN), HATA_TANITICI = hata(abi::HATA_TANITICI);
+constexpr uint64_t YAZ_AZAMI = abi::GIRIS_CIKIS_AZAMI, UYU_AZAMI_MS = 3600000;
+constexpr uint32_t AG_PARCA = 512;          // kullanıcı belleğinden kopyanın çekirdek yığınındaki parçası
+constexpr uint32_t AG_KONTROL_MS = 50;      // bloklayan okumada öldürülme denetimi
 
 // Ölüm sebebi: istisna vektörü ya da bunlardan biri.
 constexpr uint64_t OLUM_YOK = 0xFFFF, OLUM_OLDURME = 0xFFFE;
@@ -73,6 +78,8 @@ struct Surec {
     uint64_t kimlik;            // görev kimliği
     uint64_t kok;               // PML4
     uint64_t giris, ilk_rsp;
+    uint32_t yetenek;           // abi::Yetenek; başlarken verilir, değişmez
+    uint32_t tcp_maske;         // sahip olduğu tcp tanıtıcıları
     uint64_t cikis_kodu;
     uint64_t olum, hata_kodu, adres, rip;
     alignas(16) uint8_t fpu[512];
@@ -136,6 +143,9 @@ Surec* yuva_al()
 [[noreturn]] void bitir(Surec& s)
 {
     __asm__ volatile("cli" ::: "memory");
+    for (int t = 0; t < 32; t++)
+        if (s.tcp_maske >> t & 1) tcp::birak(t);
+    s.tcp_maske = 0;
     // Kendi tablolarını yıkmadan önce onlardan in; çekirdek yığını üst yarıda, durur.
     gorev::fpu_kur(nullptr);
     gorev::alan_kur(vmm::cekirdek_koku());
@@ -216,7 +226,7 @@ bool alan_doldur(uint64_t kok, const Program& p)
     return yigin_esle(kok);
 }
 
-uint64_t baslat_ic(const char* program, bool sessiz, int arg_adet = 0, const char* const* arg = nullptr)
+uint64_t baslat_ic(const char* program, bool sessiz, uint32_t yetenek = 0, int arg_adet = 0, const char* const* arg = nullptr)
 {
     const Program* p = program_bul(program);
     const GomuluElf* e = p ? nullptr : elf_bul(program);
@@ -259,6 +269,7 @@ uint64_t baslat_ic(const char* program, bool sessiz, int arg_adet = 0, const cha
     s->kok = kok;
     s->giris = giris;
     s->ilk_rsp = rsp;
+    s->yetenek = yetenek;
     s->olum = OLUM_YOK;
     for (unsigned i = 0; i < sizeof s->fpu; i++) s->fpu[i] = fpu_ilk[i];
     s->durum = Durum::Calisiyor;
@@ -271,16 +282,38 @@ uint64_t baslat_ic(const char* program, bool sessiz, int arg_adet = 0, const cha
     return s->kimlik;
 }
 
-// [adres, adres+boy) sürecin okuyabileceği eşli sayfalar mı?
-bool kullanici_okunur(uint64_t kok, uint64_t adres, uint64_t boy)
+// [adres, adres+boy) sürecin eşli sayfaları mı, gereken izinlerle? Çekirdek bu
+// belleğe HHDM'den erişir, sayfa izni orada işlemez: yazacaksa burası denetler.
+bool kullanici_erisir(uint64_t kok, uint64_t adres, uint64_t boy, uint64_t gereken)
 {
     if (adres >= vmm::KULLANICI_UST || boy > vmm::KULLANICI_UST - adres) return false;
     if (!boy) return true;
     const uint64_t son = (adres + boy - 1) & ~(SAYFA - 1);
     for (uint64_t s = adres & ~(SAYFA - 1);; s += SAYFA) {
         uint64_t f, b;
-        if (!vmm::alan_cevir(kok, s, f, b) || !(b & vmm::KULLANICI)) return false;
+        if (!vmm::alan_cevir(kok, s, f, b) || (b & gereken) != gereken) return false;
         if (s == son) return true;
+    }
+}
+
+bool kullanici_okunur(uint64_t kok, uint64_t adres, uint64_t boy) { return kullanici_erisir(kok, adres, boy, vmm::KULLANICI); }
+
+bool kullanici_yazilir(uint64_t kok, uint64_t adres, uint64_t boy) { return kullanici_erisir(kok, adres, boy, vmm::KULLANICI | vmm::YAZILIR); }
+
+// Aralık önceden denetlenmiş olmalı.
+void kullanicidan_al(uint64_t kok, uint64_t adres, uint8_t* hedef, uint64_t boy)
+{
+    for (uint64_t i = 0; i < boy; i++) {
+        uint64_t f, b;
+        hedef[i] = vmm::alan_cevir(kok, adres + i, f, b) ? *vmm::fiz<const uint8_t>(f) : 0;
+    }
+}
+
+void kullaniciya_ver(uint64_t kok, uint64_t adres, const uint8_t* kaynak, uint64_t boy)
+{
+    for (uint64_t i = 0; i < boy; i++) {
+        uint64_t f, b;
+        if (vmm::alan_cevir(kok, adres + i, f, b)) *vmm::fiz<uint8_t>(f) = kaynak[i];
     }
 }
 
@@ -307,21 +340,134 @@ uint64_t uyu_cagrisi(Surec& s, uint64_t ms)
     return 0;
 }
 
+uint64_t tcp_hatasi(tcp::Sonuc r)
+{
+    switch (r) {
+    case tcp::Sonuc::Tamam: return 0;
+    case tcp::Sonuc::Reddedildi: return hata(abi::HATA_REDDEDILDI);
+    case tcp::Sonuc::ZamanAsimi: return hata(abi::HATA_ZAMAN_ASIMI);
+    case tcp::Sonuc::AdresYok: return hata(abi::HATA_ADRES_YOK);
+    case tcp::Sonuc::AgYok: return hata(abi::HATA_AG_YOK);
+    case tcp::Sonuc::Dolu: return hata(abi::HATA_MESGUL);
+    case tcp::Sonuc::Kapali: return hata(abi::HATA_KAPALI);
+    case tcp::Sonuc::Iptal: return hata(abi::HATA_KESILDI);
+    }
+    return HATA_DEGER;
+}
+
+// Tanıtıcılar çekirdekte global sayılar: süreç yalnızca kendi açtığını kullanır.
+bool tcp_sahibi(const Surec& s, uint64_t t) { return t < 32 && (s.tcp_maske >> t & 1); }
+
+uint64_t tcp_bagla_cagrisi(Surec& s, uint64_t ip, uint64_t port)
+{
+    if (ip > 0xFFFFFFFF || !port || port > 65535) return HATA_DEGER;
+    int t;
+    const tcp::Sonuc r = tcp::bagla(static_cast<uint32_t>(ip), static_cast<uint16_t>(port), t);
+    if (r != tcp::Sonuc::Tamam) return tcp_hatasi(r);
+    s.tcp_maske |= 1u << t;
+    return static_cast<uint64_t>(t);
+}
+
+uint64_t tcp_gonder_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy)
+{
+    if (!tcp_sahibi(s, t)) return HATA_TANITICI;
+    if (boy > YAZ_AZAMI) return HATA_DEGER;
+    if (!kullanici_okunur(s.kok, adres, boy)) return HATA_ADRES;
+    uint8_t parca[AG_PARCA];
+    for (uint64_t yollanan = 0; yollanan < boy;) {
+        if (s.oldur) return hata(abi::HATA_KESILDI);
+        const uint32_t kac = static_cast<uint32_t>(boy - yollanan < AG_PARCA ? boy - yollanan : AG_PARCA);
+        kullanicidan_al(s.kok, adres + yollanan, parca, kac);
+        const tcp::Sonuc r = tcp::gonder(static_cast<int>(t), parca, kac);
+        if (r != tcp::Sonuc::Tamam) return tcp_hatasi(r);
+        yollanan += kac;
+    }
+    return boy;
+}
+
+uint64_t tcp_oku_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy, uint64_t ms)
+{
+    if (!tcp_sahibi(s, t)) return HATA_TANITICI;
+    if (boy > YAZ_AZAMI || ms > UYU_AZAMI_MS) return HATA_DEGER;
+    if (!kullanici_yazilir(s.kok, adres, boy)) return HATA_ADRES;
+    if (!boy) return 0;
+    uint8_t parca[AG_PARCA];
+    const uint32_t kac = static_cast<uint32_t>(boy < AG_PARCA ? boy : AG_PARCA);
+    const uint64_t bitis = zaman::ms() + ms;
+    for (;;) {
+        // Parça parça bekle: uzun okumadaki süreç öldürülebilsin.
+        const uint64_t simdi = zaman::ms();
+        const uint64_t kalan = bitis > simdi ? bitis - simdi : 0;
+        const int32_t n = tcp::oku(static_cast<int>(t), parca, kac, static_cast<uint32_t>(kalan < AG_KONTROL_MS ? kalan : AG_KONTROL_MS));
+        if (n >= 0) {
+            kullaniciya_ver(s.kok, adres, parca, static_cast<uint64_t>(n));
+            return static_cast<uint64_t>(n);
+        }
+        if (n == tcp::OKU_KOPTU) return hata(abi::HATA_KOPTU);
+        if (s.oldur) return hata(abi::HATA_KESILDI);
+        if (!kalan) return hata(abi::HATA_ZAMAN_ASIMI);
+    }
+}
+
+uint64_t tcp_kapat_cagrisi(Surec& s, uint64_t t)
+{
+    if (!tcp_sahibi(s, t)) return HATA_TANITICI;
+    s.tcp_maske &= ~(1u << t);
+    tcp::kapat(static_cast<int>(t));
+    return 0;
+}
+
+struct TaramaHedefi {
+    uint64_t kok, adres;
+    uint16_t bas;
+    uint64_t adet;
+};
+
+void tarama_bildir(void* baglam, uint16_t port, tcp::PortDurumu d)
+{
+    auto* h = static_cast<TaramaHedefi*>(baglam);
+    const uint8_t deger = d == tcp::PortDurumu::Acik ? abi::PORT_ACIK : d == tcp::PortDurumu::Kapali ? abi::PORT_KAPALI : abi::PORT_SUZGECLI;
+    kullaniciya_ver(h->kok, h->adres + (port - h->bas), &deger, 1);
+    h->adet++;
+}
+
+// Yetki çekirdekte: aktif tarama yalnızca kendi laboratuvar ağımıza. Kullanıcı ağı
+// QEMU üzerinden internete de çıkar; program ne isterse istesin oraya SYN yağmaz.
+uint64_t tara_cagrisi(Surec& s, uint64_t ip, uint64_t bas, uint64_t son, uint64_t adres)
+{
+    if (ip > 0xFFFFFFFF) return HATA_DEGER;
+    if (!ag::yerel_mi(static_cast<uint32_t>(ip))) return HATA_IZIN;
+    if (!bas || son > 65535 || bas > son || son - bas >= abi::TARA_AZAMI_PORT) return HATA_DEGER;
+    if (!kullanici_yazilir(s.kok, adres, son - bas + 1)) return HATA_ADRES;
+    TaramaHedefi h{s.kok, adres, static_cast<uint16_t>(bas), 0};
+    tcp::TaramaOzeti o;
+    const tcp::Sonuc r = tcp::tara(static_cast<uint32_t>(ip), static_cast<uint16_t>(bas), static_cast<uint16_t>(son), tarama_bildir, &h, o, &s.oldur);
+    return r == tcp::Sonuc::Tamam ? h.adet : tcp_hatasi(r);
+}
+
 } // namespace
 
 // syscall.S buraya kesmeler açık, sürecin çekirdek yığınında gelir.
-extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2)
+extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4)
 {
     Surec& s = simdiki();
     uint64_t sonuc = HATA_CAGRI;
+    // İzin her şeyden önce: yetkisiz süreç argümanlarının geçerliliğini de öğrenemez.
+    const bool ag_izni = s.yetenek & abi::YET_AG, tara_izni = s.yetenek & abi::YET_TARA;
     switch (no) {
-    case SYS_CIKIS:
+    case abi::SYS_CIKIS:
         s.cikis_kodu = a1;
         bitir(s);
-    case SYS_YAZ: sonuc = yaz_cagrisi(s, a1, a2); break;
-    case SYS_UYU: sonuc = uyu_cagrisi(s, a1); break;
-    case SYS_SAAT: sonuc = zaman::ms(); break;
-    case SYS_KIMLIK: sonuc = s.kimlik; break;
+    case abi::SYS_YAZ: sonuc = yaz_cagrisi(s, a1, a2); break;
+    case abi::SYS_UYU: sonuc = uyu_cagrisi(s, a1); break;
+    case abi::SYS_SAAT: sonuc = zaman::ms(); break;
+    case abi::SYS_KIMLIK: sonuc = s.kimlik; break;
+    case abi::SYS_YETENEK: sonuc = s.yetenek; break;
+    case abi::SYS_TCP_BAGLA: sonuc = ag_izni ? tcp_bagla_cagrisi(s, a1, a2) : HATA_IZIN; break;
+    case abi::SYS_TCP_GONDER: sonuc = ag_izni ? tcp_gonder_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
+    case abi::SYS_TCP_OKU: sonuc = ag_izni ? tcp_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
+    case abi::SYS_TCP_KAPAT: sonuc = ag_izni ? tcp_kapat_cagrisi(s, a1) : HATA_IZIN; break;
+    case abi::SYS_TARA: sonuc = tara_izni ? tara_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     default: break;
     }
     donus_denetimi();
@@ -369,7 +515,7 @@ void kur()
     seri::yaz('\n');
 }
 
-uint64_t baslat(const char* program, int arg_adet, const char* const* arg) { return baslat_ic(program, false, arg_adet, arg); }
+uint64_t baslat(const char* program, uint32_t yetenek, int arg_adet, const char* const* arg) { return baslat_ic(program, false, yetenek, arg_adet, arg); }
 
 bool oldur(uint64_t kimlik)
 {
@@ -428,6 +574,8 @@ void listele()
         seri::yaz_sayi(s.kimlik);
         seri::yaz("  ");
         seri::yaz(s.ad);
+        if (s.yetenek & abi::YET_AG) seri::yaz(" +ag");
+        if (s.yetenek & abi::YET_TARA) seri::yaz(" +tara");
         if (s.durum == Durum::Calisiyor) {
             seri::yaz(s.oldur ? ": oluyor\n" : ": calisiyor\n");
         } else if (s.olum == OLUM_YOK) {
@@ -579,16 +727,38 @@ void oz_sinama()
     // Argümanlar: yığından doğru okunmalı; fazlası ve dev metin reddedilmeli.
     {
         const char* const iki[] = {"bir", "iki"};
-        const Surec& s = bitene_dek("cpp_sinama", baslat_ic("cpp_sinama", true, 2, iki));
+        const Surec& s = bitene_dek("cpp_sinama", baslat_ic("cpp_sinama", true, 0, 2, iki));
         if (s.olum != OLUM_YOK || s.cikis_kodu) yanlis("cpp_sinama", "argumanlar yanlis");
         adet++;
 
         const char* const cok[AZAMI_ARG] = {"1", "2", "3", "4", "5", "6", "7", "8"};
-        if (baslat_ic("cpp_sinama", true, AZAMI_ARG, cok)) yanlis("cpp_sinama", "fazla arguman kabul edildi");
+        if (baslat_ic("cpp_sinama", true, 0, AZAMI_ARG, cok)) yanlis("cpp_sinama", "fazla arguman kabul edildi");
         static char dev[SAYFA + 1];
         for (uint64_t i = 0; i < SAYFA; i++) dev[i] = 'a';
         const char* const buyuk[] = {dev};
-        if (baslat_ic("cpp_sinama", true, 1, buyuk)) yanlis("cpp_sinama", "dev arguman kabul edildi");
+        if (baslat_ic("cpp_sinama", true, 0, 1, buyuk)) yanlis("cpp_sinama", "dev arguman kabul edildi");
+    }
+
+    // Yetenekler: dört bileşimde de izinli çağrı açık, izinsiz olan kapalı olmalı.
+    // Ağ kartı henüz kurulmadı, yani izinli çağrı "ağ yok"a kadar iner.
+    {
+        const struct {
+            const char* kip;
+            uint32_t yetenek;
+        } izinler[] = {{"hic", 0}, {"ag", abi::YET_AG}, {"tara", abi::YET_TARA}, {"ikisi", abi::YET_AG | abi::YET_TARA}};
+        for (const auto& i : izinler) {
+            const char* const arg[] = {i.kip};
+            const Surec& s = bitene_dek("izin_sinama", baslat_ic("izin_sinama", true, i.yetenek, 1, arg));
+            if (s.olum != OLUM_YOK || s.cikis_kodu) {
+                seri::yaz("surec oz sinama: izin_sinama ");
+                seri::yaz(i.kip);
+                seri::yaz(", adim ");
+                seri::yaz_sayi(s.cikis_kodu);
+                seri::yaz('\n');
+                yanlis("izin_sinama", "yetenek denetimi yanlis");
+            }
+            adet++;
+        }
     }
 
     // Maskesiz SSE hatası gerçek işlemcide #XM ile öldürür; QEMU'nun yazılım

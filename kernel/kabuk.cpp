@@ -1,3 +1,4 @@
+#include "../user/rt/abi.hpp"
 #include "kabuk.hpp"
 #include "ag/ag.hpp"
 #include "ag/tcp.hpp"
@@ -55,7 +56,8 @@ void yardim()
     seri::yaz("  baglan <ip> <port> [metin]  TCP baglantisi; geleni yazar\n");
     seri::yaz("  tara <ip> [bas-son] yerel agda port tarar (en cok 1024 port)\n");
     seri::yaz("  programlar          gomulu kullanici programlari\n");
-    seri::yaz("  calistir <program> [arg]  halka 3'te surec baslatir\n");
+    seri::yaz("  calistir [+ag] [+tara] <program> [arg]  halka 3'te surec; izinler + ile verilir\n");
+    seri::yaz("  bekle <ms>          betikte sira icin kabugu bekletir\n");
     seri::yaz("  ps                  surecler\n");
     seri::yaz("  oldur <kimlik|ad>   sureci sonlandirir\n");
 }
@@ -134,6 +136,7 @@ void sonuc_yaz(tcp::Sonuc s)
     case tcp::Sonuc::AgYok: seri::yaz("ag karti yok\n"); break;
     case tcp::Sonuc::Dolu: seri::yaz("baglanti tablosu dolu\n"); break;
     case tcp::Sonuc::Kapali: seri::yaz("baglanti kapandi\n"); break;
+    case tcp::Sonuc::Iptal: seri::yaz("iptal edildi\n"); break;
     case tcp::Sonuc::Tamam: seri::yaz("tamam\n"); break;
     }
 }
@@ -204,7 +207,7 @@ void baglan(int n, const char* const* s)
     seri::yaz(" bayt alindi\n");
 }
 
-void port_bildir(uint16_t port, tcp::PortDurumu d)
+void port_bildir(void*, uint16_t port, tcp::PortDurumu d)
 {
     if (d != tcp::PortDurumu::Acik) return;
     seri::yaz("  ");
@@ -251,7 +254,7 @@ void tara(int n, char* const* s)
     seri::yaz('\n');
     tcp::TaramaOzeti o;
     const uint64_t baslama = zaman::ms();
-    const tcp::Sonuc r = tcp::tara(hedef, static_cast<uint16_t>(bas), static_cast<uint16_t>(son), port_bildir, o);
+    const tcp::Sonuc r = tcp::tara(hedef, static_cast<uint16_t>(bas), static_cast<uint16_t>(son), port_bildir, nullptr, o);
     if (r != tcp::Sonuc::Tamam) {
         seri::yaz("tara: ");
         sonuc_yaz(r);
@@ -270,11 +273,20 @@ void tara(int n, char* const* s)
 
 void calistir_komutu(int n, char* const* s)
 {
-    if (n < 2) {
-        seri::yaz("kullanim: calistir <program> [argumanlar]; liste icin: programlar\n");
+    // Program adından önceki +izinler: yetkiyi burada kullanıcı verir.
+    int i = 1;
+    uint32_t yetenek = 0;
+    bool iyi = true;
+    for (; i < n && s[i][0] == '+'; i++) {
+        if (ayni(s[i], "+ag")) yetenek |= abi::YET_AG;
+        else if (ayni(s[i], "+tara")) yetenek |= abi::YET_TARA;
+        else iyi = false;
+    }
+    if (!iyi || i >= n) {
+        seri::yaz("kullanim: calistir [+ag] [+tara] <program> [argumanlar]; liste icin: programlar\n");
         return;
     }
-    const uint64_t k = surec::baslat(s[1], n - 2, s + 2);
+    const uint64_t k = surec::baslat(s[i], yetenek, n - i - 1, s + i + 1);
     if (!k) {
         seri::yaz("calistir: program yok ya da yer kalmadi\n");
         return;
@@ -282,8 +294,18 @@ void calistir_komutu(int n, char* const* s)
     seri::yaz("surec ");
     seri::yaz_sayi(k);
     seri::yaz(" basladi: ");
-    seri::yaz(s[1]);
+    seri::yaz(s[i]);
     seri::yaz('\n');
+}
+
+void bekle_komutu(int n, char* const* s)
+{
+    uint32_t ms;
+    if (n != 2 || !sayi_coz(s[1], ms) || ms > 60000) {
+        seri::yaz("kullanim: bekle <ms: en cok 60000>\n");
+        return;
+    }
+    zaman::bekle_ms(ms);
 }
 
 void oldur_komutu(int n, char* const* s)
@@ -337,6 +359,7 @@ bool calistir(const uint32_t* satir, int uzunluk)
     else if (ayni(sozcuk[0], "calistir")) calistir_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "ps")) surec::listele();
     else if (ayni(sozcuk[0], "oldur")) oldur_komutu(n, sozcuk);
+    else if (ayni(sozcuk[0], "bekle")) bekle_komutu(n, sozcuk);
     else return false;
     return true;
 }

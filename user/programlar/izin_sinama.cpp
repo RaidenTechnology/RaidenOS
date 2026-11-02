@@ -1,0 +1,64 @@
+// Yetenek denetiminin sınaması. Çekirdek öz sınaması ağ kartı kurulmadan önce,
+// dört izin bileşimiyle çalıştırır; argüman hangi izinleri beklediğini söyler.
+// Çıkış kodu tutmayan adımın numarası.
+#include "../rt/raiden.hpp"
+
+using namespace raiden;
+
+namespace {
+
+const char salt[8] = "degisme";
+uint8_t durum[TARA_AZAMI_PORT + 1];
+
+constexpr uint64_t YEREL = 0x0A000202, UZAK = 0x08080808;     // 10.0.2.2, 8.8.8.8
+constexpr uint64_t CEKIRDEK = 0xFFFFFFFF80000000;
+
+} // namespace
+
+extern "C" long ana(long argc, char** argv)
+{
+    if (argc != 2) return 1;
+    const bool ag = ayni(argv[1], "ag") || ayni(argv[1], "ikisi");
+    const bool tara_izni = ayni(argv[1], "tara") || ayni(argv[1], "ikisi");
+    if (yetenekler() != ((ag ? YET_AG : 0) | (tara_izni ? YET_TARA : 0))) return 2;
+
+    if (!ag) {
+        // İzin denetimi her şeyden önce: geçersiz argüman bile aynı cevabı alır.
+        if (tcp_bagla(YEREL, 80) != HATA_IZIN) return 3;
+        if (tcp_bagla(YEREL, 0) != HATA_IZIN) return 4;
+        if (tcp_gonder(0, durum, 1) != HATA_IZIN) return 5;
+        if (tcp_oku(0, durum, 1, 0) != HATA_IZIN) return 6;
+        if (tcp_kapat(0) != HATA_IZIN) return 7;
+    } else {
+        // Süreç bağlantı açmadı: hiçbir tanıtıcı onun değil.
+        const long taniticilar[] = {-1, 0, 1, 3, 4, 31, 32, 99};
+        for (long t : taniticilar) {
+            if (tcp_gonder(t, durum, 1) != HATA_TANITICI) return 10;
+            if (tcp_oku(t, durum, 1, 0) != HATA_TANITICI) return 11;
+            if (tcp_kapat(t) != HATA_TANITICI) return 12;
+        }
+        if (tcp_bagla(YEREL, 0) != HATA_DEGER) return 13;
+        if (tcp_bagla(YEREL, 70000) != HATA_DEGER) return 14;
+        if (tcp_bagla(1ull << 32, 80) != HATA_DEGER) return 15;
+        // Çekirdek öz sınaması ağ kurulmadan çalışır.
+        if (tcp_bagla(YEREL, 80) != HATA_AG_YOK) return 16;
+    }
+
+    if (!tara_izni) {
+        if (tara(YEREL, 80, 80, durum) != HATA_IZIN) return 20;
+        if (tara(UZAK, 0, 99999, nullptr) != HATA_IZIN) return 21;
+    } else {
+        if (tara(UZAK, 80, 80, durum) != HATA_IZIN) return 22;      // yerel ağ dışı
+        if (tara(YEREL, 0, 80, durum) != HATA_DEGER) return 23;
+        if (tara(YEREL, 80, 70, durum) != HATA_DEGER) return 24;
+        if (tara(YEREL, 1, 70000, durum) != HATA_DEGER) return 25;
+        if (tara(YEREL, 1, TARA_AZAMI_PORT + 1, durum) != HATA_DEGER) return 26;
+        // Çekirdek süreç belleğine HHDM'den yazar, sayfa izni orada işlemez:
+        // salt okunur hedefi kendisi reddetmeli.
+        if (tara(YEREL, 80, 80, const_cast<char*>(salt)) != HATA_ADRES) return 27;
+        if (tara(YEREL, 80, 80, reinterpret_cast<void*>(CEKIRDEK)) != HATA_ADRES) return 28;
+        if (tara(YEREL, 80, 80, nullptr) != HATA_ADRES) return 29;
+        if (tara(YEREL, 80, 80, durum) != HATA_AG_YOK) return 30;
+    }
+    return salt[0] == 'd' ? 0 : 40;
+}

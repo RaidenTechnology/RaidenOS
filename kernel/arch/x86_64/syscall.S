@@ -6,8 +6,9 @@
  * temizlediği için arada kesme de gelemez. Tek çekirdekte bir global yeter; SMP
  * gelince burası swapgs ve çekirdek başına alan ister.
  *
- * Çağrı düzeni: rax numara, rdi ve rsi argüman, rax sonuç. rcx ve r11'i işlemci
- * bozar; rdi, rsi, rdx, r8-r10 dönüşte sıfırlanır (çekirdek değeri sızmasın).
+ * Çağrı düzeni: rax numara, rdi rsi rdx r10 argüman, rax sonuç. rcx ve r11'i
+ * işlemci bozar (dördüncü argüman bu yüzden rcx'te değil); rdi, rsi, rdx, r8-r10
+ * dönüşte sıfırlanır (çekirdek değeri sızmasın).
  * rbx, rbp, r12-r15 korunur.
  */
     .bss
@@ -27,6 +28,8 @@ syscall_giris:
     pushq   %rbp
     xorl    %ebp, %ebp              /* yığın izi burada bitsin */
 
+    movq    %r10, %r8
+    movq    %rdx, %rcx
     movq    %rsi, %rdx
     movq    %rdi, %rsi
     movq    %rax, %rdi

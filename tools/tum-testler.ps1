@@ -63,6 +63,14 @@ $senaryolar = @(
     # ayakta kalır, sonsuz döngü öldürülür, bilinmeyen program reddedilir.
     @{ Ad = "surec";     Test = "";          Bellek = "512M"; Sure = 60; Bekle = @("Merhaba, halka 3'ten!", "C++ ve ELF, halka 3'te calisiyor", "(rodata_yaz): Sayfa hatasi (#PF)", "basladi: sayac", "sayac: tik", "(null_oku): Sayfa hatasi (#PF)", "(cli_dene): Genel koruma hatasi (#GP)", "dongu: calisiyor", "(dongu): sonlandirildi", "dongu: olduruldu", "merhaba: bitti, cikis 0", "null_oku: coktu, Sayfa hatasi", "calistir: program yok", "seri satiri: bitti")
        SeriGirdi = "calistir cpp_sinama bir iki`rcalistir rodata_yaz`rcalistir sayac`rcalistir merhaba`rcalistir null_oku`rcalistir cli_dene`rcalistir dongu`rcalistir yok`rps`roldur dongu`rps`rbitti`r" }
+    # Yetenekler gerçek ağda: izinsiz reddedilir, izinliyle bağlantı çalışır; başkasının
+    # tanıtıcısına dokunulamaz; öldürülen sürecin bağlantısı döner (4 yuva var, 5 kez tutulur).
+    @{ Ad = "yetenek";   Test = "";          Bellek = "512M"; Dinleyici = 18081; Sure = 90; Bekle = @("tcp_sinama: izin yok", "RAIDEN-TEST-220", "YANKI:selam", "tcp_sinama: tamam", "baglanti tutuluyor", "4 yabanci tanitici reddedildi", "(tcp_sinama): sonlandirildi", "tcp_sinama: son baglanti tamam", "tcp_sinama +ag: bitti, cikis 0", "kullanim: calistir", "seri satiri: bitti")
+       QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0")
+       SeriGirdi = ("calistir tcp_sinama 10.0.2.2 18081`rcalistir +ag tcp_sinama 10.0.2.2 18081`rbekle 2000`rcalistir +yok merhaba`r" +
+                    "calistir +ag tcp_sinama 10.0.2.2 18081 tut`rbekle 1000`rcalistir +ag tcp_sinama yabanci`rbekle 500`roldur tcp_sinama`r" +
+                    ("calistir +ag tcp_sinama 10.0.2.2 18081 tut`rbekle 400`roldur tcp_sinama`r" * 4) +
+                    "bekle 500`rcalistir +ag tcp_sinama 10.0.2.2 18081 son`rbekle 3000`rps`rbitti`r") }
     # Aynı sınama her korumanın açık olduğu işlemciyle: SMEP ve SMAP altında da çekirdek
     # süreç belleğine yalnızca HHDM'den dokunmalı; öz sınama burada da geçmeli.
     @{ Ad = "smap";      Test = "";          Bellek = "512M"; Bekle = @("SMEP acik, SMAP acik", "surec oz sinama:", "Cekirdek bekliyor")

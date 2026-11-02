@@ -14,7 +14,7 @@
 // kriptografik üreteç yok. Ağdaki birine karşı kimlik doğrulaması sayılmaz.
 namespace tcp {
 
-enum class Sonuc { Tamam, Reddedildi, ZamanAsimi, AdresYok, AgYok, Dolu, Kapali };
+enum class Sonuc { Tamam, Reddedildi, ZamanAsimi, AdresYok, AgYok, Dolu, Kapali, Iptal };
 
 // Üç yollu el sıkışma. Tamam ise t tanıtıcıdır; kapat() ile bırakılır. En çok
 // birkaç saniye bloklar. Görevden çağrılır, alım görevinden değil.
@@ -30,6 +30,9 @@ int32_t oku(int t, void* hedef, uint32_t boy, uint32_t zaman_asimi_ms);
 // FIN ile kapatır, karşıdan cevap gelmezse RST atar. t bundan sonra geçersiz.
 void kapat(int t);
 
+// Hemen bırakır: RST atar, bloklamaz. Sahibi ölen süreç için; kesmeler kapalıyken de olur.
+void birak(int t);
+
 enum class PortDurumu { Acik, Kapali, Suzgecli };
 
 struct TaramaOzeti {
@@ -38,9 +41,10 @@ struct TaramaOzeti {
 
 // Her port için yalnızca SYN gönderir, cevabı sınıflandırır: SYN-ACK açık (RST
 // ile bırakılır, bağlantı kurulmaz), RST kapalı, sessizlik süzgeçli. Sonuçlar
-// geldikçe bildirilir, sıra garantisi yok. Aralık sınırı çağıranın işi.
-using TaramaBildirimi = void (*)(uint16_t port, PortDurumu durum);
-Sonuc tara(uint32_t hedef, uint16_t bas, uint16_t son, TaramaBildirimi bildirim, TaramaOzeti& ozet);
+// geldikçe bildirilir, sıra garantisi yok. Aralık ve hedef sınırı çağıranın işi.
+// Aynı anda tek tarama: ötekine Dolu. iptal doğru olunca yarıda bırakır: Iptal.
+using TaramaBildirimi = void (*)(void* baglam, uint16_t port, PortDurumu durum);
+Sonuc tara(uint32_t hedef, uint16_t bas, uint16_t son, TaramaBildirimi bildirim, void* baglam, TaramaOzeti& ozet, const volatile bool* iptal = nullptr);
 
 // IP katmanından: bize gelmiş bir TCP kesimi (başlık + veri), henüz denetlenmemiş.
 void al(uint32_t kaynak, const uint8_t* kesim, uint32_t boy);
