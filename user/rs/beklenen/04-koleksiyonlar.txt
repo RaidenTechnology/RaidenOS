@@ -1,0 +1,17 @@
+pistol
+railgun
+["smg", "shotgun"]
+4
+- pistol
+- smg
+- shotgun
+- railgun
+Raiden
+kredi: 2500
+ad = Raiden
+hp = 100
+kredi = 2500
+mp = 50
+en yüksek skor: 1337
+railgun
+3

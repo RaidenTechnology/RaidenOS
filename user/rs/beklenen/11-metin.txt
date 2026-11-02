@@ -1,0 +1,33 @@
+Raiden Technology
+RAİDEN TECHNOLOGY
+raiden technology
+21
+4
+pistol | smg | shotgun | railgun
+> bir
+> iki
+> üç
+true
+true
+true
+5
+VOID BREAKER yayında
+a+b+c
+Raiden
+Script
+Script
+R
+4 sesli harf
+8
+YILDIRIM
+Yıl
+73/100 (%73.0)
+1234567
+43
+99 CR
+dönüşüm hatası: int() dönüştüremedi: "abc"
+
+RaidenScript v0
+---------------
+
+C:\Users\imrai\Documents

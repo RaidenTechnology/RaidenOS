@@ -1,0 +1,27 @@
+# Metin: UTF-8, dilim, biçim, kaçış; hata tanısındaki ok işareti.
+ad = "Yıldırım"
+print(ad)
+print(ad.len())
+print(ad.upper())
+print(ad.lower())
+print(ad + " " + "ğüşİöç")
+print(f"{ad}: {1 + 2} {1.5} {true} {nil}")
+print("a,b,,c".split(","))
+print("  boşluk  ".trim())
+print("merhaba".replace("a", "ı"))
+print("merhaba".contains("hab"))
+print("merhaba".startsWith("mer"))
+print("merhaba".endsWith("ba"))
+print("merhaba"[1..3])
+print("ğ\t|\\|\"")
+print(["ğ", 1, 2.5, nil, true, {"a": [1]}])
+print({"anahtar": "değer", "sayı": 1.5})
+print("sifir" == "sifir")
+print("a" < "b")
+s = ""
+i = 0
+while i < 2000:
+    s = s + "x"
+    i = i + 1
+print(s.len())
+print(tanimsiz_ğüş + 1)

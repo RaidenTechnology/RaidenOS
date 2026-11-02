@@ -1,0 +1,15 @@
+uyarı: 'std.json' henüz uygulanmadı
+ --> 07-otomasyon.rai:4:1
+  |
+4 | import std.json
+  | ^^^^^^
+  |
+  = ipucu: şimdilik nil olarak tanımlanıyor
+
+hata: tanımsız ad: 'sys'
+  --> 07-otomasyon.rai:14:16
+   |
+14 |     dosyalar = sys.listele(klasor, "*.rai")
+   |                ^^^
+
+1 hata, 1 uyarı

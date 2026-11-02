@@ -97,7 +97,21 @@ function Tuslari-Gonder([string[]]$tuslar) {
 function Seriye-Gonder([string]$metin) {
     $istemci = New-Object System.Net.Sockets.TcpClient("127.0.0.1", $seri_port)
     $akis = $istemci.GetStream()
+    $istem = { ([regex]::Matches("$(Get-Content $seri -Raw -ErrorAction SilentlyContinue)", "raiden> ")).Count }
+    # Açılıştaki ilk istem de "yeni" sayılmasın: görülene dahil olana dek bekle.
+    if ($metin.Contains([string][char]1)) {
+        $son = (Get-Date).AddSeconds(30)
+        while ((& $istem) -lt 1 -and (Get-Date) -lt $son) { Start-Sleep -Milliseconds 50 }
+    }
+    $gorulen = & $istem
     foreach ($b in [Text.Encoding]::UTF8.GetBytes($metin)) {
+        if ($b -eq 1) {
+            # Yeni istem gelmeden bir sonraki satırı yazma: yankı sürecin çıktısına karışır.
+            $son = (Get-Date).AddSeconds(30)
+            while ((& $istem) -le $gorulen -and (Get-Date) -lt $son) { Start-Sleep -Milliseconds 50 }
+            $gorulen = & $istem
+            continue
+        }
         $akis.WriteByte($b); $akis.Flush()
         Start-Sleep -Milliseconds 20
     }

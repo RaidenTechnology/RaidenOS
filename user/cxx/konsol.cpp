@@ -54,12 +54,24 @@ ifstream::ifstream(const filesystem::path& yol, ios_base::openmode)
     }
 }
 
+// Çekirdek satır satır verir. Uzun satır parçalar halinde gelir, sonu '\n' olana dek eklenir.
 istream& getline(istream& g, string& s)
 {
-    // Satır okuma çağrısı gelene dek girdi yok.
+    cout.flush();   // istem görünmeden okumaya geçme
     s.clear();
-    g.__bitir();
-    return g;
+    char t[512];
+    for (;;) {
+        const long n = raiden::satir_oku(t, sizeof t);
+        if (n <= 0) {
+            if (s.empty()) g.__bitir();
+            return g;
+        }
+        if (t[n - 1] == '\n') {
+            s.append(t, static_cast<size_t>(n - 1));
+            return g;
+        }
+        s.append(t, static_cast<size_t>(n));
+    }
 }
 
 ostream& ostream::operator<<(__okuma_tamponu* t)

@@ -1,0 +1,46 @@
+# Özyineleme sınırı yığından önce gelmeli: taşma yakalanabilir hata olur, süreç ölmez.
+fn d(n):
+    return d(n + 1)
+
+try:
+    d(0)
+catch e:
+    print(f"yakalandi: {e.message}")
+
+fn say(n):
+    if n == 0:
+        return 0
+    return 1 + say(n - 1)
+
+print(say(790))
+
+# Bir betik karesi başına en çok C++ karesi: yöntem, kapanış ve liste geri çağrısı iç içe.
+class K:
+    fn init(self):
+        self.f = (n) => self.m(n)
+
+    fn m(self, n):
+        if n == 0:
+            return 0
+        return [n].map((x) => self.f(x - 1))[0] + 1
+
+try:
+    print(K().m(255))
+    print(K().m(100000))
+catch e:
+    print(f"yakalandi: {e.message}")
+
+# İstisna her derinlikte yıkıcıları yürüterek geçmeli; sayaç geri dönmeli.
+fn at(n):
+    if n == 0:
+        throw Error("dipten")
+    return at(n - 1)
+
+i = 0
+while i < 200:
+    try:
+        at(500)
+    catch e:
+        i = i + 1
+print(i)
+print(say(790))

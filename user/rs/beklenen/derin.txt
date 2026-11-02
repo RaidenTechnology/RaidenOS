@@ -1,0 +1,6 @@
+yakalandi: çağrı yığını çok derin (sınır: 800 kare) — sonsuz özyineleme olabilir; taban durumunu kontrol et
+790
+255
+yakalandi: çağrı yığını çok derin (sınır: 800 kare) — sonsuz özyineleme olabilir; taban durumunu kontrol et
+200
+790

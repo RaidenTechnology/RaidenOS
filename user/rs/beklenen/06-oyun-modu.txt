@@ -1,0 +1,7 @@
+hata: tanımsız ad: 'game'
+  --> 06-oyun-modu.rai:39:1
+   |
+39 | game.on("hazir", () => {
+   | ^^^^
+
+1 hata

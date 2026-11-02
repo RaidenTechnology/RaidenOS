@@ -1,0 +1,3 @@
+Falcon: 500 CR, can 100
+yaşıyor mu: true
+Falcon patladı

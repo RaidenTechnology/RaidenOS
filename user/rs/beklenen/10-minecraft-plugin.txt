@@ -1,0 +1,7 @@
+hata: tanımsız ad: 'mc'
+  --> 10-minecraft-plugin.rai:51:1
+   |
+51 | mc.on("oyuncuGirdi", (olay) => {
+   | ^^
+
+1 hata

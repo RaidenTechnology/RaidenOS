@@ -1,0 +1,10 @@
+Raiden sahaya indi, can: 100
+buraya girer — çünkü 0 doğrudur
+durum iyi
+1..10 toplamı: 55
+5
+4
+3
+2
+1
+1000000 255 10

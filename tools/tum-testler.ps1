@@ -15,6 +15,15 @@ param([string[]]$Yalniz = @(), [int]$Tekrar = 1)
 $ErrorActionPreference = "Stop"
 $kok = Split-Path $PSScriptRoot
 
+# RaidenScript farkı: her betik sırayla çalışır, çıktısı aynı kaynağın yerli derlemesinin
+# çıktısıyla bire bir aynı olmalı (user/rs/beklenen, tools/rs-beklenen.ps1 üretir).
+$rs_girdi = ""
+$rs_bekle = @()
+foreach ($d in Get-ChildItem (Join-Path $kok "user\rs\beklenen") -Filter *.txt) {
+    $rs_girdi += "rs $($d.BaseName).rai`r$([char]1)"
+    $rs_bekle += [IO.File]::ReadAllText($d.FullName).Replace("`r", "")
+}
+
 # Ad, -Test değeri, bellek, beklenen metin (hepsi aynı çıktıda geçmeli).
 $senaryolar = @(
     @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "elf oz sinama:", "elf oz sinama:", "surec oz sinama:", "Cekirdek bekliyor") }
@@ -74,6 +83,11 @@ $senaryolar = @(
     @{ Ad = "obek";      Test = "";          Bellek = "512M"; Sure = 90; Bekle = @("obek_sinama: sinirda durdu, 256 MB", "obek_sinama: olduruldu", "Merhaba, halka 3'ten!", "merhaba: bitti, cikis 0", "seri satiri: bitti")
        SeriGirdi = "calistir obek_sinama tas`rbekle 8000`rcalistir merhaba`rbekle 500`roldur obek_sinama`rcalistir merhaba`rbekle 500`rps`rbitti`r" }
     # Kütüphane gerçek libstdc++ ile aynı metni üretmeli (özet std_sinama.cpp'de).
+    # Bayt 1: kabuk istemi dönene dek bekle. Süzgeç: kaçış, C1, bozuk UTF-8 nokta olur.
+    @{ Ad = "utf8";      Test = "";          Bellek = "512M"; Sure = 60; Bekle = @("yazi_sinama: a.[2Jb|..|..|.|...|....|.|$([char]0x11F)|$([char]0x250C)|$([char]0xD83D)$([char]0xDC26)|", "$(' ' * 510)$([char]0x11F)", "yazi_sinama: bitti, cikis 0", "yazi_sinama: izin yok", "seri satiri: bitti")
+       SeriGirdi = "calistir yazi_sinama`rbekle 1000`rps`rbitti`r" }
+    @{ Ad = "rs";        Test = "";          Bellek = "512M"; Sure = 240; Bekle = @($rs_bekle) + @("rs: bitti, cikis 0", "rs: bitti, cikis 1", "seri satiri: bitti", "NOT:Sayfa hatasi", "NOT:terminate:", "NOT:rs: dustu")
+       SeriGirdi = "$($rs_girdi)ps`rbitti`r" }
     @{ Ad = "stdk";      Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("std_sinama: ozet 11170893312430917491", "std_sinama: tamam", "std_sinama: bitti, cikis 0", "seri satiri: bitti", "NOT:std_sinama: dustu", "NOT:std_sinama: matematik")
        SeriGirdi = "calistir std_sinama`rbekle 30000`rps`rbitti`r" }
     @{ Ad = "obek128";   Test = "";          Bellek = "128M"; Sure = 90; Bekle = @("obek_sinama: sinirda durdu", "obek_sinama: olduruldu", "Merhaba, halka 3'ten!", "merhaba: bitti, cikis 0", "seri satiri: bitti", "NOT:calistir: program yok")
@@ -157,14 +171,15 @@ $turlar = foreach ($s in $senaryolar) {
         }
         $saat.Stop()
         # Seri çıktı + günlük: günlükte sembolleştirilmiş yığın izi (işlev adları) da var.
-        $metin = "$(Get-Content (Join-Path $kok "build\test\seri.log") -Raw -ErrorAction SilentlyContinue)`n$(Get-Content $gunluk -Raw -ErrorAction SilentlyContinue)"
+        $metin = "$(Get-Content (Join-Path $kok "build\test\seri.log") -Raw -Encoding UTF8 -ErrorAction SilentlyContinue)`n$(Get-Content $gunluk -Raw -ErrorAction SilentlyContinue)".Replace("`r", "")
         # "NOT:" ile başlayan beklenti çıktıda bulunmamalı.
         $eksik = @($s.Bekle | Where-Object {
             if ($_.StartsWith("NOT:")) { $metin -and $metin.Contains($_.Substring(4)) }
             else { -not $metin -or -not $metin.Contains($_) }
         })
         $gecti = $acilis -and $eksik.Count -eq 0
-        $not = if ($gecti) { "" } elseif (-not $acilis) { "bitis metni gelmedi" } else { "eksik: $($eksik -join ' | ')" }
+        $kisa = $eksik | ForEach-Object { if ($_.Length -gt 70) { $_.Substring(0, 70) + "..." } else { $_ } }
+        $not = if ($gecti) { "" } elseif (-not $acilis) { "bitis metni gelmedi" } else { "eksik: $($kisa -join ' | ')" }
         # Kalıcı kanıt: başarısız turun günlüğü bir sonraki turda ezilmesin.
         if (-not $gecti -and $Tekrar -gt 1) { Copy-Item $gunluk (Join-Path $kok "build\test-$($s.Ad)-hata$tur.log") }
 

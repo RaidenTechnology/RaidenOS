@@ -1,0 +1,4 @@
+hata: sıfıra bölme denemesi
+bu her durumda çalışır
+satın alınamadı: 5000 CR gerekli, 300 CR var
+4700 CR daha lazım

@@ -1,0 +1,5 @@
+# Sözdizimi hatası: tanı metni yerli derlemeyle aynı olmalı, çıkış kodu 1.
+fn iyi(a):
+    return a +
+
+print("buraya gelmemeli")

@@ -30,6 +30,16 @@ void kur();
 // kimliği; program yoksa, geçersizse ya da yer/bellek kalmadıysa 0.
 uint64_t baslat(const char* program, uint32_t yetenek = 0, int arg_adet = 0, const char* const* arg = nullptr);
 
+// Ön plan: terminali tek süreç tutar. Başlatılınca kabuk istem yazmaz, Enter'la biten
+// satırlar sürecin SYS_SATIR_OKU'suna gider; bitince satır görevi kabuğa döner.
+// on_plan_kimlik süreç ölse de on_plan_birak çağrılana dek durur: istem kaçmasın.
+uint64_t baslat_on_plan(const char* program, uint32_t yetenek = 0, int arg_adet = 0, const char* const* arg = nullptr);
+uint64_t on_plan_kimlik();
+bool on_plan_yasiyor();
+void on_plan_birak();
+bool on_plan_satir(const char* metin, uint32_t boy);     // yer yoksa false; '\n' eklenir
+void on_plan_girdi_bitti();
+
 // Sonlanması için işaretler ve uyuyorsa uyandırır; süreç sırası gelince ölür.
 bool oldur(uint64_t kimlik);
 

@@ -1,0 +1,15 @@
+uyarı: 'serial' host bağlayıcısı henüz yok
+ --> 13-iha-telemetri.rai:5:1
+  |
+5 | include serial
+  | ^^^^^^^
+  |
+  = ipucu: host bu modülü rs_register ile kaydetmemiş; nil olarak tanımlanıyor
+
+hata: nil üzerinde 'ac' okunamaz — '?.' ile güvenli erişim kullanabilirsin
+   --> 13-iha-telemetri.rai:119:1
+    |
+119 | serial.ac("COM5", 57600)
+    | ^^^^^^^^^
+
+1 hata, 1 uyarı

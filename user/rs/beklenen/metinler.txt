@@ -1,0 +1,26 @@
+Yıldırım
+8
+YILDIRIM
+yıldırım
+Yıldırım ğüşİöç
+Yıldırım: 3 1.5 true nil
+["a", "b", "", "c"]
+boşluk
+merhıba
+true
+true
+true
+er
+ğ	|\|"
+["ğ", 1, 2.5, nil, true, {"a": [1]}]
+{"anahtar": "değer", "sayı": 1.5}
+true
+true
+2000
+hata: tanımsız ad: 'tanimsiz_ğüş'
+  --> metinler.rai:27:7
+   |
+27 | print(tanimsiz_ğüş + 1)
+   |       ^^^^^^^^^^^^^^^
+
+1 hata

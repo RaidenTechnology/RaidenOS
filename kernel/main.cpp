@@ -201,6 +201,11 @@ uint32_t girdi_al(const char*& kaynak)
     while (klavye::oku(o))
         if (o.basildi && o.karakter) {
             kaynak = "klavye";
+            // Seri terminal Ctrl+C'yi 3 olarak yollar; klavyede aynısı.
+            if (o.degistirici & klavye::CTRL) {
+                if (o.karakter == 'c') return 3;
+                if (o.karakter == 'd') return 4;
+            }
             return o.karakter;
         }
     uint32_t k;
@@ -209,6 +214,30 @@ uint32_t girdi_al(const char*& kaynak)
         return k;
     }
     return 0;
+}
+
+uint32_t utf8_yaz(uint32_t k, char* h)
+{
+    if (k < 0x80) {
+        h[0] = static_cast<char>(k);
+        return 1;
+    }
+    if (k < 0x800) {
+        h[0] = static_cast<char>(0xC0 | k >> 6);
+        h[1] = static_cast<char>(0x80 | (k & 0x3F));
+        return 2;
+    }
+    if (k < 0x10000) {
+        h[0] = static_cast<char>(0xE0 | k >> 12);
+        h[1] = static_cast<char>(0x80 | (k >> 6 & 0x3F));
+        h[2] = static_cast<char>(0x80 | (k & 0x3F));
+        return 3;
+    }
+    h[0] = static_cast<char>(0xF0 | k >> 18);
+    h[1] = static_cast<char>(0x80 | (k >> 12 & 0x3F));
+    h[2] = static_cast<char>(0x80 | (k >> 6 & 0x3F));
+    h[3] = static_cast<char>(0x80 | (k & 0x3F));
+    return 4;
 }
 
 // Satır düzenleyici: yazılanı terminale geri yansıtır (QEMU'nun stdio'su
@@ -223,8 +252,25 @@ void satir_gorevi(void*)
     int n = 0;
     seri::yaz("raiden> ");
     for (;;) {
+        // Ön plan süreci bitince kabuk geri gelir; yarım satır onundu.
+        const uint64_t on_plan = surec::on_plan_kimlik();
+        const bool on_planda = on_plan && surec::on_plan_yasiyor();
+        if (on_plan && !on_planda) {
+            surec::on_plan_birak();
+            n = 0;
+            seri::yaz("raiden> ");
+        }
         const char* kaynak = "";
         const uint32_t k = girdi_al(kaynak);
+        if (on_planda && k == 3) {
+            seri::yaz("^C\n");
+            surec::oldur(on_plan);
+            continue;
+        }
+        if (on_planda && k == 4 && !n) {
+            surec::on_plan_girdi_bitti();
+            continue;
+        }
         if (!k) {
             zaman::bekle_ms(10);
             continue;
@@ -243,8 +289,16 @@ void satir_gorevi(void*)
             continue;
         }
         seri::yaz("\n");
+        if (on_planda) {
+            static char bayt[AZAMI * 4];
+            uint32_t b = 0;
+            for (int i = 0; i < n; i++) b += utf8_yaz(satir[i], bayt + b);
+            if (!surec::on_plan_satir(bayt, b)) seri::yaz("girdi dolu, satir atildi\n");
+            n = 0;
+            continue;
+        }
         if (kabuk::calistir(satir, n)) {
-            seri::yaz("raiden> ");
+            if (!surec::on_plan_kimlik()) seri::yaz("raiden> ");
             n = 0;
             continue;
         }

@@ -1,0 +1,7 @@
+hata: ifade bekleniyordu, 'satır sonu' bulundu
+ --> hatali.rai:3:15
+  |
+3 |     return a +
+  |               ^
+
+1 hata

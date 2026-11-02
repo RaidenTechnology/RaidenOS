@@ -19,6 +19,7 @@ enum Cagri : long {
     SYS_TCP_KAPAT,      // (tanıtıcı)                        YET_AG
     SYS_TARA,           // (ip, ilk port, son port, durum dizisi) -> port sayısı   YET_TARA
     SYS_OBEK_BUYUT,     // (sayfa katı bayt) -> eski son; 0 yalnızca sonu sorar
+    SYS_SATIR_OKU,      // (adres, boy) -> n, 0: girdi bitti. Yalnızca ön plan süreci
 };
 
 // Süreci başlatan verir (kabukta `calistir +ag ...`); varsayılan hiçbiri.

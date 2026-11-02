@@ -1,0 +1,7 @@
+hata: tanımsız ad: 'sunucu'
+  --> 08-tipler.rai:22:14
+   |
+22 |     for o in sunucu.oyuncular():
+   |              ^^^^^^
+
+1 hata

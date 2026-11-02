@@ -52,6 +52,7 @@ void yardim()
     seri::yaz("  ping <ip> [adet]    yanki istegi (1-100, varsayilan 4)\n");
     seri::yaz("  programlar          gomulu kullanici programlari\n");
     seri::yaz("  calistir [+ag] [+tara] <program> [arg]  halka 3'te surec; izinler + ile verilir\n");
+    seri::yaz("  rs [+ag] [+tara] [dosya.rai]  RaidenScript: dosya yoksa etkilesimli; terminal ona gecer\n");
     seri::yaz("  bekle <ms>          betikte sira icin kabugu bekletir\n");
     seri::yaz("  ps                  surecler\n");
     seri::yaz("  oldur <kimlik|ad>   sureci sonlandirir\n");
@@ -142,6 +143,22 @@ void calistir_komutu(int n, char* const* s)
     seri::yaz('\n');
 }
 
+// RaidenScript ön planda: terminal ona geçer, bitince kabuk döner. Ctrl+C keser.
+void rs_komutu(int n, char* const* s)
+{
+    int i = 1;
+    uint32_t yetenek = 0;
+    for (; i < n && s[i][0] == '+'; i++) {
+        if (ayni(s[i], "+ag")) yetenek |= abi::YET_AG;
+        else if (ayni(s[i], "+tara")) yetenek |= abi::YET_TARA;
+        else {
+            seri::yaz("kullanim: rs [+ag] [+tara] [dosya.rai]\n");
+            return;
+        }
+    }
+    if (!surec::baslat_on_plan("rs", yetenek, n - i, s + i)) seri::yaz("rs: baslatilamadi, yer kalmadi\n");
+}
+
 void bekle_komutu(int n, char* const* s)
 {
     uint32_t ms;
@@ -201,6 +218,7 @@ bool calistir(const uint32_t* satir, int uzunluk)
     else if (ayni(sozcuk[0], "tara")) seri::yaz("tara artik program: calistir +tara tara <ip> [bas-son]\n");
     else if (ayni(sozcuk[0], "programlar")) surec::programlari_yaz();
     else if (ayni(sozcuk[0], "calistir")) calistir_komutu(n, sozcuk);
+    else if (ayni(sozcuk[0], "rs")) rs_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "ps")) surec::listele();
     else if (ayni(sozcuk[0], "oldur")) oldur_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "bekle")) bekle_komutu(n, sozcuk);

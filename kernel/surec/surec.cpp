@@ -321,19 +321,106 @@ void kullaniciya_ver(uint64_t kok, uint64_t adres, const uint8_t* kaynak, uint64
     }
 }
 
+// Geçerli UTF-8 dizisinin boyu; değilse 0. Fazla uzun kodlama, vekil çift ve U+10FFFF
+// üstü reddedilir. C1 denetim kodları da (C2 80..9F): U+009B, UTF-8 terminalde ESC [ demek.
+// Dizi çağrı içinde bitmeli: kullanıcı tarafı harfi bölmez (bkz. __konsol_cikisi).
+int utf8_boyu(const uint8_t* d, uint64_t kalan)
+{
+    const uint8_t k = d[0];
+    int boy;
+    uint8_t alt = 0x80, ust = 0xBF;
+    if (k >= 0xC2 && k <= 0xDF) {
+        boy = 2;
+        if (k == 0xC2) alt = 0xA0;
+    } else if (k >= 0xE0 && k <= 0xEF) {
+        boy = 3;
+        if (k == 0xE0) alt = 0xA0;
+        if (k == 0xED) ust = 0x9F;
+    } else if (k >= 0xF0 && k <= 0xF4) {
+        boy = 4;
+        if (k == 0xF0) alt = 0x90;
+        if (k == 0xF4) ust = 0x8F;
+    } else {
+        return 0;
+    }
+    if (kalan < static_cast<uint64_t>(boy) || d[1] < alt || d[1] > ust) return 0;
+    for (int i = 2; i < boy; i++)
+        if (d[i] < 0x80 || d[i] > 0xBF) return 0;
+    return boy;
+}
+
 uint64_t yaz_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
 {
     if (boy > YAZ_AZAMI) return HATA_DEGER;
     if (!kullanici_okunur(s.kok, adres, boy)) return HATA_ADRES;
-    for (uint64_t i = 0; i < boy; i++) {
-        uint64_t f, b;
-        if (!vmm::alan_cevir(s.kok, adres + i, f, b)) return HATA_ADRES;
-        const uint8_t k = *vmm::fiz<const uint8_t>(f);
-        if (s.sessiz || k == '\r') continue;
-        // Süreç de kaçış dizisiyle terminali bozamasın.
-        seri::yaz(k == '\n' || (k >= 0x20 && k < 0x7F) ? static_cast<char>(k) : '.');
+    if (s.sessiz) return boy;
+    uint8_t parca[AG_PARCA];
+    uint64_t i = 0;
+    while (i < boy) {
+        // Dizi parça sınırında bölünmesin: son üç baytı bir sonraki parçaya bırak.
+        const uint64_t kac = boy - i < AG_PARCA ? boy - i : AG_PARCA;
+        kullanicidan_al(s.kok, adres + i, parca, kac);
+        const uint64_t sinir = i + kac == boy ? kac : kac - 3;
+        uint64_t j = 0;
+        while (j < sinir) {
+            const uint8_t k = parca[j];
+            if (k == '\r') {
+                j++;
+            } else if (k == '\n' || k == '\t' || (k >= 0x20 && k < 0x7F)) {
+                seri::yaz(static_cast<char>(k));
+                j++;
+            } else if (const int n = utf8_boyu(parca + j, kac - j)) {
+                for (int m = 0; m < n; m++) seri::yaz(static_cast<char>(parca[j + m]));
+                j += static_cast<uint64_t>(n);
+            } else {
+                // Süreç de kaçış dizisiyle terminali bozamasın.
+                seri::yaz('.');
+                j++;
+            }
+        }
+        i += j;
     }
     return boy;
+}
+
+// Ön plan sürecinin girdisi: Enter'la biten satırların halkası, süreç okuyana dek burada.
+constexpr uint32_t GIRDI_BOY = abi::GIRIS_CIKIS_AZAMI;
+constexpr uint64_t GIRDI_KONTROL_MS = 10;
+uint64_t on_plan;
+char girdi[GIRDI_BOY];
+uint32_t girdi_bas, girdi_adet;
+volatile bool girdi_bitti;
+
+// Yalnızca ön plan okur: arka plandaki süreç terminalin girdisini çalamasın.
+uint64_t satir_oku_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
+{
+    if (!boy || boy > YAZ_AZAMI) return HATA_DEGER;
+    if (!kullanici_yazilir(s.kok, adres, boy)) return HATA_ADRES;
+    if (s.kimlik != on_plan) return HATA_IZIN;
+    for (;;) {
+        uint8_t parca[AG_PARCA];
+        uint32_t n = 0;
+        {
+            cpu::KesmesizBolge bolge;
+            uint32_t satir = 0;
+            bool tam = false;
+            while (satir < girdi_adet && !tam) tam = girdi[(girdi_bas + satir++) % GIRDI_BOY] == '\n';
+            if (tam) {
+                const uint64_t sinir = boy < AG_PARCA ? boy : AG_PARCA;
+                n = satir < sinir ? satir : static_cast<uint32_t>(sinir);
+                for (uint32_t i = 0; i < n; i++) parca[i] = static_cast<uint8_t>(girdi[(girdi_bas + i) % GIRDI_BOY]);
+                girdi_bas = (girdi_bas + n) % GIRDI_BOY;
+                girdi_adet -= n;
+            }
+        }
+        if (n) {
+            kullaniciya_ver(s.kok, adres, parca, n);
+            return n;
+        }
+        if (girdi_bitti) return 0;
+        if (s.oldur) return hata(abi::HATA_KESILDI);
+        gorev::uyu(cpu::tsc() + GIRDI_KONTROL_MS * (zaman::tsc_hz() / 1000));
+    }
 }
 
 uint64_t uyu_cagrisi(Surec& s, uint64_t ms)
@@ -492,6 +579,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_TCP_KAPAT: sonuc = ag_izni ? tcp_kapat_cagrisi(s, a1) : HATA_IZIN; break;
     case abi::SYS_TARA: sonuc = tara_izni ? tara_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_OBEK_BUYUT: sonuc = obek_buyut_cagrisi(s, a1); break;
+    case abi::SYS_SATIR_OKU: sonuc = satir_oku_cagrisi(s, a1, a2); break;
     default: break;
     }
     donus_denetimi();
@@ -540,6 +628,40 @@ void kur()
 }
 
 uint64_t baslat(const char* program, uint32_t yetenek, int arg_adet, const char* const* arg) { return baslat_ic(program, false, yetenek, arg_adet, arg); }
+
+uint64_t baslat_on_plan(const char* program, uint32_t yetenek, int arg_adet, const char* const* arg)
+{
+    if (on_plan) return 0;
+    {
+        cpu::KesmesizBolge bolge;
+        girdi_bas = girdi_adet = 0;
+        girdi_bitti = false;
+    }
+    on_plan = baslat_ic(program, false, yetenek, arg_adet, arg);
+    return on_plan;
+}
+
+uint64_t on_plan_kimlik() { return on_plan; }
+
+bool on_plan_yasiyor()
+{
+    cpu::KesmesizBolge bolge;
+    const Surec* s = kimlikle_bul(on_plan);
+    return s && s->durum == Durum::Calisiyor;
+}
+
+void on_plan_birak() { on_plan = 0; }
+
+bool on_plan_satir(const char* metin, uint32_t boy)
+{
+    cpu::KesmesizBolge bolge;
+    if (girdi_adet + boy + 1 > GIRDI_BOY) return false;
+    for (uint32_t i = 0; i < boy; i++) girdi[(girdi_bas + girdi_adet++) % GIRDI_BOY] = metin[i];
+    girdi[(girdi_bas + girdi_adet++) % GIRDI_BOY] = '\n';
+    return true;
+}
+
+void on_plan_girdi_bitti() { girdi_bitti = true; }
 
 bool oldur(uint64_t kimlik)
 {
