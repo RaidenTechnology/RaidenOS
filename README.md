@@ -162,6 +162,12 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 - [x] Ağ yığını (`kernel/ag/ag.cpp`): ARP, IPv4, ICMP; sabit adres 10.0.2.15/24.
       Bozuk çerçeve, istenmemiş ARP cevabı ve parça reddedilir; öz sınama kartsız,
       elle kurulmuş çerçevelerle. Kabuk (`kernel/kabuk.cpp`): `yardim`, `ag`, `ping`
+- [x] TCP (`kernel/ag/tcp.cpp`): istemci, bekle-ve-gönder, yeniden gönderim, FIN ve
+      RST; `baglan <ip> <port> [metin]` selamı okur. Karşıdan gelen bayt terminale
+      temizlenerek yazılır. Sırası tutmayan RST ve sıra dışı veri kabul edilmez
+- [x] Port tarayıcı: `tara <ip> [bas-son]` yarı açık tarar (SYN; açık/kapalı/süzgeçli),
+      32 eş zamanlı yoklama, en çok 1024 port, yalnızca yerel ağ. `tcp` senaryosu
+      hostta bir dinleyici açar, tarayıcı onu bulur, `baglan` selamını okur
 - [x] Paket paneli: terminalin altında canlı trafik. Sürücünün izleme noktası her
       çerçeveyi özetler (`kernel/ag/paket.cpp`: ARP, IPv4, ICMP, TCP, UDP; bozuk ve
       kısa çerçeveler güvenle reddedilir, öz sınama elle kurulmuş çerçevelerle),
@@ -178,7 +184,7 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 ### Faz 3 — Araçlar
 - [ ] VFS + RAM disk, sonra FAT32 (Rust ayrıştırıcı)
 - [ ] Shell, `ls`, `cat`, `hexdump`, `ps`, `kill`, düzenleyici — hepsi `.rai`
-- [ ] virtio-net sürücüsü + Rust ağ yığını; `ping`, `netmon`, `net.raw`
+- [ ] Ağ yığınını Rust'a taşı (şimdilik C++: `kernel/ag/`); `netmon`, `net.raw`
 - [ ] Gerçek donanım köprüsü: QEMU `-serial COM3` ile ESP32'ye erişim
 - **Taşı:** VM içinden host'a bağlı bir karta komut gönderilir
 
@@ -200,7 +206,7 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 25 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, her çökme türü; her biri
+./tools/tum-testler.ps1  # 26 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv

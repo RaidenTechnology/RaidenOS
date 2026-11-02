@@ -17,8 +17,8 @@ $kok = Split-Path $PSScriptRoot
 
 # Ad, -Test değeri, bellek, beklenen metin (hepsi aynı çıktıda geçmeli).
 $senaryolar = @(
-    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "Cekirdek bekliyor") }
-    @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "Cekirdek bekliyor") }
+    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Cekirdek bekliyor") }
+    @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Cekirdek bekliyor") }
     @{ Ad = "sayfa";     Test = "sayfa";     Bellek = "512M"; Bekle = @("Sayfa hatasi (#PF)", "sayfa yok, yazma, cekirdek") }
     @{ Ad = "ud";        Test = "ud";        Bellek = "512M"; Bekle = @("Gecersiz komut (#UD)") }
     @{ Ad = "bolme";     Test = "bolme";     Bellek = "512M"; Bekle = @("Bolme hatasi (#DE)") }
@@ -53,13 +53,45 @@ $senaryolar = @(
     # Kabuk: geçide ping cevap alır; kimsenin olmadığı adres ARP'de takılır,
     # bozuk komut kullanım yazar, bilinmeyen satır eskisi gibi satır görevine düşer.
     @{ Ad = "ping";      Test = "";          Bellek = "512M"; Bekle = @("Ag        : 10.0.2.15/24", "ttl=", "3 gitti, 3 geldi, %0 kayip", "adres cozulemedi", "1 gitti, 0 geldi, %100 kayip", "kullanim: ping", "10.0.2.2 = 52:55:0A:00:02:02", "seri satiri: selam")
-       QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0"); SeriGirdi = "ping 10.0.2.2 3`rping 10.0.2.99 1`rping 999`rag`rselam`r" }
+       QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0"); SeriGirdi = "ping 10.0.2.2 3`rping 10.0.2.99 1`rping 999`rag`rselam`r"; Sure = 60 }
+    # TCP: QEMU kullanıcı ağında 10.0.2.2 hostun kendisidir. Host tarafında bu
+    # betiğin açtığı dinleyici tek açık porttur; tarayıcı onu bulmalı, gerçek
+    # bağlantı selamı okuyup yankıyı almalı, yerel ağ dışı tarama reddedilmeli.
+    @{ Ad = "tcp";       Test = "";          Bellek = "512M"; Dinleyici = 18081; Sure = 90; Bekle = @("18081 acik", "--- 1 acik", "baglandi: 10.0.2.2:18081", "RAIDEN-TEST-220", "YANKI:selam", "[karsi taraf kapatti]", "tara: yalnizca yerel ag", "kullanim: tara", "seri satiri: bitti")
+       QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0"); SeriGirdi = "tara 10.0.2.2 18080-18083`rbaglan 10.0.2.2 18081 selam`rtara 8.8.8.8`rtara 10.0.2.2 1-9999`rbitti`r" }
     # Köprünün arkasında bir ağ kartı: tarama 0. veri yolunda kalmamalı, 64
     # bitlik BAR doğru ölçülmeli.
     @{ Ad = "pci";       Test = "";          Bellek = "512M"; Bekle = @("PCI       : 7 aygit, 2 veri yolu", "01:00.0 1AF4:1041 Ethernet", ", 64 bit", "framebuffer 00:01.0 BAR0", "10.0.2.2 ARP -> 52:55:0A:00:02:02", "Cekirdek bekliyor")
        QemuEk = @("-device", "pcie-root-port,id=rp1,chassis=1", "-netdev", "user,id=n0", "-device", "virtio-net-pci,bus=rp1,netdev=n0") }
 )
 if ($Yalniz.Count) { $senaryolar = $senaryolar | Where-Object { $Yalniz -contains $_.Ad } }
+
+# Tek açık port: selam yazar, gelen satırı YANKI: ile geri yollar, kapatır.
+function Dinleyici-Baslat([int]$port) {
+    $dinleyici = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $port)
+    $dinleyici.Start()
+    $is = [PowerShell]::Create()
+    [void]$is.AddScript({
+        param($d)
+        while ($true) {
+            try { $c = $d.AcceptTcpClient() } catch { return }
+            try {
+                $a = $c.GetStream()
+                $a.ReadTimeout = 5000
+                $selam = [Text.Encoding]::ASCII.GetBytes("RAIDEN-TEST-220`r`n")
+                $a.Write($selam, 0, $selam.Length)
+                $b = New-Object byte[] 256
+                $n = $a.Read($b, 0, 256)
+                if ($n -gt 0) {
+                    $cevap = [Text.Encoding]::ASCII.GetBytes("YANKI:" + [Text.Encoding]::ASCII.GetString($b, 0, $n))
+                    $a.Write($cevap, 0, $cevap.Length)
+                }
+            } catch { } finally { $c.Close() }
+        }
+    }).AddArgument($dinleyici)
+    [void]$is.BeginInvoke()
+    $dinleyici
+}
 
 function Sayi([string]$metin, [string]$desen) {
     $m = [regex]::Match($metin, $desen)
@@ -78,8 +110,13 @@ $turlar = foreach ($s in $senaryolar) {
                   elseif ($s.SeriGirdi) { @{ SeriGirdi = $s.SeriGirdi; Bekle = "seri satiri:" } }
                   else { @{} }
             if ($s.QemuEk) { $ek.QemuEk = $s.QemuEk }
-            if ($s.Ad -eq "ping") { $ek.Sure = 60 }
-            & "$kok\tools\boot-testi.ps1" -Test $s.Test -Bellek $s.Bellek -Derlemeden:($tur -gt 1) @ek *> $gunluk
+            if ($s.Sure) { $ek.Sure = $s.Sure }
+            $dinleyici = if ($s.Dinleyici) { Dinleyici-Baslat $s.Dinleyici }
+            try {
+                & "$kok\tools\boot-testi.ps1" -Test $s.Test -Bellek $s.Bellek -Derlemeden:($tur -gt 1) @ek *> $gunluk
+            } finally {
+                if ($dinleyici) { $dinleyici.Stop() }
+            }
             $acilis = $LASTEXITCODE -eq 0
             $derlendi = $true
         } catch {

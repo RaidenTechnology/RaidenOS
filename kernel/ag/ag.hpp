@@ -30,6 +30,20 @@ struct Ping {
     uint8_t ttl;
 };
 
+uint32_t bizim_ip();
+bool yerel_mi(uint32_t ip);                 // bizimle aynı alt ağda mı
+
+// Hedefe giden ilk sıçramanın MAC'ini ARP tablosuna getirir; gerekirse sorar ve
+// görevi uyutarak bekler. Alım görevinden çağrılmaz.
+bool adres_coz(uint32_t hedef);
+
+// IPv4 paketi gönderir. Sonraki sıçrama ARP tablosunda yoksa false; bloklamaz,
+// alım görevinden de çağrılır.
+bool ip_gonder(uint32_t hedef, uint8_t proto, const void* yuk, uint32_t boy);
+
+// Sözde başlıklı internet sağlaması (TCP). Doğru bir kesimde 0.
+uint16_t saglama_sozde(uint32_t kaynak, uint32_t hedef, uint8_t proto, const uint8_t* p, uint32_t n);
+
 // Yankı isteği gönderir, cevabı bekler (görevi uyutarak; işlemci başkalarına
 // kalır). Aynı anda tek ping: yalnızca kabuk görevinden çağrılır.
 Ping ping(uint32_t hedef, uint16_t sira, uint32_t zaman_asimi_ms);

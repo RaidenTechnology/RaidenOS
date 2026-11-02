@@ -1,5 +1,6 @@
 #include "kabuk.hpp"
 #include "ag/ag.hpp"
+#include "ag/tcp.hpp"
 #include "surucu/seri.hpp"
 #include "zaman.hpp"
 
@@ -8,6 +9,8 @@ namespace kabuk {
 namespace {
 
 constexpr int AZAMI_SOZCUK = 4;
+constexpr uint32_t TARA_AZAMI_PORT = 1024;
+constexpr uint32_t BAGLAN_AZAMI_BAYT = 4096, BAGLAN_BEKLE_MS = 2000;
 
 bool ayni(const char* a, const char* b)
 {
@@ -48,6 +51,8 @@ void yardim()
     seri::yaz("  yardim              bu liste\n");
     seri::yaz("  ag                  adres, ARP tablosu, sayaclar\n");
     seri::yaz("  ping <ip> [adet]    yanki istegi (1-100, varsayilan 4)\n");
+    seri::yaz("  baglan <ip> <port> [metin]  TCP baglantisi; geleni yazar\n");
+    seri::yaz("  tara <ip> [bas-son] yerel agda port tarar (en cok 1024 port)\n");
 }
 
 void ping(int n, const char* const* s)
@@ -105,13 +110,166 @@ void ping(int n, const char* const* s)
     seri::yaz('\n');
 }
 
+// Karşıdan gelen bayt terminale ham yazılmaz: kaçış dizisi ekranı bozmasın.
+void guvenli_yaz(const uint8_t* p, int32_t n)
+{
+    for (int32_t i = 0; i < n; i++) {
+        const uint8_t k = p[i];
+        if (k == '\r') continue;
+        seri::yaz(k == '\n' || (k >= 0x20 && k < 0x7F) ? static_cast<char>(k) : '.');
+    }
+}
+
+void sonuc_yaz(tcp::Sonuc s)
+{
+    switch (s) {
+    case tcp::Sonuc::Reddedildi: seri::yaz("reddedildi (RST)\n"); break;
+    case tcp::Sonuc::ZamanAsimi: seri::yaz("zaman asimi\n"); break;
+    case tcp::Sonuc::AdresYok: seri::yaz("adres cozulemedi (ARP cevabi yok)\n"); break;
+    case tcp::Sonuc::AgYok: seri::yaz("ag karti yok\n"); break;
+    case tcp::Sonuc::Dolu: seri::yaz("baglanti tablosu dolu\n"); break;
+    case tcp::Sonuc::Kapali: seri::yaz("baglanti kapandi\n"); break;
+    case tcp::Sonuc::Tamam: seri::yaz("tamam\n"); break;
+    }
+}
+
+void baglan(int n, const char* const* s)
+{
+    uint32_t hedef, port;
+    if (n < 3 || n > 4 || !ag::ip_coz(s[1], hedef) || !sayi_coz(s[2], port) || !port || port > 65535) {
+        seri::yaz("kullanim: baglan <ip> <port> [metin]\n");
+        return;
+    }
+    int t;
+    const tcp::Sonuc b = tcp::bagla(hedef, static_cast<uint16_t>(port), t);
+    if (b != tcp::Sonuc::Tamam) {
+        seri::yaz("baglan: ");
+        sonuc_yaz(b);
+        return;
+    }
+    seri::yaz("baglandi: ");
+    ag::ip_yaz(hedef);
+    seri::yaz(':');
+    seri::yaz_sayi(port);
+    seri::yaz('\n');
+
+    static uint8_t tampon[512];
+    uint32_t toplam = 0;
+    bool yollandi = n < 4;
+    for (;;) {
+        const int32_t k = tcp::oku(t, tampon, sizeof tampon, BAGLAN_BEKLE_MS);
+        if (k > 0) {
+            guvenli_yaz(tampon, k);
+            toplam += static_cast<uint32_t>(k);
+            if (toplam >= BAGLAN_AZAMI_BAYT) {
+                seri::yaz("\n[sinira gelindi, kapatiliyor]\n");
+                break;
+            }
+        }
+        if (!k) {
+            seri::yaz("[karsi taraf kapatti]\n");
+            break;
+        }
+        if (k == tcp::OKU_KOPTU) {
+            seri::yaz("[baglanti koptu]\n");
+            break;
+        }
+        // Önce karşının selamını bekle (banner), sonra metni yolla.
+        if (!yollandi) {
+            static char giden[130];         // satır tamponu 128: sözcük + CRLF sığar
+            uint32_t boy = 0;
+            for (; s[3][boy]; boy++) giden[boy] = s[3][boy];
+            giden[boy++] = '\r';
+            giden[boy++] = '\n';
+            yollandi = true;
+            const tcp::Sonuc g = tcp::gonder(t, giden, boy);
+            if (g != tcp::Sonuc::Tamam) {
+                seri::yaz("gonderilemedi: ");
+                sonuc_yaz(g);
+                break;
+            }
+        } else if (k == tcp::OKU_ZAMAN_ASIMI) {
+            seri::yaz("[cevap yok, kapatiliyor]\n");
+            break;
+        }
+    }
+    tcp::kapat(t);
+    seri::yaz("baglan: ");
+    seri::yaz_sayi(toplam);
+    seri::yaz(" bayt alindi\n");
+}
+
+void port_bildir(uint16_t port, tcp::PortDurumu d)
+{
+    if (d != tcp::PortDurumu::Acik) return;
+    seri::yaz("  ");
+    seri::yaz_sayi(port);
+    seri::yaz(" acik\n");
+}
+
+// "80" ya da "1-1024".
+bool aralik_coz(char* s, uint32_t& bas, uint32_t& son)
+{
+    char* ayrac = s;
+    while (*ayrac && *ayrac != '-') ayrac++;
+    if (!*ayrac) {
+        if (!sayi_coz(s, bas)) return false;
+        son = bas;
+    } else {
+        *ayrac = 0;
+        const bool iyi = sayi_coz(s, bas) && sayi_coz(ayrac + 1, son);
+        *ayrac = '-';
+        if (!iyi) return false;
+    }
+    return bas >= 1 && son <= 65535 && bas <= son && son - bas < TARA_AZAMI_PORT;
+}
+
+void tara(int n, char* const* s)
+{
+    uint32_t hedef, bas = 1, son = TARA_AZAMI_PORT;
+    if (n < 2 || n > 3 || !ag::ip_coz(s[1], hedef) || (n == 3 && !aralik_coz(s[2], bas, son))) {
+        seri::yaz("kullanim: tara <ip> [bas-son] (en cok 1024 port)\n");
+        return;
+    }
+    // Tarama izin ister: yalnızca kendi laboratuvar ağımız. Kullanıcı ağı QEMU
+    // üzerinden internete de çıkar, oraya kazara SYN yağdırılmasın.
+    if (!ag::yerel_mi(hedef)) {
+        seri::yaz("tara: yalnizca yerel ag (10.0.2.0/24) taranir\n");
+        return;
+    }
+    seri::yaz("TARA ");
+    ag::ip_yaz(hedef);
+    seri::yaz(" ");
+    seri::yaz_sayi(bas);
+    seri::yaz("-");
+    seri::yaz_sayi(son);
+    seri::yaz('\n');
+    tcp::TaramaOzeti o;
+    const uint64_t baslama = zaman::ms();
+    const tcp::Sonuc r = tcp::tara(hedef, static_cast<uint16_t>(bas), static_cast<uint16_t>(son), port_bildir, o);
+    if (r != tcp::Sonuc::Tamam) {
+        seri::yaz("tara: ");
+        sonuc_yaz(r);
+        return;
+    }
+    seri::yaz("--- ");
+    seri::yaz_sayi(o.acik);
+    seri::yaz(" acik, ");
+    seri::yaz_sayi(o.kapali);
+    seri::yaz(" kapali, ");
+    seri::yaz_sayi(o.suzgecli);
+    seri::yaz(" suzgecli; ");
+    seri::yaz_sayi(zaman::ms() - baslama);
+    seri::yaz(" ms\n");
+}
+
 } // namespace
 
 bool calistir(const uint32_t* satir, int uzunluk)
 {
     // ASCII dışı harf içeren satır komut olamaz; boşluklardan bölünür.
     static char tampon[128];
-    const char* sozcuk[AZAMI_SOZCUK];
+    char* sozcuk[AZAMI_SOZCUK];
     int n = 0, t = 0;
     bool icinde = false;
     for (int i = 0; i < uzunluk; i++) {
@@ -135,6 +293,8 @@ bool calistir(const uint32_t* satir, int uzunluk)
     if (ayni(sozcuk[0], "yardim")) yardim();
     else if (ayni(sozcuk[0], "ag")) ag::durum_yaz();
     else if (ayni(sozcuk[0], "ping")) ping(n, sozcuk);
+    else if (ayni(sozcuk[0], "baglan")) baglan(n, sozcuk);
+    else if (ayni(sozcuk[0], "tara")) tara(n, sozcuk);
     else return false;
     return true;
 }

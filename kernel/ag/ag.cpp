@@ -1,4 +1,5 @@
 #include "ag.hpp"
+#include "tcp.hpp"
 #include "../arch/x86_64/cpu.hpp"
 #include "../cokme.hpp"
 #include "../surucu/seri.hpp"
@@ -16,7 +17,7 @@ constexpr uint32_t MASKE = ip_adresi(255, 255, 255, 0);
 constexpr uint32_t ETH_BASLIK = 14, ARP_BOY = 28, IP_BASLIK = 20, CERCEVE_AZAMI = 1514;
 constexpr uint32_t ICMP_BASLIK = 8, PING_YUK = 56;
 constexpr uint16_t ETH_ARP = 0x0806, ETH_IP = 0x0800;
-constexpr uint8_t PROTO_ICMP = 1;
+constexpr uint8_t PROTO_ICMP = 1, PROTO_TCP = 6;
 constexpr uint8_t ICMP_CEVAP = 0, ICMP_ISTEK = 8;
 constexpr uint16_t PING_KIMLIK = 0x5241;    // "RA"
 
@@ -63,14 +64,15 @@ bool esit(const uint8_t* a, const uint8_t* b, uint32_t n)
 }
 
 // İnternet sağlama toplamı (RFC 1071). Doğru bir başlık üzerinde 0 verir.
-uint16_t saglama(const uint8_t* p, uint32_t n)
+uint16_t saglama_devam(uint32_t t, const uint8_t* p, uint32_t n)
 {
-    uint32_t t = 0;
     for (; n > 1; n -= 2, p += 2) t += al16(p);
     if (n) t += static_cast<uint32_t>(*p) << 8;
     while (t >> 16) t = (t & 0xFFFF) + (t >> 16);
     return static_cast<uint16_t>(~t);
 }
+
+uint16_t saglama(const uint8_t* p, uint32_t n) { return saglama_devam(0, p, n); }
 
 // ---- ARP ------------------------------------------------------------------
 
@@ -147,9 +149,11 @@ void arp_al(const uint8_t* a, uint32_t n)
 
 // Hedefe giden ilk sıçramanın MAC'i. Bulana dek görevi uyutur: alım görevi
 // cevabı işleyebilsin (alım görevinin kendisinden çağrılmaz).
+uint32_t sonraki_sicrama(uint32_t hedef) { return (hedef & MASKE) == (BIZIM_IP & MASKE) ? hedef : GECIT_IP; }
+
 bool mac_coz(uint32_t hedef, uint8_t* mac)
 {
-    const uint32_t atlama = (hedef & MASKE) == (BIZIM_IP & MASKE) ? hedef : GECIT_IP;
+    const uint32_t atlama = sonraki_sicrama(hedef);
     if (arp_bul(atlama, mac)) return true;
     arp_bekleyen = atlama;
     bool bulundu = false;
@@ -230,6 +234,7 @@ void ip_al(const uint8_t* eth, const uint8_t* p, uint32_t n)
     if (al16(p + 6) & 0x3FFF) return;       // parça (MF ya da ofset): şimdilik yok
     if (al32(p + 16) != BIZIM_IP) return;
     if (p[9] == PROTO_ICMP) icmp_al(eth, p, p + ihl, toplam - ihl);
+    else if (p[9] == PROTO_TCP) tcp::al(al32(p + 12), p + ihl, toplam - ihl);
 }
 
 // Alım görevinden (ve öz sınamadan) çağrılır.
@@ -265,10 +270,36 @@ void kur()
     ip_yaz(BIZIM_IP);
     seri::yaz("/24, gecit ");
     ip_yaz(GECIT_IP);
-    seri::yaz(" (sabit); ARP ve ICMP acik\n");
+    seri::yaz(" (sabit); ARP, ICMP ve TCP acik\n");
 }
 
 bool hazir() { return kuruldu; }
+
+uint32_t bizim_ip() { return BIZIM_IP; }
+
+bool yerel_mi(uint32_t ip) { return (ip & MASKE) == (BIZIM_IP & MASKE); }
+
+bool adres_coz(uint32_t hedef)
+{
+    uint8_t mac[6];
+    return kuruldu && mac_coz(hedef, mac);
+}
+
+bool ip_gonder(uint32_t hedef, uint8_t proto, const void* yuk, uint32_t boy)
+{
+    uint8_t c[CERCEVE_AZAMI];
+    uint8_t mac[6];
+    if (boy > sizeof c - ETH_BASLIK - IP_BASLIK || !arp_bul(sonraki_sicrama(hedef), mac)) return false;
+    const uint32_t toplam = ip_baslik_yaz(c, mac, hedef, proto, boy);
+    kopyala(c + ETH_BASLIK + IP_BASLIK, yuk, boy);
+    return gonderici(c, toplam);
+}
+
+uint16_t saglama_sozde(uint32_t kaynak, uint32_t hedef, uint8_t proto, const uint8_t* p, uint32_t n)
+{
+    const uint32_t t = (kaynak >> 16) + (kaynak & 0xFFFF) + (hedef >> 16) + (hedef & 0xFFFF) + proto + n;
+    return saglama_devam(t, p, n);
+}
 
 Ping ping(uint32_t hedef, uint16_t sira, uint32_t zaman_asimi_ms)
 {
