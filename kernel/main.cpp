@@ -21,6 +21,7 @@
 #include "gosteri/gosteri.hpp"
 #include "gorev.hpp"
 #include "surucu/klavye.hpp"
+#include "surucu/pci.hpp"
 #include "surucu/seri.hpp"
 #include "zaman.hpp"
 
@@ -316,6 +317,8 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     klavye::oz_sinama();
     klavye::kur();      // yoksa uyarır; satır görevi seri terminalle yine çalışır
     seri::alim_ac();
+    pci::kur();
+    pci::oz_sinama(bi->ekran);
 
     gosteri::ekrani_devral(bi->ekran);
     test_cokmesi(bi);

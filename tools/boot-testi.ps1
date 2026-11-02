@@ -29,6 +29,8 @@ param(
     [int]$EkranBekle = 0,
     # 1'den büyükse 150 ms arayla bu kadar görüntü (ekran-1.png…): animasyon için.
     [int]$EkranAdet = 1,
+    # QEMU'ya eklenecek bağımsız değişkenler (ör. köprü arkasında ağ kartı).
+    [string[]]$QemuEk = @(),
     [switch]$Derlemeden     # build/esp'deki imajı olduğu gibi aç (tekrarlı ölçüm)
 )
 
@@ -64,7 +66,7 @@ $surec = Start-Process $qemu -PassThru -WindowStyle Hidden -ArgumentList (@(
     "-display", "none") + $seri_arg + @(
     "-monitor", "tcp:127.0.0.1:${port},server,nowait",
     "-net", "none", "-no-reboot"
-))
+) + $QemuEk)
 . "$kok\tools\zamanlayici-cozunurlugu.ps1"
 Zamanlayiciyi-Kisma $surec
 
