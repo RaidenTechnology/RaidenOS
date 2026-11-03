@@ -1,0 +1,10 @@
+# Sessiz TCP trafiği: paket yakalama sınamasında çıktısı yakalananın satırlarına karışmasın.
+include ag
+include sys
+
+sys.uyu(4000)
+t = ag.bagla(sys.arg(0), int(sys.arg(1)))
+ag.gonder(t, "GET /yakala HTTP/1.0\r\nHost: 10.0.2.2\r\n\r\n")
+while ag.oku(t, 2000) != "":
+    pass
+ag.kapat(t)

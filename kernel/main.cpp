@@ -9,6 +9,7 @@
 #include "acpi.hpp"
 #include "ag/ag.hpp"
 #include "ag/paket.hpp"
+#include "ag/yakala.hpp"
 #include "ag/tcp.hpp"
 #include "arch/x86_64/apic.hpp"
 #include "arch/x86_64/cpu.hpp"
@@ -368,6 +369,7 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     pci::kur();
     pci::oz_sinama(bi->ekran);
     paket::oz_sinama();
+    yakala::oz_sinama();
     ag::oz_sinama();
     tcp::oz_sinama();
     paket::izle();

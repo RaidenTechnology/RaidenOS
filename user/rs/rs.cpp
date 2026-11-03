@@ -101,6 +101,7 @@ Sonuc sys_cagrisi(const std::string& fn, const std::vector<Arg>& a)
         if (y & raiden::YET_AG) s += "ag";
         if (y & raiden::YET_TARA) s += s.empty() ? "tara" : ",tara";
         if (y & raiden::YET_YAZ) s += s.empty() ? "yaz" : ",yaz";
+        if (y & raiden::YET_YAKALA) s += s.empty() ? "yakala" : ",yakala";
         return dize_sonuc(s);
     }
     uint64_t ms = 0;
@@ -144,6 +145,32 @@ Sonuc tara_cagrisi(const std::vector<Arg>& a)
     return dize_sonuc(acik);
 }
 
+// Köprü yapı taşımaz: "zaman,yön,boy,atılan,onaltılık"; zaman aşımında boş metin.
+Sonuc yakala_cagrisi(const std::string& fn, const std::vector<Arg>& a)
+{
+    const std::string ad = "ag." + fn;
+    const auto ret = [&ad](long r) {
+        return hata_sonuc(ad, r == raiden::HATA_IZIN ? std::string("izin yok; +yakala ile baslatin") : r == raiden::HATA_TANITICI ? std::string("once ag.yakala_ac") : std::string(raiden::hata_metni(r)));
+    };
+    if (fn == "yakala_ac" || fn == "yakala_kapat") {
+        const long r = fn == "yakala_ac" ? raiden::yakala_ac() : raiden::yakala_kapat();
+        return r < 0 ? ret(r) : sayi_sonuc(0);
+    }
+    uint64_t ms = 0;
+    if (a.size() != 1 || !tam(a[0], 3600000, ms)) return hata_sonuc(ad, "kullanim: ag.yakala_oku(ms)");
+    static unsigned char cerceve[2048];
+    raiden::PaketBaslik b;
+    const long n = raiden::yakala_oku(&b, cerceve, sizeof cerceve, ms);
+    if (n < 0) return ret(n);
+    if (!n) return dize_sonuc("");
+    std::string s = std::to_string(b.zaman_ms) + "," + std::to_string(b.giden) + "," + std::to_string(n) + "," + std::to_string(b.kayip) + ",";
+    for (long i = 0; i < n; i++) {
+        s += "0123456789abcdef"[cerceve[i] >> 4];
+        s += "0123456789abcdef"[cerceve[i] & 15];
+    }
+    return dize_sonuc(std::move(s));
+}
+
 Sonuc ag_cagrisi(const std::string& fn, const std::vector<Arg>& a)
 {
     const std::string ad = "ag." + fn;
@@ -151,6 +178,7 @@ Sonuc ag_cagrisi(const std::string& fn, const std::vector<Arg>& a)
         return hata_sonuc(ad, r == raiden::HATA_IZIN ? std::string("izin yok; rs +ag ile baslatin") : std::string(raiden::hata_metni(r)));
     };
     if (fn == "tara") return tara_cagrisi(a);
+    if (fn.rfind("yakala_", 0) == 0) return yakala_cagrisi(fn, a);
     if (fn == "bagla") {
         uint32_t ip = 0;
         uint64_t port = 0;
@@ -350,7 +378,7 @@ void kopru_kur(rs::Interpreter& y)
     for (const char* f : {"saat", "uyu", "kimlik", "yetenek", "argc", "arg", "yaz", "satir", "cik"}) kayit.emplace_back("sys", f);
     for (const char* f : {"oku", "yaz", "ekle", "sil", "dizin", "listele", "onaltilik", "dizgeler", "frekans", "boy", "mevcut", "dizin_mi"}) kayit.emplace_back("fs", f);
     for (const char* f : {"sha256", "sha256_dosya"}) kayit.emplace_back("kripto", f);
-    for (const char* f : {"bagla", "gonder", "oku", "kapat", "tara"}) kayit.emplace_back("ag", f);
+    for (const char* f : {"bagla", "gonder", "oku", "kapat", "tara", "yakala_ac", "yakala_oku", "yakala_kapat"}) kayit.emplace_back("ag", f);
     // Köprünün hata kanalı metne gömme yapan içindir, betik yazarına "host kendi istisnasını
     // yakalamalı" der. Hata betiğin kendi Error'ı olarak atılır: burada yıkıcılar çalışır,
     // yorumlayıcının sayaçları istisnayla geri alınır (derin.rai sınar).

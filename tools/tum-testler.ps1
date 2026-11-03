@@ -26,7 +26,7 @@ foreach ($d in Get-ChildItem (Join-Path $kok "user\rs\beklenen") -Filter *.txt) 
 
 # Ad, -Test değeri, bellek, beklenen metin (hepsi aynı çıktıda geçmeli).
 $senaryolar = @(
-    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "elf oz sinama:", "elf oz sinama:", "surec oz sinama:", "Cekirdek bekliyor") }
+    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "elf oz sinama:", "elf oz sinama:", "surec oz sinama:", "yakala oz sinama:", "Cekirdek bekliyor") }
     @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "surec oz sinama:", "Cekirdek bekliyor") }
     @{ Ad = "sayfa";     Test = "sayfa";     Bellek = "512M"; Bekle = @("Sayfa hatasi (#PF)", "sayfa yok, yazma, cekirdek") }
     @{ Ad = "ud";        Test = "ud";        Bellek = "512M"; Bekle = @("Gecersiz komut (#UD)") }
@@ -159,6 +159,34 @@ $senaryolar = @(
                     "tara 10.0.2.2 18080-18083`r$([char]1)+tara tara 10.0.2.2 18080-18083`r$([char]1)+tara tara 10.0.2.2 17825-18082`r$([char]1)+tara tara 10.0.2.2 20-24`r$([char]1)+tara tara 8.8.8.8 80-81`r$([char]1)+tara tara 10.0.2.2 9-1`r$([char]1)+tara tara 10.0.2.2 65535-65536`r$([char]1)+tara tara 10.0.2.2 x`r$([char]1)" +
                     "baglan 10.0.2.2 18081`r$([char]1)+ag baglan 10.0.2.2 18081 selam dunya`r$([char]1)+ag baglan 10.0.2.2 18099`r$([char]1)" +
                     "http 10.0.2.2 18081`r$([char]1)+ag http 10.0.2.2 18081 /deneme`r$([char]1)+ag http 10.0.2.2 18081`r$([char]1)ps`rbitti`r") }
+    # Paket yakalama: QEMU'nun kendi dokumu (filter-dump) bagimsiz tanik; hedef portun her cercevesi
+    # bayt bayt ayni olmali. Tek sahip; olen surecin sahipligi birakilir, sonraki yeniden acar.
+    @{ Ad = "yakala";    Test = "";          Bellek = "512M"; Sure = 120; Dinleyici = 18081
+       QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0", "-object", "filter-dump,id=d0,netdev=n0,file=$($kok -replace '\\', '/')/build/test/yakala.pcap")
+       Bekle = @("paket: ag.yakala_ac: izin yok; +yakala ile baslatin", "kullanim: +yakala paket", "paket: ag.yakala_ac: mesgul", "-> ICMP 10.0.2.15 > 10.0.2.2 yanki istegi sira=1", "<- ICMP 10.0.2.2 > 10.0.2.15 yanki cevabi sira=1", "-> ARP soru 10.0.2.99 kim? (10.0.2.15)", "> 10.0.2.2:18081 [SYN] veri 0", "<- TCP 10.0.2.2:18081 > 10.0.2.15:", "[SYN,ACK] veri 0", "|RAIDEN-TEST-220..|", "|GET /yakala HTTP/1.0..Host: 10.0|", "^C", "[ACK,FIN]", "(rs): sonlandirildi", "rs +yakala: olduruldu", "rs +yakala: bitti, cikis 0", "tasma: en az 64=true, atilan=true, sirali=true, zaman=true", "ag.yakala_oku: once ag.yakala_ac", "tasma: bekliyor", "rs +ag +tara +yakala: olduruldu", "seri satiri: bitti", "NOT:tasma: kapali", "NOT:tasma: ulasilmamali", "NOT:bozuk cerceve", "NOT:Sayfa hatasi", "NOT:terminate:")
+       BekleSonra = {
+           $b = [IO.File]::ReadAllBytes((Join-Path $kok "build\test\yakala.pcap"))
+           $k = 24
+           while ($k + 16 -le $b.Length) {
+               $n = [BitConverter]::ToInt32($b, $k + 8)
+               $c = $b[($k + 16)..($k + 15 + $n)]
+               $k += 16 + $n
+               # Yalnizca IPv4 TCP ve 18081: yakalama bu trafik boyunca acikti.
+               if ($n -lt 38 -or $c[12] -ne 8 -or $c[13] -ne 0 -or $c[23] -ne 6) { continue }
+               $l4 = 14 + ($c[14] -band 15) * 4
+               $s = $c[$l4] * 256 + $c[$l4 + 1]; $h = $c[$l4 + 2] * 256 + $c[$l4 + 3]
+               if ($s -eq 18081 -or $h -eq 18081) { ($c | ForEach-Object { $_.ToString("x2") }) -join "" }
+           }
+       }
+       SeriGirdi = ("paket`r$([char]1)+yakala paket abc`r$([char]1)" +
+                    "calistir +yakala rs /bin/paket.rai`r$([char]1)$([char]2)" +
+                    "+yakala paket 1`r$([char]1)ping 10.0.2.2 2`r$([char]1)ping 10.0.2.99 1`r$([char]1)$([char]2)" +
+                    "oldur rs`r$([char]2)$([char]2)" +
+                    # Trafik onde yakalanir, sessiz betik arkada; Ctrl+C sahipligi birakmali.
+                    "calistir +ag rs trafik.rai 10.0.2.2 18081`r$([char]1)+yakala paket 0 x`r$([char]2)$([char]2)$([char]2)$([char]2)$([char]3)$([char]1)" +
+                    # Taramanin 100 portu bitsin (~10 sn), uzun okuma Ctrl+C ile hemen kesilmeli.
+                    "rs +ag +tara +yakala tasma.rai`r$([char]2)$([char]2)$([char]2)$([char]2)$([char]2)$([char]2)$([char]2)$([char]2)$([char]3)$([char]1)" +
+                    "calistir +yakala rs /bin/paket.rai 1`r$([char]1)$([char]2)ping 10.0.2.2 1`r$([char]1)$([char]2)ps`rbitti`r") }
     # Etkilesimli kip: beklenenler yerli derlemenin ayni girdiye verdigi cevaplar. Tur
     # arasi durum, cok satirli blok, Turkce harf, hatadan sonra devam; cikis uc yoldan:
     # .cik, Ctrl+D (girdi biter) ve Ctrl+C (donen dongu oldurulur, istem geri gelir).

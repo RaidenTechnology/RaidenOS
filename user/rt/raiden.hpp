@@ -46,6 +46,10 @@ inline long dizin_olustur(const char* yol, uint64_t boy) { return cagri(SYS_DIZI
 inline long dizin_oku(const char* yol, uint64_t boy, uint64_t sira, DizinGirdisi* g) { return cagri(SYS_DIZIN_OKU, reinterpret_cast<uint64_t>(yol), boy, sira, reinterpret_cast<uint64_t>(g)); }
 inline long dosya_bilgi(const char* yol, uint64_t boy, DizinGirdisi* g) { return cagri(SYS_DOSYA_BILGI, reinterpret_cast<uint64_t>(yol), boy, reinterpret_cast<uint64_t>(g)); }
 
+inline long yakala_ac() { return cagri(SYS_YAKALA_AC); }
+inline long yakala_oku(PaketBaslik* b, void* hedef, uint64_t boy, uint64_t ms) { return cagri(SYS_YAKALA_OKU, reinterpret_cast<uint64_t>(b), reinterpret_cast<uint64_t>(hedef), boy, ms); }
+inline long yakala_kapat() { return cagri(SYS_YAKALA_KAPAT); }
+
 inline uint64_t uzunluk(const char* s)
 {
     uint64_t n = 0;

@@ -1,4 +1,5 @@
 #include "paket.hpp"
+#include "yakala.hpp"
 #include "../cokme.hpp"
 #include "../gosteri/gosteri.hpp"
 #include "../surucu/seri.hpp"
@@ -169,6 +170,7 @@ void ipv4(const uint8_t* p, uint32_t n, uint32_t cerceve, Metin& m)
 
 void izleyici(bool giden, const uint8_t* c, uint32_t n)
 {
+    yakala::ekle(giden, c, n);
     char s[64];
     ozetle(c, n, s, sizeof s);
     gosteri::paket_ekle(giden, s);

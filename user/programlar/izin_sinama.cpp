@@ -1,5 +1,5 @@
 // Yetenek denetiminin sınaması. Çekirdek öz sınaması ağ kartı kurulmadan önce,
-// dört izin bileşimiyle çalıştırır; argüman hangi izinleri beklediğini söyler.
+// beş izin bileşimiyle çalıştırır; argüman hangi izinleri beklediğini söyler.
 // Çıkış kodu tutmayan adımın numarası.
 #include "../rt/raiden.hpp"
 
@@ -20,7 +20,8 @@ extern "C" long ana(long argc, char** argv)
     if (argc != 2) return 1;
     const bool ag = ayni(argv[1], "ag") || ayni(argv[1], "ikisi");
     const bool tara_izni = ayni(argv[1], "tara") || ayni(argv[1], "ikisi");
-    if (yetenekler() != ((ag ? YET_AG : 0) | (tara_izni ? YET_TARA : 0))) return 2;
+    const bool yakala_izni = ayni(argv[1], "yakala");
+    if (yetenekler() != ((ag ? YET_AG : 0) | (tara_izni ? YET_TARA : 0) | (yakala_izni ? YET_YAKALA : 0))) return 2;
 
     if (!ag) {
         // İzin denetimi her şeyden önce: geçersiz argüman bile aynı cevabı alır.
@@ -59,6 +60,31 @@ extern "C" long ana(long argc, char** argv)
         if (tara(YEREL, 80, 80, reinterpret_cast<void*>(CEKIRDEK)) != HATA_ADRES) return 28;
         if (tara(YEREL, 80, 80, nullptr) != HATA_ADRES) return 29;
         if (tara(YEREL, 80, 80, durum) != HATA_AG_YOK) return 30;
+    }
+
+    PaketBaslik b;
+    if (!yakala_izni) {
+        if (yakala_ac() != HATA_IZIN) return 50;
+        if (yakala_oku(&b, durum, 1, 0) != HATA_IZIN) return 51;
+        if (yakala_oku(nullptr, nullptr, 99999, 0) != HATA_IZIN) return 52;
+        if (yakala_kapat() != HATA_IZIN) return 53;
+    } else {
+        // Açmadan önce bu sürecin değil; kapattıktan sonra da.
+        if (yakala_oku(&b, durum, 1, 0) != HATA_TANITICI) return 60;
+        if (yakala_kapat() != HATA_TANITICI) return 61;
+        if (yakala_ac() != 0) return 62;
+        if (yakala_ac() != 0) return 63;
+        if (yakala_oku(&b, durum, 1, 0) != 0) return 64;
+        if (yakala_oku(&b, durum, GIRIS_CIKIS_AZAMI + 1, 0) != HATA_DEGER) return 65;
+        if (yakala_oku(&b, durum, 1, 3600001) != HATA_DEGER) return 66;
+        if (yakala_oku(nullptr, durum, 1, 0) != HATA_ADRES) return 67;
+        if (yakala_oku(&b, const_cast<char*>(salt), 1, 0) != HATA_ADRES) return 68;
+        if (yakala_oku(reinterpret_cast<PaketBaslik*>(CEKIRDEK), durum, 1, 0) != HATA_ADRES) return 69;
+        if (yakala_oku(&b, reinterpret_cast<void*>(CEKIRDEK), 1, 0) != HATA_ADRES) return 70;
+        if (yakala_kapat() != 0) return 71;
+        if (yakala_kapat() != HATA_TANITICI) return 72;
+        // Kapatmadan çıkar: bitir bırakmalı, sonraki koşu yeniden açar.
+        if (yakala_ac() != 0) return 73;
     }
     return salt[0] == 'd' ? 0 : 40;
 }

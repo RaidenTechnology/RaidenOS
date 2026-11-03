@@ -3,6 +3,7 @@
 #include "../../user/rt/abi.hpp"
 #include "../ag/ag.hpp"
 #include "../ag/tcp.hpp"
+#include "../ag/yakala.hpp"
 #include "../arch/x86_64/cpu.hpp"
 #include "../arch/x86_64/gdt.hpp"
 #include "../bellek/fiziksel.hpp"
@@ -161,6 +162,7 @@ Surec* yuva_al()
         if (d.dugum_art) dosya::kapat(d.dugum_art - 1, d.kip);
         d.dugum_art = 0;
     }
+    yakala::kapat(s.kimlik);
     // Kendi tablolarını yıkmadan önce onlardan in; çekirdek yığını üst yarıda, durur.
     gorev::fpu_kur(nullptr);
     gorev::alan_kur(vmm::cekirdek_koku());
@@ -512,6 +514,26 @@ uint64_t tcp_oku_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy, uin
     }
 }
 
+uint64_t yakala_oku_cagrisi(Surec& s, uint64_t baslik, uint64_t adres, uint64_t boy, uint64_t ms)
+{
+    if (!yakala::sahip_mi(s.kimlik)) return HATA_TANITICI;
+    if (boy > YAZ_AZAMI || ms > UYU_AZAMI_MS) return HATA_DEGER;
+    if (!kullanici_yazilir(s.kok, baslik, sizeof(abi::PaketBaslik)) || !kullanici_yazilir(s.kok, adres, boy)) return HATA_ADRES;
+    static_assert(sizeof(yakala::Cerceve) < 2048, "cekirdek yiginina sigmali");
+    yakala::Cerceve c;
+    uint32_t kayip;
+    const uint64_t bitis = zaman::ms() + ms;
+    while (!yakala::al(s.kimlik, c, kayip)) {
+        if (s.oldur) return hata(abi::HATA_KESILDI);
+        if (zaman::ms() >= bitis) return 0;
+        gorev::uyu(cpu::tsc() + 10 * (zaman::tsc_hz() / 1000));
+    }
+    const abi::PaketBaslik b{c.zaman_ms, kayip, c.giden};
+    kullaniciya_ver(s.kok, baslik, reinterpret_cast<const uint8_t*>(&b), sizeof b);
+    kullaniciya_ver(s.kok, adres, c.veri, boy < c.boy ? boy : c.boy);
+    return c.boy;
+}
+
 uint64_t tcp_kapat_cagrisi(Surec& s, uint64_t t)
 {
     if (!tcp_sahibi(s, t)) return HATA_TANITICI;
@@ -692,7 +714,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     Surec& s = simdiki();
     uint64_t sonuc = HATA_CAGRI;
     // İzin her şeyden önce: yetkisiz süreç argümanlarının geçerliliğini de öğrenemez.
-    const bool ag_izni = s.yetenek & abi::YET_AG, tara_izni = s.yetenek & abi::YET_TARA, yaz_izni = s.yetenek & abi::YET_YAZ;
+    const bool ag_izni = s.yetenek & abi::YET_AG, tara_izni = s.yetenek & abi::YET_TARA, yaz_izni = s.yetenek & abi::YET_YAZ, yakala_izni = s.yetenek & abi::YET_YAKALA;
     switch (no) {
     case abi::SYS_CIKIS:
         s.cikis_kodu = a1;
@@ -717,6 +739,16 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_DIZIN_OLUSTUR: sonuc = yaz_izni ? dizin_olustur_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_DIZIN_OKU: sonuc = dizin_oku_cagrisi(s, a1, a2, a3, a4); break;
     case abi::SYS_DOSYA_BILGI: sonuc = dosya_bilgi_cagrisi(s, a1, a2, a3); break;
+    case abi::SYS_YAKALA_AC: sonuc = !yakala_izni ? HATA_IZIN : yakala::ac(s.kimlik) ? 0 : hata(abi::HATA_MESGUL); break;
+    case abi::SYS_YAKALA_OKU: sonuc = yakala_izni ? yakala_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
+    case abi::SYS_YAKALA_KAPAT:
+        if (!yakala_izni) sonuc = HATA_IZIN;
+        else if (!yakala::sahip_mi(s.kimlik)) sonuc = HATA_TANITICI;
+        else {
+            yakala::kapat(s.kimlik);
+            sonuc = 0;
+        }
+        break;
     default: break;
     }
     donus_denetimi();
@@ -860,6 +892,7 @@ void listele()
         if (s.yetenek & abi::YET_AG) seri::yaz(" +ag");
         if (s.yetenek & abi::YET_TARA) seri::yaz(" +tara");
         if (s.yetenek & abi::YET_YAZ) seri::yaz(" +yaz");
+        if (s.yetenek & abi::YET_YAKALA) seri::yaz(" +yakala");
         if (s.durum == Durum::Calisiyor) {
             seri::yaz(s.oldur ? ": oluyor\n" : ": calisiyor\n");
         } else if (s.olum == OLUM_YOK) {
@@ -1063,13 +1096,13 @@ void oz_sinama()
         adet++;
     }
 
-    // Yetenekler: dört bileşimde de izinli çağrı açık, izinsiz olan kapalı olmalı.
+    // Yetenekler: her bileşimde izinli çağrı açık, izinsiz olan kapalı olmalı.
     // Ağ kartı henüz kurulmadı, yani izinli çağrı "ağ yok"a kadar iner.
     {
         const struct {
             const char* kip;
             uint32_t yetenek;
-        } izinler[] = {{"hic", 0}, {"ag", abi::YET_AG}, {"tara", abi::YET_TARA}, {"ikisi", abi::YET_AG | abi::YET_TARA}};
+        } izinler[] = {{"hic", 0}, {"ag", abi::YET_AG}, {"tara", abi::YET_TARA}, {"ikisi", abi::YET_AG | abi::YET_TARA}, {"yakala", abi::YET_YAKALA}};
         for (const auto& i : izinler) {
             const char* const arg[] = {i.kip};
             const Surec& s = bitene_dek("izin_sinama", baslat_ic("izin_sinama", true, i.yetenek, 1, arg));

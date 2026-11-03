@@ -1,0 +1,137 @@
+# paket [adet] [x]: bu makineden geçen çerçeveleri çözerek yazar; Ctrl+C keser. x ham baytları
+# da yazar. Başka süreçlerin bağlantıları da göründüğü için izin ister: +yakala paket 20
+include ag
+include sys
+
+D = "0123456789abcdef"
+H = {}
+sayac = 0
+while sayac < 16:
+    H[D[sayac]] = sayac
+    sayac = sayac + 1
+Y = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+
+fn bayt(h, k):
+    return H[h[k * 2]] * 16 + H[h[k * 2 + 1]]
+
+fn on6(h, k):
+    return bayt(h, k) * 256 + bayt(h, k + 1)
+
+fn ip(h, k):
+    return f"{bayt(h, k)}.{bayt(h, k + 1)}.{bayt(h, k + 2)}.{bayt(h, k + 3)}"
+
+fn mac(h, k):
+    return h[k * 2..k * 2 + 12]
+
+fn bayraklar(b):
+    adlar = [[2, "SYN"], [16, "ACK"], [1, "FIN"], [4, "RST"], [8, "PSH"]]
+    secili = []
+    for a in adlar:
+        # Bit a[0]: tamsayı bölmesiyle.
+        if (b // a[0]) % 2 == 1:
+            secili.push(a[1])
+    return "[" + secili.join(",") + "]"
+
+# Yükün ilk baytları: açık metin protokolleri burada okunur.
+fn onizleme(h, k, boy):
+    if boy > 32:
+        boy = 32
+    s = ""
+    j = 0
+    while j < boy:
+        c = bayt(h, k + j)
+        if c >= 32 and c < 127:
+            s = s + Y[c - 32]
+        else:
+            s = s + "."
+        j = j + 1
+    return s
+
+fn arp(h):
+    if on6(h, 20) == 1:
+        return f"ARP soru {ip(h, 38)} kim? ({ip(h, 28)})"
+    if on6(h, 20) == 2:
+        return f"ARP cevap {ip(h, 28)} = {mac(h, 22)}"
+    return f"ARP islem {on6(h, 20)}"
+
+fn tcp(h, kaynak, hedef, l4, yuk):
+    uclar = f"{kaynak}:{on6(h, l4)} > {hedef}:{on6(h, l4 + 2)}"
+    baslik = (bayt(h, l4 + 12) // 16) * 4
+    veri = yuk - baslik
+    satir = f"TCP {uclar} {bayraklar(bayt(h, l4 + 13))} veri {veri}"
+    if veri > 0:
+        satir = satir + " |" + onizleme(h, l4 + baslik, veri) + "|"
+    return satir
+
+fn ipv4(h):
+    ihl = (bayt(h, 14) % 16) * 4
+    yuk = on6(h, 16) - ihl
+    l4 = 14 + ihl
+    proto = bayt(h, 23)
+    kaynak = ip(h, 26)
+    hedef = ip(h, 30)
+    if proto == 1:
+        t = bayt(h, l4)
+        ad = f"tur {t}"
+        if t == 8:
+            ad = "yanki istegi"
+        elif t == 0:
+            ad = "yanki cevabi"
+        return f"ICMP {kaynak} > {hedef} {ad} sira={on6(h, l4 + 6)}"
+    if proto == 6:
+        return tcp(h, kaynak, hedef, l4, yuk)
+    if proto == 17:
+        return f"UDP {kaynak}:{on6(h, l4)} > {hedef}:{on6(h, l4 + 2)} veri {yuk - 8}"
+    return f"IPv4 {kaynak} > {hedef} proto {proto}"
+
+# Kısa ya da bozuk çerçeve aracı düşürmez: dizin taşması burada yakalanır.
+fn coz(h, boy):
+    try:
+        tur = on6(h, 12)
+        if tur == 2054:
+            return arp(h)
+        if tur == 2048:
+            return ipv4(h)
+        if tur == 34525:
+            return f"IPv6 {boy} bayt"
+        return f"tur {tur} {boy} bayt"
+    catch e:
+        return f"bozuk cerceve {boy} bayt"
+
+adet = 0
+ham = false
+sira = 0
+while sira < sys.argc():
+    arguman = sys.arg(sira)
+    if arguman == "x":
+        ham = true
+    else:
+        try:
+            adet = int(arguman)
+        catch e:
+            print("kullanim: +yakala paket [adet] [x]")
+            sys.cik(2)
+    sira = sira + 1
+
+try:
+    ag.yakala_ac()
+catch e:
+    print("paket: " + e.message)
+    sys.cik(1)
+
+alinan = 0
+while adet == 0 or alinan < adet:
+    kayit = ag.yakala_oku(1000)
+    if kayit == "":
+        continue
+    alan = kayit.split(",")
+    if alan[3] != "0":
+        print(f"[{alan[3]} cerceve atildi: halka doldu]")
+    yon = "<-"
+    if alan[1] == "1":
+        yon = "->"
+    print(alan[0] + " " + yon + " " + coz(alan[4], int(alan[2])))
+    if ham:
+        print(alan[4])
+    alinan = alinan + 1
+ag.yakala_kapat()

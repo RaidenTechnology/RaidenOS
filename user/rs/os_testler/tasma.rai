@@ -1,0 +1,31 @@
+# Okuyan geride kalınca halka taşar, fazlası sayılır; kapatınca okunmaz; uzun okuma Ctrl+C ile kesilir.
+include ag
+include sys
+
+ag.yakala_ac()
+ag.tara("10.0.2.2", 17900, 17999)
+n = 0
+atilan = 0
+son = 0
+sirali = true
+while true:
+    k = ag.yakala_oku(200)
+    if k == "":
+        break
+    alan = k.split(",")
+    if int(alan[0]) < son:
+        sirali = false
+    son = int(alan[0])
+    atilan = atilan + int(alan[3])
+    n = n + 1
+print(f"tasma: en az 64={n >= 64}, atilan={atilan > 0}, sirali={sirali}, zaman={son > 0}")
+ag.yakala_kapat()
+try:
+    ag.yakala_oku(1)
+    print("tasma: kapali halka okundu")
+catch e:
+    print(e.message)
+ag.yakala_ac()
+print("tasma: bekliyor")
+ag.yakala_oku(3600000)
+print("tasma: ulasilmamali")

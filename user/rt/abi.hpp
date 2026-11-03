@@ -28,6 +28,9 @@ enum Cagri : long {
     SYS_DIZIN_OLUSTUR,  // (yol, yol boyu)                   YET_YAZ
     SYS_DIZIN_OKU,      // (yol, yol boyu, sıra, DizinGirdisi*) -> 1, 0: bitti
     SYS_DOSYA_BILGI,    // (yol, yol boyu, DizinGirdisi*)
+    SYS_YAKALA_AC,      // tek sahip olur; süreç bitince bırakılır   YET_YAKALA
+    SYS_YAKALA_OKU,     // (PaketBaslik*, adres, boy, ms) -> çerçeve boyu, 0: zaman aşımı  YET_YAKALA
+    SYS_YAKALA_KAPAT,   //                                   YET_YAKALA
 };
 
 // Süreci başlatan verir (kabukta `calistir +ag ...`); varsayılan hiçbiri.
@@ -35,6 +38,7 @@ enum Yetenek : unsigned {
     YET_AG = 1u << 0,       // TCP istemcisi
     YET_TARA = 1u << 1,     // aktif port taraması; hedef yalnızca yerel ağ
     YET_YAZ = 1u << 2,      // dosya sistemine yazma; okumak herkese açık
+    YET_YAKALA = 1u << 3,   // bu makineden geçen çerçeveleri görme
 };
 
 enum Hata : long {
@@ -82,6 +86,13 @@ struct DizinGirdisi {
     unsigned long boy;
     unsigned char dizin, salt_okunur;
     char ad[AD_AZAMI];  // sonu sıfırlı
+};
+
+// SYS_YAKALA_OKU: çerçeve hedefe sığdığı kadar yazılır, boy gerçek boyudur.
+struct PaketBaslik {
+    unsigned long zaman_ms;
+    unsigned kayip;     // bu çerçeveden önce atılan
+    unsigned giden;     // 1: giden, 0: gelen
 };
 
 // Süreç öbeği burada başlar, SYS_OBEK_BUYUT ile yukarı doğru büyür.
