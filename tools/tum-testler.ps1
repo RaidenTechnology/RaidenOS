@@ -106,6 +106,18 @@ $senaryolar = @(
                     "rs`r$([char]2)$([char]4)$([char]1)" +
                     "rs`rwhile true:`r    y = 1`r`r$([char]2)$([char]3)$([char]1)" +
                     "ps`rbitti`r") }
+    # Kabuga dogrudan betik satiri: REPL acilir, satir ilk girdi olur. Blok ilk satirla
+    # acilabilir; kabugun sozcuk ve tampon sinirina takilan satir da gider; izin basa yazilir.
+    # Duz sozcuk ve taninmayan izin kabukta kalir.
+    @{ Ad = "dogrudan";  Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("1234000", "4101", "5929", "sekiz sozcugu asti", "$([string]::new([char]0x11F, 60))]son", "izin yok; +yaz ile baslatin", "`"tamam`"", "mod$([char]0xFC)l ad$([char]0x131) bekleniyordu", "^C", "(rs): sonlandirildi", "rs: olduruldu", "rs +yaz: bitti, cikis 0", "seri satiri: lss /bin", "seri satiri: +yok x = 1", "seri satiri: fort x", "seri satiri: +yaz", "seri satiri: bitti", "NOT:Sayfa hatasi", "NOT:terminate:")
+       SeriGirdi = ("1234 * 1000`r.cik`r$([char]1)x = 4100`rx + 1`r.cik`r$([char]1)fn kare(n):`r    return n * n`r`rkare(77)`r.cik`r$([char]1)" +
+                    "if 1 == 1 and 2 == 2 and 3 == 3 and 4 == 4:`r    print(`"sekiz sozcugu asti`")`r`r.cik`r$([char]1)" +
+                    "print(`"[`" + `"$([string]::new([char]0x11F, 60))`" + `"]`" + `"son`")`r.cik`r$([char]1)" +
+                    "include fs`rfs.yaz(`"/veri/e`", `"x`")`r.cik`r$([char]1)" +
+                    "+yaz include fs`rfs.yaz(`"/veri/d`", `"ta`" + `"mam`")`rfs.oku(`"/veri/d`")`r.cik`r$([char]1)" +
+                    "import`r.cik`r$([char]1)" +
+                    "while true:`r    y = 1`r`r$([char]2)$([char]3)$([char]1)" +
+                    "lss /bin`r+yok x = 1`rfort x`r+yaz`rps`rbitti`r") }
     # Ayni yollar klavyeden: sekiz bitlik tus olaylari da 3 ve 4'e donmeli.
     @{ Ad = "replk";     Test = "";          Bellek = "512M"; Sure = 60; Bekle = @("gorusuruz", "^C", "rs: bitti, cikis 0", "rs: olduruldu", "klavye satiri: x")
        Tuslar = @("r", "s", "ret", "bekle", "ctrl-d", "bekle", "r", "s", "ret", "bekle", "ctrl-c", "bekle", "p", "s", "ret", "bekle", "x", "ret") }

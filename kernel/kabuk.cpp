@@ -64,6 +64,8 @@ void yardim()
     seri::yaz("  calistir [+ag] [+tara] [+yaz] <program> [arg]  halka 3'te surec; izinler + ile verilir\n");
     seri::yaz("  rs [+ag] [+tara] [+yaz] [dosya.rai]  RaidenScript: dosya yoksa etkilesimli; terminal ona gecer\n");
     seri::yaz("  ls cat hexdump mkdir rm yaz  /bin'deki RaidenScript araclari; yazan: +yaz rm /veri/a\n");
+    seri::yaz("  1 + 2, x = 5, print(x), include sys  RaidenScript satiri: dogrudan yazilir, .cik kabuga doner\n");
+    seri::yaz("                      izin basa yazilir: +yaz include fs\n");
     seri::yaz("  bekle <ms>          betikte sira icin kabugu bekletir\n");
     seri::yaz("  ps                  surecler\n");
     seri::yaz("  oldur <kimlik|ad>   sureci sonlandirir\n");
@@ -193,6 +195,54 @@ bool arac_komutu(int n, char* const* s)
     return true;
 }
 
+// Kabuk komutu olmayan satır dili andırıyorsa. Düz sözcük ("lss") betik sayılmaz: yazım
+// yanlışı istemi değiştirmesin. Anahtar sözcükler yalnızca deyim başlatanlar.
+bool betige_benziyor(const char* s)
+{
+    if (*s >= '0' && *s <= '9') return true;
+    for (const char* p = s; *p; p++)
+        if (*p == '(' || *p == '=' || *p == '"' || *p == '[') return true;
+    constexpr const char* ANAHTAR[] = {"class", "false", "fn", "for", "if", "import", "include", "nil", "not", "throw", "trait", "true", "try", "view", "while"};
+    for (const char* a : ANAHTAR) {
+        const char* p = s;
+        while (*a && *a == *p) {
+            a++;
+            p++;
+        }
+        if (!*a && (!*p || *p == ' ')) return true;
+    }
+    return false;
+}
+
+// Satır olduğu gibi gider: sözcük ve tampon sınırı komutlar içindir, 120 kod noktalık
+// satırın her harfi dört bayt olabilir.
+bool betik_satiri(const uint32_t* satir, int uzunluk)
+{
+    static char metin[120 * 4 + 1];
+    uint32_t t = 0;
+    for (int i = 0; i < uzunluk; i++) {
+        if (satir[i] == 0x7F || satir[i] > 0x10FFFF || t + 4 >= sizeof metin) return false;
+        t += utf8_yaz(satir[i], metin + t);
+    }
+    metin[t] = 0;
+    char* p = metin;
+    uint32_t yetenek = 0;
+    for (;;) {
+        while (*p == ' ') p++;
+        if (*p != '+') break;
+        char* son = p;
+        while (*son && *son != ' ') son++;
+        if (!*son) return false;
+        *son = 0;
+        if (!yetenek_coz(p, yetenek)) return false;
+        p = son + 1;
+    }
+    if (!betige_benziyor(p)) return false;
+    const char* arg[] = {"--satir", p};
+    if (!surec::baslat_on_plan("rs", yetenek, 2, arg)) seri::yaz("rs: baslatilamadi, yer kalmadi\n");
+    return true;
+}
+
 void bekle_komutu(int n, char* const* s)
 {
     uint32_t ms;
@@ -244,9 +294,11 @@ uint32_t utf8_yaz(uint32_t k, char* h)
     return 4;
 }
 
-bool calistir(const uint32_t* satir, int uzunluk)
+namespace {
+
+// Boşluklardan bölünür; Türkçe harf argümanlarda geçerli.
+bool komut_calistir(const uint32_t* satir, int uzunluk)
 {
-    // Boşluklardan bölünür; Türkçe harf argümanlarda geçerli.
     static char tampon[128];
     char* sozcuk[AZAMI_SOZCUK];
     int n = 0, t = 0;
@@ -282,6 +334,13 @@ bool calistir(const uint32_t* satir, int uzunluk)
     else if (ayni(sozcuk[0], "bekle")) bekle_komutu(n, sozcuk);
     else return arac_komutu(n, sozcuk);
     return true;
+}
+
+} // namespace
+
+bool calistir(const uint32_t* satir, int uzunluk)
+{
+    return komut_calistir(satir, uzunluk) || betik_satiri(satir, uzunluk);
 }
 
 } // namespace kabuk

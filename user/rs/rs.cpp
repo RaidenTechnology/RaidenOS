@@ -1,6 +1,7 @@
 // RaidenScript yorumlayıcısının RaidenOS girişi. user/rs/src upstream'in değiştirilmemiş
 // kopyası (bkz. user/rs/UPSTREAM.md); yalnızca bu dosya bize ait.
 //   rs                  etkileşimli
+//   rs --satir <satır>  etkileşimli; ilk satır budur (kabuğa doğrudan yazılan betik satırı)
 //   rs <dosya.rai> [arg]  dosyadan çalıştırır; göreli yol /betik altındadır
 //   rs --version        sürüm
 //
@@ -331,13 +332,18 @@ public:
         kopru_kur(*yorumlayici_);
     }
 
-    int dongu()
+    int dongu(const char* ilk = nullptr)
     {
         std::cout << "RaidenScript 0.0.1-faz1\nCikis: .cik ya da Ctrl+D, kesmek: Ctrl+C\n\n";
         std::string tampon, satir;
         for (;;) {
-            std::cout << (tampon.empty() ? ">>> " : "... ") << std::flush;
-            if (!std::getline(std::cin, satir)) break;
+            if (ilk) {
+                satir = ilk;
+                ilk = nullptr;
+            } else {
+                std::cout << (tampon.empty() ? ">>> " : "... ") << std::flush;
+                if (!std::getline(std::cin, satir)) break;
+            }
             if (tampon.empty()) {
                 if (satir == ".cik" || satir == ".çık") break;
                 if (satir.empty()) continue;
@@ -424,6 +430,7 @@ extern "C" long ana(long argc, char** argv)
         std::cout << "RaidenScript 0.0.1-faz1\n";
         return 0;
     }
+    if (ilk == "--satir" && argc == 3) return Etkilesim().dongu(argv[2]);
     const long atla = ilk == "run" && argc >= 3 ? 3 : 2;
 #ifndef YERLI_SINAMA
     betik_argc = argc - atla;

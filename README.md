@@ -208,7 +208,10 @@ süreçte yalnızca `rs` ölür. `mem.*` de bu yüzden yok; ham bellek betiğe a
       dizilerini ve bozuk baytları nokta yapar
 - [x] Host köprüsü: `include sys`, `include ag`. İzni çekirdek denetler, red betiğin
       yakaladığı hata olur (`rs +ag betik.rai`, `rs +tara betik.rai`)
-- **Taşı:** `raiden> rs` ile REPL gelir, `print(1 + 2)` çalışır ✓ (`repl` senaryosu).
+- [x] Varsayılan dil kabuktan doğrudan: komut olmayan ama dile benzeyen satır (`1 + 2`,
+      `x = 5`, `print(x)`, `include sys`, `fn f():`) REPL'i açar ve ilk girdisi olur; `.cik`
+      kabuğa döner. İzin başa yazılır: `+yaz include fs`. Düz sözcük (`lss`) kabukta kalır
+- **Taşı:** `raiden> rs` ile REPL gelir, `print(1 + 2)` çalışır ✓ (`repl`, `dogrudan`).
   Plandan sapma: açılışta değil komutla, çünkü kabuk ve gösterim yerinde kalıyor
 
 ```
@@ -242,7 +245,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 - [ ] Siber güvenlik: port tarayıcı, paket inceleyici, ikili dosya çözümleyici
 - [ ] Yazılım: sistem içi RaidenScript IDE, hata ayıklayıcı
 - [ ] Varsayılan diller: RaidenOS'a başka dil eklense de RaidenScript ön kurulu ve ilk seçenek
-      kalır (bugün `rs` imajda, `/bin` araçları `.rai`)
+      kalır (bugün `rs` imajda, `/bin` araçları `.rai`, istemde doğrudan yazılır)
 
 ## Derleme ve çalıştırma
 
@@ -257,7 +260,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 39 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
+./tools/tum-testler.ps1  # 40 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv
