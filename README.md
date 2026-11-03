@@ -236,6 +236,8 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 - [x] `duzenle`: satır düzenleyici (`user/rs/araclar/duzenle.rai`); betik sistemin içinde yazılır
       ve aynı oturumda çalışır: `+yaz duzenle /veri/a.rai`, sonra `rs /veri/a.rai`. Girdiyi
       `sys.satir()` okur. Tam ekran değil: çıktı süzgeci kaçış dizilerini geçirmiyor
+- [x] `/prog/<ad>`: gömülü programlar RAM diskte de görünür (kopya yok); araçlar gerçek ikili
+      dosyalarda çalışır
 - [ ] FAT32 (Rust ayrıştırıcı); kalıcı disk
 - [ ] Kabuğun kendisi, `ps`, `oldur` hâlâ çekirdekte C++: taşınacak.
       Çalışma dizini yok, yollar mutlak; `..` bilerek desteklenmiyor
@@ -245,7 +247,12 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 
 ### Faz 4 — Uygulamalar
 - [ ] Elektronik: seri osiloskop/çizici, mantık analizörü görünümü, devre hesapları
-- [ ] Siber güvenlik: port tarayıcı, paket inceleyici, ikili dosya çözümleyici
+- [x] Dosya inceleme: `sha256`, `strings` (Türkçe metni de bulur), `entropi`, `elf` (segmentler,
+      yazılabilir + çalıştırılabilir uyarısı). Özet, entropi ve segmentler `guvenlik` senaryosunda
+      `Get-FileHash`, `llvm-strings`, `llvm-readobj` ile karşılaştırılır
+- [x] Ağ: `+tara tara <ip> [bas-son]` (servis adlarıyla; hedef yerel ağla sınırlı), `+ag baglan`,
+      `+ag http`. TLS ve ad çözümleme yok; QEMU kullanıcı ağında tarama port başına ~100 ms
+- [ ] Siber güvenlik: paket inceleyici, DNS/UDP, ikili çözümleyicinin bölüm ve sembol tabloları
 - [ ] Yazılım: sistem içi RaidenScript IDE, hata ayıklayıcı
 - [ ] Varsayılan diller: RaidenOS'a başka dil eklense de RaidenScript ön kurulu ve ilk seçenek
       kalır (bugün `rs` imajda, `/bin` araçları `.rai`, istemde doğrudan yazılır)
@@ -263,7 +270,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 41 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
+./tools/tum-testler.ps1  # 42 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv

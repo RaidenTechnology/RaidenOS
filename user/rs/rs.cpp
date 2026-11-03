@@ -5,7 +5,7 @@
 //   rs <dosya.rai> [arg]  dosyadan çalıştırır; göreli yol /betik altındadır
 //   rs --version        sürüm
 //
-// Betikte `include sys`, `include fs` ve `include ag` çekirdeğe açılan kapıdır. Yetki kararı burada
+// Betikte `include sys`, `include fs`, `include ag` ve `include kripto` çekirdeğe açılan kapıdır. Yetki kararı burada
 // verilmez: izinsiz çağrıyı çekirdek reddeder, biz reddi betiğin yakalayacağı hataya
 // çeviririz.
 #include <iostream>
@@ -21,6 +21,7 @@
 #include "src/source.hpp"
 #ifndef YERLI_SINAMA
 #include "../rt/raiden.hpp"
+#include "sha256.hpp"
 #endif
 
 namespace {
@@ -195,6 +196,38 @@ long dosya_oku(const std::string& yol, std::string& cikti)
     return n;
 }
 
+// Yazılabilir diziler: ASCII, sekme ve geçerli çok baytlı UTF-8 harf; her dizi bir satır.
+std::string dizgeler(const std::string& v, uint64_t enaz)
+{
+    std::string sonuc, parca;
+    uint64_t adet = 0;
+    const auto bitir = [&] {
+        if (adet >= enaz) {
+            sonuc += parca;
+            sonuc += '\n';
+        }
+        parca.clear();
+        adet = 0;
+    };
+    for (uint64_t i = 0; i < v.size();) {
+        const auto b = static_cast<unsigned char>(v[i]);
+        uint64_t n = b == '\t' || (b >= 0x20 && b < 0x7F) ? 1 : b >= 0xC2 && b <= 0xDF ? 2 : b >= 0xE0 && b <= 0xEF ? 3 : b >= 0xF0 && b <= 0xF4 ? 4 : 0;
+        for (uint64_t j = 1; j < n; j++) {
+            if (i + j >= v.size() || (static_cast<unsigned char>(v[i + j]) & 0xC0) != 0x80) n = 0;
+        }
+        if (!n) {
+            bitir();
+            i++;
+            continue;
+        }
+        parca.append(v.data() + i, n);
+        adet++;
+        i += n;
+    }
+    bitir();
+    return sonuc;
+}
+
 Sonuc fs_cagrisi(const std::string& fn, const std::vector<Arg>& a)
 {
     const std::string ad = "fs." + fn;
@@ -257,6 +290,32 @@ Sonuc fs_cagrisi(const std::string& fn, const std::vector<Arg>& a)
         raiden::dosya_kapat(t);
         return n < 0 ? ret(n) : dize_sonuc(std::move(s));
     }
+    if (fn == "dizgeler") {
+        uint64_t enaz = 0;
+        if (a.size() != 2 || !tam(a[1], 1024, enaz) || !enaz) return hata_sonuc(ad, "kullanim: fs.dizgeler(yol, en az: 1-1024)");
+        std::string s;
+        const long r = dosya_oku(yol, s);
+        return r < 0 ? ret(r) : dize_sonuc(dizgeler(s, enaz));
+    }
+    if (fn == "frekans") {
+        // Köprü liste taşımaz: 256 sayı, virgüllü.
+        const long t = raiden::dosya_ac(yol.data(), yol.size(), raiden::KIP_OKU);
+        if (t < 0) return ret(t);
+        static unsigned char parca[4096];
+        uint64_t sayim[256] = {};
+        long n;
+        while ((n = raiden::dosya_oku(t, parca, sizeof parca)) > 0) {
+            for (long i = 0; i < n; i++) sayim[parca[i]]++;
+        }
+        raiden::dosya_kapat(t);
+        if (n < 0) return ret(n);
+        std::string s;
+        for (int i = 0; i < 256; i++) {
+            if (i) s += ',';
+            s += std::to_string(sayim[i]);
+        }
+        return dize_sonuc(std::move(s));
+    }
     // boy, mevcut, dizin_mi: köprü bool taşımaz, 1 ya da 0.
     raiden::DizinGirdisi g;
     const long r = raiden::dosya_bilgi(yol.data(), yol.size(), &g);
@@ -265,17 +324,38 @@ Sonuc fs_cagrisi(const std::string& fn, const std::vector<Arg>& a)
     return sayi_sonuc(fn == "boy" ? static_cast<double>(g.boy) : g.dizin);
 }
 
+Sonuc kripto_cagrisi(const std::string& fn, const std::vector<Arg>& a)
+{
+    const std::string ad = "kripto." + fn;
+    if (a.size() != 1 || !a[0].dize) return hata_sonuc(ad, fn == "sha256" ? "kullanim: kripto.sha256(metin)" : "kullanim: kripto.sha256_dosya(yol)");
+    Sha256 ozet;
+    if (fn == "sha256") {
+        ozet.ekle(a[0].dize->data(), a[0].dize->size());
+        return dize_sonuc(ozet.onaltilik());
+    }
+    const std::string& yol = *a[0].dize;
+    const long t = raiden::dosya_ac(yol.data(), yol.size(), raiden::KIP_OKU);
+    if (t < 0) return hata_sonuc(ad, yol + ": " + raiden::hata_metni(t));
+    static char parca[4096];
+    long n;
+    while ((n = raiden::dosya_oku(t, parca, sizeof parca)) > 0) ozet.ekle(parca, static_cast<uint64_t>(n));
+    raiden::dosya_kapat(t);
+    if (n < 0) return hata_sonuc(ad, yol + ": " + raiden::hata_metni(n));
+    return dize_sonuc(ozet.onaltilik());
+}
+
 void kopru_kur(rs::Interpreter& y)
 {
     std::vector<std::pair<std::string, std::string>> kayit;
     for (const char* f : {"saat", "uyu", "kimlik", "yetenek", "argc", "arg", "yaz", "satir", "cik"}) kayit.emplace_back("sys", f);
-    for (const char* f : {"oku", "yaz", "ekle", "sil", "dizin", "listele", "onaltilik", "boy", "mevcut", "dizin_mi"}) kayit.emplace_back("fs", f);
+    for (const char* f : {"oku", "yaz", "ekle", "sil", "dizin", "listele", "onaltilik", "dizgeler", "frekans", "boy", "mevcut", "dizin_mi"}) kayit.emplace_back("fs", f);
+    for (const char* f : {"sha256", "sha256_dosya"}) kayit.emplace_back("kripto", f);
     for (const char* f : {"bagla", "gonder", "oku", "kapat", "tara"}) kayit.emplace_back("ag", f);
     // Köprünün hata kanalı metne gömme yapan içindir, betik yazarına "host kendi istisnasını
     // yakalamalı" der. Hata betiğin kendi Error'ı olarak atılır: burada yıkıcılar çalışır,
     // yorumlayıcının sayaçları istisnayla geri alınır (derin.rai sınar).
     y.setHostBridge(std::move(kayit), [&y](const std::string& modul, const std::string& fn, const std::vector<Arg>& a) {
-        Sonuc s = modul == "sys" ? sys_cagrisi(fn, a) : modul == "fs" ? fs_cagrisi(fn, a) : ag_cagrisi(fn, a);
+        Sonuc s = modul == "sys" ? sys_cagrisi(fn, a) : modul == "fs" ? fs_cagrisi(fn, a) : modul == "kripto" ? kripto_cagrisi(fn, a) : ag_cagrisi(fn, a);
         if (s.hataMi) {
             std::vector<rs::Value> arg{rs::makeStr(s.hata)};
             rs::Value hata;

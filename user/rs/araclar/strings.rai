@@ -1,0 +1,17 @@
+# strings <yol> [en az karakter, varsayılan 4]: ikili dosyadaki yazılabilir diziler.
+# Türkçe metin de bulunur: geçerli UTF-8 harf yazılabilir sayılır.
+include fs
+include sys
+
+if sys.argc() < 1 or sys.argc() > 2:
+    print("kullanim: strings <yol> [en az]")
+    sys.cik(2)
+
+try:
+    enaz = 4
+    if sys.argc() == 2:
+        enaz = int(sys.arg(1))
+    sys.yaz(fs.dizgeler(sys.arg(0), enaz))
+catch e:
+    print("strings: " + e.message)
+    sys.cik(1)

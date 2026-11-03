@@ -66,13 +66,13 @@ $senaryolar = @(
     # TCP: QEMU kullanıcı ağında 10.0.2.2 hostun kendisidir. Host tarafında bu
     # betiğin açtığı dinleyici tek açık porttur; tarayıcı onu bulmalı, gerçek
     # bağlantı selamı okuyup yankıyı almalı, yerel ağ dışı tarama reddedilmeli.
-    @{ Ad = "tcp";       Test = "";          Bellek = "512M"; Dinleyici = 18081; Sure = 90; Bekle = @("tara: izin yok", "baglan: izin yok", "uzun tarama basliyor", "tcp_sinama +tara: olduruldu", "tara: mesgul", "(tara): sonlandirildi", "tara: yalnizca yerel ag", "kullanim: tara", "tara artik program", "18081 acik", "--- 1 acik", "baglandi: 10.0.2.2:18081", "RAIDEN-TEST-220", "YANKI:selam", "[karsi taraf kapatti]", "baglan: 30 bayt alindi", "tara +tara: bitti, cikis 0", "seri satiri: bitti")
-       QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0"); SeriGirdi = ("calistir tara 10.0.2.2 18081`rcalistir baglan 10.0.2.2 18081`rtara 10.0.2.2`rbekle 300`r" +
+    @{ Ad = "tcp";       Test = "";          Bellek = "512M"; Dinleyici = 18081; Sure = 90; Bekle = @("tara: izin yok", "baglan: izin yok", "uzun tarama basliyor", "tcp_sinama +tara: olduruldu", "tara: mesgul", "(tara): sonlandirildi", "tara: yalnizca yerel ag", "kullanim: tara", "tara: ag.tara: izin yok", "18081 acik", "--- 1 acik", "baglandi: 10.0.2.2:18081", "RAIDEN-TEST-220", "YANKI:selam", "[karsi taraf kapatti]", "baglan: 30 bayt alindi", "tara +tara: bitti, cikis 0", "seri satiri: bitti")
+       QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0"); SeriGirdi = ("calistir tara 10.0.2.2 18081`r$([char]1)calistir baglan 10.0.2.2 18081`r$([char]1)tara 10.0.2.2`r$([char]1)$([char]2)" +
                     # Tek çağrılık uzun tarama öldürülünce hemen bitmeli: ps "oluyor" değil "olduruldu" demeli.
                     "calistir +tara tcp_sinama 10.0.2.2 1 tara_kes`rbekle 500`roldur tcp_sinama`rps`r" +
                     # Aynı anda ikinci tarama reddedilir; öldürülen tarama yuvasını bırakır, sonraki çalışır.
-                    "calistir +tara tara 10.0.2.2 1-64`rbekle 300`rcalistir +tara tara 10.0.2.2 1-64`rbekle 300`roldur tara`r" +
-                    "calistir +tara tara 8.8.8.8`rcalistir +tara tara 10.0.2.2 1-9999`rbekle 300`r" +
+                    "calistir +tara tara 10.0.2.2 1-64`r$([char]2)calistir +tara tara 10.0.2.2 1-64`r$([char]2)oldur tara`r" +
+                    "calistir +tara tara 8.8.8.8`r$([char]2)calistir +tara tara 10.0.2.2 1-9999`r$([char]2)" +
                     "calistir +tara tara 10.0.2.2 18080-18083`rbekle 7000`rcalistir +ag baglan 10.0.2.2 18081 selam`rbekle 4000`rps`rbitti`r") }
     # Süreçler: ikisi aynı anda; biri çökerken öteki yazmaya devam eder, kabuk
     # ayakta kalır, sonsuz döngü öldürülür, bilinmeyen program reddedilir.
@@ -103,16 +103,62 @@ $senaryolar = @(
     # reddi icerigi kaybettirmez; Ctrl+D ve arka plan sureci takilmaz.
     @{ Ad = "duzenle";   Test = "";          Bellek = "512M"; Sure = 240; Bekle = @("kullanim: duzenle", "/veri/m.rai: yeni dosya", "1 | print(6 * 7)", "2 | print(kare(12))", "2 | fn kare(n):", "listele", "kullanim: l [a] [b]; 4 satir var", "kullanim: s <a> [b]; 4 satir var", "kullanim: d <n> <metin>; 4 satir var", "kullanim: e [n]; 4 satir var", "bilinmeyen komut", "3 |     return n * n", "4 | print(kare(11))", "2 satir", "kaydedilmedi; yine de cikmak icin c", "4 satir yazildi", "print(6 * 7)`nfn kare(n):`n    return n * n`nprint(kare(11))`n", "`n42`n121`n", "/veri/m.rai: 4 satir", "duzenle: fs.yaz: /veri/m.rai: izin yok; +yaz ile baslatin", "/veri/m.rai: kaydedilmeden cikildi", "/betik/sayilar.rai: kaydedilmeden cikildi", "/veri/kayitsiz: kaydedilmeden cikildi", "/veri/ctrl: kaydedilmeden cikildi", "cat: fs.oku: /veri/kayitsiz: dosya yok", "duzenle: fs.yaz: /betik/sayilar.rai: salt okunur", "1 | `n", "1 | $([char]0x130)$([char]0x131)  $([char]0x11F)`n", "$([char]0x11F)$([char]0xFC)$([char]0x15F)`nson`n", "/veri/arka: yeni dosya", "duzenle: fs.oku: /veri:", "rs +yaz: bitti, cikis 0", "rs: bitti, cikis 0", "rs: bitti, cikis 2", "seri satiri: bitti", "NOT:seri satiri: k", "NOT:Sayfa hatasi", "NOT:terminate:")
        SeriGirdi = ("duzenle`r$([char]1)" +
-                    "+yaz duzenle /veri/m.rai`re`rprint(6 * 7)`rprint(kare(12))`rsilinecek`r.`rl`re 2`rfn kare(n):`r.`re 3`rreturn n`r.`rd 3     return n * n`rs 5`rd 4 print(kare(11))`r" +
+                    "+yaz duzenle /veri/m.rai`r$([char]2)e`rprint(6 * 7)`rprint(kare(12))`rsilinecek`r.`rl`re 2`rfn kare(n):`r.`re 3`rreturn n`r.`rd 3     return n * n`rs 5`rd 4 print(kare(11))`r" +
                     "l 1 99`rs 99`rd x y`rd 99 y`re 99`rz`r?`rl 2 4`rb kare`rc`r?`rc`rk`rc`r$([char]1)" +
                     "cat /veri/m.rai`r$([char]1)rs /veri/m.rai`r$([char]1)" +
-                    "duzenle /veri/m.rai`rs 1`rk`rc`rc`r$([char]1)duzenle /betik/sayilar.rai`rd 1 x`rc`rc`r$([char]1)cat /veri/m.rai`r$([char]1)" +
-                    "+yaz duzenle /veri/kayitsiz`re`ra`r.`rc`rc`r$([char]1)cat /veri/kayitsiz`r$([char]1)" +
-                    "+yaz duzenle /betik/sayilar.rai`rk`rc`r$([char]1)" +
-                    "+yaz duzenle /veri/t`re`rx`r.`rd 1`rl`rd 1 $([char]0x130)$([char]0x131)  $([char]0x11F)`rl`rd 1 $([char]0x11F)$([char]0xFC)$([char]0x15F)`re`rson`r.`rk`rc`r$([char]1)cat /veri/t`r$([char]1)" +
-                    "+yaz duzenle /veri/ctrl`re`ra`r$([char]2)$([char]4)$([char]1)cat /veri/ctrl`r$([char]1)" +
+                    "duzenle /veri/m.rai`r$([char]2)s 1`rk`rc`rc`r$([char]1)duzenle /betik/sayilar.rai`r$([char]2)d 1 x`rc`rc`r$([char]1)cat /veri/m.rai`r$([char]1)" +
+                    "+yaz duzenle /veri/kayitsiz`r$([char]2)e`ra`r.`rc`rc`r$([char]1)cat /veri/kayitsiz`r$([char]1)" +
+                    "+yaz duzenle /betik/sayilar.rai`r$([char]2)k`rc`r$([char]1)" +
+                    "+yaz duzenle /veri/t`r$([char]2)e`rx`r.`rd 1`rl`rd 1 $([char]0x130)$([char]0x131)  $([char]0x11F)`rl`rd 1 $([char]0x11F)$([char]0xFC)$([char]0x15F)`re`rson`r.`rk`rc`r$([char]1)cat /veri/t`r$([char]1)" +
+                    "+yaz duzenle /veri/ctrl`r$([char]2)e`ra`r$([char]2)$([char]4)$([char]1)cat /veri/ctrl`r$([char]1)" +
                     "calistir rs /bin/duzenle.rai /veri/arka`r$([char]1)$([char]2)" +
                     "duzenle /veri`r$([char]1)ps`rbitti`r") }
+    # Guvenlik araclari: ozet ve segmentler host araclariyla karsilastirilir (BekleSonra derlemeden
+    # sonra hesaplanir). Tarama iki parcaya bolunen aralikta da bulur; izinsiz arac reddedilir.
+    @{ Ad = "guvenlik";  Test = "";          Bellek = "512M"; Sure = 240; Dinleyici = @(18081, 23); QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0")
+       Bekle = @("yakalandi: kripto.sha256: kullanim", "yakalandi: kripto.sha256_dosya: /yok: dosya yok", "yakalandi: fs.dizgeler: /yok: dosya yok", "yakalandi: fs.dizgeler: kullanim", "yakalandi: fs.frekans: /yok: dosya yok", "kripto: tamam", "kullanim: sha256", "sha256: kripto.sha256_dosya: /yok: dosya yok", "kullanim: strings", "strings: fs.dizgeler: kullanim", "kullanim: entropi", "/veri/bos: 0 bayt, 0", "kullanim: elf", "elf: /bin/elf.rai: ELF degil", "elf: /veri/kisa: kesik dosya", "elf: /veri/yarim: kesik dosya", "LOAD rwx 0x0000000000001000 dosya 16 bellek 32", "0x0000000060000000 r-- 0x0000000000000000 dosya 0 bellek 0", "2 segment", "dikkat: 1 segment hem yazilabilir hem calistirilabilir", "ELF64 x86-64, calistirilabilir, giris 0x0000000000001078", "ikili dosyalar yazildi", "`nxyz`nY$([char]0x131)ld$([char]0x131)r$([char]0x131)m $([char]0x11F)$([char]0xFC)$([char]0x15F)`n`tabcd`n", "`nY$([char]0x131)ld$([char]0x131)r$([char]0x131)m $([char]0x11F)$([char]0xFC)$([char]0x15F)`n`tabcd`nraiden> strings /veri/ikili 6", "23/tcp acik  telnet", " acik, 5 port", "YANKI:GET / HTTP/1.0`n", "elf: fs.onaltilik: /yok: dosya yok", "00000000  7f 45 4c 46 02 01 01", "tara: ag.tara: izin yok", "18081/tcp acik", "--- 1 acik, 4 port", "--- 1 acik, 258 port", "tara: ag.tara: yalnizca yerel ag", "kullanim: +tara tara", "baglan: ag.bagla: izin yok", "baglandi: 10.0.2.2:18081", "RAIDEN-TEST-220", "YANKI:selam dunya", "[karsi taraf kapatti]", "baglan: ag.bagla: ", "YANKI:GET /deneme HTTP/1.0`nHost: 10.0.2.2`nConnection: close`n`n", "http: ag.bagla: izin yok", "seri satiri: bitti", "NOT:yanlis ", "NOT:hata beklenirdi", "NOT:-7 port", "NOT:ag.tara: kullanim", "NOT:Sayfa hatasi", "NOT:terminate:")
+       BekleSonra = {
+           $h = { param($y) (Get-FileHash $y -Algorithm SHA256).Hash.ToLower() }
+           $entropi = {
+               param($y, $ad)
+               $b = [IO.File]::ReadAllBytes($y)
+               $say = New-Object int[] 256
+               foreach ($x in $b) { $say[$x]++ }
+               $g = 0.0
+               foreach ($t in $say) { if ($t) { $p = $t / $b.Length; $g -= $p * [Math]::Log($p, 2) } }
+               "${ad}: $($b.Length) bayt, " + ([Math]::Floor($g * 1000) / 1000).ToString([Globalization.CultureInfo]::InvariantCulture) + " bit/bayt"
+           }
+           $e = Join-Path $kok "build\user\tara.elf"
+           $s = Join-Path $kok "user\rs\testler\sayilar.rai"
+           $r = Join-Path $kok "build\user\rs.elf"
+           "$(& $h $e)  /prog/tara"; "$(& $h $s)  /betik/sayilar.rai"; "$(& $h $r)  /prog/rs"
+           # Entropi: ayni dosyalarda host hesabi, uc basamaga kesilmis.
+           & $entropi $s "/betik/sayilar.rai"; & $entropi $r "/prog/rs"
+           # Yazilabilir diziler: llvm-strings'in buldugu duz metinler bizde de olmali.
+           & llvm-strings $e | Where-Object { $_ -cmatch '^[a-z ]{10,}$' } | Select-Object -First 8
+           # Segmentler: llvm-readobj'un readelf biciminde dokumuyle ayni olmali.
+           foreach ($elf in @($e, $r)) {
+           $satirlar = & llvm-readobj --elf-output-style=GNU --file-headers --program-headers $elf
+           $giris = @($satirlar | Where-Object { $_ -match "Entry point" })[0] -replace ".*0x", ""
+           "giris 0x$($giris.PadLeft(16, '0'))"
+           foreach ($l in $satirlar) {
+               if ($l -match "^\s+(LOAD|GNU_STACK|GNU_RELRO|GNU_EH_FRAME|NOTE)\s+0x[0-9a-f]+\s+0x([0-9a-f]+)\s+0x[0-9a-f]+\s+0x([0-9a-f]+)\s+0x([0-9a-f]+)\s+(.{3})") {
+                   $f = $Matches[5]
+                   $bay = "$(if ($f[0] -eq 'R') {'r'} else {'-'})$(if ($f[1] -eq 'W') {'w'} else {'-'})$(if ($f[2] -eq 'E') {'x'} else {'-'})"
+                   "$($Matches[1]) $bay 0x$($Matches[2]) dosya $([Convert]::ToInt64($Matches[3], 16)) bellek $([Convert]::ToInt64($Matches[4], 16))"
+               }
+           }
+           }
+       }
+       SeriGirdi = ("rs kripto.rai`r$([char]1)rs +yaz kripto.rai dosya`r$([char]1)" +
+                    "sha256`r$([char]1)sha256 /prog/tara /betik/sayilar.rai /yok /prog/rs`r$([char]1)" +
+                    "strings`r$([char]1)strings /prog/tara`r$([char]1)strings /prog/tara 0`r$([char]1)strings /prog/tara 900`r$([char]1)" +
+                    "+yaz include fs`rfs.yaz(`"/veri/bos`", `"`")`rfs.yaz(`"/veri/kisa`", `"\u{7F}ELF`")`r.cik`r$([char]1)" +
+                    "entropi`r$([char]1)entropi /betik/sayilar.rai /veri/bos /prog/rs`r$([char]1)" +
+                    "rs +yaz ikiliyap.rai`r$([char]1)strings /veri/ikili 3`r$([char]1)strings /veri/ikili 6`r$([char]1)elf`r$([char]1)elf /prog/tara`r$([char]1)elf /prog/rs`r$([char]1)elf /veri/rwx`r$([char]1)elf /veri/yarim`r$([char]1)elf /bin/elf.rai`r$([char]1)elf /veri/kisa`r$([char]1)elf /yok`r$([char]1)hexdump /prog/tara 16`r$([char]1)" +
+                    "tara 10.0.2.2 18080-18083`r$([char]1)+tara tara 10.0.2.2 18080-18083`r$([char]1)+tara tara 10.0.2.2 17825-18082`r$([char]1)+tara tara 10.0.2.2 20-24`r$([char]1)+tara tara 8.8.8.8 80-81`r$([char]1)+tara tara 10.0.2.2 9-1`r$([char]1)+tara tara 10.0.2.2 65535-65536`r$([char]1)+tara tara 10.0.2.2 x`r$([char]1)" +
+                    "baglan 10.0.2.2 18081`r$([char]1)+ag baglan 10.0.2.2 18081 selam dunya`r$([char]1)+ag baglan 10.0.2.2 18099`r$([char]1)" +
+                    "http 10.0.2.2 18081`r$([char]1)+ag http 10.0.2.2 18081 /deneme`r$([char]1)+ag http 10.0.2.2 18081`r$([char]1)ps`rbitti`r") }
     # Etkilesimli kip: beklenenler yerli derlemenin ayni girdiye verdigi cevaplar. Tur
     # arasi durum, cok satirli blok, Turkce harf, hatadan sonra devam; cikis uc yoldan:
     # .cik, Ctrl+D (girdi biter) ve Ctrl+C (donen dongu oldurulur, istem geri gelir).
@@ -212,11 +258,11 @@ $turlar = foreach ($s in $senaryolar) {
                   else { @{} }
             if ($s.QemuEk) { $ek.QemuEk = $s.QemuEk }
             if ($s.Sure) { $ek.Sure = $s.Sure }
-            $dinleyici = if ($s.Dinleyici) { Dinleyici-Baslat $s.Dinleyici }
+            $dinleyiciler = @(foreach ($port in @($s.Dinleyici)) { if ($port) { Dinleyici-Baslat $port } })
             try {
                 & "$kok\tools\boot-testi.ps1" -Test $s.Test -Bellek $s.Bellek -Derlemeden:($tur -gt 1) @ek *> $gunluk
             } finally {
-                if ($dinleyici) { $dinleyici.Stop() }
+                foreach ($d in $dinleyiciler) { $d.Stop() }
             }
             $acilis = $LASTEXITCODE -eq 0
             $derlendi = $true
@@ -228,8 +274,10 @@ $turlar = foreach ($s in $senaryolar) {
         $saat.Stop()
         # Seri çıktı + günlük: günlükte sembolleştirilmiş yığın izi (işlev adları) da var.
         $metin = "$(Get-Content (Join-Path $kok "build\test\seri.log") -Raw -Encoding UTF8 -ErrorAction SilentlyContinue)`n$(Get-Content $gunluk -Raw -ErrorAction SilentlyContinue)".Replace("`r", "")
+        # Derleme çıktısından hesaplanan beklentiler: host araçları bağımsız tanık olur.
+        $bekle = @($s.Bekle) + @(if ($s.BekleSonra -and $derlendi) { & $s.BekleSonra })
         # "NOT:" ile başlayan beklenti çıktıda bulunmamalı.
-        $eksik = @($s.Bekle | Where-Object {
+        $eksik = @($bekle | Where-Object {
             if ($_.StartsWith("NOT:")) { $metin -and $metin.Contains($_.Substring(4)) }
             else { -not $metin -or -not $metin.Contains($_) }
         })

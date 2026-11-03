@@ -1,0 +1,55 @@
+# tara <ip> [bas-son, varsayılan 1-1024]: TCP port taraması. İzin ister: +tara tara 10.0.2.2
+# Hedefi çekirdek denetler: yalnızca yerel ağ, yalnızca izin verilen sistemler için.
+include ag
+include sys
+
+PARCA = 256
+SERVISLER = [[21, "ftp"], [22, "ssh"], [23, "telnet"], [25, "smtp"], [53, "dns"], [80, "http"], [110, "pop3"], [143, "imap"], [443, "https"], [445, "smb"], [3306, "mysql"], [3389, "rdp"], [5432, "postgres"], [6379, "redis"], [8080, "http-alt"]]
+
+fn kullanim():
+    print("kullanim: +tara tara <ip> [bas-son]")
+    sys.cik(2)
+
+fn servis(p):
+    for s in SERVISLER:
+        if s[0] == p:
+            return "  " + s[1]
+    return ""
+
+if sys.argc() < 1 or sys.argc() > 2:
+    kullanim()
+
+ip = sys.arg(0)
+bas = 1
+son = 1024
+if sys.argc() == 2:
+    aralik = sys.arg(1).split("-")
+    if aralik.len() != 2:
+        kullanim()
+    try:
+        bas = int(aralik[0])
+        son = int(aralik[1])
+    catch e:
+        kullanim()
+if bas < 1 or son > 65535 or bas > son:
+    kullanim()
+
+# Köprü çağrısı en çok 1024 port alır ve bitmeden dönmez: sonuçlar parça parça görünsün.
+baslangic = sys.saat()
+acik = 0
+p = bas
+try:
+    while p <= son:
+        e = p + PARCA - 1
+        if e > son:
+            e = son
+        sonuc = ag.tara(ip, p, e)
+        if sonuc != "":
+            for s in sonuc.split(","):
+                print(s + "/tcp acik" + servis(int(s)))
+                acik = acik + 1
+        p = e + 1
+catch h:
+    print("tara: " + h.message)
+    sys.cik(1)
+print(f"--- {acik} acik, {son - bas + 1} port, {int(sys.saat() - baslangic)} ms")

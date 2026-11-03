@@ -64,14 +64,14 @@ void yardim()
     seri::yaz("  calistir [+ag] [+tara] [+yaz] <program> [arg]  halka 3'te surec; izinler + ile verilir\n");
     seri::yaz("  rs [+ag] [+tara] [+yaz] [dosya.rai]  RaidenScript: dosya yoksa etkilesimli; terminal ona gecer\n");
     seri::yaz("  ls cat hexdump mkdir rm yaz duzenle  /bin'deki RaidenScript araclari; yazan: +yaz rm /veri/a\n");
+    seri::yaz("  sha256 strings entropi elf  dosya inceleme; programlar /prog altinda\n");
+    seri::yaz("  +tara tara <ip> [bas-son]   yerel agda port tarar\n");
+    seri::yaz("  +ag baglan <ip> <port> [metin]  TCP; +ag http <ip> <port> [yol]  GET\n");
     seri::yaz("  1 + 2, x = 5, print(x), include sys  RaidenScript satiri: dogrudan yazilir, .cik kabuga doner\n");
     seri::yaz("                      izin basa yazilir: +yaz include fs\n");
     seri::yaz("  bekle <ms>          betikte sira icin kabugu bekletir\n");
     seri::yaz("  ps                  surecler\n");
     seri::yaz("  oldur <kimlik|ad>   sureci sonlandirir\n");
-    seri::yaz("Ag araclari surec olarak calisir:\n");
-    seri::yaz("  calistir +tara tara <ip> [bas-son]     yerel agda port tarar (en cok 1024)\n");
-    seri::yaz("  calistir +ag baglan <ip> <port> [metin]  TCP baglantisi; geleni yazar\n");
 }
 
 void ping(int n, const char* const* s)
@@ -324,8 +324,6 @@ bool komut_calistir(const uint32_t* satir, int uzunluk)
     if (ayni(sozcuk[0], "yardim")) yardim();
     else if (ayni(sozcuk[0], "ag")) ag::durum_yaz();
     else if (ayni(sozcuk[0], "ping")) ping(n, sozcuk);
-    else if (ayni(sozcuk[0], "baglan")) seri::yaz("baglan artik program: calistir +ag baglan <ip> <port> [metin]\n");
-    else if (ayni(sozcuk[0], "tara")) seri::yaz("tara artik program: calistir +tara tara <ip> [bas-son]\n");
     else if (ayni(sozcuk[0], "programlar")) surec::programlari_yaz();
     else if (ayni(sozcuk[0], "calistir")) calistir_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "rs")) rs_komutu(n, sozcuk);

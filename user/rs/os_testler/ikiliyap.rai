@@ -1,0 +1,23 @@
+# Araç sınamaları için ikili dosyalar. Kaçış dizisi 0x80'den küçük her baytı verir, ELF başlığına yeter.
+include fs
+
+fn sifir(n):
+    s = ""
+    while n > 0:
+        s = s + "\u{0}"
+        n = n - 1
+    return s
+
+# ELF64 başlığı: tek program başlığı istiyor ama adet kadar yer ayrılmayabilir.
+fn baslik(adet):
+    return "\u{7F}ELF\u{2}\u{1}\u{1}" + sifir(9) + "\u{2}\u{0}\u{3E}\u{0}\u{1}\u{0}\u{0}\u{0}" + "\u{78}\u{10}" + sifir(6) + "\u{40}" + sifir(7) + sifir(8) + sifir(4) + "\u{40}\u{0}\u{38}\u{0}" + adet + "\u{0}" + sifir(6)
+
+# Tür 1 (LOAD), bayrak 7 (rwx), adres 0x1000, dosya 0x10, bellek 0x20.
+yuk = "\u{1}\u{0}\u{0}\u{0}\u{7}\u{0}\u{0}\u{0}" + sifir(8) + "\u{0}\u{10}" + sifir(6) + sifir(8) + "\u{10}" + sifir(7) + "\u{20}" + sifir(7) + sifir(8)
+# Tür 0x60000000: bilinmeyen tür ham yazılır.
+tuhaf = "\u{0}\u{0}\u{0}\u{60}\u{4}\u{0}\u{0}\u{0}" + sifir(48)
+
+fs.yaz("/veri/rwx", baslik("\u{2}") + yuk + tuhaf)
+fs.yaz("/veri/yarim", baslik("\u{5}") + yuk)
+fs.yaz("/veri/ikili", "\u{1}xyz\u{2}Yıldırım ğüş\u{3}\u{9}abcd\u{4}")
+print("ikili dosyalar yazildi")

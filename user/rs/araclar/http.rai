@@ -1,0 +1,28 @@
+# http <ip> <port> [yol, varsayılan /]: düz HTTP/1.0 GET; cevabı başlıklarıyla yazar. TLS ve
+# ad çözümleme yok. İzin ister: +ag http 10.0.2.2 8080 /index.html
+include ag
+include sys
+
+if sys.argc() < 2 or sys.argc() > 3:
+    print("kullanim: +ag http <ip> <port> [yol]")
+    sys.cik(2)
+
+ip = sys.arg(0)
+yol = "/"
+if sys.argc() == 3:
+    yol = sys.arg(2)
+kod = 0
+try:
+    t = ag.bagla(ip, int(sys.arg(1)))
+    # f-string kaçış dizisi işlemez.
+    ag.gonder(t, "GET " + yol + " HTTP/1.0\r\nHost: " + ip + "\r\nConnection: close\r\n\r\n")
+    while true:
+        veri = ag.oku(t, 5000)
+        if veri == "":
+            break
+        sys.yaz(veri)
+    ag.kapat(t)
+catch e:
+    print("http: " + e.message)
+    kod = 1
+sys.cik(kod)

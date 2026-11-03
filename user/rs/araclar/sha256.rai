@@ -1,0 +1,18 @@
+# sha256 <yol>...: dosya özeti, sha256sum biçiminde. Okunamayan atlanır, çıkış kodu 1 olur.
+include kripto
+include sys
+
+if sys.argc() == 0:
+    print("kullanim: sha256 <yol>...")
+    sys.cik(2)
+
+kod = 0
+i = 0
+while i < sys.argc():
+    try:
+        print(kripto.sha256_dosya(sys.arg(i)) + "  " + sys.arg(i))
+    catch e:
+        print("sha256: " + e.message)
+        kod = 1
+    i = i + 1
+sys.cik(kod)

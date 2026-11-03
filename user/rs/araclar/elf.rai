@@ -1,0 +1,105 @@
+# elf <yol>: ELF64 başlığı ve segmentleri. Hem yazılabilir hem çalıştırılabilir segmenti uyarır.
+include fs
+include sys
+
+if sys.argc() != 1:
+    print("kullanim: elf <yol>")
+    sys.cik(2)
+
+D = "0123456789abcdef"
+H = {}
+n = 0
+while n < 16:
+    H[D[n]] = n
+    n = n + 1
+
+yol = sys.arg(0)
+
+fn hata(metin):
+    print(f"elf: {yol}: {metin}")
+    sys.cik(1)
+
+h = ""
+try:
+    h = fs.onaltilik(yol, 4096)
+catch e:
+    print("elf: " + e.message)
+    sys.cik(1)
+
+fn sayi(konum, boy):
+    if (konum + boy) * 2 > h.len():
+        hata("kesik dosya")
+    d = 0
+    i = boy - 1
+    while i >= 0:
+        d = d * 256 + H[h[(konum + i) * 2]] * 16 + H[h[(konum + i) * 2 + 1]]
+        i = i - 1
+    return d
+
+fn onaltilik(d):
+    s = ""
+    i = 0
+    while i < 16:
+        s = D[d % 16] + s
+        d = (d - d % 16) // 16
+        i = i + 1
+    return "0x" + s
+
+fn tur_adi(t):
+    for p in [[1, "LOAD"], [2, "DYNAMIC"], [3, "INTERP"], [4, "NOTE"], [7, "TLS"], [1685382480, "GNU_EH_FRAME"], [1685382481, "GNU_STACK"], [1685382482, "GNU_RELRO"]]:
+        if p[0] == t:
+            return p[1]
+    return onaltilik(t)
+
+fn bayraklar(f):
+    s = "-"
+    if f % 8 >= 4:
+        s = "r"
+    if f % 4 >= 2:
+        s = s + "w"
+    else:
+        s = s + "-"
+    if f % 2 == 1:
+        return s + "x"
+    return s + "-"
+
+if h.len() < 8 or h[0..8] != "7f454c46":
+    hata("ELF degil")
+if sayi(4, 1) != 2:
+    hata("yalnizca ELF64 okunur")
+if sayi(5, 1) != 1:
+    hata("yalnizca kucuk uclu okunur")
+
+tur = sayi(16, 2)
+makine = sayi(18, 2)
+tur_metni = f"tur {tur}"
+if tur == 2:
+    tur_metni = "calistirilabilir"
+elif tur == 3:
+    tur_metni = "paylasimli/PIE"
+makine_metni = f"makine {makine}"
+if makine == 62:
+    makine_metni = "x86-64"
+giris = onaltilik(sayi(24, 8))
+print(f"ELF64 {makine_metni}, {tur_metni}, giris {giris}")
+
+ph = sayi(32, 8)
+adim = sayi(54, 2)
+adet = sayi(56, 2)
+uyari = 0
+# İşlevlerin i'si küreseli ezerdi: dilde atama var olan adı dış kapsamda da bulur.
+sira = 0
+while sira < adet:
+    k = ph + sira * adim
+    t = sayi(k, 4)
+    f = sayi(k + 4, 4)
+    adres = onaltilik(sayi(k + 16, 8))
+    dosya = sayi(k + 32, 8)
+    bellek = sayi(k + 40, 8)
+    print(f"{tur_adi(t)} {bayraklar(f)} {adres} dosya {dosya} bellek {bellek}")
+    if t == 1 and f % 4 >= 2 and f % 2 == 1:
+        uyari = uyari + 1
+    sira = sira + 1
+print(f"{adet} segment")
+if uyari > 0:
+    print(f"dikkat: {uyari} segment hem yazilabilir hem calistirilabilir")

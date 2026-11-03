@@ -11,7 +11,7 @@ struct GomuluDosya {
     const uint8_t* bas;
     const uint8_t* son;
 };
-extern "C" const GomuluDosya gomulu_dosya_tablosu[];
+extern "C" const GomuluDosya gomulu_dosya_tablosu[], gomulu_prog_tablosu[];
 
 namespace dosya {
 
@@ -278,6 +278,7 @@ void kur()
     tablo[0].dizin = true;
     tablo[0].ust = -1;
     for (const GomuluDosya* g = gomulu_dosya_tablosu; g->yol; g++) tohum_ekle(*g);
+    for (const GomuluDosya* g = gomulu_prog_tablosu; g->yol; g++) tohum_ekle(*g);
     if (dizin_olustur("/veri", 5) < 0) cokme::panik("dosya: /veri olusturulamadi");
 }
 
@@ -368,12 +369,15 @@ void oz_sinama()
 
     // Gömülü dosyalar değişmez.
     int gomulu = 0;
-    for (const GomuluDosya* t = gomulu_dosya_tablosu; t->yol; t++, gomulu++) {
-        sina(ac_m(t->yol, abi::KIP_YAZ) == abi::HATA_IZIN, "gomulu dosya yazilmak icin acildi");
-        sina(sil_m(t->yol) == abi::HATA_IZIN, "gomulu dosya silindi");
-        const long b = ac_m(t->yol, abi::KIP_OKU);
-        sina(b > 0 && uzunluk(static_cast<int>(b)) == t->son - t->bas, "gomulu dosya boyu yanlis");
-        kapat(static_cast<int>(b), abi::KIP_OKU);
+    const GomuluDosya* const tablolar[] = {gomulu_dosya_tablosu, gomulu_prog_tablosu};
+    for (const GomuluDosya* tablo_bas : tablolar) {
+        for (const GomuluDosya* t = tablo_bas; t->yol; t++, gomulu++) {
+            sina(ac_m(t->yol, abi::KIP_YAZ) == abi::HATA_IZIN, "gomulu dosya yazilmak icin acildi");
+            sina(sil_m(t->yol) == abi::HATA_IZIN, "gomulu dosya silindi");
+            const long b = ac_m(t->yol, abi::KIP_OKU);
+            sina(b > 0 && uzunluk(static_cast<int>(b)) == t->son - t->bas, "gomulu dosya boyu yanlis");
+            kapat(static_cast<int>(b), abi::KIP_OKU);
+        }
     }
     sina(ac_m("/betik/yeni", abi::KIP_YAZ) == abi::HATA_IZIN && dizin_m("/betik/yeni") == abi::HATA_IZIN, "salt okunur dizine yazildi");
 

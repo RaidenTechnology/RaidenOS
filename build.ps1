@@ -154,6 +154,8 @@ if ($LASTEXITCODE -ne 0) { throw "Gomulu dosyalar derlenemedi." }
 
 $gomulu = @("    .section .rodata", "    .global gomulu_elf_tablosu", "    .balign 8", "gomulu_elf_tablosu:")
 $gomulu_veri = @()
+# Aynı baytlar RAM diskte de görünsün: /prog/<ad>, kopya yok.
+$prog = @("    .global gomulu_prog_tablosu", "    .balign 8", "gomulu_prog_tablosu:")
 $sira = 0
 $programlar = @(Get-ChildItem (Join-Path $kok "user\programlar") -Filter *.cpp | ForEach-Object { @{ Kaynak = $_; Bayrak = $kullanici_bayraklari; Bagla = @($rt_nesneleri) } })
 $programlar += @(Get-ChildItem (Join-Path $kok "user\programlar_cxx") -Filter *.cpp | ForEach-Object { @{ Kaynak = $_; Bayrak = $cxx_bayraklari; Bagla = @("--eh-frame-hdr") + $rt_nesneleri + $cxx_nesneleri } })
@@ -170,13 +172,16 @@ foreach ($program in $programlar) {
     if ($LASTEXITCODE -ne 0) { throw "Baglanamadi: $($kaynak.Name)" }
     $gomulu += "    .quad ad_$sira, veri_$sira, veri_$($sira)_son"
     $gomulu_veri += "ad_${sira}: .asciz `"$($kaynak.BaseName)`""
+    $gomulu_veri += "yol_${sira}: .asciz `"/prog/$($kaynak.BaseName)`""
+    $prog += "    .quad yol_$sira, veri_$sira, veri_$($sira)_son"
     $gomulu_veri += "veri_${sira}: .incbin `"$($elf -replace '\\', '/')`""
     $gomulu_veri += "veri_$($sira)_son:"
     $sira++
 }
 $gomulu += "    .quad 0, 0, 0"
+$prog += "    .quad 0, 0, 0"
 $gomulu_dosya = Join-Path $kullanici_klasoru "gomulu.S"
-[IO.File]::WriteAllText($gomulu_dosya, (($gomulu + $gomulu_veri) -join "`n") + "`n")
+[IO.File]::WriteAllText($gomulu_dosya, (($gomulu + $prog + $gomulu_veri) -join "`n") + "`n")
 
 $nesneler = @()
 $gomulu_nesne = Join-Path $nesne_klasoru "gomulu.o"

@@ -1,0 +1,32 @@
+# baglan <ip> <port> [metin...]: TCP bağlantısı; karşılamayı ve cevabı yazar. İzin ister:
+#   +ag baglan 10.0.2.2 80
+include ag
+include sys
+
+if sys.argc() < 2:
+    print("kullanim: +ag baglan <ip> <port> [metin]")
+    sys.cik(2)
+
+ip = sys.arg(0)
+kod = 0
+try:
+    t = ag.bagla(ip, int(sys.arg(1)))
+    print(f"baglandi: {ip}:{sys.arg(1)}")
+    if sys.argc() > 2:
+        parcalar = []
+        i = 2
+        while i < sys.argc():
+            parcalar.push(sys.arg(i))
+            i = i + 1
+        ag.gonder(t, parcalar.join(" ") + "\r\n")
+    while true:
+        veri = ag.oku(t, 2000)
+        if veri == "":
+            print("[karsi taraf kapatti]")
+            break
+        sys.yaz(veri)
+    ag.kapat(t)
+catch e:
+    print("baglan: " + e.message)
+    kod = 1
+sys.cik(kod)
