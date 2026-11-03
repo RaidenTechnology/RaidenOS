@@ -1,5 +1,6 @@
 #include "ag.hpp"
 #include "tcp.hpp"
+#include "udp.hpp"
 #include "../arch/x86_64/cpu.hpp"
 #include "../cokme.hpp"
 #include "../surucu/seri.hpp"
@@ -17,7 +18,7 @@ constexpr uint32_t MASKE = ip_adresi(255, 255, 255, 0);
 constexpr uint32_t ETH_BASLIK = 14, ARP_BOY = 28, IP_BASLIK = 20, CERCEVE_AZAMI = 1514;
 constexpr uint32_t ICMP_BASLIK = 8, PING_YUK = 56;
 constexpr uint16_t ETH_ARP = 0x0806, ETH_IP = 0x0800;
-constexpr uint8_t PROTO_ICMP = 1, PROTO_TCP = 6;
+constexpr uint8_t PROTO_ICMP = 1, PROTO_TCP = 6, PROTO_UDP = 17;
 constexpr uint8_t ICMP_CEVAP = 0, ICMP_ISTEK = 8;
 constexpr uint16_t PING_KIMLIK = 0x5241;    // "RA"
 
@@ -235,6 +236,7 @@ void ip_al(const uint8_t* eth, const uint8_t* p, uint32_t n)
     if (al32(p + 16) != BIZIM_IP) return;
     if (p[9] == PROTO_ICMP) icmp_al(eth, p, p + ihl, toplam - ihl);
     else if (p[9] == PROTO_TCP) tcp::al(al32(p + 12), p + ihl, toplam - ihl);
+    else if (p[9] == PROTO_UDP) udp::gelen_kesim(al32(p + 12), p + ihl, toplam - ihl);
 }
 
 // Alım görevinden (ve öz sınamadan) çağrılır.
@@ -270,7 +272,7 @@ void kur()
     ip_yaz(BIZIM_IP);
     seri::yaz("/24, gecit ");
     ip_yaz(GECIT_IP);
-    seri::yaz(" (sabit); ARP, ICMP ve TCP acik\n");
+    seri::yaz(" (sabit); ARP, ICMP, TCP ve UDP acik\n");
 }
 
 bool hazir() { return kuruldu; }

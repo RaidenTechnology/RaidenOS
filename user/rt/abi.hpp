@@ -32,6 +32,10 @@ enum Cagri : long {
     SYS_YAKALA_OKU,     // (PaketBaslik*, adres, boy, ms) -> çerçeve boyu, 0: zaman aşımı  YET_YAKALA
     SYS_YAKALA_KAPAT,   //                                   YET_YAKALA
     SYS_DOSYA_KONUM,    // (tanıtıcı, konum): okuma kipi; sonu geçen okuma 0 döner
+    SYS_UDP_AC,         // (ip, port) -> tanıtıcı; yalnızca o uçla konuşur   YET_AG
+    SYS_UDP_GONDER,     // (tanıtıcı, adres, boy): tek paket                 YET_AG
+    SYS_UDP_OKU,        // (tanıtıcı, adres, boy, ms) -> paketin boyu        YET_AG
+    SYS_UDP_KAPAT,      // (tanıtıcı)                                        YET_AG
 };
 
 // Süreci başlatan verir (kabukta `calistir +ag ...`); varsayılan hiçbiri.

@@ -11,6 +11,7 @@
 #include "ag/paket.hpp"
 #include "ag/yakala.hpp"
 #include "ag/tcp.hpp"
+#include "ag/udp.hpp"
 #include "arch/x86_64/apic.hpp"
 #include "arch/x86_64/cpu.hpp"
 #include "arch/x86_64/ioapic.hpp"
@@ -372,6 +373,7 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     yakala::oz_sinama();
     ag::oz_sinama();
     tcp::oz_sinama();
+    udp::oz_sinama();
     paket::izle();
     virtio_ag::kur();
     virtio_ag::oz_sinama();

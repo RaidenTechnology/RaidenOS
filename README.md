@@ -258,7 +258,10 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       `filter-dump` çıktısıyla bayt bayt karşılaştırır
 - [x] `elf <yol> bolum|sembol`: bölüm ve sembol tabloları; gerçek ikililer `llvm-readobj` ile
       karşılaştırılır, bozuk tablolar aracı düşürmez, adlardaki denetim baytları terminale gitmez
-- [ ] Siber güvenlik: DNS/UDP
+- [x] UDP (`kernel/ag/udp.cpp`): her yuva tek uçla eşleşir, başka kaynaktan gelen sürece ulaşmaz.
+      `+ag dns <ad> [sunucu] [port]`: A ve CNAME; kimliği ya da sorusu tutmayan cevap yok sayılır,
+      sıkıştırma döngüsü aracı düşürmez. DNSSEC yok, kimlik tahmin edilebilir
+- [ ] Siber güvenlik: TLS, kriptografik rastgele üreteç, DHCP ile gerçek ağ
 - [ ] Yazılım: sistem içi RaidenScript IDE, hata ayıklayıcı
 - [ ] Varsayılan diller: RaidenOS'a başka dil eklense de RaidenScript ön kurulu ve ilk seçenek
       kalır (bugün `rs` imajda, `/bin` araçları `.rai`, istemde doğrudan yazılır)
@@ -281,7 +284,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 44 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
+./tools/tum-testler.ps1  # 45 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv

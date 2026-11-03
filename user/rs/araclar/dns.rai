@@ -1,0 +1,202 @@
+# dns <ad> [sunucu] [port]: A kaydını sorar, UDP. Varsayılan sunucu QEMU kullanıcı ağınınki.
+# Cevap düşmanca olabilir: kimliği ya da sorusu tutmayan yok sayılır, sıkıştırma döngüsü ve
+# tablo dışı konum aracı düşürmez. Kimlik saatten türer, tahmin edilebilir: DNSSEC yok,
+# güvenilmeyen ağda sonuç doğrulanmış sayılmaz.
+include ag
+include sys
+
+fn kullanim():
+    print("kullanim: +ag dns <ad> [sunucu] [port]")
+    sys.cik(2)
+
+if sys.argc() < 1 or sys.argc() > 3:
+    kullanim()
+
+D = "0123456789abcdef"
+H = {}
+sayac = 0
+while sayac < 16:
+    H[D[sayac]] = sayac
+    sayac = sayac + 1
+Y = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+ASCII = {}
+sayac = 0
+while sayac < Y.len():
+    ASCII[Y[sayac]] = sayac + 32
+    sayac = sayac + 1
+HARFLER = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+
+fn ikil(d):
+    return D[d // 16] + D[d % 16]
+
+fn bayt(h, k):
+    return H[h[k * 2]] * 16 + H[h[k * 2 + 1]]
+
+fn on6(h, k):
+    return bayt(h, k) * 256 + bayt(h, k + 1)
+
+fn on32(h, k):
+    return on6(h, k) * 65536 + on6(h, k + 2)
+
+# Soru bölümü: ad + tür A + sınıf IN. Ad kuralları tutmazsa boş metin.
+fn soru_yap(ad):
+    if ad.len() > 253:
+        return ""
+    s = ""
+    for etiket in ad.split("."):
+        if etiket.len() < 1 or etiket.len() > 63:
+            return ""
+        s = s + ikil(etiket.len())
+        for c in etiket:
+            if not HARFLER.contains(c):
+                return ""
+            s = s + ikil(ASCII[c])
+    return s + "00" + "0001" + "0001"
+
+# Sıkıştırılmış adı okur: [ad, sonraki konum]. Sıçrama sınırı döngüyü keser, ad sınırı
+# uzatılmış zinciri; tablo dışı konum dizin hatası verir, coz yakalar.
+fn ad_oku(h, k):
+    ad = ""
+    sonraki = -1
+    sicrama = 0
+    while true:
+        u = bayt(h, k)
+        if u == 0:
+            break
+        if u >= 192:
+            sicrama = sicrama + 1
+            if sicrama > 16:
+                throw Error("sikistirma dongusu")
+            if sonraki < 0:
+                sonraki = k + 2
+            k = (u - 192) * 256 + bayt(h, k + 1)
+        elif u >= 64:
+            throw Error("bozuk etiket")
+        else:
+            j = 1
+            while j <= u:
+                c = bayt(h, k + j)
+                if c >= 33 and c < 127:
+                    ad = ad + Y[c - 32]
+                else:
+                    ad = ad + "."
+                j = j + 1
+            ad = ad + "."
+            if ad.len() > 255:
+                throw Error("uzun ad")
+            k = k + u + 1
+    if sonraki < 0:
+        sonraki = k + 1
+    if ad == "":
+        return [".", sonraki]
+    return [ad[0..ad.len() - 1], sonraki]
+
+fn kayit_yaz(h, k, adet):
+    bulunan = 0
+    n = 0
+    while n < adet:
+        a = ad_oku(h, k)
+        k = a[1]
+        tur = on6(h, k)
+        ttl = on32(h, k + 4)
+        rd = on6(h, k + 8)
+        k = k + 10
+        if (k + rd) * 2 > h.len():
+            throw Error("kesik kayit")
+        if tur == 1:
+            if rd != 4:
+                throw Error("bozuk A")
+            print(f"{a[0]} A {bayt(h, k)}.{bayt(h, k + 1)}.{bayt(h, k + 2)}.{bayt(h, k + 3)} ttl {ttl}")
+            bulunan = bulunan + 1
+        elif tur == 5:
+            hedef = ad_oku(h, k)
+            print(f"{a[0]} CNAME {hedef[0]} ttl {ttl}")
+        else:
+            print(f"{a[0]} tur {tur} boy {rd} ttl {ttl}")
+        k = k + rd
+        n = n + 1
+    return bulunan
+
+# Cevabın bize ait olup olmadığı: kimlik, cevap biti, aynen geri gelen soru.
+fn bizim_mi(h, kimlik_hex, soru):
+    if h.len() < 24 + soru.len():
+        return false
+    if h[0..4] != kimlik_hex or bayt(h, 2) < 128 or on6(h, 4) != 1:
+        return false
+    return h[24..24 + soru.len()] == soru
+
+ad = sys.arg(0)
+sunucu = "10.0.2.3"
+port = 53
+if sys.argc() >= 2:
+    sunucu = sys.arg(1)
+if sys.argc() == 3:
+    try:
+        port = int(sys.arg(2))
+    catch e:
+        kullanim()
+
+soru = soru_yap(ad)
+if soru == "":
+    print(f"dns: gecersiz ad: {ad}")
+    sys.cik(2)
+
+kimlik = (int(sys.saat()) * 31 + int(sys.kimlik()) * 977) % 65536
+kimlik_hex = ikil(kimlik // 256) + ikil(kimlik % 256)
+# RD biti: yinelemeli sor; tek soru.
+sorgu = kimlik_hex + "0100" + "0001" + "0000" + "0000" + "0000" + soru
+
+t = 0
+try:
+    t = ag.udp_ac(sunucu, port)
+catch e:
+    print("dns: " + e.message)
+    sys.cik(1)
+
+# Paket kaybolabilir: üç kez dener. Yabancı cevap süreyi uzatmaz.
+cevap = ""
+yabanci = 0
+deneme = 0
+while deneme < 3 and cevap == "":
+    try:
+        ag.udp_gonder(t, sorgu)
+    catch e:
+        print("dns: " + e.message)
+        sys.cik(1)
+    bitis = sys.saat() + 1000
+    while cevap == "" and sys.saat() < bitis:
+        h = ""
+        try:
+            h = ag.udp_oku(t, int(bitis - sys.saat()))
+        catch e:
+            h = ""
+        if h != "":
+            if bizim_mi(h, kimlik_hex, soru):
+                cevap = h
+            else:
+                yabanci = yabanci + 1
+    deneme = deneme + 1
+ag.udp_kapat(t)
+
+if yabanci > 0:
+    print(f"dikkat: {yabanci} yabanci cevap yok sayildi")
+if cevap == "":
+    print(f"dns: {sunucu} cevap vermedi")
+    sys.cik(1)
+
+try:
+    if bayt(cevap, 2) // 2 % 2 == 1:
+        print("dikkat: cevap kesik (TC)")
+    kod = bayt(cevap, 3) % 16
+    if kod == 3:
+        print(f"{ad}: ad bulunamadi")
+        sys.cik(1)
+    if kod != 0:
+        print(f"dns: sunucu hatasi {kod}")
+        sys.cik(1)
+    # Başlık 12 bayt; soru aynen bizimki olduğu için boyu biliniyor.
+    bulunan = kayit_yaz(cevap, 12 + soru.len() // 2, on6(cevap, 6))
+    print(f"{bulunan} adres")
+catch e:
+    print("dns: bozuk cevap")
+    sys.cik(1)

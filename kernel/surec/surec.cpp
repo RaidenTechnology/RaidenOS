@@ -3,6 +3,7 @@
 #include "../../user/rt/abi.hpp"
 #include "../ag/ag.hpp"
 #include "../ag/tcp.hpp"
+#include "../ag/udp.hpp"
 #include "../ag/yakala.hpp"
 #include "../arch/x86_64/cpu.hpp"
 #include "../arch/x86_64/gdt.hpp"
@@ -90,6 +91,7 @@ struct Surec {
     uint64_t giris, ilk_rsp;
     uint32_t yetenek;           // abi::Yetenek; başlarken verilir, değişmez
     uint32_t tcp_maske;         // sahip olduğu tcp tanıtıcıları
+    uint32_t udp_maske;         // sahip olduğu udp tanıtıcıları
     AcikDosya dosyalar[abi::DOSYA_TANITICI_AZAMI];
     uint64_t obek_son;          // abi::OBEK_TABAN'dan buraya eşli
     uint64_t cikis_kodu;
@@ -158,6 +160,10 @@ Surec* yuva_al()
     for (int t = 0; t < 32; t++)
         if (s.tcp_maske >> t & 1) tcp::birak(t);
     s.tcp_maske = 0;
+    for (int t = 0; t < udp::YUVA_AZAMI; t++) {
+        if (s.udp_maske >> t & 1) udp::kapat(t);
+    }
+    s.udp_maske = 0;
     for (auto& d : s.dosyalar) {
         if (d.dugum_art) dosya::kapat(d.dugum_art - 1, d.kip);
         d.dugum_art = 0;
@@ -514,6 +520,59 @@ uint64_t tcp_oku_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy, uin
     }
 }
 
+bool udp_sahibi(const Surec& s, uint64_t t) { return t < udp::YUVA_AZAMI && (s.udp_maske >> t & 1); }
+
+uint64_t udp_ac_cagrisi(Surec& s, uint64_t ip, uint64_t port)
+{
+    if (ip > 0xFFFFFFFF || !port || port > 65535) return HATA_DEGER;
+    const int t = udp::ac(static_cast<uint32_t>(ip), static_cast<uint16_t>(port));
+    if (t < 0) return hata(abi::HATA_MESGUL);
+    s.udp_maske |= 1u << t;
+    return static_cast<uint64_t>(t);
+}
+
+uint64_t udp_gonder_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy)
+{
+    if (!udp_sahibi(s, t)) return HATA_TANITICI;
+    if (boy > udp::VERI_AZAMI) return HATA_DEGER;
+    if (!kullanici_okunur(s.kok, adres, boy)) return HATA_ADRES;
+    uint8_t veri[udp::VERI_AZAMI];
+    kullanicidan_al(s.kok, adres, veri, boy);
+    switch (udp::gonder(static_cast<int>(t), veri, static_cast<uint32_t>(boy))) {
+    case udp::Sonuc::Tamam: return boy;
+    case udp::Sonuc::AgYok: return hata(abi::HATA_AG_YOK);
+    case udp::Sonuc::AdresYok: return hata(abi::HATA_ADRES_YOK);
+    case udp::Sonuc::Gecersiz: break;
+    }
+    return HATA_TANITICI;
+}
+
+// Dönen boy paketin boyudur, tampondan büyükse fazlası atılmıştır.
+uint64_t udp_oku_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy, uint64_t ms)
+{
+    if (!udp_sahibi(s, t)) return HATA_TANITICI;
+    if (boy > YAZ_AZAMI || ms > UYU_AZAMI_MS) return HATA_DEGER;
+    if (!kullanici_yazilir(s.kok, adres, boy)) return HATA_ADRES;
+    uint8_t veri[udp::VERI_AZAMI];
+    uint32_t gelen;
+    const uint64_t bitis = zaman::ms() + ms;
+    while (!udp::al(static_cast<int>(t), veri, sizeof veri, gelen)) {
+        if (s.oldur) return hata(abi::HATA_KESILDI);
+        if (zaman::ms() >= bitis) return hata(abi::HATA_ZAMAN_ASIMI);
+        gorev::uyu(cpu::tsc() + 10 * (zaman::tsc_hz() / 1000));
+    }
+    kullaniciya_ver(s.kok, adres, veri, boy < gelen ? boy : gelen);
+    return gelen;
+}
+
+uint64_t udp_kapat_cagrisi(Surec& s, uint64_t t)
+{
+    if (!udp_sahibi(s, t)) return HATA_TANITICI;
+    s.udp_maske &= ~(1u << t);
+    udp::kapat(static_cast<int>(t));
+    return 0;
+}
+
 uint64_t yakala_oku_cagrisi(Surec& s, uint64_t baslik, uint64_t adres, uint64_t boy, uint64_t ms)
 {
     if (!yakala::sahip_mi(s.kimlik)) return HATA_TANITICI;
@@ -738,6 +797,10 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_TCP_GONDER: sonuc = ag_izni ? tcp_gonder_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
     case abi::SYS_TCP_OKU: sonuc = ag_izni ? tcp_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_TCP_KAPAT: sonuc = ag_izni ? tcp_kapat_cagrisi(s, a1) : HATA_IZIN; break;
+    case abi::SYS_UDP_AC: sonuc = ag_izni ? udp_ac_cagrisi(s, a1, a2) : HATA_IZIN; break;
+    case abi::SYS_UDP_GONDER: sonuc = ag_izni ? udp_gonder_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
+    case abi::SYS_UDP_OKU: sonuc = ag_izni ? udp_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
+    case abi::SYS_UDP_KAPAT: sonuc = ag_izni ? udp_kapat_cagrisi(s, a1) : HATA_IZIN; break;
     case abi::SYS_TARA: sonuc = tara_izni ? tara_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_OBEK_BUYUT: sonuc = obek_buyut_cagrisi(s, a1); break;
     case abi::SYS_SATIR_OKU: sonuc = satir_oku_cagrisi(s, a1, a2); break;

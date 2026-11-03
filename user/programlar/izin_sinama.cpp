@@ -30,6 +30,11 @@ extern "C" long ana(long argc, char** argv)
         if (tcp_gonder(0, durum, 1) != HATA_IZIN) return 5;
         if (tcp_oku(0, durum, 1, 0) != HATA_IZIN) return 6;
         if (tcp_kapat(0) != HATA_IZIN) return 7;
+        if (udp_ac(YEREL, 53) != HATA_IZIN) return 80;
+        if (udp_ac(YEREL, 0) != HATA_IZIN) return 81;
+        if (udp_gonder(0, durum, 1) != HATA_IZIN) return 82;
+        if (udp_oku(0, durum, 1, 0) != HATA_IZIN) return 83;
+        if (udp_kapat(0) != HATA_IZIN) return 84;
     } else {
         // Süreç bağlantı açmadı: hiçbir tanıtıcı onun değil.
         const long taniticilar[] = {-1, 0, 1, 3, 4, 31, 32, 99};
@@ -43,6 +48,34 @@ extern "C" long ana(long argc, char** argv)
         if (tcp_bagla(1ull << 32, 80) != HATA_DEGER) return 15;
         // Çekirdek öz sınaması ağ kurulmadan çalışır.
         if (tcp_bagla(YEREL, 80) != HATA_AG_YOK) return 16;
+
+        for (long t : taniticilar) {
+            if (udp_gonder(t, durum, 1) != HATA_TANITICI) return 90;
+            if (udp_oku(t, durum, 1, 0) != HATA_TANITICI) return 91;
+            if (udp_kapat(t) != HATA_TANITICI) return 92;
+        }
+        if (udp_ac(YEREL, 0) != HATA_DEGER) return 93;
+        if (udp_ac(YEREL, 70000) != HATA_DEGER) return 94;
+        if (udp_ac(1ull << 32, 53) != HATA_DEGER) return 95;
+        // Sekiz yuva: önceki koşunun bıraktığı da bitişte kapanmış olmalı.
+        long yuvalar[8];
+        for (long& y : yuvalar) {
+            y = udp_ac(YEREL, 53);
+            if (y < 0) return 96;
+        }
+        if (udp_ac(YEREL, 53) != HATA_MESGUL) return 97;
+        const long u = yuvalar[0];
+        if (udp_gonder(u, durum, 1473) != HATA_DEGER) return 98;
+        if (udp_gonder(u, reinterpret_cast<void*>(CEKIRDEK), 1) != HATA_ADRES) return 99;
+        if (udp_gonder(u, durum, 1) != HATA_AG_YOK) return 100;
+        if (udp_oku(u, durum, 1, 0) != HATA_ZAMAN_ASIMI) return 101;
+        if (udp_oku(u, durum, GIRIS_CIKIS_AZAMI + 1, 0) != HATA_DEGER) return 102;
+        if (udp_oku(u, durum, 1, 3600001) != HATA_DEGER) return 103;
+        if (udp_oku(u, const_cast<char*>(salt), 1, 0) != HATA_ADRES) return 104;
+        if (udp_oku(u, reinterpret_cast<void*>(CEKIRDEK), 1, 0) != HATA_ADRES) return 105;
+        if (udp_kapat(u) != 0) return 106;
+        if (udp_kapat(u) != HATA_TANITICI) return 107;
+        // Kalanları kapatmadan çıkar: bitir bırakmalı.
     }
 
     if (!tara_izni) {

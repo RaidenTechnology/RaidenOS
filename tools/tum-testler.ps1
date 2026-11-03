@@ -26,7 +26,7 @@ foreach ($d in Get-ChildItem (Join-Path $kok "user\rs\beklenen") -Filter *.txt) 
 
 # Ad, -Test değeri, bellek, beklenen metin (hepsi aynı çıktıda geçmeli).
 $senaryolar = @(
-    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "elf oz sinama:", "elf oz sinama:", "surec oz sinama:", "yakala oz sinama:", "Cekirdek bekliyor") }
+    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "elf oz sinama:", "elf oz sinama:", "surec oz sinama:", "udp oz sinama:", "yakala oz sinama:", "Cekirdek bekliyor") }
     @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "surec oz sinama:", "Cekirdek bekliyor") }
     @{ Ad = "sayfa";     Test = "sayfa";     Bellek = "512M"; Bekle = @("Sayfa hatasi (#PF)", "sayfa yok, yazma, cekirdek") }
     @{ Ad = "ud";        Test = "ud";        Bellek = "512M"; Bekle = @("Gecersiz komut (#UD)") }
@@ -159,6 +159,16 @@ $senaryolar = @(
                     "tara 10.0.2.2 18080-18083`r$([char]1)+tara tara 10.0.2.2 18080-18083`r$([char]1)+tara tara 10.0.2.2 17825-18082`r$([char]1)+tara tara 10.0.2.2 20-24`r$([char]1)+tara tara 8.8.8.8 80-81`r$([char]1)+tara tara 10.0.2.2 9-1`r$([char]1)+tara tara 10.0.2.2 65535-65536`r$([char]1)+tara tara 10.0.2.2 x`r$([char]1)" +
                     "baglan 10.0.2.2 18081`r$([char]1)+ag baglan 10.0.2.2 18081 selam dunya`r$([char]1)+ag baglan 10.0.2.2 18099`r$([char]1)" +
                     "http 10.0.2.2 18081`r$([char]1)+ag http 10.0.2.2 18081 /deneme`r$([char]1)+ag http 10.0.2.2 18081`r$([char]1)ps`rbitti`r") }
+    # UDP ve DNS: slirp bozuk saglamali paketi atar, cevap gelmesi saglamamizin kaniti. Sahte
+    # sunucu kimligi ya da sorusu tutmayan, dongulu ve kesik cevaplar yollar; arac dusmemeli.
+    @{ Ad = "dns";       Test = "";          Bellek = "512M"; Sure = 180; SahteDns = 18053; QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0")
+       Bekle = @("dns: ag.udp_ac: izin yok; rs +ag ile baslatin", "kullanim: +ag dns", "dns: gecersiz ad: a..test", "dns: gecersiz ad: $([char]0x11F).test", "a.test A 1.2.3.4 ttl 300", "a.test A 5.6.7.8 ttl 300", "2 adres", "cname.test CNAME hedef.test ttl 60", "cname.test A 9.9.9.9 ttl 300", "1 adres", "yok.test: ad bulunamadi", "dns: sunucu hatasi 2", "0 adres", "dikkat: cevap kesik (TC)", "kesik.test A 1.1.1.1 ttl 300", "dongu.test 10.0.2.2 18053`ndns: bozuk cevap", "ileri.test 10.0.2.2 18053`ndns: bozuk cevap", "kisa.test 10.0.2.2 18053`ndns: bozuk cevap", "a3.test 10.0.2.2 18053`ndns: bozuk cevap", "ust.test 10.0.2.2 18053`ndns: bozuk cevap", "dongu0.test 10.0.2.2 18053`ndns: bozuk cevap", "ust2.test 10.0.2.2 18053`ndns: bozuk cevap", "boy.test 10.0.2.2 18053`ndns: bozuk cevap", "a5.test 10.0.2.2 18053`ndns: bozuk cevap", "uzun.test 10.0.2.2 18053`ndns: bozuk cevap", "qd.test A 7.7.7.5 ttl 300", "az.test A 7.7.7.4 ttl 300", "NOT:boy 200", "kayip.test A 7.7.7.6 ttl 300", "$("c" * 63).test 10.0.2.2 18053`ndns: 10.0.2.2 cevap vermedi", "dns: gecersiz ad: $("c" * 64).test", "udpbekle: bekliyor", "(rs): sonlandirildi", "esc.test CNAME a.b ttl 1", "tur.test tur 28 boy 2 ttl 1", "dikkat: 1 yabanci cevap yok sayildi", "sahte.test A 7.7.7.7 ttl 300", "soru.test A 7.7.7.8 ttl 300", "qr.test A 7.7.7.9 ttl 300", "dns: 10.0.2.2 cevap vermedi", "dns: ag.udp_ac: kullanim", "kullanim: +ag dns <ad> [sunucu] [port]", "rs +ag: bitti, cikis 0", "seri satiri: bitti", "NOT:udpbekle: ulasilmamali", "NOT:6.6.6", "NOT:a$([char]27)b", "NOT:Sayfa hatasi", "NOT:terminate:", "NOT:hata: ")
+       SeriGirdi = ("dns a.test 10.0.2.2 18053`r$([char]1)+ag dns`r$([char]1)+ag dns a..test`r$([char]1)+ag dns $([char]0x11F).test`r$([char]1)+ag dns a.test 10.0.2.2 x`r$([char]1)+ag dns a.test 999.1.1.1 18053`r$([char]1)" +
+                    "+ag dns a.test 10.0.2.2 18053`r$([char]1)+ag dns cname.test 10.0.2.2 18053`r$([char]1)+ag dns yok.test 10.0.2.2 18053`r$([char]1)+ag dns hata.test 10.0.2.2 18053`r$([char]1)+ag dns bos.test 10.0.2.2 18053`r$([char]1)+ag dns kesik.test 10.0.2.2 18053`r$([char]1)" +
+                    "+ag dns dongu.test 10.0.2.2 18053`r$([char]1)+ag dns ileri.test 10.0.2.2 18053`r$([char]1)+ag dns kisa.test 10.0.2.2 18053`r$([char]1)+ag dns a3.test 10.0.2.2 18053`r$([char]1)+ag dns ust.test 10.0.2.2 18053`r$([char]1)+ag dns esc.test 10.0.2.2 18053`r$([char]1)+ag dns tur.test 10.0.2.2 18053`r$([char]1)" +
+                    "+ag dns dongu0.test 10.0.2.2 18053`r$([char]1)+ag dns ust2.test 10.0.2.2 18053`r$([char]1)+ag dns boy.test 10.0.2.2 18053`r$([char]1)+ag dns a5.test 10.0.2.2 18053`r$([char]1)+ag dns uzun.test 10.0.2.2 18053`r$([char]1)+ag dns qd.test 10.0.2.2 18053`r$([char]1)+ag dns az.test 10.0.2.2 18053`r$([char]1)" +
+                    "+ag dns sahte.test 10.0.2.2 18053`r$([char]1)+ag dns soru.test 10.0.2.2 18053`r$([char]1)+ag dns qr.test 10.0.2.2 18053`r$([char]1)+ag dns sessiz.test 10.0.2.2 18053`r$([char]1)+ag dns kayip.test 10.0.2.2 18053`r$([char]1)" +
+                    "+ag dns $("c" * 63).test 10.0.2.2 18053`r$([char]1)+ag dns $("c" * 64).test`r$([char]1)rs +ag udpbekle.rai`r$([char]2)$([char]3)$([char]1)ps`rbitti`r") }
     # ELF tablolari: gercek ikililer llvm-readobj ile ayni; dusmanca dosya araci dusurmez,
     # adlardaki ESC terminale gitmez.
     @{ Ad = "elftablo";  Test = "";          Bellek = "512M"; Sure = 240
@@ -300,6 +310,85 @@ function Dinleyici-Baslat([int]$port) {
     $dinleyici
 }
 
+# Sinama icin sahte DNS: 10.0.2.2 uzerinden konuk buna ulasir. Soruya gore hazir (cogu
+# bozuk ya da sahte) cevap yollar; gercek cozucu ve internet devrede degil.
+function Dns-Baslat([int]$port) {
+    $u = [Net.Sockets.UdpClient]::new([Net.IPEndPoint]::new([Net.IPAddress]::Loopback, $port))
+    $is = [PowerShell]::Create()
+    [void]$is.AddScript({
+        param($u)
+        function A([byte[]]$ip) { [byte[]](0xC0, 12, 0, 1, 0, 1, 0, 0, 1, 44, 0, 4) + $ip }
+        function Paket([byte[]]$kimlik, [int]$ust, [int]$alt, [int]$adet, [byte[]]$soru, [byte[]]$kayit) {
+            [byte[]]($kimlik + [byte[]]($ust, $alt, 0, 1, 0, $adet, 0, 0, 0, 0) + $soru + $kayit)
+        }
+        $uc = [Net.IPEndPoint]::new([Net.IPAddress]::Any, 0)
+        while ($true) {
+            try { $b = $u.Receive([ref]$uc) } catch { if (-not $u.Client) { return }; continue }
+            try {
+                [byte[]]$kimlik = $b[0..1]
+                [byte[]]$soru = $b[12..($b.Length - 1)]
+                $ad = ""; $k = 0
+                while ($soru[$k]) { $ad += [Text.Encoding]::ASCII.GetString($soru, $k + 1, $soru[$k]) + "."; $k += $soru[$k] + 1 }
+                $kapanis = 12 + $soru.Length
+                $tamam = 0x81, 0x80
+                $yanit = @()
+                switch ($ad) {
+                    "a.test." { $yanit = , (Paket $kimlik 0x81 0x80 2 $soru ((A (1, 2, 3, 4)) + (A (5, 6, 7, 8)))) }
+                    "cname.test." {
+                        [byte[]]$c = [byte[]](0xC0, 12, 0, 5, 0, 1, 0, 0, 0, 60, 0, 8, 5) + [Text.Encoding]::ASCII.GetBytes("hedef") + [byte[]](0xC0, 18)
+                        $yanit = , (Paket $kimlik 0x81 0x80 2 $soru ($c + (A (9, 9, 9, 9))))
+                    }
+                    "yok.test." { $yanit = , (Paket $kimlik 0x81 0x83 0 $soru @()) }
+                    "hata.test." { $yanit = , (Paket $kimlik 0x81 0x82 0 $soru @()) }
+                    "bos.test." { $yanit = , (Paket $kimlik 0x81 0x80 0 $soru @()) }
+                    "kesik.test." { $yanit = , (Paket $kimlik 0x83 0x80 1 $soru (A (1, 1, 1, 1))) }
+                    "dongu.test." {
+                        $kapanis2 = $kapanis
+                        $yanit = , (Paket $kimlik 0x81 0x80 1 $soru ([byte[]](1, 0x78, 0xC0, $kapanis2, 0, 1, 0, 1, 0, 0, 0, 1, 0, 4, 1, 1, 1, 1)))
+                    }
+                    "ileri.test." { $yanit = , (Paket $kimlik 0x81 0x80 1 $soru ([byte[]](0xFF, 0xFF, 0, 1, 0, 1, 0, 0, 0, 1, 0, 4, 1, 1, 1, 1))) }
+                    "kisa.test." { $yanit = , (Paket $kimlik 0x81 0x80 1 $soru ([byte[]](0xC0, 12, 0, 1, 0, 1, 0, 0, 0, 1, 0, 200, 1, 1, 1, 1))) }
+                    "a3.test." { $yanit = , (Paket $kimlik 0x81 0x80 1 $soru ([byte[]](0xC0, 12, 0, 1, 0, 1, 0, 0, 0, 1, 0, 3, 1, 1, 1))) }
+                    "ust.test." { $yanit = , (Paket $kimlik 0x81 0x80 1 $soru ([byte[]](0x46, 0x78, 0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 4, 1, 1, 1, 1))) }
+                    "dongu0.test." { $yanit = , (Paket $kimlik 0x81 0x80 1 $soru ([byte[]](0xC0, $kapanis, 0, 1, 0, 1, 0, 0, 0, 1, 0, 4, 1, 1, 1, 1))) }
+                    "ust2.test." { $yanit = , (Paket $kimlik 0x81 0x80 1 $soru ([byte[]](0x40) + [byte[]](,0x78 * 64) + [byte[]](0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 4, 1, 1, 1, 1))) }
+                    "boy.test." { $yanit = , (Paket $kimlik 0x81 0x80 1 $soru ([byte[]](0xC0, 12, 0, 28, 0, 1, 0, 0, 0, 1, 0, 200))) }
+                    "a5.test." { $yanit = , (Paket $kimlik 0x81 0x80 1 $soru ([byte[]](0xC0, 12, 0, 1, 0, 1, 0, 0, 0, 1, 0, 5, 1, 1, 1, 1, 1))) }
+                    "uzun.test." {
+                        [byte[]]$e = [byte[]](0x3F) + [byte[]](,0x78 * 63)
+                        $yanit = , (Paket $kimlik 0x81 0x80 1 $soru ($e + $e + $e + $e + $e + [byte[]](0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 4, 1, 1, 1, 1)))
+                    }
+                    "qd.test." {
+                        [byte[]]$iki = $kimlik + [byte[]](0x81, 0x80, 0, 2, 0, 1, 0, 0, 0, 0) + $soru + (A (6, 6, 6, 9))
+                        $yanit = $iki, (Paket $kimlik 0x81 0x80 1 $soru (A (7, 7, 7, 5)))
+                    }
+                    "az.test." { $yanit = $kimlik, (Paket $kimlik 0x81 0x80 1 $soru (A (7, 7, 7, 4))) }
+                    "esc.test." { $yanit = , (Paket $kimlik 0x81 0x80 1 $soru ([byte[]](0xC0, 12, 0, 5, 0, 1, 0, 0, 0, 1, 0, 5, 3, 0x61, 27, 0x62, 0))) }
+                    "tur.test." { $yanit = , (Paket $kimlik 0x81 0x80 1 $soru ([byte[]](0xC0, 12, 0, 28, 0, 1, 0, 0, 0, 1, 0, 2, 1, 1))) }
+                    "sahte.test." {
+                        [byte[]]$yanlis = [byte]($kimlik[0] -bxor 1), $kimlik[1]
+                        $yanit = (Paket $yanlis 0x81 0x80 1 $soru (A (6, 6, 6, 6))), (Paket $kimlik 0x81 0x80 1 $soru (A (7, 7, 7, 7)))
+                    }
+                    "soru.test." {
+                        [byte[]]$oteki = $soru.Clone(); $oteki[1] = 0x78
+                        $yanit = (Paket $kimlik 0x81 0x80 1 $oteki (A (6, 6, 6, 7))), (Paket $kimlik 0x81 0x80 1 $soru (A (7, 7, 7, 8)))
+                    }
+                    "kayip.test." {
+                        # Ilk soru kaybolmus gibi: yalnizca yenilemeye cevap ver.
+                        if ($kayip_goruldu) { $yanit = , (Paket $kimlik 0x81 0x80 1 $soru (A (7, 7, 7, 6))) }
+                        $kayip_goruldu = $true
+                    }
+                    "qr.test." { $yanit = (Paket $kimlik 0x01 0x80 1 $soru (A (6, 6, 6, 8))), (Paket $kimlik 0x81 0x80 1 $soru (A (7, 7, 7, 9))) }
+                }
+                foreach ($p in $yanit) { [void]$u.Send([byte[]]$p, $p.Length, $uc) }
+            } catch { }
+        }
+    }).AddArgument($u)
+    [void]$is.BeginInvoke()
+    $u | Add-Member -MemberType ScriptMethod -Name Stop -Value { $this.Close() }
+    $u
+}
+
 function Sayi([string]$metin, [string]$desen) {
     $m = [regex]::Match($metin, $desen)
     if ($m.Success) { [int]$m.Groups[1].Value } else { $null }
@@ -319,6 +408,7 @@ $turlar = foreach ($s in $senaryolar) {
             if ($s.QemuEk) { $ek.QemuEk = $s.QemuEk }
             if ($s.Sure) { $ek.Sure = $s.Sure }
             $dinleyiciler = @(foreach ($port in @($s.Dinleyici)) { if ($port) { Dinleyici-Baslat $port } })
+            if ($s.SahteDns) { $dinleyiciler += Dns-Baslat $s.SahteDns }
             try {
                 & "$kok\tools\boot-testi.ps1" -Test $s.Test -Bellek $s.Bellek -Derlemeden:($tur -gt 1) @ek *> $gunluk
             } finally {

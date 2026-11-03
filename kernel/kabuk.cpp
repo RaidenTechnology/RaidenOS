@@ -68,6 +68,7 @@ void yardim()
     seri::yaz("  sha256 strings entropi elf  dosya inceleme; programlar /prog altinda\n");
     seri::yaz("  +tara tara <ip> [bas-son]   yerel agda port tarar\n");
     seri::yaz("  +ag baglan <ip> <port> [metin]  TCP; +ag http <ip> <port> [yol]  GET\n");
+    seri::yaz("  +ag dns <ad> [sunucu] [port]  A kaydini sorar\n");
     seri::yaz("  +yakala paket [adet] [x]    bu makinenin cercevelerini cozer\n");
     seri::yaz("  1 + 2, x = 5, print(x), include sys  RaidenScript satiri: dogrudan yazilir, .cik kabuga doner\n");
     seri::yaz("                      izin basa yazilir: +yaz include fs\n");

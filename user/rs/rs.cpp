@@ -145,6 +145,13 @@ Sonuc tara_cagrisi(const std::vector<Arg>& a)
     return dize_sonuc(acik);
 }
 
+int onaltilik_deger(char c)
+{
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    return -1;
+}
+
 // Köprü yapı taşımaz: "zaman,yön,boy,atılan,onaltılık"; zaman aşımında boş metin.
 Sonuc yakala_cagrisi(const std::string& fn, const std::vector<Arg>& a)
 {
@@ -171,6 +178,50 @@ Sonuc yakala_cagrisi(const std::string& fn, const std::vector<Arg>& a)
     return dize_sonuc(std::move(s));
 }
 
+// UDP bayt taşır: köprüde metne gömülmesin diye iki yönde de onaltılık.
+Sonuc udp_cagrisi(const std::string& fn, const std::vector<Arg>& a)
+{
+    const std::string ad = "ag." + fn;
+    const auto ret = [&ad](long r) {
+        return hata_sonuc(ad, r == raiden::HATA_IZIN ? std::string("izin yok; rs +ag ile baslatin") : std::string(raiden::hata_metni(r)));
+    };
+    if (fn == "udp_ac") {
+        uint32_t ip = 0;
+        uint64_t port = 0;
+        if (a.size() != 2 || !ip_al(a[0], ip) || !tam(a[1], 65535, port) || !port) return hata_sonuc(ad, "kullanim: ag.udp_ac(ip, port)");
+        const long t = raiden::udp_ac(ip, port);
+        return t < 0 ? ret(t) : sayi_sonuc(static_cast<double>(t));
+    }
+    uint64_t t = 0;
+    if (a.empty() || !tam(a[0], 31, t)) return hata_sonuc(ad, "ilk arguman tanitici olmali");
+    if (fn == "udp_kapat") {
+        const long r = raiden::udp_kapat(static_cast<long>(t));
+        return r < 0 ? ret(r) : sayi_sonuc(0);
+    }
+    static unsigned char paket[1472];
+    if (fn == "udp_gonder") {
+        if (a.size() != 2 || !a[1].dize || a[1].dize->size() % 2 || a[1].dize->size() / 2 > sizeof paket) return hata_sonuc(ad, "kullanim: ag.udp_gonder(t, onaltilik)");
+        const std::string& h = *a[1].dize;
+        for (size_t i = 0; i < h.size(); i += 2) {
+            const int y = onaltilik_deger(h[i]), d = onaltilik_deger(h[i + 1]);
+            if (y < 0 || d < 0) return hata_sonuc(ad, "kullanim: ag.udp_gonder(t, onaltilik)");
+            paket[i / 2] = static_cast<unsigned char>(y * 16 + d);
+        }
+        const long r = raiden::udp_gonder(static_cast<long>(t), paket, h.size() / 2);
+        return r < 0 ? ret(r) : sayi_sonuc(static_cast<double>(r));
+    }
+    uint64_t ms = 1000;
+    if (a.size() > 2 || (a.size() == 2 && !tam(a[1], 3600000, ms))) return hata_sonuc(ad, "kullanim: ag.udp_oku(t, ms)");
+    const long n = raiden::udp_oku(static_cast<long>(t), paket, sizeof paket, ms);
+    if (n < 0) return ret(n);
+    std::string s;
+    for (long i = 0; i < n; i++) {
+        s += "0123456789abcdef"[paket[i] >> 4];
+        s += "0123456789abcdef"[paket[i] & 15];
+    }
+    return dize_sonuc(std::move(s));
+}
+
 Sonuc ag_cagrisi(const std::string& fn, const std::vector<Arg>& a)
 {
     const std::string ad = "ag." + fn;
@@ -179,6 +230,7 @@ Sonuc ag_cagrisi(const std::string& fn, const std::vector<Arg>& a)
     };
     if (fn == "tara") return tara_cagrisi(a);
     if (fn.rfind("yakala_", 0) == 0) return yakala_cagrisi(fn, a);
+    if (fn.rfind("udp_", 0) == 0) return udp_cagrisi(fn, a);
     if (fn == "bagla") {
         uint32_t ip = 0;
         uint64_t port = 0;
@@ -401,7 +453,7 @@ void kopru_kur(rs::Interpreter& y)
     for (const char* f : {"saat", "uyu", "kimlik", "yetenek", "argc", "arg", "yaz", "satir", "cik"}) kayit.emplace_back("sys", f);
     for (const char* f : {"oku", "yaz", "ekle", "sil", "dizin", "listele", "onaltilik", "cdizge", "dizgeler", "frekans", "boy", "mevcut", "dizin_mi"}) kayit.emplace_back("fs", f);
     for (const char* f : {"sha256", "sha256_dosya"}) kayit.emplace_back("kripto", f);
-    for (const char* f : {"bagla", "gonder", "oku", "kapat", "tara", "yakala_ac", "yakala_oku", "yakala_kapat"}) kayit.emplace_back("ag", f);
+    for (const char* f : {"bagla", "gonder", "oku", "kapat", "tara", "yakala_ac", "yakala_oku", "yakala_kapat", "udp_ac", "udp_gonder", "udp_oku", "udp_kapat"}) kayit.emplace_back("ag", f);
     // Köprünün hata kanalı metne gömme yapan içindir, betik yazarına "host kendi istisnasını
     // yakalamalı" der. Hata betiğin kendi Error'ı olarak atılır: burada yıkıcılar çalışır,
     // yorumlayıcının sayaçları istisnayla geri alınır (derin.rai sınar).

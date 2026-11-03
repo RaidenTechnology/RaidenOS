@@ -1,0 +1,7 @@
+# Uzun UDP okuması Ctrl+C ile hemen kesilmeli.
+include ag
+
+t = ag.udp_ac("10.0.2.2", 18053)
+print("udpbekle: bekliyor")
+ag.udp_oku(t, 3600000)
+print("udpbekle: ulasilmamali")

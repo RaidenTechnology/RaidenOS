@@ -50,6 +50,10 @@ inline long dosya_bilgi(const char* yol, uint64_t boy, DizinGirdisi* g) { return
 inline long yakala_ac() { return cagri(SYS_YAKALA_AC); }
 inline long yakala_oku(PaketBaslik* b, void* hedef, uint64_t boy, uint64_t ms) { return cagri(SYS_YAKALA_OKU, reinterpret_cast<uint64_t>(b), reinterpret_cast<uint64_t>(hedef), boy, ms); }
 inline long yakala_kapat() { return cagri(SYS_YAKALA_KAPAT); }
+inline long udp_ac(uint64_t ip, uint64_t port) { return cagri(SYS_UDP_AC, ip, port); }
+inline long udp_gonder(long t, const void* veri, uint64_t boy) { return cagri(SYS_UDP_GONDER, static_cast<uint64_t>(t), reinterpret_cast<uint64_t>(veri), boy); }
+inline long udp_oku(long t, void* hedef, uint64_t boy, uint64_t ms) { return cagri(SYS_UDP_OKU, static_cast<uint64_t>(t), reinterpret_cast<uint64_t>(hedef), boy, ms); }
+inline long udp_kapat(long t) { return cagri(SYS_UDP_KAPAT, static_cast<uint64_t>(t)); }
 
 inline uint64_t uzunluk(const char* s)
 {
