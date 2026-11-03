@@ -233,8 +233,11 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       Sınırlar: 16 MB dosya, 64 MB toplam, 256 düğüm, yol 255 bayt
 - [x] `ls`, `cat`, `hexdump`, `mkdir`, `rm`, `yaz` RaidenScript'te (`user/rs/araclar/`). Kabuk
       bilmediği komutu `/bin/<ad>.rai`'de arar; izin başa yazılır: `+yaz rm /veri/a`
+- [x] `duzenle`: satır düzenleyici (`user/rs/araclar/duzenle.rai`); betik sistemin içinde yazılır
+      ve aynı oturumda çalışır: `+yaz duzenle /veri/a.rai`, sonra `rs /veri/a.rai`. Girdiyi
+      `sys.satir()` okur. Tam ekran değil: çıktı süzgeci kaçış dizilerini geçirmiyor
 - [ ] FAT32 (Rust ayrıştırıcı); kalıcı disk
-- [ ] Kabuğun kendisi, `ps`, `oldur` hâlâ çekirdekte C++: taşınacak. Düzenleyici yok.
+- [ ] Kabuğun kendisi, `ps`, `oldur` hâlâ çekirdekte C++: taşınacak.
       Çalışma dizini yok, yollar mutlak; `..` bilerek desteklenmiyor
 - [ ] Ağ yığınını Rust'a taşı (şimdilik C++: `kernel/ag/`); `netmon`, `net.raw`
 - [ ] Gerçek donanım köprüsü: QEMU `-serial COM3` ile ESP32'ye erişim
@@ -260,7 +263,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 40 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
+./tools/tum-testler.ps1  # 41 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv

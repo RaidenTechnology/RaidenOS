@@ -63,7 +63,7 @@ void yardim()
     seri::yaz("  programlar          gomulu kullanici programlari\n");
     seri::yaz("  calistir [+ag] [+tara] [+yaz] <program> [arg]  halka 3'te surec; izinler + ile verilir\n");
     seri::yaz("  rs [+ag] [+tara] [+yaz] [dosya.rai]  RaidenScript: dosya yoksa etkilesimli; terminal ona gecer\n");
-    seri::yaz("  ls cat hexdump mkdir rm yaz  /bin'deki RaidenScript araclari; yazan: +yaz rm /veri/a\n");
+    seri::yaz("  ls cat hexdump mkdir rm yaz duzenle  /bin'deki RaidenScript araclari; yazan: +yaz rm /veri/a\n");
     seri::yaz("  1 + 2, x = 5, print(x), include sys  RaidenScript satiri: dogrudan yazilir, .cik kabuga doner\n");
     seri::yaz("                      izin basa yazilir: +yaz include fs\n");
     seri::yaz("  bekle <ms>          betikte sira icin kabugu bekletir\n");

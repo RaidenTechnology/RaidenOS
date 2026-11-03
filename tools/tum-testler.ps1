@@ -98,6 +98,21 @@ $senaryolar = @(
                     "+yaz mkdir /veri/d`r$([char]1)+yaz yaz /veri/d/a merhaba dunya`r$([char]1)cat /veri/d/a`r$([char]1)hexdump /veri/d/a`r$([char]1)hexdump /bin/rm.rai 40`r$([char]1)" +
                     "+yaz yaz /veri/d/$([char]0x11F) T$([char]0xFC)rk$([char]0xE7)e $([char]0x11F)$([char]0xFC)$([char]0x15F)`r$([char]1)cat /veri/d/$([char]0x11F)`r$([char]1)+yaz rm /veri/d/$([char]0x11F)`r$([char]1)" +
                     "+yaz rm /betik/sayilar.rai`r$([char]1)+yaz rm /veri/d`r$([char]1)+yaz rm /veri/d/a`r$([char]1)+yaz rm /veri/d`r$([char]1)ls /veri`r$([char]1)+yok ls`rps`rbitti`r") }
+    # Duzenleyici: sistem icinde yazilan betik kaydedilir ve calisir. Girinti korunur, hatali
+    # komut metni bozmaz; kaydetmeden cikis uyarir ve dosyaya dokunmaz; izin ve salt okunur
+    # reddi icerigi kaybettirmez; Ctrl+D ve arka plan sureci takilmaz.
+    @{ Ad = "duzenle";   Test = "";          Bellek = "512M"; Sure = 240; Bekle = @("kullanim: duzenle", "/veri/m.rai: yeni dosya", "1 | print(6 * 7)", "2 | print(kare(12))", "2 | fn kare(n):", "listele", "kullanim: l [a] [b]; 4 satir var", "kullanim: s <a> [b]; 4 satir var", "kullanim: d <n> <metin>; 4 satir var", "kullanim: e [n]; 4 satir var", "bilinmeyen komut", "3 |     return n * n", "4 | print(kare(11))", "2 satir", "kaydedilmedi; yine de cikmak icin c", "4 satir yazildi", "print(6 * 7)`nfn kare(n):`n    return n * n`nprint(kare(11))`n", "`n42`n121`n", "/veri/m.rai: 4 satir", "duzenle: fs.yaz: /veri/m.rai: izin yok; +yaz ile baslatin", "/veri/m.rai: kaydedilmeden cikildi", "/betik/sayilar.rai: kaydedilmeden cikildi", "/veri/kayitsiz: kaydedilmeden cikildi", "/veri/ctrl: kaydedilmeden cikildi", "cat: fs.oku: /veri/kayitsiz: dosya yok", "duzenle: fs.yaz: /betik/sayilar.rai: salt okunur", "1 | `n", "1 | $([char]0x130)$([char]0x131)  $([char]0x11F)`n", "$([char]0x11F)$([char]0xFC)$([char]0x15F)`nson`n", "/veri/arka: yeni dosya", "duzenle: fs.oku: /veri:", "rs +yaz: bitti, cikis 0", "rs: bitti, cikis 0", "rs: bitti, cikis 2", "seri satiri: bitti", "NOT:seri satiri: k", "NOT:Sayfa hatasi", "NOT:terminate:")
+       SeriGirdi = ("duzenle`r$([char]1)" +
+                    "+yaz duzenle /veri/m.rai`re`rprint(6 * 7)`rprint(kare(12))`rsilinecek`r.`rl`re 2`rfn kare(n):`r.`re 3`rreturn n`r.`rd 3     return n * n`rs 5`rd 4 print(kare(11))`r" +
+                    "l 1 99`rs 99`rd x y`rd 99 y`re 99`rz`r?`rl 2 4`rb kare`rc`r?`rc`rk`rc`r$([char]1)" +
+                    "cat /veri/m.rai`r$([char]1)rs /veri/m.rai`r$([char]1)" +
+                    "duzenle /veri/m.rai`rs 1`rk`rc`rc`r$([char]1)duzenle /betik/sayilar.rai`rd 1 x`rc`rc`r$([char]1)cat /veri/m.rai`r$([char]1)" +
+                    "+yaz duzenle /veri/kayitsiz`re`ra`r.`rc`rc`r$([char]1)cat /veri/kayitsiz`r$([char]1)" +
+                    "+yaz duzenle /betik/sayilar.rai`rk`rc`r$([char]1)" +
+                    "+yaz duzenle /veri/t`re`rx`r.`rd 1`rl`rd 1 $([char]0x130)$([char]0x131)  $([char]0x11F)`rl`rd 1 $([char]0x11F)$([char]0xFC)$([char]0x15F)`re`rson`r.`rk`rc`r$([char]1)cat /veri/t`r$([char]1)" +
+                    "+yaz duzenle /veri/ctrl`re`ra`r$([char]2)$([char]4)$([char]1)cat /veri/ctrl`r$([char]1)" +
+                    "calistir rs /bin/duzenle.rai /veri/arka`r$([char]1)$([char]2)" +
+                    "duzenle /veri`r$([char]1)ps`rbitti`r") }
     # Etkilesimli kip: beklenenler yerli derlemenin ayni girdiye verdigi cevaplar. Tur
     # arasi durum, cok satirli blok, Turkce harf, hatadan sonra devam; cikis uc yoldan:
     # .cik, Ctrl+D (girdi biter) ve Ctrl+C (donen dongu oldurulur, istem geri gelir).

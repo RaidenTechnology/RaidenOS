@@ -78,6 +78,13 @@ Sonuc sys_cagrisi(const std::string& fn, const std::vector<Arg>& a)
         std::cout << *a[0].dize << std::flush;
         return sayi_sonuc(0);
     }
+    if (fn == "satir") {
+        // Satır sonuyla döner; boş metin girdinin bittiğidir (arka plan sürecinde hemen).
+        std::cout.flush();
+        std::string s;
+        if (!std::getline(std::cin, s)) return dize_sonuc("");
+        return dize_sonuc(s + '\n');
+    }
     if (fn == "cik") {
         uint64_t kod = 0;
         if (a.size() != 1 || !tam(a[0], 255, kod)) return hata_sonuc(ad, "kullanim: sys.cik(kod), 0-255");
@@ -261,7 +268,7 @@ Sonuc fs_cagrisi(const std::string& fn, const std::vector<Arg>& a)
 void kopru_kur(rs::Interpreter& y)
 {
     std::vector<std::pair<std::string, std::string>> kayit;
-    for (const char* f : {"saat", "uyu", "kimlik", "yetenek", "argc", "arg", "yaz", "cik"}) kayit.emplace_back("sys", f);
+    for (const char* f : {"saat", "uyu", "kimlik", "yetenek", "argc", "arg", "yaz", "satir", "cik"}) kayit.emplace_back("sys", f);
     for (const char* f : {"oku", "yaz", "ekle", "sil", "dizin", "listele", "onaltilik", "boy", "mevcut", "dizin_mi"}) kayit.emplace_back("fs", f);
     for (const char* f : {"bagla", "gonder", "oku", "kapat", "tara"}) kayit.emplace_back("ag", f);
     // Köprünün hata kanalı metne gömme yapan içindir, betik yazarına "host kendi istisnasını

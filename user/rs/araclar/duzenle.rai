@@ -1,0 +1,184 @@
+# duzenle <yol>: satır düzenleyici; betik sistemin içinde yazılır. Kaydetmek izin ister:
+#   +yaz duzenle /veri/a.rai
+include fs
+include sys
+
+fn yardim():
+    print("l [a] [b]    listele")
+    print("e [n]        n. satirin onune ekle, yoksa sona; tek basina . bitirir")
+    print("d <n> <metin>  n. satiri degistir")
+    print("s <a> [b]    a'dan b'ye sil")
+    print("b <metin>    bul")
+    print("k            kaydet")
+    print("c            cik; kaydedilmemis degisiklik varsa ikinci c ister")
+
+fn sayi(s):
+    n = -1
+    try:
+        n = int(s)
+    catch e:
+        n = -1
+    return n
+
+# Sondaki satır sonu dosyanın değil ayracın parçası: "a\n" tek satırdır.
+fn bol(metin):
+    liste = metin.split("\n")
+    if liste[liste.len() - 1] == "":
+        liste.pop()
+    return liste
+
+fn birlestir(liste):
+    if liste.len() == 0:
+        return ""
+    return liste.join("\n") + "\n"
+
+fn listele(liste, a, b):
+    i = a
+    while i <= b:
+        print(f"{i} | {liste[i - 1]}")
+        i = i + 1
+
+fn sil(liste, a, b):
+    kalan = []
+    i = 1
+    for s in liste:
+        if i < a or i > b:
+            kalan.push(s)
+        i = i + 1
+    return kalan
+
+fn araya(liste, n, yeni):
+    sonuc = []
+    i = 1
+    for s in liste:
+        if i == n:
+            for y in yeni:
+                sonuc.push(y)
+        sonuc.push(s)
+        i = i + 1
+    if n > liste.len():
+        for y in yeni:
+            sonuc.push(y)
+    return sonuc
+
+# Girdi bitince (Ctrl+D) metin boş döner, bir satır en azından "\n"dir.
+fn satir_al():
+    s = sys.satir()
+    if s == "":
+        return nil
+    return s[0..s.len() - 1]
+
+if sys.argc() != 1:
+    print("kullanim: duzenle <yol>; kaydetmek icin: +yaz duzenle <yol>")
+    sys.cik(2)
+
+yol = sys.arg(0)
+satirlar = []
+try:
+    if fs.mevcut(yol) == 1:
+        satirlar = bol(fs.oku(yol))
+        print(f"{yol}: {satirlar.len()} satir; yardim icin ?")
+    else:
+        print(f"{yol}: yeni dosya; yardim icin ?")
+catch e:
+    print("duzenle: " + e.message)
+    sys.cik(1)
+
+degisti = false
+uyarildi = false
+while true:
+    sys.yaz(": ")
+    girdi = satir_al()
+    if girdi == nil:
+        break
+    girdi = girdi.trim()
+    if girdi == "":
+        continue
+    parca = girdi.split(" ")
+    komut = parca[0]
+    if komut != "c":
+        uyarildi = false
+    if komut == "?":
+        yardim()
+    elif komut == "c":
+        if degisti and not uyarildi:
+            print("kaydedilmedi; yine de cikmak icin c")
+            uyarildi = true
+        else:
+            break
+    elif komut == "k":
+        try:
+            fs.yaz(yol, birlestir(satirlar))
+            degisti = false
+            print(f"{satirlar.len()} satir yazildi")
+        catch e:
+            print("duzenle: " + e.message)
+    elif komut == "l":
+        a = 1
+        b = satirlar.len()
+        if parca.len() > 1:
+            a = sayi(parca[1])
+        if parca.len() > 2:
+            b = sayi(parca[2])
+        if parca.len() > 3 or a < 1 or b > satirlar.len():
+            print(f"kullanim: l [a] [b]; {satirlar.len()} satir var")
+        else:
+            listele(satirlar, a, b)
+    elif komut == "e":
+        n = satirlar.len() + 1
+        if parca.len() > 1:
+            n = sayi(parca[1])
+        if parca.len() > 2 or n < 1 or n > satirlar.len() + 1:
+            print(f"kullanim: e [n]; {satirlar.len()} satir var")
+        else:
+            yeni = []
+            while true:
+                s = satir_al()
+                if s == nil or s == ".":
+                    break
+                yeni.push(s)
+            satirlar = araya(satirlar, n, yeni)
+            if yeni.len() > 0:
+                degisti = true
+    elif komut == "d":
+        n = -1
+        if parca.len() > 1:
+            n = sayi(parca[1])
+        if n < 1 or n > satirlar.len():
+            print(f"kullanim: d <n> <metin>; {satirlar.len()} satir var")
+        else:
+            # Girinti ve iç boşluklar korunur: ham satırdan kesilir.
+            metin = ""
+            if parca.len() > 2:
+                metin = girdi[komut.len() + parca[1].len() + 2..girdi.len()]
+            satirlar[n - 1] = metin
+            degisti = true
+    elif komut == "s":
+        a = -1
+        if parca.len() > 1:
+            a = sayi(parca[1])
+        b = a
+        if parca.len() > 2:
+            b = sayi(parca[2])
+        if parca.len() > 3 or a < 1 or b < a or b > satirlar.len():
+            print(f"kullanim: s <a> [b]; {satirlar.len()} satir var")
+        else:
+            satirlar = sil(satirlar, a, b)
+            degisti = true
+    elif komut == "b":
+        if parca.len() < 2:
+            print("kullanim: b <metin>")
+        else:
+            aranan = girdi[2..girdi.len()]
+            bulunan = 0
+            i = 1
+            for s in satirlar:
+                if s.contains(aranan):
+                    print(f"{i} | {s}")
+                    bulunan = bulunan + 1
+                i = i + 1
+            print(f"{bulunan} satir")
+    else:
+        print("bilinmeyen komut; yardim icin ?")
+if degisti:
+    print(yol + ": kaydedilmeden cikildi")
