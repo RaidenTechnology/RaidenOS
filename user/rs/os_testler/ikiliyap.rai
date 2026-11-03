@@ -20,4 +20,56 @@ tuhaf = "\u{0}\u{0}\u{0}\u{60}\u{4}\u{0}\u{0}\u{0}" + sifir(48)
 fs.yaz("/veri/rwx", baslik("\u{2}") + yuk + tuhaf)
 fs.yaz("/veri/yarim", baslik("\u{5}") + yuk)
 fs.yaz("/veri/ikili", "\u{1}xyz\u{2}Yıldırım ğüş\u{3}\u{9}abcd\u{4}")
+
+fn u4(b):
+    return b + sifir(3)
+
+fn u8(b):
+    return b + sifir(7)
+
+# Bölüm başlığı: adres, konum, boy, eş boyu hazır 8 bayt gelir.
+fn bolum(ad, tur, bayrak, adres, konum, boy, bag, es):
+    return u4(ad) + u4(tur) + u8(bayrak) + adres + konum + boy + u4(bag) + u4("\u{0}") + u8("\u{1}") + es
+
+S0 = sifir(8)
+SHOFF = "\u{0}\u{2}" + sifir(6)
+SYMKON = "\u{0}\u{1}" + sifir(6)
+SYMBOY = u8("\u{30}")
+SYMES = u8("\u{18}")
+STRKON = u8("\u{40}")
+ADKON = u8("\u{60}")
+
+# 0x40 semboller adı, 0x60 bölüm adları, 0x100 sembol tablosu, 0x200 beş bölüm. Adlarda ESC var.
+fn tablolu(yol, shoff, shent, strndx, symtur, symbag, symes, symboy, symkon, adno):
+    b = "\u{7F}ELF\u{2}\u{1}\u{1}" + sifir(9) + "\u{2}\u{0}\u{3E}\u{0}\u{1}\u{0}\u{0}\u{0}" + "\u{78}\u{10}" + sifir(6) + S0 + shoff + sifir(4) + "\u{40}\u{0}\u{38}\u{0}\u{0}\u{0}" + shent + "\u{0}\u{5}\u{0}" + strndx + "\u{0}"
+    b = b + "\u{0}ana\u{1B}[31m\u{0}" + sifir(22)
+    b = b + "\u{0}.yaz\u{1B}\u{0}.symtab\u{0}.strtab\u{0}.shstrtab\u{0}" + sifir(127)
+    b = b + sifir(24) + u4("\u{1}") + "\u{12}\u{0}\u{1}\u{0}" + "\u{0}\u{10}" + sifir(6) + u8("\u{10}") + sifir(208)
+    b = b + sifir(64)
+    b = b + bolum(adno, "\u{1}", "\u{7}", "\u{0}\u{10}" + sifir(6), u8("\u{40}"), u8("\u{10}"), "\u{0}", S0)
+    b = b + bolum("\u{7}", symtur, "\u{0}", S0, symkon, symboy, symbag, symes)
+    b = b + bolum("\u{F}", "\u{3}", "\u{0}", S0, STRKON, u8("\u{A}"), "\u{0}", S0)
+    b = b + bolum("\u{17}", "\u{3}", "\u{0}", S0, ADKON, u8("\u{21}"), "\u{0}", S0)
+    fs.yaz(yol, b)
+
+UZAK = "\u{0}\u{7F}" + sifir(6)
+tablolu("/veri/tablolu", SHOFF, "\u{40}", "\u{4}", "\u{2}", "\u{3}", SYMES, SYMBOY, SYMKON, "\u{1}")
+tablolu("/veri/e_kesik", UZAK, "\u{40}", "\u{4}", "\u{2}", "\u{3}", SYMES, SYMBOY, SYMKON, "\u{1}")
+tablolu("/veri/e_ent", SHOFF, "\u{20}", "\u{4}", "\u{2}", "\u{3}", SYMES, SYMBOY, SYMKON, "\u{1}")
+tablolu("/veri/e_strndx", SHOFF, "\u{40}", "\u{9}", "\u{2}", "\u{3}", SYMES, SYMBOY, SYMKON, "\u{1}")
+tablolu("/veri/e_soyulmus", SHOFF, "\u{40}", "\u{4}", "\u{1}", "\u{3}", SYMES, SYMBOY, SYMKON, "\u{1}")
+tablolu("/veri/e_bag", SHOFF, "\u{40}", "\u{4}", "\u{2}", "\u{9}", SYMES, SYMBOY, SYMKON, "\u{1}")
+tablolu("/veri/e_bagtur", SHOFF, "\u{40}", "\u{4}", "\u{2}", "\u{1}", SYMES, SYMBOY, SYMKON, "\u{1}")
+tablolu("/veri/e_es", SHOFF, "\u{40}", "\u{4}", "\u{2}", "\u{3}", S0, SYMBOY, SYMKON, "\u{1}")
+tablolu("/veri/e_boy", SHOFF, "\u{40}", "\u{4}", "\u{2}", "\u{3}", SYMES, u8("\u{19}"), SYMKON, "\u{1}")
+tablolu("/veri/e_symkon", SHOFF, "\u{40}", "\u{4}", "\u{2}", "\u{3}", SYMES, SYMBOY, UZAK, "\u{1}")
+tablolu("/veri/e_ad", SHOFF, "\u{40}", "\u{4}", "\u{2}", "\u{3}", SYMES, SYMBOY, SYMKON, "\u{7F}")
+# Dev konumlar: ğ'nin UTF-8 baytları (C4 9F) 2^63'ü geçer, yalnızca 7F'ler de konum sınırını.
+tablolu("/veri/e_dev", "\u{7F}\u{7F}\u{7F}\u{7F}\u{7F}\u{7F}\u{7F}\u{7F}", "\u{40}", "\u{4}", "\u{2}", "\u{3}", SYMES, SYMBOY, SYMKON, "\u{1}")
+tablolu("/veri/e_tasma", "ğğğğ", "\u{40}", "\u{4}", "\u{2}", "\u{3}", SYMES, SYMBOY, SYMKON, "\u{1}")
+ADKON = UZAK
+tablolu("/veri/e_adkon", SHOFF, "\u{40}", "\u{4}", "\u{2}", "\u{3}", SYMES, SYMBOY, SYMKON, "\u{1}")
+ADKON = u8("\u{60}")
+STRKON = UZAK
+tablolu("/veri/e_strkon", SHOFF, "\u{40}", "\u{4}", "\u{2}", "\u{3}", SYMES, SYMBOY, SYMKON, "\u{1}")
 print("ikili dosyalar yazildi")

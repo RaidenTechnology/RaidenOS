@@ -1,10 +1,20 @@
-# elf <yol>: ELF64 başlığı ve segmentleri. Hem yazılabilir hem çalıştırılabilir segmenti uyarır.
+# elf <yol> [bolum|sembol]: ELF64 başlığı ve segmentleri; istenirse bölüm ya da sembol tablosu.
+# Hem yazılabilir hem çalıştırılabilir segmenti ve bölümü uyarır. Dosya düşmanca olabilir: her
+# konum ve boy okunmadan denetlenir, adlardaki denetim baytları terminale gitmez.
 include fs
 include sys
 
-if sys.argc() != 1:
-    print("kullanim: elf <yol>")
+fn kullanim():
+    print("kullanim: elf <yol> [bolum|sembol]")
     sys.cik(2)
+
+if sys.argc() < 1 or sys.argc() > 2:
+    kullanim()
+kip = ""
+if sys.argc() == 2:
+    kip = sys.arg(1)
+    if kip != "bolum" and kip != "sembol":
+        kullanim()
 
 D = "0123456789abcdef"
 H = {}
@@ -20,21 +30,35 @@ fn hata(metin):
     sys.cik(1)
 
 h = ""
+dosya_boy = 0
 try:
     h = fs.onaltilik(yol, 4096)
+    dosya_boy = fs.boy(yol)
 catch e:
     print("elf: " + e.message)
     sys.cik(1)
 
-fn sayi(konum, boy):
-    if (konum + boy) * 2 > h.len():
+fn cevir(m, konum, boy):
+    if (konum + boy) * 2 > m.len():
         hata("kesik dosya")
     d = 0
     i = boy - 1
     while i >= 0:
-        d = d * 256 + H[h[(konum + i) * 2]] * 16 + H[h[(konum + i) * 2 + 1]]
+        d = d * 256 + H[m[(konum + i) * 2]] * 16 + H[m[(konum + i) * 2 + 1]]
         i = i - 1
     return d
+
+fn sayi(konum, boy):
+    return cevir(h, konum, boy)
+
+fn dosyada(konum, boy):
+    if konum < 0 or boy < 0 or konum + boy > dosya_boy:
+        hata("kesik dosya")
+
+# Tablolar dosyanın sonunda olur: dizge dizini yavaş olduğundan küçük parçalar okunur.
+fn parca(konum, boy):
+    dosyada(konum, boy)
+    return fs.onaltilik(yol, boy, konum)
 
 fn onaltilik(d):
     s = ""
@@ -63,6 +87,21 @@ fn bayraklar(f):
         return s + "x"
     return s + "-"
 
+fn bolum_turu(t):
+    for p in [[0, "NULL"], [1, "PROGBITS"], [2, "SYMTAB"], [3, "STRTAB"], [4, "RELA"], [5, "HASH"], [6, "DYNAMIC"], [7, "NOTE"], [8, "NOBITS"], [9, "REL"], [11, "DYNSYM"], [14, "INIT_ARRAY"], [15, "FINI_ARRAY"]]:
+        if p[0] == t:
+            return p[1]
+    return f"tur {t}"
+
+fn bolum_bayragi(b):
+    s = ""
+    for p in [[1, "W"], [2, "A"], [4, "X"], [16, "M"], [32, "S"], [64, "I"], [128, "L"], [256, "O"], [512, "G"], [1024, "T"]]:
+        if (b // p[0]) % 2 == 1:
+            s = s + p[1]
+    if s == "":
+        return "-"
+    return s
+
 if h.len() < 8 or h[0..8] != "7f454c46":
     hata("ELF degil")
 if sayi(4, 1) != 2:
@@ -83,23 +122,125 @@ if makine == 62:
 giris = onaltilik(sayi(24, 8))
 print(f"ELF64 {makine_metni}, {tur_metni}, giris {giris}")
 
-ph = sayi(32, 8)
-adim = sayi(54, 2)
-adet = sayi(56, 2)
-uyari = 0
-# İşlevlerin i'si küreseli ezerdi: dilde atama var olan adı dış kapsamda da bulur.
-sira = 0
-while sira < adet:
-    k = ph + sira * adim
-    t = sayi(k, 4)
-    f = sayi(k + 4, 4)
-    adres = onaltilik(sayi(k + 16, 8))
-    dosya = sayi(k + 32, 8)
-    bellek = sayi(k + 40, 8)
-    print(f"{tur_adi(t)} {bayraklar(f)} {adres} dosya {dosya} bellek {bellek}")
-    if t == 1 and f % 4 >= 2 and f % 2 == 1:
-        uyari = uyari + 1
-    sira = sira + 1
-print(f"{adet} segment")
-if uyari > 0:
-    print(f"dikkat: {uyari} segment hem yazilabilir hem calistirilabilir")
+shoff = sayi(40, 8)
+shent = sayi(58, 2)
+shnum = sayi(60, 2)
+shstr = sayi(62, 2)
+
+fn bolum_tablosu_denetle():
+    if shnum == 0:
+        print("bolum tablosu yok")
+        sys.cik(0)
+    if shent != 64:
+        hata("bozuk bolum tablosu")
+    if shstr >= shnum:
+        hata("bozuk ad tablosu")
+
+fn bolum(no):
+    m = parca(shoff + no * 64, 64)
+    return {"ad": cevir(m, 0, 4), "tur": cevir(m, 4, 4), "bayrak": cevir(m, 8, 8), "adres": cevir(m, 16, 8), "konum": cevir(m, 24, 8), "boy": cevir(m, 32, 8), "bag": cevir(m, 40, 4), "es": cevir(m, 56, 8)}
+
+# Ad, tablonun içinden başlamalı; tablo dışını gösteren numara dosyanın başka yerini okutmaz.
+fn ad_oku(tablo, no):
+    if no >= tablo["boy"]:
+        return "<bozuk ad>"
+    return fs.cdizge(yol, tablo["konum"] + no)
+
+fn bolumleri_yaz():
+    adlar = bolum(shstr)
+    dosyada(adlar["konum"], adlar["boy"])
+    wx = 0
+    no = 0
+    while no < shnum:
+        b = bolum(no)
+        ad = ad_oku(adlar, b["ad"])
+        bolum_tur = bolum_turu(b["tur"])
+        bolum_adres = onaltilik(b["adres"])
+        bay = bolum_bayragi(b["bayrak"])
+        print(f"[{no}] {ad} {bolum_tur} {bolum_adres} dosya {b["konum"]} boy {b["boy"]} {bay}")
+        if b["bayrak"] % 2 == 1 and (b["bayrak"] // 4) % 2 == 1:
+            wx = wx + 1
+        no = no + 1
+    print(f"{shnum} bolum")
+    if wx > 0:
+        print(f"dikkat: {wx} bolum hem yazilabilir hem calistirilabilir")
+
+fn ad_sec(liste, deger):
+    if deger < liste.len():
+        return liste[deger]
+    return str(deger)
+
+fn bolum_no(deger):
+    if deger == 0:
+        return "UND"
+    if deger == 65521:
+        return "ABS"
+    if deger == 65522:
+        return "COM"
+    return str(deger)
+
+fn sembolleri_yaz():
+    tablo = nil
+    no = 0
+    while no < shnum:
+        b = bolum(no)
+        if b["tur"] == 2:
+            tablo = b
+            break
+        if b["tur"] == 11 and tablo == nil:
+            tablo = b
+        no = no + 1
+    if tablo == nil:
+        print("sembol tablosu yok")
+        return nil
+    if tablo["es"] != 24 or tablo["boy"] % 24 != 0 or tablo["bag"] >= shnum:
+        hata("bozuk sembol tablosu")
+    adlar = bolum(tablo["bag"])
+    if adlar["tur"] != 3:
+        hata("bozuk sembol tablosu")
+    dosyada(adlar["konum"], adlar["boy"])
+    toplam = tablo["boy"] // 24
+    tanimsiz = 0
+    no = 0
+    while no < toplam:
+        m = parca(tablo["konum"] + no * 24, 24)
+        bilgi = cevir(m, 4, 1)
+        ndx = cevir(m, 6, 2)
+        deger = onaltilik(cevir(m, 8, 8))
+        boyut = cevir(m, 16, 8)
+        tip = ad_sec(["NOTYPE", "OBJECT", "FUNC", "SECTION", "FILE", "COMMON", "TLS"], bilgi % 16)
+        bag = ad_sec(["LOCAL", "GLOBAL", "WEAK"], bilgi // 16)
+        ad = ad_oku(adlar, cevir(m, 0, 4))
+        print(f"{no} {deger} {boyut} {tip} {bag} {bolum_no(ndx)} {ad}")
+        if ndx == 0 and no > 0:
+            tanimsiz = tanimsiz + 1
+        no = no + 1
+    print(f"{toplam} sembol, {tanimsiz} tanimsiz")
+
+if kip == "bolum":
+    bolum_tablosu_denetle()
+    bolumleri_yaz()
+elif kip == "sembol":
+    bolum_tablosu_denetle()
+    sembolleri_yaz()
+else:
+    ph = sayi(32, 8)
+    adim = sayi(54, 2)
+    adet = sayi(56, 2)
+    uyari = 0
+    # İşlevlerin i'si küreseli ezerdi: dilde atama var olan adı dış kapsamda da bulur.
+    sira = 0
+    while sira < adet:
+        k = ph + sira * adim
+        t = sayi(k, 4)
+        f = sayi(k + 4, 4)
+        adres = onaltilik(sayi(k + 16, 8))
+        dosya = sayi(k + 32, 8)
+        bellek = sayi(k + 40, 8)
+        print(f"{tur_adi(t)} {bayraklar(f)} {adres} dosya {dosya} bellek {bellek}")
+        if t == 1 and f % 4 >= 2 and f % 2 == 1:
+            uyari = uyari + 1
+        sira = sira + 1
+    print(f"{adet} segment")
+    if uyari > 0:
+        print(f"dikkat: {uyari} segment hem yazilabilir hem calistirilabilir")

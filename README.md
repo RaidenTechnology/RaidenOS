@@ -256,10 +256,17 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       başı görünür. Kart karışık kipte değil: yalnızca bu makinenin trafiği ve yayınlar. Tek
       sahip, 64 çerçevelik halka; dolunca atılan sayılıp bildirilir. `yakala` senaryosu QEMU'nun
       `filter-dump` çıktısıyla bayt bayt karşılaştırır
-- [ ] Siber güvenlik: DNS/UDP, ikili çözümleyicinin bölüm ve sembol tabloları
+- [x] `elf <yol> bolum|sembol`: bölüm ve sembol tabloları; gerçek ikililer `llvm-readobj` ile
+      karşılaştırılır, bozuk tablolar aracı düşürmez, adlardaki denetim baytları terminale gitmez
+- [ ] Siber güvenlik: DNS/UDP
 - [ ] Yazılım: sistem içi RaidenScript IDE, hata ayıklayıcı
 - [ ] Varsayılan diller: RaidenOS'a başka dil eklense de RaidenScript ön kurulu ve ilk seçenek
       kalır (bugün `rs` imajda, `/bin` araçları `.rai`, istemde doğrudan yazılır)
+
+### Faz 5 — Masaüstü
+- [ ] Fare sürücüsü, pencere yöneticisi, süreçlere ekran erişimi (izinle)
+- [ ] Masaüstü: pencereler, görev çubuğu; terminal bir pencere olur
+- [ ] Dosya gezgini (explorer); kalıcı diske dayanır
 
 ## Derleme ve çalıştırma
 
@@ -274,7 +281,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 43 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
+./tools/tum-testler.ps1  # 44 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv

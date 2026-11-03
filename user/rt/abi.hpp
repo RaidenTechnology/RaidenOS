@@ -31,6 +31,7 @@ enum Cagri : long {
     SYS_YAKALA_AC,      // tek sahip olur; süreç bitince bırakılır   YET_YAKALA
     SYS_YAKALA_OKU,     // (PaketBaslik*, adres, boy, ms) -> çerçeve boyu, 0: zaman aşımı  YET_YAKALA
     SYS_YAKALA_KAPAT,   //                                   YET_YAKALA
+    SYS_DOSYA_KONUM,    // (tanıtıcı, konum): okuma kipi; sonu geçen okuma 0 döner
 };
 
 // Süreci başlatan verir (kabukta `calistir +ag ...`); varsayılan hiçbiri.

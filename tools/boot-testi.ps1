@@ -99,22 +99,30 @@ function Seriye-Gonder([string]$metin) {
     $istemci = New-Object System.Net.Sockets.TcpClient("127.0.0.1", $seri_port)
     $akis = $istemci.GetStream()
     $istem = { ([regex]::Matches("$(Get-Content $seri -Raw -ErrorAction SilentlyContinue)", "raiden> ")).Count }
+    # Çıktı logfile'dan okunur ama soketten de boşaltılmalı: tampon dolunca QEMU neredeyse durur.
+    $cop = New-Object byte[] 65536
+    $bosalt = { while ($akis.DataAvailable) { [void]$akis.Read($cop, 0, $cop.Length) } }
     # Açılıştaki ilk istem de "yeni" sayılmasın: görülene dahil olana dek bekle.
     if ($metin.Contains([string][char]1)) {
         $son = (Get-Date).AddSeconds(30)
-        while ((& $istem) -lt 1 -and (Get-Date) -lt $son) { Start-Sleep -Milliseconds 50 }
+        while ((& $istem) -lt 1 -and (Get-Date) -lt $son) { & $bosalt; Start-Sleep -Milliseconds 50 }
     }
     $gorulen = & $istem
     foreach ($b in [Text.Encoding]::UTF8.GetBytes($metin)) {
         if ($b -eq 1) {
             # Yeni istem gelmeden bir sonraki satırı yazma: yankı sürecin çıktısına karışır.
             $son = (Get-Date).AddSeconds(30)
-            while ((& $istem) -le $gorulen -and (Get-Date) -lt $son) { Start-Sleep -Milliseconds 50 }
+            while ((& $istem) -le $gorulen -and (Get-Date) -lt $son) { & $bosalt; Start-Sleep -Milliseconds 50 }
             $gorulen = & $istem
             continue
         }
-        if ($b -eq 2) { Start-Sleep -Seconds 2; continue }    # süreç işe koyulsun
+        if ($b -eq 2) {    # süreç işe koyulsun
+            $saat = [Diagnostics.Stopwatch]::StartNew()
+            while ($saat.ElapsedMilliseconds -lt 2000) { & $bosalt; Start-Sleep -Milliseconds 20 }
+            continue
+        }
         $akis.WriteByte($b); $akis.Flush()
+        & $bosalt
         Start-Sleep -Milliseconds 20
     }
     Start-Sleep -Milliseconds 300

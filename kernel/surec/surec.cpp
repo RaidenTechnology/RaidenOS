@@ -636,6 +636,16 @@ uint64_t dosya_yaz_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy)
     return boy;
 }
 
+// Yazan kipler hep sona ekler: konumu oynatmak yanıltırdı.
+uint64_t dosya_konum_cagrisi(Surec& s, uint64_t t, uint64_t konum)
+{
+    AcikDosya* a = dosya_tanitici(s, t);
+    if (!a) return HATA_TANITICI;
+    if (a->kip != abi::KIP_OKU) return HATA_IZIN;
+    a->konum = konum;
+    return 0;
+}
+
 uint64_t dosya_kapat_cagrisi(Surec& s, uint64_t t)
 {
     AcikDosya* a = dosya_tanitici(s, t);
@@ -735,6 +745,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_DOSYA_OKU: sonuc = dosya_oku_cagrisi(s, a1, a2, a3); break;
     case abi::SYS_DOSYA_YAZ: sonuc = dosya_yaz_cagrisi(s, a1, a2, a3); break;
     case abi::SYS_DOSYA_KAPAT: sonuc = dosya_kapat_cagrisi(s, a1); break;
+    case abi::SYS_DOSYA_KONUM: sonuc = dosya_konum_cagrisi(s, a1, a2); break;
     case abi::SYS_DOSYA_SIL: sonuc = yaz_izni ? dosya_sil_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_DIZIN_OLUSTUR: sonuc = yaz_izni ? dizin_olustur_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_DIZIN_OKU: sonuc = dizin_oku_cagrisi(s, a1, a2, a3, a4); break;

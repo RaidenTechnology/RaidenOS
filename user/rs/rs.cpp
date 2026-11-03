@@ -258,6 +258,7 @@ std::string dizgeler(const std::string& v, uint64_t enaz)
 
 Sonuc fs_cagrisi(const std::string& fn, const std::vector<Arg>& a)
 {
+    constexpr uint64_t KONUM_AZAMI = 1ull << 40;
     const std::string ad = "fs." + fn;
     if (a.empty() || !a[0].dize) return hata_sonuc(ad, "ilk arguman yol olmali");
     const std::string& yol = *a[0].dize;
@@ -300,10 +301,11 @@ Sonuc fs_cagrisi(const std::string& fn, const std::vector<Arg>& a)
         }
     }
     if (fn == "onaltilik") {
-        uint64_t azami = 4096;
-        if (a.size() > 2 || (a.size() == 2 && !tam(a[1], 1024 * 1024, azami))) return hata_sonuc(ad, "kullanim: fs.onaltilik(yol, azami)");
+        uint64_t azami = 4096, konum = 0;
+        if (a.size() > 3 || (a.size() >= 2 && !tam(a[1], 1024 * 1024, azami)) || (a.size() == 3 && !tam(a[2], KONUM_AZAMI, konum))) return hata_sonuc(ad, "kullanim: fs.onaltilik(yol, azami, konum)");
         const long t = raiden::dosya_ac(yol.data(), yol.size(), raiden::KIP_OKU);
         if (t < 0) return ret(t);
+        raiden::dosya_konum(t, konum);
         static unsigned char parca[4096];
         std::string s;
         long n = 1;
@@ -314,6 +316,27 @@ Sonuc fs_cagrisi(const std::string& fn, const std::vector<Arg>& a)
                 s += "0123456789abcdef"[parca[i] & 15];
             }
             if (n <= 0) break;
+        }
+        raiden::dosya_kapat(t);
+        return n < 0 ? ret(n) : dize_sonuc(std::move(s));
+    }
+    // Dosyanın içindeki sıfırla biten metin (ELF ad tabloları). Yazdırılamayan bayt nokta olur:
+    // ikili dosyadan gelen ad betikte de geçerli, düz metin kalsın.
+    if (fn == "cdizge") {
+        uint64_t konum = 0;
+        if (a.size() != 2 || !tam(a[1], KONUM_AZAMI, konum)) return hata_sonuc(ad, "kullanim: fs.cdizge(yol, konum)");
+        const long t = raiden::dosya_ac(yol.data(), yol.size(), raiden::KIP_OKU);
+        if (t < 0) return ret(t);
+        raiden::dosya_konum(t, konum);
+        static unsigned char parca[256];
+        std::string s;
+        long n = 1;
+        bool bitti = false;
+        while (!bitti && s.size() < 4096 && (n = raiden::dosya_oku(t, parca, sizeof parca)) > 0) {
+            for (long i = 0; i < n && !bitti; i++) {
+                if (!parca[i]) bitti = true;
+                else s += parca[i] >= 0x20 && parca[i] < 0x7F ? static_cast<char>(parca[i]) : '.';
+            }
         }
         raiden::dosya_kapat(t);
         return n < 0 ? ret(n) : dize_sonuc(std::move(s));
@@ -376,7 +399,7 @@ void kopru_kur(rs::Interpreter& y)
 {
     std::vector<std::pair<std::string, std::string>> kayit;
     for (const char* f : {"saat", "uyu", "kimlik", "yetenek", "argc", "arg", "yaz", "satir", "cik"}) kayit.emplace_back("sys", f);
-    for (const char* f : {"oku", "yaz", "ekle", "sil", "dizin", "listele", "onaltilik", "dizgeler", "frekans", "boy", "mevcut", "dizin_mi"}) kayit.emplace_back("fs", f);
+    for (const char* f : {"oku", "yaz", "ekle", "sil", "dizin", "listele", "onaltilik", "cdizge", "dizgeler", "frekans", "boy", "mevcut", "dizin_mi"}) kayit.emplace_back("fs", f);
     for (const char* f : {"sha256", "sha256_dosya"}) kayit.emplace_back("kripto", f);
     for (const char* f : {"bagla", "gonder", "oku", "kapat", "tara", "yakala_ac", "yakala_oku", "yakala_kapat"}) kayit.emplace_back("ag", f);
     // Köprünün hata kanalı metne gömme yapan içindir, betik yazarına "host kendi istisnasını

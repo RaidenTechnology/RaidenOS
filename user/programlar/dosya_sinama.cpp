@@ -131,7 +131,18 @@ void yazma()
     gerekli(dosya_oku(t, kisa, sizeof kisa) == 13 && kisa[0] == 'm' && kisa[7] == ' ' && kisa[12] == 'a');
     gerekli(dosya_oku(ikinci, kisa, 3) == 3 && kisa[0] == 'm');    // konum tanıtıcıya ait
     gerekli(dosya_oku(t, kisa, sizeof kisa) == 0);
+    // Konum her yere gider; sonu geçen konum 0 okur, dev sayı taşırmaz, öteki tanıtıcı etkilenmez.
+    gerekli(dosya_konum(t, 8) == 0 && dosya_oku(t, kisa, 2) == 2 && kisa[0] == 'd' && kisa[1] == 'u');
+    gerekli(dosya_konum(t, 0) == 0 && dosya_oku(t, kisa, 1) == 1 && kisa[0] == 'm');
+    gerekli(dosya_konum(t, 13) == 0 && dosya_oku(t, kisa, 1) == 0);
+    gerekli(dosya_konum(t, 0xFFFFFFFFFFFFFFFFull) == 0 && dosya_oku(t, kisa, 1) == 0);
+    gerekli(dosya_oku(ikinci, kisa, 1) == 1 && kisa[0] == 'h');
+    gerekli(dosya_konum(99, 0) == HATA_TANITICI);
     gerekli(dosya_kapat(t) == 0 && dosya_kapat(ikinci) == 0);
+    gerekli(dosya_konum(t, 0) == HATA_TANITICI);
+    t = ac("/veri/a", KIP_EKLE);
+    gerekli(dosya_konum(t, 0) == HATA_IZIN);
+    gerekli(dosya_kapat(t) == 0);
     t = ac("/veri/a", KIP_YAZ);
     gerekli(dosya_kapat(t) == 0);
     DizinGirdisi g;

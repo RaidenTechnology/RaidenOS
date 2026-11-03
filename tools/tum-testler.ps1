@@ -66,12 +66,12 @@ $senaryolar = @(
     # TCP: QEMU kullanıcı ağında 10.0.2.2 hostun kendisidir. Host tarafında bu
     # betiğin açtığı dinleyici tek açık porttur; tarayıcı onu bulmalı, gerçek
     # bağlantı selamı okuyup yankıyı almalı, yerel ağ dışı tarama reddedilmeli.
-    @{ Ad = "tcp";       Test = "";          Bellek = "512M"; Dinleyici = 18081; Sure = 90; Bekle = @("tara: izin yok", "baglan: izin yok", "uzun tarama basliyor", "tcp_sinama +tara: olduruldu", "tara: mesgul", "(tara): sonlandirildi", "tara: yalnizca yerel ag", "kullanim: tara", "tara: ag.tara: izin yok", "18081 acik", "--- 1 acik", "baglandi: 10.0.2.2:18081", "RAIDEN-TEST-220", "YANKI:selam", "[karsi taraf kapatti]", "baglan: 30 bayt alindi", "tara +tara: bitti, cikis 0", "seri satiri: bitti")
+    @{ Ad = "tcp";       Test = "";          Bellek = "512M"; Dinleyici = 18081; Sure = 90; Bekle = @("tara: izin yok", "baglan: izin yok", "uzun tarama basliyor", "tcp_sinama +tara: olduruldu", "65  tara +tara: bitti, cikis 1", "(tara): sonlandirildi", "tara: yalnizca yerel ag", "kullanim: tara", "tara: ag.tara: izin yok", "18081 acik", "--- 1 acik", "baglandi: 10.0.2.2:18081", "RAIDEN-TEST-220", "YANKI:selam", "[karsi taraf kapatti]", "baglan: 30 bayt alindi", "tara +tara: bitti, cikis 0", "seri satiri: bitti")
        QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0"); SeriGirdi = ("calistir tara 10.0.2.2 18081`r$([char]1)calistir baglan 10.0.2.2 18081`r$([char]1)tara 10.0.2.2`r$([char]1)$([char]2)" +
                     # Tek çağrılık uzun tarama öldürülünce hemen bitmeli: ps "oluyor" değil "olduruldu" demeli.
                     "calistir +tara tcp_sinama 10.0.2.2 1 tara_kes`rbekle 500`roldur tcp_sinama`rps`r" +
                     # Aynı anda ikinci tarama reddedilir; öldürülen tarama yuvasını bırakır, sonraki çalışır.
-                    "calistir +tara tara 10.0.2.2 1-64`r$([char]2)calistir +tara tara 10.0.2.2 1-64`r$([char]2)oldur tara`r" +
+                    "calistir +tara tara 10.0.2.2 1-200`r$([char]2)calistir +tara tara 10.0.2.2 1-200`r$([char]2)oldur tara`r" +
                     "calistir +tara tara 8.8.8.8`r$([char]2)calistir +tara tara 10.0.2.2 1-9999`r$([char]2)" +
                     "calistir +tara tara 10.0.2.2 18080-18083`rbekle 7000`rcalistir +ag baglan 10.0.2.2 18081 selam`rbekle 4000`rps`rbitti`r") }
     # Süreçler: ikisi aynı anda; biri çökerken öteki yazmaya devam eder, kabuk
@@ -92,7 +92,7 @@ $senaryolar = @(
        SeriGirdi = "calistir dosya_sinama`rbekle 3000`rcalistir +yaz dosya_sinama yaz`rbekle 30000`rcalistir +yaz dosya_sinama tut`rbekle 1000`roldur dosya_sinama`rcalistir +yaz dosya_sinama sonra`rbekle 1000`rps`rbitti`r" }
     # fs modulu ve /bin araclari kabuktan: Turkce ad ve icerik, izin reddi, cikis kodlari;
     # betigin yazdigi betik sonraki surecte calisir.
-    @{ Ad = "araclar";   Test = "";          Bellek = "512M"; Sure = 180; Bekle = @("yetenek: []", "yetenek: [yaz]", "fs.oku: /yok: dosya yok", "goreli: gecersiz deger", "fs.dizin: /veri/izin: izin yok; +yaz ile baslatin", "fs.yaz: /betik/sayilar.rai: izin yok; +yaz ile baslatin", "fs.yaz: /betik/sayilar.rai: salt okunur", "yazildi: true", "ayni: true", "eklendi: true", "boy: true", "onaltilik: c49f", "liste: uzun.txt,$([char]0x11F).txt", "fs.sil: /veri/alt: dizin bos degil", "silindi: true", "dosyalar: tamam", "dosyadan: arguman", "rs: bitti, cikis 7", "betik/", "bin/", "veri/", "hexdump.rai", "1125  /betik/sayilar.rai", "ls: fs.dizin_mi: /yok: dosya yok", "kullanim: cat", "cat: fs.oku: /yok: dosya yok", "mkdir: fs.dizin: /veri/izinsiz: izin yok; +yaz ile baslatin", "merhaba dunya", "T$([char]0xFC)rk$([char]0xE7)e $([char]0x11F)$([char]0xFC)$([char]0x15F)", "00000000  6d 65 72 68 61 62 61 20 64 75 6e 79 61 0a        |merhaba dunya.|", "0000000e", "00000020  ", "00000028", "rm: fs.sil: /betik/sayilar.rai: salt okunur", "rm: fs.sil: /veri/d: dizin bos degil", "seri satiri: +yok ls", "rs +yaz: bitti, cikis 1", "rs: bitti, cikis 2", "seri satiri: bitti", "NOT:hata beklenirdi", "NOT:false", "NOT:hata: tan", "NOT:Sayfa hatasi", "NOT:terminate:")
+    @{ Ad = "araclar";   Test = "";          Bellek = "512M"; Sure = 180; Bekle = @("yetenek: []", "yetenek: [yaz]", "fs.oku: /yok: dosya yok", "goreli: gecersiz deger", "fs.dizin: /veri/izin: izin yok; +yaz ile baslatin", "fs.yaz: /betik/sayilar.rai: izin yok; +yaz ile baslatin", "fs.yaz: /betik/sayilar.rai: salt okunur", "yazildi: true", "ayni: true", "eklendi: true", "boy: true", "parca: [6263]", "sonrasi: []", "cdizge: [cdef][gh.i][..][]", "cdizge duz: true", "yakalandi: fs.onaltilik: kullanim", "yakalandi: fs.cdizge: kullanim", "yakalandi: fs.cdizge: /yok: dosya yok", "onaltilik: c49f", "liste: uzun.txt,$([char]0x11F).txt", "fs.sil: /veri/alt: dizin bos degil", "silindi: true", "dosyalar: tamam", "dosyadan: arguman", "rs: bitti, cikis 7", "betik/", "bin/", "veri/", "hexdump.rai", "1125  /betik/sayilar.rai", "ls: fs.dizin_mi: /yok: dosya yok", "kullanim: cat", "cat: fs.oku: /yok: dosya yok", "mkdir: fs.dizin: /veri/izinsiz: izin yok; +yaz ile baslatin", "merhaba dunya", "T$([char]0xFC)rk$([char]0xE7)e $([char]0x11F)$([char]0xFC)$([char]0x15F)", "00000000  6d 65 72 68 61 62 61 20 64 75 6e 79 61 0a        |merhaba dunya.|", "0000000e", "00000020  ", "00000028", "rm: fs.sil: /betik/sayilar.rai: salt okunur", "rm: fs.sil: /veri/d: dizin bos degil", "seri satiri: +yok ls", "rs +yaz: bitti, cikis 1", "rs: bitti, cikis 2", "seri satiri: bitti", "NOT:hata beklenirdi", "NOT:false", "NOT:hata: tan", "NOT:Sayfa hatasi", "NOT:terminate:")
        SeriGirdi = ("rs dosyalar.rai`r$([char]1)rs +yaz dosyalar.rai bir`r$([char]1)rs /veri/kendi.rai arguman`r$([char]1)ps`r$([char]1)" +
                     "ls /`r$([char]1)ls /bin`r$([char]1)ls /betik/sayilar.rai`r$([char]1)ls /yok`r$([char]1)cat`r$([char]1)cat /yok`r$([char]1)mkdir /veri/izinsiz`r$([char]1)" +
                     "+yaz mkdir /veri/d`r$([char]1)+yaz yaz /veri/d/a merhaba dunya`r$([char]1)cat /veri/d/a`r$([char]1)hexdump /veri/d/a`r$([char]1)hexdump /bin/rm.rai 40`r$([char]1)" +
@@ -159,6 +159,38 @@ $senaryolar = @(
                     "tara 10.0.2.2 18080-18083`r$([char]1)+tara tara 10.0.2.2 18080-18083`r$([char]1)+tara tara 10.0.2.2 17825-18082`r$([char]1)+tara tara 10.0.2.2 20-24`r$([char]1)+tara tara 8.8.8.8 80-81`r$([char]1)+tara tara 10.0.2.2 9-1`r$([char]1)+tara tara 10.0.2.2 65535-65536`r$([char]1)+tara tara 10.0.2.2 x`r$([char]1)" +
                     "baglan 10.0.2.2 18081`r$([char]1)+ag baglan 10.0.2.2 18081 selam dunya`r$([char]1)+ag baglan 10.0.2.2 18099`r$([char]1)" +
                     "http 10.0.2.2 18081`r$([char]1)+ag http 10.0.2.2 18081 /deneme`r$([char]1)+ag http 10.0.2.2 18081`r$([char]1)ps`rbitti`r") }
+    # ELF tablolari: gercek ikililer llvm-readobj ile ayni; dusmanca dosya araci dusurmez,
+    # adlardaki ESC terminale gitmez.
+    @{ Ad = "elftablo";  Test = "";          Bellek = "512M"; Sure = 240
+       Bekle = @("kullanim: elf", "[0]  NULL 0x0000000000000000 dosya 0 boy 0 -", "[1] .yaz. PROGBITS 0x0000000000001000 dosya 64 boy 16 WAX", "[2] .symtab SYMTAB 0x0000000000000000 dosya 256 boy 48 -", "[3] .strtab STRTAB 0x0000000000000000 dosya 64 boy 10 -", "[4] .shstrtab STRTAB 0x0000000000000000 dosya 96 boy 33 -", "5 bolum", "dikkat: 1 bolum hem yazilabilir hem calistirilabilir", "0 0x0000000000000000 0 NOTYPE LOCAL UND ", "1 0x0000000000001000 16 FUNC GLOBAL 1 ana.[31m", "2 sembol, 0 tanimsiz", "bolum tablosu yok", "elf: /veri/e_kesik: kesik dosya", "elf: /veri/e_ent: bozuk bolum tablosu", "elf: /veri/e_strndx: bozuk ad tablosu", "sembol tablosu yok", "elf: /veri/e_bag: bozuk sembol tablosu", "elf: /veri/e_bagtur: bozuk sembol tablosu", "elf: /veri/e_es: bozuk sembol tablosu", "elf: /veri/e_boy: bozuk sembol tablosu", "elf: /veri/e_symkon: kesik dosya", "elf: /veri/e_dev: kesik dosya", "elf: /veri/e_tasma: kesik dosya", "elf: /veri/e_adkon: kesik dosya", "elf: /veri/e_strkon: kesik dosya", "[1] <bozuk ad> PROGBITS", "elf: fs.onaltilik: /yok: dosya yok", "seri satiri: bitti", "NOT:ana$([char]27)", "NOT:.yaz$([char]27)", "NOT:Sayfa hatasi", "NOT:terminate:", "NOT:hata:", "NOT:bilinmeyen")
+       # -cmatch: Turkce yerelde duyarsiz [A-Z], I harfini (PROGBITS) kapsamaz.
+       BekleSonra = {
+           foreach ($ad in @("tara", "rs")) {
+               $elf = Join-Path $kok "build\user\$ad.elf"
+               $bolum = 0
+               foreach ($l in (& llvm-readobj --elf-output-style=GNU --sections $elf)) {
+                   if ($l -cmatch '^\s+\[\s*(\d+)\]\s+(\S*)\s+([A-Z_]+)\s+([0-9a-f]{16})\s([0-9a-f]+)\s([0-9a-f]+)\s[0-9a-f]+\s+([A-Z]*)\s+\d+\s+\d+\s+\d+$') {
+                       $b = if ($Matches[7]) { $Matches[7] } else { "-" }
+                       "[$($Matches[1])] $($Matches[2]) $($Matches[3]) 0x$($Matches[4]) dosya $([Convert]::ToInt64($Matches[5], 16)) boy $([Convert]::ToInt64($Matches[6], 16)) $b"
+                       $bolum++
+                   }
+               }
+               "$bolum bolum"
+               $tanimsiz = 0; $toplam = 0
+               foreach ($l in (& llvm-readobj --elf-output-style=GNU --symbols $elf)) {
+                   if ($l -cmatch '^\s*(\d+):\s([0-9a-f]{16})\s+(\d+)\s(\w+)\s+(\w+)\s+\w+\s+(\w+)\s?(.*)$') {
+                       "$($Matches[1]) 0x$($Matches[2]) $($Matches[3]) $($Matches[4]) $($Matches[5]) $($Matches[6]) $($Matches[7])"
+                       if ($Matches[6] -eq "UND" -and $Matches[1] -ne "0") { $tanimsiz++ }
+                       $toplam++
+                   }
+               }
+               "$toplam sembol, $tanimsiz tanimsiz"
+           }
+       }
+       SeriGirdi = ("rs +yaz ikiliyap.rai`r$([char]1)elf /prog/tara x`r$([char]1)elf /prog/tara bolum`r$([char]1)elf /prog/tara sembol`r$([char]1)elf /prog/rs bolum`r$([char]1)elf /prog/rs sembol`r" + ("$([char]2)" * 15) + "$([char]1)" +
+                    "elf /veri/tablolu bolum`r$([char]1)elf /veri/tablolu sembol`r$([char]1)elf /veri/tablolu`r$([char]1)elf /veri/rwx bolum`r$([char]1)elf /veri/rwx sembol`r$([char]1)" +
+                    "elf /veri/e_kesik bolum`r$([char]1)elf /veri/e_ent bolum`r$([char]1)elf /veri/e_strndx bolum`r$([char]1)elf /veri/e_soyulmus sembol`r$([char]1)elf /veri/e_bag sembol`r$([char]1)elf /veri/e_bagtur sembol`r$([char]1)" +
+                    "elf /veri/e_es sembol`r$([char]1)elf /veri/e_boy sembol`r$([char]1)elf /veri/e_symkon sembol`r$([char]1)elf /veri/e_ad bolum`r$([char]1)elf /veri/e_dev bolum`r$([char]1)elf /veri/e_tasma bolum`r$([char]1)elf /veri/e_adkon bolum`r$([char]1)elf /veri/e_strkon sembol`r$([char]1)elf /yok bolum`r$([char]1)ps`rbitti`r") }
     # Paket yakalama: QEMU'nun kendi dokumu (filter-dump) bagimsiz tanik; hedef portun her cercevesi
     # bayt bayt ayni olmali. Tek sahip; olen surecin sahipligi birakilir, sonraki yeniden acar.
     @{ Ad = "yakala";    Test = "";          Bellek = "512M"; Sure = 120; Dinleyici = 18081
