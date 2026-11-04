@@ -12,6 +12,8 @@ namespace {
 
 constexpr int AZAMI_SOZCUK = 8;
 
+static_assert(SATIR_AZAMI * 4 < abi::GIRIS_CIKIS_AZAMI, "en uzun satir on plan girdisine sigmali");
+
 bool ayni(const char* a, const char* b)
 {
     while (*a && *a == *b) {
@@ -217,11 +219,10 @@ bool betige_benziyor(const char* s)
     return false;
 }
 
-// Satır olduğu gibi gider: sözcük ve tampon sınırı komutlar içindir, 120 kod noktalık
-// satırın her harfi dört bayt olabilir.
+// Satır olduğu gibi gider: sözcük sınırı komutlar içindir.
 bool betik_satiri(const uint32_t* satir, int uzunluk)
 {
-    static char metin[120 * 4 + 1];
+    static char metin[SATIR_AZAMI * 4 + 1];
     uint32_t t = 0;
     for (int i = 0; i < uzunluk; i++) {
         if (satir[i] == 0x7F || satir[i] > 0x10FFFF || t + 4 >= sizeof metin) return false;
@@ -302,7 +303,7 @@ namespace {
 // Boşluklardan bölünür; Türkçe harf argümanlarda geçerli.
 bool komut_calistir(const uint32_t* satir, int uzunluk)
 {
-    static char tampon[128];
+    static char tampon[SATIR_AZAMI * 4 + 7];
     char* sozcuk[AZAMI_SOZCUK];
     int n = 0, t = 0;
     bool icinde = false;

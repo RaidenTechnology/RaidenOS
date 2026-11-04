@@ -108,7 +108,12 @@ function Seriye-Gonder([string]$metin) {
         while ((& $istem) -lt 1 -and (Get-Date) -lt $son) { & $bosalt; Start-Sleep -Milliseconds 50 }
     }
     $gorulen = & $istem
+    $hizli = $false
     foreach ($b in [Text.Encoding]::UTF8.GetBytes($metin)) {
+        if ($b -eq 5) {    # yapıştırma: aradaki baytlar beklemesiz gider
+            $hizli = -not $hizli
+            continue
+        }
         if ($b -eq 1) {
             # Yeni istem gelmeden bir sonraki satırı yazma: yankı sürecin çıktısına karışır.
             $son = (Get-Date).AddSeconds(30)
@@ -123,7 +128,7 @@ function Seriye-Gonder([string]$metin) {
         }
         $akis.WriteByte($b); $akis.Flush()
         & $bosalt
-        Start-Sleep -Milliseconds 20
+        if (-not $hizli) { Start-Sleep -Milliseconds 20 }
     }
     Start-Sleep -Milliseconds 300
     $istemci.Close()

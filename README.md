@@ -269,6 +269,9 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       yankısının araya girmesiyle bölünmez. Kilidi bırakan bekleyene sıra verir: durmadan yazan süreç
       kabuğu susturamaz, `oldur` ve Ctrl+C çalışır (`karisim`, `geveze`). Çökme dökümü kilidi beklemez
       (`yazimpanik`). Kesme içinden yazan süreç hata bildirimi de beklemez, satır arasına düşebilir.
+- [x] Satır sınırı 512 karakter, tek sabitte (`kabuk::SATIR_AZAMI`). Aşan satır kısaltılıp
+      çalıştırılmaz, söylenir: kısalmış komut başka iş yapabilir. Biten ön plan sürecinden kalan yarım
+      satır kabuğa geçer ve görünür, Ctrl+C atar (`uzunsatir`).
 - [ ] Siber güvenlik: TLS, DHCP ile gerçek ağ
 - [ ] Yazılım: sistem içi RaidenScript IDE, hata ayıklayıcı
 - [ ] Varsayılan diller: RaidenOS'a başka dil eklense de RaidenScript ön kurulu ve ilk seçenek
@@ -292,7 +295,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 51 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
+./tools/tum-testler.ps1  # 52 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv

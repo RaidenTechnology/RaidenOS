@@ -172,7 +172,7 @@ $senaryolar = @(
     # UDP ve DNS: slirp bozuk saglamali paketi atar, cevap gelmesi saglamamizin kaniti. Sahte
     # sunucu kimligi ya da sorusu tutmayan, dongulu ve kesik cevaplar yollar; arac dusmemeli.
     @{ Ad = "dns";       Test = "";          Bellek = "512M"; Sure = 180; SahteDns = 18053; QemuEk = @("-cpu", "max", "-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0")
-       Bekle = @("dns: ag.udp_ac: izin yok; rs +ag ile baslatin", "kullanim: +ag dns", "dns: gecersiz ad: a..test", "dns: gecersiz ad: $([char]0x11F).test", "a.test A 1.2.3.4 ttl 300", "a.test A 5.6.7.8 ttl 300", "2 adres", "cname.test CNAME hedef.test ttl 60", "cname.test A 9.9.9.9 ttl 300", "1 adres", "yok.test: ad bulunamadi", "dns: sunucu hatasi 2", "0 adres", "dikkat: cevap kesik (TC)", "kesik.test A 1.1.1.1 ttl 300", "dongu.test 10.0.2.2 18053`ndns: bozuk cevap", "ileri.test 10.0.2.2 18053`ndns: bozuk cevap", "kisa.test 10.0.2.2 18053`ndns: bozuk cevap", "a3.test 10.0.2.2 18053`ndns: bozuk cevap", "ust.test 10.0.2.2 18053`ndns: bozuk cevap", "dongu0.test 10.0.2.2 18053`ndns: bozuk cevap", "ust2.test 10.0.2.2 18053`ndns: bozuk cevap", "boy.test 10.0.2.2 18053`ndns: bozuk cevap", "a5.test 10.0.2.2 18053`ndns: bozuk cevap", "uzun.test 10.0.2.2 18053`ndns: bozuk cevap", "qd.test A 7.7.7.5 ttl 300", "az.test A 7.7.7.4 ttl 300", "NOT:boy 200", "kayip.test A 7.7.7.6 ttl 300", "$("c" * 63).test 10.0.2.2 18053`ndns: 10.0.2.2 cevap vermedi", "dns: gecersiz ad: $("c" * 64).test", "udpbekle: bekliyor", "(rs): sonlandirildi", "esc.test CNAME a.b ttl 1", "tur.test tur 28 boy 2 ttl 1", "dikkat: 1 yabanci cevap yok sayildi", "sahte.test A 7.7.7.7 ttl 300", "soru.test A 7.7.7.8 ttl 300", "qr.test A 7.7.7.9 ttl 300", "dns: 10.0.2.2 cevap vermedi", "dns: ag.udp_ac: kullanim", "kullanim: +ag dns <ad> [sunucu] [port]", "rs +ag: bitti, cikis 0", "seri satiri: bitti", "NOT:dikkat: rastgele", "NOT:udpbekle: ulasilmamali", "NOT:6.6.6", "NOT:a$([char]27)b", "NOT:Sayfa hatasi", "NOT:terminate:", "NOT:hata: ")
+       Bekle = @("$('x' * 63).$('x' * 63).$('x' * 63).$('y' * 56).test A 2.5.3.0", "dns: gecersiz ad: $('x' * 63).$('x' * 63).$('x' * 63).$('y' * 57).test", "dns: ag.udp_ac: izin yok; rs +ag ile baslatin", "kullanim: +ag dns", "dns: gecersiz ad: a..test", "dns: gecersiz ad: $([char]0x11F).test", "a.test A 1.2.3.4 ttl 300", "a.test A 5.6.7.8 ttl 300", "2 adres", "cname.test CNAME hedef.test ttl 60", "cname.test A 9.9.9.9 ttl 300", "1 adres", "yok.test: ad bulunamadi", "dns: sunucu hatasi 2", "0 adres", "dikkat: cevap kesik (TC)", "kesik.test A 1.1.1.1 ttl 300", "dongu.test 10.0.2.2 18053`ndns: bozuk cevap", "ileri.test 10.0.2.2 18053`ndns: bozuk cevap", "kisa.test 10.0.2.2 18053`ndns: bozuk cevap", "a3.test 10.0.2.2 18053`ndns: bozuk cevap", "ust.test 10.0.2.2 18053`ndns: bozuk cevap", "dongu0.test 10.0.2.2 18053`ndns: bozuk cevap", "ust2.test 10.0.2.2 18053`ndns: bozuk cevap", "boy.test 10.0.2.2 18053`ndns: bozuk cevap", "a5.test 10.0.2.2 18053`ndns: bozuk cevap", "uzun.test 10.0.2.2 18053`ndns: bozuk cevap", "qd.test A 7.7.7.5 ttl 300", "az.test A 7.7.7.4 ttl 300", "NOT:boy 200", "kayip.test A 7.7.7.6 ttl 300", "$("c" * 63).test 10.0.2.2 18053`ndns: 10.0.2.2 cevap vermedi", "dns: gecersiz ad: $("c" * 64).test", "udpbekle: bekliyor", "(rs): sonlandirildi", "esc.test CNAME a.b ttl 1", "tur.test tur 28 boy 2 ttl 1", "dikkat: 1 yabanci cevap yok sayildi", "sahte.test A 7.7.7.7 ttl 300", "soru.test A 7.7.7.8 ttl 300", "qr.test A 7.7.7.9 ttl 300", "dns: 10.0.2.2 cevap vermedi", "dns: ag.udp_ac: kullanim", "kullanim: +ag dns <ad> [sunucu] [port]", "rs +ag: bitti, cikis 0", "seri satiri: bitti", "NOT:dikkat: rastgele", "NOT:udpbekle: ulasilmamali", "NOT:6.6.6", "NOT:a$([char]27)b", "NOT:Sayfa hatasi", "NOT:terminate:", "NOT:hata: ")
        BekleSonra = {
            # Kimlik sorgudan sorguya degismeli; sunucu kimligi adres olarak geri yollar.
            $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log"))
@@ -180,6 +180,7 @@ $senaryolar = @(
            if ($k.Count -ne 2) { "iki kimlik.test cevabi" } elseif ($k[0] -eq $k[1]) { "kimlik tekrar etmemeli: $($k[0])" }
        }
        SeriGirdi = ("+ag dns kimlik.test 10.0.2.2 18053`r$([char]1)+ag dns kimlik.test 10.0.2.2 18053`r$([char]1)dns a.test 10.0.2.2 18053`r$([char]1)+ag dns`r$([char]1)+ag dns a..test`r$([char]1)+ag dns $([char]0x11F).test`r$([char]1)+ag dns a.test 10.0.2.2 x`r$([char]1)+ag dns a.test 999.1.1.1 18053`r$([char]1)" +
+                    "$([char]5)+ag dns $('x' * 63).$('x' * 63).$('x' * 63).$('y' * 56).test 10.0.2.2 18053$([char]5)`r$([char]1)$([char]5)+ag dns $('x' * 63).$('x' * 63).$('x' * 63).$('y' * 57).test 10.0.2.2 18053$([char]5)`r$([char]1)" +
                     "+ag dns a.test 10.0.2.2 18053`r$([char]1)+ag dns cname.test 10.0.2.2 18053`r$([char]1)+ag dns yok.test 10.0.2.2 18053`r$([char]1)+ag dns hata.test 10.0.2.2 18053`r$([char]1)+ag dns bos.test 10.0.2.2 18053`r$([char]1)+ag dns kesik.test 10.0.2.2 18053`r$([char]1)" +
                     "+ag dns dongu.test 10.0.2.2 18053`r$([char]1)+ag dns ileri.test 10.0.2.2 18053`r$([char]1)+ag dns kisa.test 10.0.2.2 18053`r$([char]1)+ag dns a3.test 10.0.2.2 18053`r$([char]1)+ag dns ust.test 10.0.2.2 18053`r$([char]1)+ag dns esc.test 10.0.2.2 18053`r$([char]1)+ag dns tur.test 10.0.2.2 18053`r$([char]1)" +
                     "+ag dns dongu0.test 10.0.2.2 18053`r$([char]1)+ag dns ust2.test 10.0.2.2 18053`r$([char]1)+ag dns boy.test 10.0.2.2 18053`r$([char]1)+ag dns a5.test 10.0.2.2 18053`r$([char]1)+ag dns uzun.test 10.0.2.2 18053`r$([char]1)+ag dns qd.test 10.0.2.2 18053`r$([char]1)+ag dns az.test 10.0.2.2 18053`r$([char]1)" +
@@ -254,7 +255,7 @@ $senaryolar = @(
                     "rs`rwhile true:`r    y = 1`r`r$([char]2)$([char]3)$([char]1)" +
                     "ps`rbitti`r") }
     # Kabuga dogrudan betik satiri: REPL acilir, satir ilk girdi olur. Blok ilk satirla
-    # acilabilir; kabugun sozcuk ve tampon sinirina takilan satir da gider; izin basa yazilir.
+    # acilabilir; kabugun sozcuk sinirina takilan satir da gider; izin basa yazilir.
     # Duz sozcuk ve taninmayan izin kabukta kalir.
     @{ Ad = "dogrudan";  Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("1234000", "4101", "5929", "sekiz sozcugu asti", "$([string]::new([char]0x11F, 60))]son", "izin yok; +yaz ile baslatin", "`"tamam`"", "mod$([char]0xFC)l ad$([char]0x131) bekleniyordu", "^C", "(rs): sonlandirildi", "rs: olduruldu", "rs +yaz: bitti, cikis 0", "seri satiri: lss /bin", "seri satiri: +yok x = 1", "seri satiri: fort x", "seri satiri: +yaz", "seri satiri: bitti", "NOT:Sayfa hatasi", "NOT:terminate:")
        SeriGirdi = ("1234 * 1000`r.cik`r$([char]1)x = 4100`rx + 1`r.cik`r$([char]1)fn kare(n):`r    return n * n`r`rkare(77)`r.cik`r$([char]1)" +
@@ -323,6 +324,24 @@ $senaryolar = @(
            if ([regex]::Matches($seri, "#[GH]+") | Where-Object { $_.Length -ne 901 }) { "bolunmus satir var" }
        }
        SeriGirdi = ("calistir rs geveze.rai G`r$([char]2)$([char]2)$([char]2)oldur rs`r$([char]2)rs geveze.rai H`r$([char]2)$([char]2)$([char]2)$([char]3)$([char]2)ps`rbitti`r") }
+    # Satir siniri: sinirda calisir, asan kisaltilmadan reddedilir (kisalmis komut baska is yapar),
+    # geri silmeyle sinira inen gecerli olur. Biten on plan surecinden kalan yarim satir kabuga
+    # gecer ve gorunur; Ctrl+C onu da atar.
+    @{ Ad = "uzunsatir"; Test = "";          Bellek = "512M"; Sure = 120
+       Bekle = @("sinirde", "gerisildi", "$((1..490 | ForEach-Object { "$([char]0xD83D)$([char]0xDC26)" }) -join '')son", "on plan uzun", "en cok 512 karakter`nraiden> ", "raiden> ps", "KIMLIK  DURUM", "seri satiri: bitti", "NOT:kesilmedi", "NOT:kisalmadi", "NOT:baslatilamadi", "NOT:Sayfa hatasi", "NOT:hata: ")
+       BekleSonra = {
+           $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log"))
+           $n = [regex]::Matches($seri, "satir cok uzun, calistirilmadi: en cok 512 karakter").Count
+           if ($n -ne 2) { "iki satir cok uzun bildirimi olmali, $n var" }
+       }
+       SeriGirdi = ("$([char]5)$('print("sinir" + "de")'.PadRight(512))$([char]5)`r$([char]2).cik`r$([char]1)" +
+                    "$([char]5)$('print("kesil" + "medi")'.PadRight(600))x$([char]5)`r$([char]1)" +
+                    "$([char]5)$('print("geri" + "sildi")'.PadRight(515))$([char]5)$([char]8)$([char]8)$([char]8)`r$([char]2).cik`r$([char]1)" +
+                    "$([char]5)print(`"$((1..490 | ForEach-Object { "$([char]0xD83D)$([char]0xDC26)" }) -join '')`" + `"son`")$([char]5)`r$([char]2).cik`r$([char]1)" +
+                    "rs`r$([char]2)$([char]5)$('print("on plan" + " uzun")'.PadRight(512))$([char]5)`r$([char]2)" +
+                    "$([char]5)$('print("kisal" + "madi")'.PadRight(600))x$([char]5)`r.cik`r$([char]1)ls a b c d e f g`r$([char]1)" +
+                    "rs satir.rai C`r$([char]2)ps$([char]2)$([char]2)$([char]2)$([char]2)$([char]2)$([char]2)`r$([char]1)" +
+                    "rs geveze.rai H`r$([char]2)$([char]2)$([char]2)$([char]5)$('z' * 600)$([char]5)$([char]3)$([char]2)bitti`r") }
     @{ Ad = "rastgeler"; Test = "";          Bellek = "512M"; QemuEk = @("-cpu", "qemu64,+rdrand")
        Bekle = @("Rastgele  : ChaCha20; kaynak RDRAND", "rastgele farkli: true", "rastgele kaynak: rdrand", "seri satiri: bitti", "NOT:kaynak zamanlama", "NOT:hata: ")
        BekleSonra = $acilislar_farkli
@@ -435,6 +454,7 @@ function Dns-Baslat([int]$port) {
                         $kayip_goruldu = $true
                     }
                     "qr.test." { $yanit = (Paket $kimlik 0x01 0x80 1 $soru (A (6, 6, 6, 8))), (Paket $kimlik 0x81 0x80 1 $soru (A (7, 7, 7, 9))) }
+                    default { if ($ad.Length -gt 200) { $yanit = , (Paket $kimlik 0x81 0x80 1 $soru (A (2, 5, 3, 0))) } }
                 }
                 foreach ($p in $yanit) { [void]$u.Send([byte[]]$p, $p.Length, $uc) }
             } catch { }

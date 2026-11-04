@@ -6,6 +6,10 @@
 // Yerleşik olmayan komut /bin'deki .rai araçlarına düşer.
 namespace kabuk {
 
+// Kod noktası olarak en uzun satır. Her harf dört bayt olsa da ön plan girdisine ve
+// sürecin argüman sayfasına sığar.
+constexpr int SATIR_AZAMI = 512;
+
 // Satır bilinen bir komutla başlıyorsa çalıştırır (görevi bloklayabilir, süresi
 // sınırlıdır) ve true döner. Değilse hiçbir şey yazmadan false.
 bool calistir(const uint32_t* satir, int uzunluk);

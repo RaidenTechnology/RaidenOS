@@ -246,24 +246,28 @@ uint32_t girdi_al(const char*& kaynak)
 // klavyenin ve seri alımın tek okuyucusu.
 void satir_gorevi(void*)
 {
-    constexpr int AZAMI = 120;
-    uint32_t satir[AZAMI];
+    constexpr int AZAMI = kabuk::SATIR_AZAMI;
+    static uint32_t satir[AZAMI];
     int n = 0;
+    int asan = 0;   // sığmayan karakterler: kısalmış satır çalışmaz, anlamı değişmiş olabilir
     seri::yaz("raiden> ");
     for (;;) {
-        // Ön plan süreci bitince kabuk geri gelir; yarım satır onundu.
+        // Ön plan süreci bitince kabuk geri gelir. Yarım satır kabuğa kalır ve görünür:
+        // Enter'a basılmadan çalışmaz.
         const uint64_t on_plan = surec::on_plan_kimlik();
         const bool on_planda = on_plan && surec::on_plan_yasiyor();
         if (on_plan && !on_planda) {
             surec::on_plan_birak();
-            n = 0;
+            if (n) seri::yaz("\n");
             seri::yaz("raiden> ");
+            for (int i = 0; i < n; i++) seri::yaz_utf8(satir[i]);
         }
         const char* kaynak = "";
         const uint32_t k = girdi_al(kaynak);
         if (on_planda && k == 3) {
             seri::yaz("^C\n");
             surec::oldur(on_plan);
+            n = asan = 0;
             continue;
         }
         if (on_planda && k == 4 && !n) {
@@ -275,19 +279,33 @@ void satir_gorevi(void*)
             continue;
         }
         if (k == '\b') {
-            if (n) {
+            if (asan) {
+                asan--;
+            } else if (n) {
                 n--;
                 seri::yaz("\b \b");
             }
             continue;
         }
         if (k != '\n') {
-            if (k < 0x20 || n == AZAMI) continue;   // Tab, Esc… satıra girmez
+            if (k < 0x20) continue;     // Tab, Esc… satıra girmez
+            if (n == AZAMI) {
+                asan++;
+                continue;
+            }
             satir[n++] = k;
             seri::yaz_utf8(k);
             continue;
         }
         seri::yaz("\n");
+        if (asan) {
+            seri::yaz("satir cok uzun, calistirilmadi: en cok ");
+            seri::yaz_sayi(AZAMI);
+            seri::yaz(" karakter\n");
+            n = asan = 0;
+            if (!on_planda) seri::yaz("raiden> ");
+            continue;
+        }
         if (on_planda) {
             static char bayt[AZAMI * 4];
             uint32_t b = 0;

@@ -58,7 +58,7 @@ constexpr uint64_t SAYFA = pmm::SAYFA;
 constexpr uint64_t KOD_TABAN = 0x400000;
 constexpr uint64_t YIGIN_UST = 0x00007FFFFFF00000;
 constexpr uint64_t YIGIN_SAYFA = 8;         // altı eşlenmemiş: taşan #PF ile ölür
-constexpr int AZAMI_ARG = 8;
+constexpr int AZAMI_ARG = 9;     // program adı, araç yolu ve kabuğun sekiz sözcüğünün kalanı
 
 constexpr uint64_t RFLAGS_MASKE = 0x47700;  // syscall'da temizlenen: IF, DF, TF, AC, NT, IOPL
 
