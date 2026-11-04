@@ -589,6 +589,15 @@ uint64_t udp_kapat_cagrisi(Surec& s, uint64_t t)
     return 0;
 }
 
+uint64_t ag_bilgi_cagrisi(Surec& s, uint64_t adres)
+{
+    if (!kullanici_yazilir(s.kok, adres, sizeof(abi::AgBilgi))) return HATA_ADRES;
+    const ag::Ayar a = ag::ayar();
+    const abi::AgBilgi b{a.ip, a.maske, a.gecit, a.dns};
+    kullaniciya_ver(s.kok, adres, reinterpret_cast<const uint8_t*>(&b), sizeof b);
+    return 0;
+}
+
 uint64_t yakala_oku_cagrisi(Surec& s, uint64_t baslik, uint64_t adres, uint64_t boy, uint64_t ms)
 {
     if (!yakala::sahip_mi(s.kimlik)) return HATA_TANITICI;
@@ -641,7 +650,7 @@ void tarama_bildir(void* baglam, uint16_t port, tcp::PortDurumu d)
 uint64_t tara_cagrisi(Surec& s, uint64_t ip, uint64_t bas, uint64_t son, uint64_t adres)
 {
     if (ip > 0xFFFFFFFF) return HATA_DEGER;
-    if (!ag::yerel_mi(static_cast<uint32_t>(ip))) return HATA_IZIN;
+    if (!ag::tarama_izinli(static_cast<uint32_t>(ip))) return HATA_IZIN;
     if (!bas || son > 65535 || bas > son || son - bas >= abi::TARA_AZAMI_PORT) return HATA_DEGER;
     if (!kullanici_yazilir(s.kok, adres, son - bas + 1)) return HATA_ADRES;
     TaramaHedefi h{s.kok, adres, static_cast<uint16_t>(bas), 0};
@@ -822,6 +831,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_UDP_GONDER: sonuc = ag_izni ? udp_gonder_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
     case abi::SYS_UDP_OKU: sonuc = ag_izni ? udp_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_UDP_KAPAT: sonuc = ag_izni ? udp_kapat_cagrisi(s, a1) : HATA_IZIN; break;
+    case abi::SYS_AG_BILGI: sonuc = ag_izni ? ag_bilgi_cagrisi(s, a1) : HATA_IZIN; break;
     case abi::SYS_RASTGELE: sonuc = rastgele_cagrisi(s, a1, a2); break;
     case abi::SYS_RASTGELE_KAYNAK: sonuc = static_cast<uint64_t>(rastgele::kaynak()); break;
     case abi::SYS_TARA: sonuc = tara_izni ? tara_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;

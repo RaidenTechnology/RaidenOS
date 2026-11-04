@@ -56,7 +56,7 @@ extern "C" long ana(long argc, char** argv)
         uint8_t durum[PARCA] = {};
         const long r = tara(ip, p, e, durum);
         if (r < 0) {
-            yaz(r == HATA_IZIN ? "tara: yalnizca yerel ag (10.0.2.0/24) taranir" : "tara: ");
+            yaz(r == HATA_IZIN ? "tara: yalnizca yerel ag taranir" : "tara: ");
             if (r != HATA_IZIN) yaz(hata_metni(r));
             yaz("\n");
             return 1;

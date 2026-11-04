@@ -1,4 +1,4 @@
-# dns <ad> [sunucu] [port]: A kaydını sorar, UDP. Varsayılan sunucu QEMU kullanıcı ağınınki.
+# dns <ad> [sunucu] [port]: A kaydını sorar, UDP. Varsayılan sunucu DHCP'nin verdiği.
 # Cevap düşmanca olabilir: kimliği ya da sorusu tutmayan yok sayılır, sıkıştırma döngüsü ve
 # tablo dışı konum aracı düşürmez. Kimlik çekirdeğin üretecinden gelir ama 16 bit: DNSSEC
 # yok, güvenilmeyen ağda sonuç doğrulanmış sayılmaz.
@@ -127,7 +127,7 @@ fn bizim_mi(h, kimlik_hex, soru):
     return h[24..24 + soru.len()] == soru
 
 ad = sys.arg(0)
-sunucu = "10.0.2.3"
+sunucu = ""
 port = 53
 if sys.argc() >= 2:
     sunucu = sys.arg(1)
@@ -150,6 +150,11 @@ sorgu = kimlik_hex + "0100" + "0001" + "0000" + "0000" + "0000" + soru
 
 t = 0
 try:
+    if sunucu == "":
+        sunucu = ag.bilgi().split(",")[3]
+    if sunucu == "0.0.0.0":
+        print("dns: sunucu bilinmiyor; ag bir dns vermedi")
+        sys.cik(1)
     t = ag.udp_ac(sunucu, port)
 catch e:
     print("dns: " + e.message)

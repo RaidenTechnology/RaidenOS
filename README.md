@@ -160,7 +160,7 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 - [x] Ağ kartı (`kernel/surucu/virtio_ag.cpp`): virtio-net 1.0, ikişer 64 girdilik
       kuyruk, DMA, MSI-X kesmesi alım görevini dürter. Öz sınama geçide ARP sorar,
       cevabı bekler (`ag` senaryosu). `run.ps1` QEMU kullanıcı ağıyla açar
-- [x] Ağ yığını (`kernel/ag/ag.cpp`): ARP, IPv4, ICMP; sabit adres 10.0.2.15/24.
+- [x] Ağ yığını (`kernel/ag/ag.cpp`): ARP, IPv4, ICMP; adres DHCP'den gelir.
       Bozuk çerçeve, istenmemiş ARP cevabı ve parça reddedilir; öz sınama kartsız,
       elle kurulmuş çerçevelerle. Kabuk (`kernel/kabuk.cpp`): `yardim`, `ag`, `ping`
 - [x] TCP (`kernel/ag/tcp.cpp`): istemci, bekle-ve-gönder, yeniden gönderim, FIN ve
@@ -273,7 +273,15 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 - [x] Satır sınırı 512 karakter, tek sabitte (`kabuk::SATIR_AZAMI`). Aşan satır kısaltılıp
       çalıştırılmaz, söylenir: kısalmış komut başka iş yapabilir. Biten ön plan sürecinden kalan yarım
       satır kabuğa geçer ve görünür, Ctrl+C atar (`uzunsatir`).
-- [ ] Siber güvenlik: TLS, DHCP ile gerçek ağ
+- [x] DHCP istemcisi (`kernel/ag/dhcp.cpp`): adres, maske, geçit ve DNS artık koda gömülü değil.
+      Kira yarılanınca yenilenir, dolunca adres bırakılır ve yeniden aranır; `ag` kiranın durumunu,
+      `ag.bilgi()` ayarı gösterir (`+ag`), `dns` varsayılan sunucusunu buradan alır. Tarama yerel
+      ağla ve en fazla /16 ile sınırlı: geniş maske tarayıcının alanını büyütmez. `dhcpsahte`
+      senaryosu ham çerçeve konuşan sahte sunucuya (`tools/sahte-lan.py`) karşı koşar: bozuk
+      teklif ve onaylar, red, kayıp paket, yenilemede red, kira sonu. Sunucu kimlik doğrulamaz
+      (DHCP'nin doğası): aynı ağdaki sahte sunucu geçerli görünen kira verebilir. Teklif edilen
+      adresin ağda boş olduğu ARP ile sınanmaz; bu yüzden adres çakışması fark edilmez
+- [ ] Siber güvenlik: TLS
 - [ ] Yazılım: sistem içi RaidenScript IDE, hata ayıklayıcı
 - [ ] Varsayılan diller: RaidenOS'a başka dil eklense de RaidenScript ön kurulu ve ilk seçenek
       kalır (bugün `rs` imajda, `/bin` araçları `.rai`, istemde doğrudan yazılır)
@@ -296,7 +304,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 53 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
+./tools/tum-testler.ps1  # 55 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv

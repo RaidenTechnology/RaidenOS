@@ -76,7 +76,7 @@ $senaryolar = @(
     # TCP: QEMU kullanıcı ağında 10.0.2.2 hostun kendisidir. Host tarafında bu
     # betiğin açtığı dinleyici tek açık porttur; tarayıcı onu bulmalı, gerçek
     # bağlantı selamı okuyup yankıyı almalı, yerel ağ dışı tarama reddedilmeli.
-    @{ Ad = "tcp";       Test = "";          Bellek = "512M"; Dinleyici = 18081; Sure = 90; Bekle = @("tara: izin yok", "baglan: izin yok", "uzun tarama basliyor", "tcp_sinama +tara: olduruldu", "65  tara +tara: bitti, cikis 1", "(tara): sonlandirildi", "tara: yalnizca yerel ag", "kullanim: tara", "tara: ag.tara: izin yok", "18081 acik", "--- 1 acik", "baglandi: 10.0.2.2:18081", "RAIDEN-TEST-220", "YANKI:selam", "[karsi taraf kapatti]", "baglan: 30 bayt alindi", "tara +tara: bitti, cikis 0", "seri satiri: bitti")
+    @{ Ad = "tcp";       Test = "";          Bellek = "512M"; Dinleyici = 18081; Sure = 90; Bekle = @("tara: izin yok", "baglan: izin yok", "uzun tarama basliyor", "tcp_sinama +tara: olduruldu", "66  tara +tara: bitti, cikis 1", "(tara): sonlandirildi", "tara: yalnizca yerel ag", "kullanim: tara", "tara: ag.tara: izin yok", "18081 acik", "--- 1 acik", "baglandi: 10.0.2.2:18081", "RAIDEN-TEST-220", "YANKI:selam", "[karsi taraf kapatti]", "baglan: 30 bayt alindi", "tara +tara: bitti, cikis 0", "seri satiri: bitti")
        QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0"); SeriGirdi = ("calistir tara 10.0.2.2 18081`r$([char]1)calistir baglan 10.0.2.2 18081`r$([char]1)tara 10.0.2.2`r$([char]1)$([char]2)" +
                     # Tek çağrılık uzun tarama öldürülünce hemen bitmeli: ps "oluyor" değil "olduruldu" demeli.
                     "calistir +tara tcp_sinama 10.0.2.2 1 tara_kes`rbekle 500`roldur tcp_sinama`rps`r" +
@@ -363,6 +363,26 @@ $senaryolar = @(
        }
        SeriGirdi = ("ping 10.0.2.2 1`r$([char]1)calistir +ag +yakala rs kuyruk.rai`r$("$([char]2)" * 4)ping 10.0.2.2 1`r$([char]1)" +
                     "calistir +yakala rs /bin/paket.rai 120 x`r$([char]2)$([char]2)calistir +ag rs sel.rai`r$("$([char]2)" * 6)ps`rbitti`r") }
+    # DHCP: QEMU'nun alisilmadik alt agi; adres kodda sabit degil. Tarayici yeni alt aga uyar.
+    @{ Ad = "dhcp";      Test = "";          Bellek = "512M"; Sure = 90; QemuEk = @("-netdev", "user,id=n0,net=192.168.76.0/24,dhcpstart=192.168.76.50,dns=192.168.76.3", "-device", "virtio-net-pci,netdev=n0")
+       Bekle = @("dhcp oz sinama:", "Ag        : kart hazir", "Ag        : 192.168.76.50/24, gecit 192.168.76.2, dns 192.168.76.3 (DHCP, sunucu 192.168.76.2, 86400 s)", "  adres   : 192.168.76.50/24", "  dhcp    : sunucu 192.168.76.2, kalan", "1 gitti, 1 geldi", "ag bilgi: 192.168.76.50,255.255.255.0,192.168.76.2,192.168.76.3", "ag bilgi: ag.bilgi: izin yok", "tara: ag.tara: yalnizca yerel ag taranir", "seri satiri: bitti", "NOT:10.0.2.15", "NOT:Sayfa hatasi", "NOT:hata: ")
+       SeriGirdi = ("ag`r$([char]1)ping 192.168.76.2 1`r$([char]1)rs +ag agbilgi.rai`r$([char]1)rs agbilgi.rai`r$([char]1)+tara tara 10.0.2.2 80-81`r$([char]1)bitti`r") }
+    # Sahte sunucu (Lan-Baslat): once bozuk teklifler, sonra red, sonra bozuk onaylar, gecerli kira,
+    # yenileme, cevapsiz yenileme ve kira sonu, yeniden kira. Sira seri gunlugunden denetlenir.
+    @{ Ad = "dhcpsahte"; Test = "";          Bellek = "512M"; Sure = 180; SahteLan = $true; QemuEk = @("-netdev", "socket,id=n0,udp=127.0.0.1:18067,localaddr=127.0.0.1:18068", "-device", "virtio-net-pci,netdev=n0")
+       Bekle = @("  dhcp    : sunucu 192.168.50.1, kalan", "1 gitti, 1 geldi", "ag bilgi: 192.168.50.20,255.255.255.0,192.168.50.1,192.168.50.9", "lan.test A 9.9.9.9", "Adres yok: DHCP cevabi bekleniyor", "  adres   : yok", "  dhcp    : adres araniyor", "  adres   : 192.168.50.40/24", "  gecit   : 0.0.0.0", "dns: sunucu bilinmiyor; ag bir dns vermedi", "adres cozulemedi", "seri satiri: bitti", "NOT:192.168.50.10/", "NOT:192.168.50.66", "NOT:Ag        : 127.", "NOT:/0,", "NOT:Sayfa hatasi", "NOT:hata: ")
+       BekleSonra = {
+           $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log"))
+           $sira = "DHCP istegi reddedildi", "192.168.50.20/24, gecit 192.168.50.1, dns 192.168.50.9 (DHCP, sunucu 192.168.50.1, 20 s)", "192.168.50.20/24, gecit 192.168.50.1, dns 192.168.50.9 (DHCP yenilendi, sunucu 192.168.50.1, 20 s)", "adres birakildi: kira doldu", "DHCP cevabi yok, aranmaya devam", "192.168.50.30/24, gecit 192.168.50.1, dns 192.168.50.9 (DHCP, sunucu 192.168.50.1, 20 s)", "adres birakildi: sunucu reddetti", "192.168.50.40/24, gecit 0.0.0.0, dns 0.0.0.0 (DHCP, sunucu 192.168.50.1, 3600 s)"
+           $k = 0
+           foreach ($m in $sira) {
+               $i = $seri.IndexOf($m, $k)
+               if ($i -lt 0) { "sira bozuk, sonra gelmeli: $m" } else { $k = $i }
+           }
+           $yok = [regex]::Matches($seri, "DHCP cevabi yok").Count
+           if ($yok -ne 1) { "DHCP cevabi yok $yok kez yazildi, 1 kez yazilmali" }
+       }
+       SeriGirdi = ("$([char]2)$([char]2)$([char]2)ag`r$([char]1)ping 192.168.50.1 1`r$([char]1)rs +ag agbilgi.rai`r$([char]1)+ag dns lan.test`r$([char]1)$("$([char]2)" * 15)ping 192.168.50.1 1`r$([char]1)ag`r$([char]1)$("$([char]2)" * 22)ag`r$([char]1)+ag dns lan.test`r$([char]1)ping 8.8.8.8 1`r$([char]1)bitti`r") }
     @{ Ad = "rastgeler"; Test = "";          Bellek = "512M"; QemuEk = @("-cpu", "qemu64,+rdrand")
        Bekle = @("Rastgele  : ChaCha20; kaynak RDRAND", "rastgele farkli: true", "rastgele kaynak: rdrand", "seri satiri: bitti", "NOT:kaynak zamanlama", "NOT:hata: ")
        BekleSonra = $acilislar_farkli
@@ -486,6 +506,13 @@ function Dns-Baslat([int]$port) {
     $u
 }
 
+# Sahte ag ayri bir aractir: tools/sahte-lan.py. Yalnizca geri donus adresinde QEMU ile konusur.
+function Lan-Baslat {
+    $p = Start-Process -FilePath python -ArgumentList "`"$(Join-Path $PSScriptRoot 'sahte-lan.py')`"" -WindowStyle Hidden -PassThru
+    $p | Add-Member -MemberType ScriptMethod -Name Stop -Value { if (-not $this.HasExited) { $this.Kill() } }
+    $p
+}
+
 function Sayi([string]$metin, [string]$desen) {
     $m = [regex]::Match($metin, $desen)
     if ($m.Success) { [int]$m.Groups[1].Value } else { $null }
@@ -506,6 +533,7 @@ $turlar = foreach ($s in $senaryolar) {
             if ($s.Sure) { $ek.Sure = $s.Sure }
             $dinleyiciler = @(foreach ($port in @($s.Dinleyici)) { if ($port) { Dinleyici-Baslat $port } })
             if ($s.SahteDns) { $dinleyiciler += Dns-Baslat $s.SahteDns }
+            if ($s.SahteLan) { $dinleyiciler += Lan-Baslat }
             try {
                 & "$kok\tools\boot-testi.ps1" -Test $s.Test -Bellek $s.Bellek -Derlemeden:($tur -gt 1) @ek *> $gunluk
             } finally {

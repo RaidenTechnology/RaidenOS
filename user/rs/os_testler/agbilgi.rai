@@ -1,0 +1,7 @@
+# Cekirdegin DHCP'den aldigi ayar: ip,maske,gecit,dns.
+include ag
+
+try:
+    print("ag bilgi: " + ag.bilgi())
+catch e:
+    print("ag bilgi: " + e.message)

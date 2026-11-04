@@ -34,6 +34,7 @@
 #include "surucu/pci.hpp"
 #include "surucu/seri.hpp"
 #include "surucu/virtio_ag.hpp"
+#include "ag/dhcp.hpp"
 #include "zaman.hpp"
 
 namespace {
@@ -414,6 +415,7 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     ag::oz_sinama();
     tcp::oz_sinama();
     udp::oz_sinama();
+    dhcp::oz_sinama();
     paket::izle();
     virtio_ag::kur();
     virtio_ag::oz_sinama();

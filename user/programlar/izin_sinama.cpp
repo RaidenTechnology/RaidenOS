@@ -78,6 +78,15 @@ extern "C" long ana(long argc, char** argv)
         // Kalanları kapatmadan çıkar: bitir bırakmalı.
     }
 
+    AgBilgi bilgi;
+    if (ag) {
+        if (ag_bilgi(&bilgi) != 0) return 120;
+        if (ag_bilgi(nullptr) != HATA_ADRES) return 121;
+        if (ag_bilgi(reinterpret_cast<AgBilgi*>(CEKIRDEK)) != HATA_ADRES) return 122;
+    } else if (ag_bilgi(&bilgi) != HATA_IZIN) {
+        return 123;
+    }
+
     if (!tara_izni) {
         if (tara(YEREL, 80, 80, durum) != HATA_IZIN) return 20;
         if (tara(UZAK, 0, 99999, nullptr) != HATA_IZIN) return 21;

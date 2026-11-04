@@ -57,6 +57,7 @@ inline long udp_kapat(long t) { return cagri(SYS_UDP_KAPAT, static_cast<uint64_t
 
 inline long rastgele(void* hedef, uint64_t boy) { return cagri(SYS_RASTGELE, reinterpret_cast<uint64_t>(hedef), boy); }
 inline long rastgele_kaynak() { return cagri(SYS_RASTGELE_KAYNAK); }
+inline long ag_bilgi(AgBilgi* b) { return cagri(SYS_AG_BILGI, reinterpret_cast<uint64_t>(b)); }
 
 inline uint64_t uzunluk(const char* s)
 {

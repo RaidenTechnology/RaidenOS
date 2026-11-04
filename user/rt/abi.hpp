@@ -38,6 +38,7 @@ enum Cagri : long {
     SYS_UDP_KAPAT,      // (tanıtıcı)                                        YET_AG
     SYS_RASTGELE,       // (adres, boy) -> boy; en çok GIRIS_CIKIS_AZAMI
     SYS_RASTGELE_KAYNAK, // -> RASTGELE_*
+    SYS_AG_BILGI,       // (AgBilgi*)                                        YET_AG
 };
 
 // Çekirdek üretecinin tohumu. ZAYIF: geçerli donanım üreteci yok, yalnız zamanlama.
@@ -96,6 +97,11 @@ struct DizinGirdisi {
     unsigned long boy;
     unsigned char dizin, salt_okunur;
     char ad[AD_AZAMI];  // sonu sıfırlı
+};
+
+// SYS_AG_BILGI: 0 yok demektir. Makine sırasında.
+struct AgBilgi {
+    unsigned ip, maske, gecit, dns;
 };
 
 // SYS_YAKALA_OKU: çerçeve hedefe sığdığı kadar yazılır, boy gerçek boyudur. Zaman aşımında da

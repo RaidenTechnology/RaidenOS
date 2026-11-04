@@ -90,6 +90,10 @@ void ping(int n, const char* const* s)
         seri::yaz("Ag karti yok.\n");
         return;
     }
+    if (!ag::bizim_ip()) {
+        seri::yaz("Adres yok: DHCP cevabi bekleniyor.\n");
+        return;
+    }
     uint32_t gelen = 0;
     uint64_t en_az = ~0ull, en_cok = 0, toplam = 0;
     seri::yaz("PING ");

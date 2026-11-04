@@ -132,7 +132,7 @@ Sonuc tara_cagrisi(const std::vector<Arg>& a)
         const long r = raiden::tara(ip, p, e, durum);
         if (r == raiden::HATA_IZIN) {
             const bool izinli = raiden::yetenekler() & raiden::YET_TARA;
-            return hata_sonuc("ag.tara", izinli ? "yalnizca yerel ag (10.0.2.0/24) taranir" : "izin yok; rs +tara ile baslatin");
+            return hata_sonuc("ag.tara", izinli ? "yalnizca yerel ag taranir" : "izin yok; rs +tara ile baslatin");
         }
         if (r < 0) return hata_sonuc("ag.tara", raiden::hata_metni(r));
         for (uint64_t i = 0; i <= e - p; i++) {
@@ -235,6 +235,16 @@ Sonuc ag_cagrisi(const std::string& fn, const std::vector<Arg>& a)
         return hata_sonuc(ad, r == raiden::HATA_IZIN ? std::string("izin yok; rs +ag ile baslatin") : std::string(raiden::hata_metni(r)));
     };
     if (fn == "tara") return tara_cagrisi(a);
+    if (fn == "bilgi") {
+        if (!a.empty()) return hata_sonuc(ad, "kullanim: ag.bilgi()");
+        raiden::AgBilgi b;
+        const long r = raiden::ag_bilgi(&b);
+        if (r < 0) return ret(r);
+        const auto metin = [](unsigned ip) {
+            return std::to_string(ip >> 24) + "." + std::to_string(ip >> 16 & 255) + "." + std::to_string(ip >> 8 & 255) + "." + std::to_string(ip & 255);
+        };
+        return dize_sonuc(metin(b.ip) + "," + metin(b.maske) + "," + metin(b.gecit) + "," + metin(b.dns));
+    }
     if (fn.rfind("yakala_", 0) == 0) return yakala_cagrisi(fn, a);
     if (fn.rfind("udp_", 0) == 0) return udp_cagrisi(fn, a);
     if (fn == "bagla") {
@@ -472,7 +482,7 @@ void kopru_kur(rs::Interpreter& y)
     for (const char* f : {"saat", "uyu", "kimlik", "yetenek", "argc", "arg", "yaz", "satir", "cik"}) kayit.emplace_back("sys", f);
     for (const char* f : {"oku", "yaz", "ekle", "sil", "dizin", "listele", "onaltilik", "cdizge", "dizgeler", "frekans", "boy", "mevcut", "dizin_mi"}) kayit.emplace_back("fs", f);
     for (const char* f : {"sha256", "sha256_dosya", "rastgele", "rastgele_kaynak"}) kayit.emplace_back("kripto", f);
-    for (const char* f : {"bagla", "gonder", "oku", "kapat", "tara", "yakala_ac", "yakala_oku", "yakala_kapat", "udp_ac", "udp_gonder", "udp_oku", "udp_kapat"}) kayit.emplace_back("ag", f);
+    for (const char* f : {"bagla", "gonder", "oku", "kapat", "tara", "yakala_ac", "yakala_oku", "yakala_kapat", "udp_ac", "udp_gonder", "udp_oku", "udp_kapat", "bilgi"}) kayit.emplace_back("ag", f);
     // Köprünün hata kanalı metne gömme yapan içindir, betik yazarına "host kendi istisnasını
     // yakalamalı" der. Hata betiğin kendi Error'ı olarak atılır: burada yıkıcılar çalışır,
     // yorumlayıcının sayaçları istisnayla geri alınır (derin.rai sınar).
