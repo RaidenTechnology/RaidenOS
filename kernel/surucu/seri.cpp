@@ -4,6 +4,7 @@
 #include "../arch/x86_64/io.hpp"
 #include "../arch/x86_64/ioapic.hpp"
 #include "../arch/x86_64/kesme.hpp"
+#include "../gorev.hpp"
 #include "../kripto/rastgele.hpp"
 
 namespace seri {
@@ -132,8 +133,64 @@ void baslat()
     io::outb(MODEM, 0x03);          // DTR + RTS
 }
 
+namespace {
+
+// Sahibin görev kimliği + 1; 0: boş.
+volatile uint64_t yazim_sahibi = 0;
+volatile uint32_t yazim_bekleyen = 0;
+
+uint64_t ben() { return gorev::simdiki_kimlik() + 1; }
+
+// Kesmesiz bölge içinden çağrılır: denetimle yazım arasında görev değişirse başkası kilidi
+// alır ve bu bayt onun mesajının ortasına düşer. 'acikti' bölgeye girmeden önceki durum.
+// Beklerken kesmeler açık: sahip uyuyorsa onu ancak saat kesmesi uyandırır.
+void yazim_bekle(bool acikti)
+{
+    if (!acikti || !yazim_sahibi || yazim_sahibi == ben()) return;
+    yazim_bekleyen = yazim_bekleyen + 1;
+    while (yazim_sahibi && yazim_sahibi != ben()) {
+        kesme::ac();
+        gorev::vazgec();
+        kesme::kapat();
+    }
+    yazim_bekleyen = yazim_bekleyen - 1;
+}
+
+} // namespace
+
+YazimKilidi::YazimKilidi()
+{
+    bool kayitli = false;
+    for (;;) {
+        {
+            cpu::KesmesizBolge bolge;
+            if (!yazim_sahibi) {
+                yazim_sahibi = ben();
+                if (kayitli) yazim_bekleyen = yazim_bekleyen - 1;
+                return;
+            }
+            if (!kayitli) {
+                yazim_bekleyen = yazim_bekleyen + 1;
+                kayitli = true;
+            }
+        }
+        gorev::vazgec();
+    }
+}
+
+YazimKilidi::~YazimKilidi()
+{
+    yazim_sahibi = 0;
+    // Sıra bekleyene: yoksa sahibi bir sonraki mesajda kilidi hemen geri alır ve durmadan
+    // yazan bir süreç varken kabuk ne yansıtabilir ne de Ctrl+C'yi işleyebilir.
+    if (yazim_bekleyen) gorev::vazgec();
+}
+
 void yaz(char c)
 {
+    const bool acikti = cpu::kesmeler_acik();
+    cpu::KesmesizBolge bolge;
+    yazim_bekle(acikti);
     if (c == '\n') {
         // Terminaller satır başını ayrıca ister; aynaya yalnızca '\n' gider.
         while (!(io::inb(HAT_DURUM) & VERICI_BOS)) {}
@@ -141,14 +198,15 @@ void yaz(char c)
     }
     while (!(io::inb(HAT_DURUM) & VERICI_BOS)) {}
     io::outb(VERI, static_cast<uint8_t>(c));
-    cpu::KesmesizBolge bolge;           // ayna ve geçmiş, görevler arasında paylaşılıyor
-    aynala(static_cast<uint8_t>(c));
+    aynala(static_cast<uint8_t>(c));    // ayna ve geçmiş, görevler arasında paylaşılıyor
 }
 
 // Bir dizgi bütün olarak gider: iki görevin satırları harf harf karışmasın.
 void yaz(const char* s)
 {
+    const bool acikti = cpu::kesmeler_acik();
     cpu::KesmesizBolge bolge;
+    yazim_bekle(acikti);
     while (*s) yaz(*s++);
 }
 
@@ -173,7 +231,9 @@ void yaz_hex(uint64_t n)
 
 void yaz_utf8(uint32_t k)
 {
+    const bool acikti = cpu::kesmeler_acik();
     cpu::KesmesizBolge bolge;   // çok baytlı karakter başka bir satırla bölünmesin
+    yazim_bekle(acikti);
     if (k < 0x80) {
         yaz(static_cast<char>(k));
     } else if (k < 0x800) {

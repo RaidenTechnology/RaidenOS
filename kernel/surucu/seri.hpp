@@ -7,6 +7,17 @@
 namespace seri {
 
 void baslat();
+// Bir yazım boyunca başka görevin çıktısı araya girmesin: süreç mesajı yankıyla bölünmez.
+// Kesmeler açık kalır (4 KiB 115200 bps'te ~350 ms sürer), öteki görevler sırasını bekler.
+// Kesmeler kapalıyken yazanlar beklemez: panik raporu kilide takılamaz.
+class YazimKilidi {
+public:
+    YazimKilidi();
+    ~YazimKilidi();
+    YazimKilidi(const YazimKilidi&) = delete;
+    YazimKilidi& operator=(const YazimKilidi&) = delete;
+};
+
 void yaz(char c);
 void yaz(const char* s);
 void yaz_sayi(uint64_t n);

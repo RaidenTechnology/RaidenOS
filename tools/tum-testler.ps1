@@ -54,6 +54,8 @@ $senaryolar = @(
     @{ Ad = "kesmeyok";  Test = "kesmeyok";  Bellek = "512M"; Bekle = @("Isleyicisi olmayan kesme  vektor 153") }
     @{ Ad = "isyigini";  Test = "isyigini";  Bellek = "512M"; Bekle = @("Cift hata (#DF)", "is parcacigi yigini tasti", "16 KB)", "yigini_tasir", "test_cokmesi") }
     @{ Ad = "gorevpanik"; Test = "gorevpanik"; Bellek = "512M"; Bekle = @("Gorev    : panikci", "gorev icinde kasitli panik", "gorev_baslangic") }
+    # Kilit baska gorevdeyken dokum beklememeli: beklerse makine sessizce donar.
+    @{ Ad = "yazimpanik"; Test = "yazimpanik"; Bellek = "512M"; Bekle = @("kilit[]kilit", "xyz", "yazim kilidi tutulurken kasitli panik") }
     # Tuşlar QEMU monitöründen basılır: Türkçe harfler, Caps XOR Shift, AltGr, geri silme.
     # AltGr = "alt_r" (E0 38); QEMU'nun "altgr" adı PS/2'de hiç bayt üretmiyor.
     @{ Ad = "klavye";    Test = "";          Bellek = "512M"; Bekle = @("Klavye    : PS/2", "[U+0131 U+0049 U+0069 U+0130 U+015F U+011F U+00FC U+00F6 U+00E7 U+0020 U+0040 U+0027 U+002A U+0130 U+0131]")
@@ -295,6 +297,32 @@ $senaryolar = @(
        Bekle = @("Rastgele  : ChaCha20; kaynak RDSEED", "rastgele oz sinama:", "rastgele boy: 64 2 8192", "rastgele farkli: true", "rastgele hatalar: true true true true true", "rastgele kaynak: rdseed", "seri satiri: bitti", "NOT:kaynak zamanlama", "NOT:hata: ")
        BekleSonra = $acilislar_farkli
        SeriGirdi = ("rs rastgele.rai`r$([char]1)bitti`r") }
+    # Iki arka plan sureci, cekirdegin kendi ciktisi (ps, ag, ping), bir on plan sureci ve o sirada
+    # yazilan girdi: hicbir satir bolunmemeli.
+    @{ Ad = "karisim";   Test = "";          Bellek = "512M"; Sure = 120; QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0")
+       Bekle = @("rs: bitti, cikis 0", "seri satiri: bitti", "NOT:Sayfa hatasi", "NOT:hata: ")
+       BekleSonra = {
+           $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log"))
+           foreach ($h in "A", "B", "C") {
+               $n = [regex]::Matches($seri, "#$h{900}").Count
+               if ($n -ne 40) { "$h harfli 40 butun satir olmali, $n var" }
+           }
+           if ($seri.IndexOf("#B") -gt $seri.LastIndexOf("#A")) { "B, A bitmeden baslamadi: kabuk sira bulamamis" }
+           # Iki yazan sira ile cikar: biri ceker alirsa digeri satirlar boyunca bekler.
+           $sira = @([regex]::Matches($seri, "#([AB])\1{899}") | ForEach-Object { $_.Groups[1].Value })
+           $gecis = 0; for ($i = 1; $i -lt $sira.Count; $i++) { if ($sira[$i] -ne $sira[$i - 1]) { $gecis++ } }
+           if ($gecis -lt 30) { "A ve B sira ile yazmali: $gecis gecis" }
+       }
+       SeriGirdi = ("calistir rs satir.rai A`rcalistir rs satir.rai B`r$([char]2)ps`rag`rping 10.0.2.2 1`rrs satir.rai C`ryazilan satir yazilan satir yazilan satir`r$([char]1)$([char]2)$([char]2)$([char]2)$([char]2)$([char]2)ps`rbitti`r") }
+    # Durmadan yazan surec kilidi tekelinde tutamaz: kabuk komut alir, oldur ve Ctrl+C isler.
+    @{ Ad = "geveze";    Test = "";          Bellek = "512M"; Sure = 120
+       Bekle = @("basladi: rs", "(rs): sonlandirildi", "rs: olduruldu", "^C", "seri satiri: bitti", "NOT:oldur: ", "NOT:Sayfa hatasi", "NOT:hata: ")
+       BekleSonra = {
+           $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log"))
+           foreach ($h in "G", "H") { if ([regex]::Matches($seri, "#$h{900}").Count -lt 2) { "$h satiri yok" } }
+           if ([regex]::Matches($seri, "#[GH]+") | Where-Object { $_.Length -ne 901 }) { "bolunmus satir var" }
+       }
+       SeriGirdi = ("calistir rs geveze.rai G`r$([char]2)$([char]2)$([char]2)oldur rs`r$([char]2)rs geveze.rai H`r$([char]2)$([char]2)$([char]2)$([char]3)$([char]2)ps`rbitti`r") }
     @{ Ad = "rastgeler"; Test = "";          Bellek = "512M"; QemuEk = @("-cpu", "qemu64,+rdrand")
        Bekle = @("Rastgele  : ChaCha20; kaynak RDRAND", "rastgele farkli: true", "rastgele kaynak: rdrand", "seri satiri: bitti", "NOT:kaynak zamanlama", "NOT:hata: ")
        BekleSonra = $acilislar_farkli

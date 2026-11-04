@@ -375,6 +375,7 @@ uint64_t yaz_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
     if (boy > YAZ_AZAMI) return HATA_DEGER;
     if (!kullanici_okunur(s.kok, adres, boy)) return HATA_ADRES;
     if (s.sessiz) return boy;
+    seri::YazimKilidi kilit;
     uint8_t parca[AG_PARCA];
     uint64_t i = 0;
     while (i < boy) {

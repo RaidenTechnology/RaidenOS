@@ -187,6 +187,25 @@ void kuruculari_cagir()
     // Döküm hangi görevin çöktüğünü söylemeli; iz görevin başına uzanmalı.
     gorev::olustur("panikci", [](void*) { cokme::panik("gorev icinde kasitli panik"); }, nullptr);
     zaman::bekle_ms(1000);
+#elif defined(RAIDEN_TEST_YAZIMPANIK)
+    // Üç yazım yolu da bekler; kilit yeniden tutulurken panik dökümü beklemez.
+    gorev::olustur("kilitci", [](void*) {
+        {
+            seri::YazimKilidi kilit;
+            seri::yaz("kilit[");
+            zaman::bekle_ms(300);
+            seri::yaz("]kilit\n");
+        }
+        seri::YazimKilidi kilit;
+        for (;;) zaman::bekle_ms(1000);
+    }, nullptr);
+    zaman::bekle_ms(100);
+    seri::yaz('x');
+    seri::yaz("y");
+    seri::yaz_utf8('z');
+    seri::yaz('\n');
+    zaman::bekle_ms(100);
+    cokme::panik("yazim kilidi tutulurken kasitli panik");
 #endif
 }
 
@@ -282,7 +301,7 @@ void satir_gorevi(void*)
             n = 0;
             continue;
         }
-        cpu::KesmesizBolge bolge;   // satır, başka bir görevin satırıyla karışmasın
+        seri::YazimKilidi kilit;    // satır, başka bir görevin satırıyla karışmasın
         seri::yaz(kaynak);
         seri::yaz(" satiri: ");
         for (int i = 0; i < n; i++) seri::yaz_utf8(satir[i]);
