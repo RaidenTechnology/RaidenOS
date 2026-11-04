@@ -1,0 +1,17 @@
+# kripto.rastgele: hosttaki sinama iki acilisin ornegini karsilastirir.
+include kripto
+
+fn hata_mi(f):
+    try:
+        f()
+        return false
+    catch e:
+        return true
+
+a = kripto.rastgele(32)
+b = kripto.rastgele(32)
+print(f"rastgele boy: {a.len()} {kripto.rastgele(1).len()} {kripto.rastgele(4096).len()}")
+print(f"rastgele farkli: {a != b}")
+print(f"rastgele hatalar: {hata_mi(() => kripto.rastgele(0))} {hata_mi(() => kripto.rastgele(4097))} {hata_mi(() => kripto.rastgele("x"))} {hata_mi(() => kripto.rastgele())} {hata_mi(() => kripto.rastgele_kaynak(1))}")
+print("rastgele kaynak: " + kripto.rastgele_kaynak())
+print("rastgele ornek: " + a)

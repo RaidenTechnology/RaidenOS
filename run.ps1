@@ -43,7 +43,8 @@ $eski_giris = [Console]::InputEncoding
 # Süreç tutamacı gerekiyor: Windows'un zamanlayıcı kısıtlamasını kaldırmak için.
 try {
     $surec = Start-Process $qemu -NoNewWindow -PassThru -ArgumentList @(
-        "-machine", "q35", "-m", "512M",
+        # max: SMEP/SMAP/UMIP ve RDSEED/RDRAND açık; yoksa üreteç zayıf kaynağa düşer.
+        "-machine", "q35", "-cpu", "max", "-m", "512M",
         "-drive", "if=pflash,format=raw,readonly=on,file=`"$ovmf`"",
         "-drive", "format=raw,file=fat:rw:build/esp",
         "-serial", "stdio",

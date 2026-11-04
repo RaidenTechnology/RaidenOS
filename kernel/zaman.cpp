@@ -2,6 +2,7 @@
 #include "arch/x86_64/apic.hpp"
 #include "arch/x86_64/cpu.hpp"
 #include "arch/x86_64/kesme.hpp"
+#include "kripto/rastgele.hpp"
 #include "cokme.hpp"
 #include "gorev.hpp"
 #include "surucu/pit.hpp"
@@ -31,6 +32,7 @@ volatile uint64_t panik_tiki = 0;   // 0: kurulmadı
 void zamanlayici_kesmesi(kesme::Cerceve&)
 {
     tikler = tikler + 1;
+    rastgele::olay(tsc());
 #if defined(RAIDEN_TEST_KESMEPANIK)
     // Kesme içinden çökme: yığın izi kesilen koda (main.cpp'deki test
     // beklemesi) kadar uzanmalı.

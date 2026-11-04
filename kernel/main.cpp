@@ -24,6 +24,7 @@
 #include "bellek/yigin.hpp"
 #include "cokme.hpp"
 #include "gosteri/gosteri.hpp"
+#include "kripto/rastgele.hpp"
 #include "gorev.hpp"
 #include "kabuk.hpp"
 #include "surec/elf.hpp"
@@ -354,8 +355,10 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     apic::kur();
     ioapic::kur();
     zaman::kur();
+    rastgele::kur();
     kesme::ac();
     zaman::oz_sinama();
+    rastgele::oz_sinama();
     gorev::kur();
     gorev::oz_sinama();
     dosya::kur();

@@ -3,6 +3,7 @@
 #include "../../user/rt/abi.hpp"
 #include "../ag/ag.hpp"
 #include "../ag/tcp.hpp"
+#include "../kripto/rastgele.hpp"
 #include "../ag/udp.hpp"
 #include "../ag/yakala.hpp"
 #include "../arch/x86_64/cpu.hpp"
@@ -565,6 +566,20 @@ uint64_t udp_oku_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy, uin
     return gelen;
 }
 
+uint64_t rastgele_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
+{
+    if (boy > YAZ_AZAMI) return HATA_DEGER;
+    if (!kullanici_yazilir(s.kok, adres, boy)) return HATA_ADRES;
+    uint8_t parca[256];
+    for (uint64_t k = 0; k < boy;) {
+        const uint64_t n = boy - k < sizeof parca ? boy - k : sizeof parca;
+        rastgele::doldur(parca, n);
+        kullaniciya_ver(s.kok, adres + k, parca, n);
+        k += n;
+    }
+    return boy;
+}
+
 uint64_t udp_kapat_cagrisi(Surec& s, uint64_t t)
 {
     if (!udp_sahibi(s, t)) return HATA_TANITICI;
@@ -801,6 +816,8 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_UDP_GONDER: sonuc = ag_izni ? udp_gonder_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
     case abi::SYS_UDP_OKU: sonuc = ag_izni ? udp_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_UDP_KAPAT: sonuc = ag_izni ? udp_kapat_cagrisi(s, a1) : HATA_IZIN; break;
+    case abi::SYS_RASTGELE: sonuc = rastgele_cagrisi(s, a1, a2); break;
+    case abi::SYS_RASTGELE_KAYNAK: sonuc = static_cast<uint64_t>(rastgele::kaynak()); break;
     case abi::SYS_TARA: sonuc = tara_izni ? tara_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_OBEK_BUYUT: sonuc = obek_buyut_cagrisi(s, a1); break;
     case abi::SYS_SATIR_OKU: sonuc = satir_oku_cagrisi(s, a1, a2); break;

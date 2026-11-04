@@ -119,5 +119,24 @@ extern "C" long ana(long argc, char** argv)
         // Kapatmadan çıkar: bitir bırakmalı, sonraki koşu yeniden açar.
         if (yakala_ac() != 0) return 73;
     }
+    // Rastgele üreteç yetenek istemez; adres ve boy denetimi yine çekirdekte.
+    char rast[64] = {};
+    if (rastgele(rast, sizeof rast) != sizeof rast) return 110;
+    bool bos = true;
+    for (char c : rast) if (c) bos = false;
+    if (bos) return 111;
+    if (rastgele(rast, 0) != 0) return 112;
+    if (rastgele(nullptr, 1) != HATA_ADRES) return 113;
+    if (rastgele(const_cast<char*>(salt), 1) != HATA_ADRES) return 114;
+    if (rastgele(reinterpret_cast<void*>(CEKIRDEK), 1) != HATA_ADRES) return 115;
+    if (rastgele(rast, GIRIS_CIKIS_AZAMI + 1) != HATA_DEGER) return 116;
+    // Çekirdek parça parça üretir: uzun isteğin sonu da dolmalı.
+    static char uzun[GIRIS_CIKIS_AZAMI];
+    if (rastgele(uzun, sizeof uzun) != sizeof uzun) return 118;
+    bos = true;
+    for (uint64_t i = sizeof uzun - 64; i < sizeof uzun; i++) if (uzun[i]) bos = false;
+    if (bos) return 119;
+    const long kaynak = rastgele_kaynak();
+    if (kaynak != RASTGELE_ZAYIF && kaynak != RASTGELE_RDRAND && kaynak != RASTGELE_RDSEED) return 117;
     return salt[0] == 'd' ? 0 : 40;
 }

@@ -2,6 +2,7 @@
 #include "ag.hpp"
 #include "../arch/x86_64/cpu.hpp"
 #include "../cokme.hpp"
+#include "../kripto/rastgele.hpp"
 #include "../surucu/seri.hpp"
 
 namespace udp {
@@ -51,7 +52,7 @@ int ac(uint32_t uzak_ip, uint16_t uzak_port)
     for (int t = 0; t < YUVA_AZAMI; t++) {
         Yuva& y = yuvalar[t];
         if (y.acik) continue;
-        uint32_t aday = static_cast<uint32_t>(cpu::tsc() % PORT_ADET);
+        uint32_t aday = rastgele::u32() % PORT_ADET;
         while (!port_bos(static_cast<uint16_t>(PORT_BAS + aday))) aday = (aday + 1) % PORT_ADET;
         y.acik = true;
         y.uzak_ip = uzak_ip;
@@ -248,6 +249,20 @@ void oz_sinama()
         }
     }
     for (int h : hepsi) kapat(h);
+
+    // Yerel port tahmin edilmesin: art arda açılan yuvalar sıralı gitmemeli.
+    {
+        uint32_t sirali = 0;
+        for (int i = 0; i < 8; i++) {
+            const int a = ac(O_IP, O_PORT);
+            const uint16_t pa = yuvalar[a].yerel_port;
+            const int b = ac(O_IP, O_PORT);
+            if (yuvalar[b].yerel_port == pa + 1) sirali++;
+            kapat(a);
+            kapat(b);
+        }
+        sina(sirali < 8, "udp: yerel port tahmin edilebilir");
+    }
 
     seri::yaz("udp oz sinama: ");
     seri::yaz_sayi(static_cast<uint64_t>(durum));

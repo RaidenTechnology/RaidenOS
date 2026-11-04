@@ -179,6 +179,16 @@ Sonuc yakala_cagrisi(const std::string& fn, const std::vector<Arg>& a)
 }
 
 // UDP bayt taşır: köprüde metne gömülmesin diye iki yönde de onaltılık.
+std::string onaltilik_metin(const unsigned char* veri, long n)
+{
+    std::string s;
+    for (long i = 0; i < n; i++) {
+        s += "0123456789abcdef"[veri[i] >> 4];
+        s += "0123456789abcdef"[veri[i] & 15];
+    }
+    return s;
+}
+
 Sonuc udp_cagrisi(const std::string& fn, const std::vector<Arg>& a)
 {
     const std::string ad = "ag." + fn;
@@ -214,12 +224,7 @@ Sonuc udp_cagrisi(const std::string& fn, const std::vector<Arg>& a)
     if (a.size() > 2 || (a.size() == 2 && !tam(a[1], 3600000, ms))) return hata_sonuc(ad, "kullanim: ag.udp_oku(t, ms)");
     const long n = raiden::udp_oku(static_cast<long>(t), paket, sizeof paket, ms);
     if (n < 0) return ret(n);
-    std::string s;
-    for (long i = 0; i < n; i++) {
-        s += "0123456789abcdef"[paket[i] >> 4];
-        s += "0123456789abcdef"[paket[i] & 15];
-    }
-    return dize_sonuc(std::move(s));
+    return dize_sonuc(onaltilik_metin(paket, n));
 }
 
 Sonuc ag_cagrisi(const std::string& fn, const std::vector<Arg>& a)
@@ -430,6 +435,19 @@ Sonuc fs_cagrisi(const std::string& fn, const std::vector<Arg>& a)
 Sonuc kripto_cagrisi(const std::string& fn, const std::vector<Arg>& a)
 {
     const std::string ad = "kripto." + fn;
+    if (fn == "rastgele_kaynak") {
+        if (!a.empty()) return hata_sonuc(ad, "kullanim: kripto.rastgele_kaynak()");
+        const long k = raiden::rastgele_kaynak();
+        return dize_sonuc(k == raiden::RASTGELE_RDSEED ? "rdseed" : k == raiden::RASTGELE_RDRAND ? "rdrand" : "zayif");
+    }
+    if (fn == "rastgele") {
+        static unsigned char parca[raiden::GIRIS_CIKIS_AZAMI];
+        uint64_t n = 0;
+        if (a.size() != 1 || !tam(a[0], sizeof parca, n) || !n) return hata_sonuc(ad, "kullanim: kripto.rastgele(1-4096 bayt)");
+        const long r = raiden::rastgele(parca, n);
+        if (r < 0) return hata_sonuc(ad, raiden::hata_metni(r));
+        return dize_sonuc(onaltilik_metin(parca, r));
+    }
     if (a.size() != 1 || !a[0].dize) return hata_sonuc(ad, fn == "sha256" ? "kullanim: kripto.sha256(metin)" : "kullanim: kripto.sha256_dosya(yol)");
     Sha256 ozet;
     if (fn == "sha256") {
@@ -452,7 +470,7 @@ void kopru_kur(rs::Interpreter& y)
     std::vector<std::pair<std::string, std::string>> kayit;
     for (const char* f : {"saat", "uyu", "kimlik", "yetenek", "argc", "arg", "yaz", "satir", "cik"}) kayit.emplace_back("sys", f);
     for (const char* f : {"oku", "yaz", "ekle", "sil", "dizin", "listele", "onaltilik", "cdizge", "dizgeler", "frekans", "boy", "mevcut", "dizin_mi"}) kayit.emplace_back("fs", f);
-    for (const char* f : {"sha256", "sha256_dosya"}) kayit.emplace_back("kripto", f);
+    for (const char* f : {"sha256", "sha256_dosya", "rastgele", "rastgele_kaynak"}) kayit.emplace_back("kripto", f);
     for (const char* f : {"bagla", "gonder", "oku", "kapat", "tara", "yakala_ac", "yakala_oku", "yakala_kapat", "udp_ac", "udp_gonder", "udp_oku", "udp_kapat"}) kayit.emplace_back("ag", f);
     // Köprünün hata kanalı metne gömme yapan içindir, betik yazarına "host kendi istisnasını
     // yakalamalı" der. Hata betiğin kendi Error'ı olarak atılır: burada yıkıcılar çalışır,

@@ -36,7 +36,12 @@ enum Cagri : long {
     SYS_UDP_GONDER,     // (tanıtıcı, adres, boy): tek paket                 YET_AG
     SYS_UDP_OKU,        // (tanıtıcı, adres, boy, ms) -> paketin boyu        YET_AG
     SYS_UDP_KAPAT,      // (tanıtıcı)                                        YET_AG
+    SYS_RASTGELE,       // (adres, boy) -> boy; en çok GIRIS_CIKIS_AZAMI
+    SYS_RASTGELE_KAYNAK, // -> RASTGELE_*
 };
+
+// Çekirdek üretecinin tohumu. ZAYIF: geçerli donanım üreteci yok, yalnız zamanlama.
+enum RastgeleKaynak : long { RASTGELE_ZAYIF = 0, RASTGELE_RDRAND = 1, RASTGELE_RDSEED = 2 };
 
 // Süreci başlatan verir (kabukta `calistir +ag ...`); varsayılan hiçbiri.
 enum Yetenek : unsigned {

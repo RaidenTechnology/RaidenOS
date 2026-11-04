@@ -260,8 +260,11 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       karşılaştırılır, bozuk tablolar aracı düşürmez, adlardaki denetim baytları terminale gitmez
 - [x] UDP (`kernel/ag/udp.cpp`): her yuva tek uçla eşleşir, başka kaynaktan gelen sürece ulaşmaz.
       `+ag dns <ad> [sunucu] [port]`: A ve CNAME; kimliği ya da sorusu tutmayan cevap yok sayılır,
-      sıkıştırma döngüsü aracı düşürmez. DNSSEC yok, kimlik tahmin edilebilir
-- [ ] Siber güvenlik: TLS, kriptografik rastgele üreteç, DHCP ile gerçek ağ
+      sıkıştırma döngüsü aracı düşürmez. DNSSEC yok, kimlik 16 bit
+- [x] Rastgele üreteç (`kernel/kripto/rastgele.cpp`): ChaCha20, her istekte anahtar yenilenir;
+      tohum RDSEED ya da RDRAND, bozuk donanım çıktısı elenir. Donanım yoksa kaynak "zayıf" olarak
+      bildirilir (`kripto.rastgele_kaynak()`). TCP ilk sırası, kaynak portlar ve DNS kimliği buradan
+- [ ] Siber güvenlik: TLS, DHCP ile gerçek ağ
 - [ ] Yazılım: sistem içi RaidenScript IDE, hata ayıklayıcı
 - [ ] Varsayılan diller: RaidenOS'a başka dil eklense de RaidenScript ön kurulu ve ilk seçenek
       kalır (bugün `rs` imajda, `/bin` araçları `.rai`, istemde doğrudan yazılır)
@@ -284,7 +287,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 45 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
+./tools/tum-testler.ps1  # 48 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv

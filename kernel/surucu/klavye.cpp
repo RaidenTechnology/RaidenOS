@@ -6,6 +6,7 @@
 #include "../arch/x86_64/ioapic.hpp"
 #include "../arch/x86_64/kesme.hpp"
 #include "../cokme.hpp"
+#include "../kripto/rastgele.hpp"
 #include "../zaman.hpp"
 
 namespace klavye {
@@ -183,6 +184,7 @@ void halkaya_koy(const Olay& o)
 
 void isleyici(kesme::Cerceve&)
 {
+    rastgele::olay(cpu::tsc());
     const uint8_t d = io::inb(DURUM);
     if (d & CIKIS_DOLU) {
         const uint8_t b = io::inb(VERI);

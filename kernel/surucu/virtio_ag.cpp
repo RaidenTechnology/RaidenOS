@@ -6,6 +6,7 @@
 #include "../bellek/sanal.hpp"
 #include "../cokme.hpp"
 #include "../gorev.hpp"
+#include "../kripto/rastgele.hpp"
 #include "../zaman.hpp"
 #include "pci.hpp"
 #include "seri.hpp"
@@ -117,6 +118,7 @@ volatile uint64_t kesme_tsc = 0;
 
 void kesme_isleyici(kesme::Cerceve&)
 {
+    rastgele::olay(cpu::tsc());
     kesme_tsc = cpu::tsc();
     gorev::durt(alim_gorevi_kimlik);
     apic::eoi();

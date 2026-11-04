@@ -2,6 +2,7 @@
 #include "ag.hpp"
 #include "../arch/x86_64/cpu.hpp"
 #include "../cokme.hpp"
+#include "../kripto/rastgele.hpp"
 #include "../surucu/seri.hpp"
 #include "../zaman.hpp"
 
@@ -78,16 +79,12 @@ bool once(uint32_t a, uint32_t b) { return static_cast<int32_t>(a - b) < 0; }
 
 uint32_t en_az(uint32_t a, uint32_t b) { return a < b ? a : b; }
 
-uint32_t isn_uret()
-{
-    return static_cast<uint32_t>(cpu::tsc() * 0x9E3779B97F4A7C15ull >> 32);
-}
+uint32_t isn_uret() { return rastgele::u32(); }
 
 uint16_t kaynak_port_al()
 {
-    static uint16_t sayac = 0;
     for (;;) {
-        const uint16_t p = static_cast<uint16_t>(49152 + sayac++ % 16384);
+        const uint16_t p = static_cast<uint16_t>(49152 + rastgele::u32() % 16384);
         bool bos = true;
         for (const auto& c : baglantilar)
             if (c.durum != Durum::Bos && c.yerel_port == p) bos = false;
@@ -742,6 +739,18 @@ void oz_sinama()
     durum++;
 
     gonderici = ag::ip_gonder;
+    // Yabancı bir uç kesim uyduramasın: ilk sıra ve kaynak port tahmin edilmesin.
+    {
+        uint32_t ayni_isn = 0, sirali_port = 0;
+        for (int i = 0; i < 8; i++) {
+            if (isn_uret() == isn_uret()) ayni_isn++;
+            const uint16_t p = kaynak_port_al();
+            if (kaynak_port_al() == p + 1) sirali_port++;
+        }
+        sina(ayni_isn < 8, "tcp: ilk sira sabit");
+        sina(sirali_port < 8, "tcp: kaynak port tahmin edilebilir");
+    }
+
     seri::yaz("tcp oz sinama: ");
     seri::yaz_sayi(durum);
     seri::yaz(" durum dogru (el sikisma, sira, RST, FIN, tampon, yoklama).\n");

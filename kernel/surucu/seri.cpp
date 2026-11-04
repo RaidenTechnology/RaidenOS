@@ -4,6 +4,7 @@
 #include "../arch/x86_64/io.hpp"
 #include "../arch/x86_64/ioapic.hpp"
 #include "../arch/x86_64/kesme.hpp"
+#include "../kripto/rastgele.hpp"
 
 namespace seri {
 
@@ -84,6 +85,7 @@ Cozucu cozucu;
 
 void isleyici(kesme::Cerceve&)
 {
+    rastgele::olay(cpu::tsc());
     // FIFO'da birden çok bayt olabilir: eşik (14) ya da zaman aşımı kesmesi.
     while (io::inb(HAT_DURUM) & VERI_HAZIR) cozucu.bayt(io::inb(VERI));
     apic::eoi();

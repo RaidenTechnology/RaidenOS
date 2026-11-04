@@ -1,8 +1,9 @@
 # dns <ad> [sunucu] [port]: A kaydını sorar, UDP. Varsayılan sunucu QEMU kullanıcı ağınınki.
 # Cevap düşmanca olabilir: kimliği ya da sorusu tutmayan yok sayılır, sıkıştırma döngüsü ve
-# tablo dışı konum aracı düşürmez. Kimlik saatten türer, tahmin edilebilir: DNSSEC yok,
-# güvenilmeyen ağda sonuç doğrulanmış sayılmaz.
+# tablo dışı konum aracı düşürmez. Kimlik çekirdeğin üretecinden gelir ama 16 bit: DNSSEC
+# yok, güvenilmeyen ağda sonuç doğrulanmış sayılmaz.
 include ag
+include kripto
 include sys
 
 fn kullanim():
@@ -141,8 +142,9 @@ if soru == "":
     print(f"dns: gecersiz ad: {ad}")
     sys.cik(2)
 
-kimlik = (int(sys.saat()) * 31 + int(sys.kimlik()) * 977) % 65536
-kimlik_hex = ikil(kimlik // 256) + ikil(kimlik % 256)
+if kripto.rastgele_kaynak() == "zayif":
+    print("dikkat: rastgele kaynak zayif, sorgu kimligi tahmin edilebilir")
+kimlik_hex = kripto.rastgele(2)
 # RD biti: yinelemeli sor; tek soru.
 sorgu = kimlik_hex + "0100" + "0001" + "0000" + "0000" + "0000" + soru
 

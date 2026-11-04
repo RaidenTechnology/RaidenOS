@@ -55,6 +55,9 @@ inline long udp_gonder(long t, const void* veri, uint64_t boy) { return cagri(SY
 inline long udp_oku(long t, void* hedef, uint64_t boy, uint64_t ms) { return cagri(SYS_UDP_OKU, static_cast<uint64_t>(t), reinterpret_cast<uint64_t>(hedef), boy, ms); }
 inline long udp_kapat(long t) { return cagri(SYS_UDP_KAPAT, static_cast<uint64_t>(t)); }
 
+inline long rastgele(void* hedef, uint64_t boy) { return cagri(SYS_RASTGELE, reinterpret_cast<uint64_t>(hedef), boy); }
+inline long rastgele_kaynak() { return cagri(SYS_RASTGELE_KAYNAK); }
+
 inline uint64_t uzunluk(const char* s)
 {
     uint64_t n = 0;
