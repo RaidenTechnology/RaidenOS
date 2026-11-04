@@ -169,7 +169,8 @@ Sonuc yakala_cagrisi(const std::string& fn, const std::vector<Arg>& a)
     raiden::PaketBaslik b;
     const long n = raiden::yakala_oku(&b, cerceve, sizeof cerceve, ms);
     if (n < 0) return ret(n);
-    if (!n) return dize_sonuc("");
+    if (!n && !b.kayip) return dize_sonuc("");
+    // Boyu sıfır kayıt: çerçeve yok, yalnızca atılanların bildirimi.
     std::string s = std::to_string(b.zaman_ms) + "," + std::to_string(b.giden) + "," + std::to_string(n) + "," + std::to_string(b.kayip) + ",";
     for (long i = 0; i < n; i++) {
         s += "0123456789abcdef"[cerceve[i] >> 4];

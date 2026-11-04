@@ -13,10 +13,12 @@ while true:
     if k == "":
         break
     alan = k.split(",")
+    atilan = atilan + int(alan[3])
+    if alan[2] == "0":
+        continue
     if int(alan[0]) < son:
         sirali = false
     son = int(alan[0])
-    atilan = atilan + int(alan[3])
     n = n + 1
 print(f"tasma: en az 64={n >= 64}, atilan={atilan > 0}, sirali={sirali}, zaman={son > 0}")
 ag.yakala_kapat()

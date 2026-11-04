@@ -98,7 +98,8 @@ struct DizinGirdisi {
     char ad[AD_AZAMI];  // sonu sıfırlı
 };
 
-// SYS_YAKALA_OKU: çerçeve hedefe sığdığı kadar yazılır, boy gerçek boyudur.
+// SYS_YAKALA_OKU: çerçeve hedefe sığdığı kadar yazılır, boy gerçek boyudur. Zaman aşımında da
+// başlık yazılır: kayip, arkasından çerçeve gelmemiş atılanlar.
 struct PaketBaslik {
     unsigned long zaman_ms;
     unsigned kayip;     // bu çerçeveden önce atılan

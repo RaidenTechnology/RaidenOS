@@ -254,8 +254,9 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       `+ag http`. TLS ve ad çözümleme yok; QEMU kullanıcı ağında tarama port başına ~100 ms
 - [x] Paket inceleyici: `+yakala paket [adet] [x]`; ARP, ICMP, TCP, UDP çözülür, açık metin yükün
       başı görünür. Kart karışık kipte değil: yalnızca bu makinenin trafiği ve yayınlar. Tek
-      sahip, 64 çerçevelik halka; dolunca atılan sayılıp bildirilir. `yakala` senaryosu QEMU'nun
-      `filter-dump` çıktısıyla bayt bayt karşılaştırır
+      sahip, 64 çerçevelik halka; dolunca atılan sayılır, bildirim kaybın olduğu yerde çıkar:
+      `yakaladolu` iki yakalanan arasındaki sıra boşluğunu bildirilen sayıyla karşılaştırır.
+      `yakala` senaryosu QEMU'nun `filter-dump` çıktısıyla bayt bayt karşılaştırır
 - [x] `elf <yol> bolum|sembol`: bölüm ve sembol tabloları; gerçek ikililer `llvm-readobj` ile
       karşılaştırılır, bozuk tablolar aracı düşürmez, adlardaki denetim baytları terminale gitmez
 - [x] UDP (`kernel/ag/udp.cpp`): her yuva tek uçla eşleşir, başka kaynaktan gelen sürece ulaşmaz.
@@ -295,7 +296,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 52 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
+./tools/tum-testler.ps1  # 53 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv

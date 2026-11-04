@@ -1,0 +1,12 @@
+# Yakalama halkasini tasirir: her cercevede sira numarasi var, atilan sayisi denetlenebilsin.
+include ag
+
+D = "0123456789abcdef"
+t = ag.udp_ac("10.0.2.2", 18053)
+i = 0
+while i < 400:
+    y = i // 256
+    a = i % 256
+    ag.udp_gonder(t, "53454c00" + D[y // 16] + D[y % 16] + D[a // 16] + D[a % 16])
+    i = i + 1
+ag.udp_kapat(t)

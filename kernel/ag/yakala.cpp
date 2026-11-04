@@ -58,6 +58,8 @@ void ekle(bool giden, const uint8_t* cerceve, uint32_t boy)
     c.zaman_ms = zaman::ms();
     c.boy = static_cast<uint16_t>(boy);
     c.giden = giden;
+    c.onceki_kayip = atilan;
+    atilan = 0;
     for (uint32_t i = 0; i < boy; i++) c.veri[i] = cerceve[i];
     adet++;
 }
@@ -65,7 +67,13 @@ void ekle(bool giden, const uint8_t* cerceve, uint32_t boy)
 bool al(uint64_t sahip, Cerceve& c, uint32_t& kayip)
 {
     cpu::KesmesizBolge bolge;
-    if (sahibi != sahip || !adet) return false;
+    kayip = 0;
+    if (sahibi != sahip) return false;
+    if (!adet) {
+        kayip = atilan;
+        atilan = 0;
+        return false;
+    }
     const Cerceve& k = halka[bas];
     c.zaman_ms = k.zaman_ms;
     c.boy = k.boy;
@@ -73,8 +81,7 @@ bool al(uint64_t sahip, Cerceve& c, uint32_t& kayip)
     for (uint32_t i = 0; i < k.boy; i++) c.veri[i] = k.veri[i];
     bas = (bas + 1) % HALKA_BOY;
     adet--;
-    kayip = atilan;
-    atilan = 0;
+    kayip = k.onceki_kayip;
     return true;
 }
 
@@ -111,16 +118,26 @@ void oz_sinama()
         sina(al(7, c, kayip), "yakala: cerceve eksik");
         sina(c.boy == CERCEVE_AZAMI && c.veri[0] == i && c.veri[CERCEVE_AZAMI - 1] == static_cast<uint8_t>(i + 1), "yakala: icerik yanlis");
         sina(c.giden == static_cast<bool>(i % 2), "yakala: yon yanlis");
-        sina(kayip == (i ? 0u : 2u), "yakala: kayip sayisi yanlis");
+        sina(kayip == 0, "yakala: kayip, atilanlardan once gelen cercevede bildirildi");
     }
-    sina(!al(7, c, kayip), "yakala: halka bosalmadi");
 
-    // Sarmadan sonra da sıra doğru; sahip değişince eskisi görünmez.
+    // Sarmadan sonra da sıra doğru; atılanlar arkalarından gelen çerçeveyle bir kez söylenir.
     for (uint32_t i = 0; i < 3; i++) {
         veri[0] = static_cast<uint8_t>(0x40 + i);
         ekle(false, veri, 14);
     }
     sina(al(7, c, kayip) && c.veri[0] == 0x40 && c.boy == 14, "yakala: sarma yanlis");
+    sina(kayip == 2, "yakala: kayip sayisi yanlis");
+    sina(al(7, c, kayip) && c.veri[0] == 0x41 && kayip == 0, "yakala: kayip iki kez bildirildi");
+    sina(al(7, c, kayip) && c.veri[0] == 0x42 && !al(7, c, kayip) && kayip == 0, "yakala: halka bosalmadi");
+
+    // Arkasından çerçeve gelmeyen atılanlar boş halkada bir kez söylenir; sahip değişince eskisi görünmez.
+    for (uint32_t i = 0; i <= HALKA_BOY; i++) ekle(false, veri, 14);
+    while (al(7, c, kayip)) {}
+    sina(kayip == 1, "yakala: sondaki kayip bildirilmedi");
+    sina(!al(7, c, kayip) && kayip == 0, "yakala: sondaki kayip iki kez bildirildi");
+    sina(!al(8, c, kayip) && kayip == 0, "yakala: baskasi kayip okudu");
+    ekle(false, veri, 14);
     kapat(7);
     sina(!sahip_mi(7) && !al(7, c, kayip), "yakala: kapanmadi");
     sina(ac(8) && !al(8, c, kayip), "yakala: eski sahibin cercevesi kaldi");

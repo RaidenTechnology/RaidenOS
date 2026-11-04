@@ -596,14 +596,19 @@ uint64_t yakala_oku_cagrisi(Surec& s, uint64_t baslik, uint64_t adres, uint64_t 
     if (!kullanici_yazilir(s.kok, baslik, sizeof(abi::PaketBaslik)) || !kullanici_yazilir(s.kok, adres, boy)) return HATA_ADRES;
     static_assert(sizeof(yakala::Cerceve) < 2048, "cekirdek yiginina sigmali");
     yakala::Cerceve c;
-    uint32_t kayip;
+    uint32_t kayip, sondaki = 0;
     const uint64_t bitis = zaman::ms() + ms;
     while (!yakala::al(s.kimlik, c, kayip)) {
+        sondaki += kayip;
         if (s.oldur) return hata(abi::HATA_KESILDI);
-        if (zaman::ms() >= bitis) return 0;
+        if (zaman::ms() >= bitis) {
+            const abi::PaketBaslik b{zaman::ms(), sondaki, false};
+            kullaniciya_ver(s.kok, baslik, reinterpret_cast<const uint8_t*>(&b), sizeof b);
+            return 0;
+        }
         gorev::uyu(cpu::tsc() + 10 * (zaman::tsc_hz() / 1000));
     }
-    const abi::PaketBaslik b{c.zaman_ms, kayip, c.giden};
+    const abi::PaketBaslik b{c.zaman_ms, sondaki + kayip, c.giden};
     kullaniciya_ver(s.kok, baslik, reinterpret_cast<const uint8_t*>(&b), sizeof b);
     kullaniciya_ver(s.kok, adres, c.veri, boy < c.boy ? boy : c.boy);
     return c.boy;

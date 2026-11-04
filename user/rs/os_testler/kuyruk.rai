@@ -1,0 +1,28 @@
+# Halka bosaldiktan sonra kalan kayip: 100 cercevenin 64'u tutulur, 36'si atilir. Zaman asiminda
+# cercevesiz kayitla, beklerken cerceve gelirse o cerceveyle bir kez soylenir.
+include ag
+
+fn doldur_bosalt():
+    t = ag.udp_ac("10.0.2.2", 18053)
+    i = 0
+    while i < 100:
+        ag.udp_gonder(t, "6b75")
+        i = i + 1
+    ag.udp_kapat(t)
+    i = 0
+    while i < 64:
+        alan = ag.yakala_oku(1000).split(",")
+        if alan[2] == "0" or alan[3] != "0":
+            print(f"kuyruk: {i}. kayit yanlis: boy {alan[2]} kayip {alan[3]}")
+        i = i + 1
+
+ag.yakala_ac()
+doldur_bosalt()
+alan = ag.yakala_oku(100).split(",")
+print(f"kuyruk zaman asimi: boy {alan[2]} kayip {alan[3]}")
+print("kuyruk bos: [" + ag.yakala_oku(100) + "]")
+doldur_bosalt()
+print("kuyruk bekliyor")
+alan = ag.yakala_oku(60000).split(",")
+print(f"kuyruk cerceve geldi: dolu {alan[2] != "0"} kayip {alan[3]}")
+ag.yakala_kapat()

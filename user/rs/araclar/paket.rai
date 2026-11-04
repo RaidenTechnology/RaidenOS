@@ -127,6 +127,8 @@ while adet == 0 or alinan < adet:
     alan = kayit.split(",")
     if alan[3] != "0":
         print(f"[{alan[3]} cerceve atildi: halka doldu]")
+    if alan[2] == "0":
+        continue
     yon = "<-"
     if alan[1] == "1":
         yon = "->"

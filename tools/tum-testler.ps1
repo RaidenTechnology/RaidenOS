@@ -342,6 +342,27 @@ $senaryolar = @(
                     "$([char]5)$('print("kisal" + "madi")'.PadRight(600))x$([char]5)`r.cik`r$([char]1)ls a b c d e f g`r$([char]1)" +
                     "rs satir.rai C`r$([char]2)ps$([char]2)$([char]2)$([char]2)$([char]2)$([char]2)$([char]2)`r$([char]1)" +
                     "rs geveze.rai H`r$([char]2)$([char]2)$([char]2)$([char]5)$('z' * 600)$([char]5)$([char]3)$([char]2)bitti`r") }
+    # Halka dolunca: paket atilani soylemeli ve sayi dogru olmali. Her cercevede sira numarasi var,
+    # iki yakalanan arasindaki bosluk bildirilen sayiya esit. ARP once cozulur, sayiyi bozmasin.
+    @{ Ad = "yakaladolu"; Test = "";         Bellek = "512M"; Sure = 120; SahteDns = 18053; QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0")
+       Bekle = @("kuyruk zaman asimi: boy 0 kayip 36", "kuyruk bos: []", "kuyruk bekliyor", "kuyruk cerceve geldi: dolu true kayip 36", "NOT:kayit yanlis", "cerceve atildi: halka doldu]", "rs +ag: bitti, cikis 0", "seri satiri: bitti", "NOT:bozuk cerceve", "NOT:Sayfa hatasi", "NOT:hata: ")
+       BekleSonra = {
+           $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log"))
+           $onceki = -1; $bekleyen = 0; $tutan = 0; $tutmayan = 0
+           foreach ($m in [regex]::Matches($seri, "\[(\d+) cerceve atildi|53454c00([0-9a-f]{4})")) {
+               if ($m.Groups[1].Success) { $bekleyen += [int]$m.Groups[1].Value; continue }
+               $n = [Convert]::ToInt32($m.Groups[2].Value, 16)
+               if ($onceki -ge 0) {
+                   if ($n - $onceki - 1 -ne $bekleyen) { $tutmayan++ } elseif ($bekleyen) { $tutan++ }
+               }
+               $bekleyen = 0; $onceki = $n
+           }
+           if ($tutmayan) { "$tutmayan yerde bosluk bildirilen sayiya esit degil" }
+           if (-not $tutan) { "dogrulanan atilma yok" }
+           if ($onceki + $bekleyen -ne 399) { "son sira $onceki + sondaki atilan $bekleyen, 399 olmali" }
+       }
+       SeriGirdi = ("ping 10.0.2.2 1`r$([char]1)calistir +ag +yakala rs kuyruk.rai`r$("$([char]2)" * 4)ping 10.0.2.2 1`r$([char]1)" +
+                    "calistir +yakala rs /bin/paket.rai 120 x`r$([char]2)$([char]2)calistir +ag rs sel.rai`r$("$([char]2)" * 6)ps`rbitti`r") }
     @{ Ad = "rastgeler"; Test = "";          Bellek = "512M"; QemuEk = @("-cpu", "qemu64,+rdrand")
        Bekle = @("Rastgele  : ChaCha20; kaynak RDRAND", "rastgele farkli: true", "rastgele kaynak: rdrand", "seri satiri: bitti", "NOT:kaynak zamanlama", "NOT:hata: ")
        BekleSonra = $acilislar_farkli
