@@ -79,6 +79,7 @@ void yardim()
     seri::yaz("  rs [+ag] [+tara] [+yaz] [+yakala] [dosya.rai]  RaidenScript: dosya yoksa etkilesimli; terminal ona gecer\n");
     seri::yaz("  ls cat hexdump mkdir rm yaz duzenle  /bin'deki RaidenScript araclari; yazan: +yaz rm /veri/a\n");
     seri::yaz("  sha256 strings entropi elf  dosya inceleme; programlar /prog altinda\n");
+    seri::yaz("  scarletquartz [yol]         root: yolu okuyarak acik arar, yerini raporlar\n");
     seri::yaz("  +tara tara <ip> [bas-son]   yerel agda port tarar\n");
     seri::yaz("  +ag baglan <ip> <port> [metin]  TCP; +ag http <ip> <port> [yol]  GET\n");
     seri::yaz("  +ag dns <ad> [sunucu] [port]  A kaydini sorar\n");
@@ -190,6 +191,10 @@ void rs_komutu(int n, char* const* s)
     if (!surec::baslat_on_plan("rs", yetenek, n - i, s + i)) seri::yaz("rs: baslatilamadi, yer kalmadi\n");
 }
 
+// Yalnızca root kabuğunda açılır. Bu bir yetki sınırı değil, kullanım kuralıdır: okumak herkese
+// açık, rs /bin/scarletquartz.rai aynı okumayı yapar.
+constexpr const char* ROOT_ARACLARI[] = {"scarletquartz"};
+
 // Yerleşik olmayan komut: /bin/<ad>.rai varsa RaidenScript ön planda çalıştırır.
 // Başına izin yazılabilir: +yaz rm /veri/a
 bool arac_komutu(int n, char* const* s)
@@ -211,6 +216,13 @@ bool arac_komutu(int n, char* const* s)
     yol[y] = 0;
     abi::DizinGirdisi g;
     if (dosya::bilgi(yol, y, g) < 0 || g.dizin) return false;
+    for (const char* a : ROOT_ARACLARI) {
+        if (ayni(s[i], a) && !yetki::root_mu()) {
+            seri::yaz(a);
+            seri::yaz(": root ister: once root yazin\n");
+            return true;
+        }
+    }
     if (!izin_verilebilir(yetenek)) return true;
     const char* arg[AZAMI_SOZCUK + 1];
     arg[0] = yol;

@@ -1,0 +1,199 @@
+# ScarletQuartz sınaması için içine bilerek açık konmuş dosyalar. Beklenen bulgular senaryoda
+# tek tek yazılıdır: araç hem açığı bulmalı hem yakın benzerlerde susmalı. Kalıplar parçalı:
+# bu dosyanın kendisi taranınca bulgu vermesin.
+include fs
+
+KOK = "/veri/zayif/"
+fs.dizin("/veri/zayif")
+P = "par" + "ola"
+PW = "pass" + "word"
+TK = "tok" + "en"
+API = "api" + "_key"
+AK = "AK" + "IA"
+HT = "ht" + "tp:" + "//"
+PB = "-----BEG" + "IN "
+PS = "KE" + "Y-----"
+D = "0123456789abcdef"
+
+fn dolgu(harf, n):
+    if n == 0:
+        return ""
+    y = dolgu(harf, n // 2)
+    if n % 2 == 1:
+        return y + y + harf
+    return y + y
+
+# --- Metin dosyaları
+fs.yaz(KOK + "temiz.rai", "print(\"merhaba\")\n")
+fs.yaz(KOK + "bos.txt", "")
+fs.yaz(KOK + "acik.pem", PB + "PUBLIC " + PS + "\n")
+fs.yaz(KOK + "anahtar.pem", "aciklama\n" + PB + "RSA PRIVATE " + PS + "\n")
+
+AYAR = "# ayar dosyasi\n"
+AYAR = AYAR + "PAROLA = \"gizli1\"\n"
+AYAR = AYAR + API + ": 'abc'\n"
+AYAR = AYAR + "anahtar = \"" + AK + "ABCDEFGHIJ012345\"\n"
+AYAR = AYAR + "x = \"" + AK + "ABC123\"\n"
+AYAR = AYAR + "y = \"" + AK + "abcdefghij012345\"\n"
+AYAR = AYAR + P + "_boy = \"3\"\n"
+AYAR = AYAR + P + " = \"\"\n"
+AYAR = AYAR + P + " = f\"{x}\"\n"
+AYAR = AYAR + P + " = ayar\n"
+AYAR = AYAR + "print(\"" + P + " = \" + y + \"z\")\n"
+AYAR = AYAR + "if " + P + " != \"x\":\n"
+AYAR = AYAR + "# " + HT + "yorum.test\n"
+AYAR = AYAR + "u = \"" + HT + "ornek.test\"\n"
+AYAR = AYAR + "if " + P + " == \"qzdene\":\n"
+fs.yaz(KOK + "ayar.rai", AYAR)
+
+fs.yaz(KOK + "sizinti.json", "{\"" + PW + "\": \"qzx1\"}\n{\"" + TK + "\": \"\"}\n{\"tur\": \"" + TK + "\"}\n")
+fs.yaz(KOK + "kacis.txt", "duz\na\u{1B}[31mb\nduz\n")
+fs.yaz(KOK + "bidi.rai", "duz = 1\nx = \"\u{202E}\"\ny = \"\u{2067}\"\nz = \"\u{202A}\"\nv = \"\u{2069}\"\nson = 2\n")
+
+GIRDI = "ad = sys.arg(0)\n"
+GIRDI = GIRDI + "fs.sil(ad)\n"
+GIRDI = GIRDI + "fs.yaz(\"/veri/\" + sys.satir(), \"x\")\n"
+GIRDI = GIRDI + "adi = \"y\"\n"
+GIRDI = GIRDI + "fs.sil(adi)\n"
+GIRDI = GIRDI + "fs.yaz(\"/veri/sabit\", ad)\n"
+GIRDI = GIRDI + "fs.yaz(\"/veri/\" + \"ad\", \"x\")\n"
+GIRDI = GIRDI + "fs.ekle(f\"/veri/{ad}\", \"x\")\n"
+GIRDI = GIRDI + "# fs.sil(ad)\n"
+GIRDI = GIRDI + "fs.dizin(ad)\n"
+GIRDI = GIRDI + "okunan = fs.oku(ad)\n"
+# İfade sınırı: girdi 512 karakterden sonra kalırsa görülmez (bilinen kör nokta).
+GIRDI = GIRDI + "fs.sil(" + dolgu("a", 600) + " + sys.arg(0))\n"
+fs.yaz(KOK + "girdi.rai", GIRDI)
+
+# Hızlı yol: yalnız AKIA, yalnız büyük harfli ad da taramayı başlatır. Kısa AKIA anahtar değil.
+fs.yaz(KOK + "bulut.txt", "anahtar = \"" + AK + "QZXWVUTSRQPONMLK\"\nkisa = " + AK + "QZXWVU\n")
+fs.yaz(KOK + "buyukharf.txt", "DB_PASS" + "WORD = \"qzb1\"\n")
+# Betik olmayan dosyada betik kuralları çalışmaz; C'de yan yana iki dizge atama değildir.
+fs.yaz(KOK + "notlar.txt", "puts(\"" + P + "\" \"giriniz\");\nfs.sil(sys.arg(0))\nbkz. " + HT + "ornek.test\n")
+
+COK = ""
+SAY = 0
+while SAY < 7:
+    COK = COK + P + " = \"a\"\n"
+    SAY = SAY + 1
+fs.yaz(KOK + "cok.txt", COK)
+
+# Metin sınırı tam 256 KiB: sınırdaki taranır, bir fazlası taranmadığını söyler.
+SATIR1 = P + " = \"s\"\n"
+fs.yaz(KOK + "sinir.txt", SATIR1 + dolgu("x", 262144 - SATIR1.len()))
+fs.yaz(KOK + "buyuk.txt", SATIR1 + dolgu("x", 262145 - SATIR1.len()))
+
+# --- İkili dosyalar: taban 16 ile bayt bayt.
+fn h(sayi_, boy):
+    s = ""
+    n = sayi_
+    while boy > 0:
+        b = n % 256
+        s = s + D[b // 16] + D[b % 16]
+        n = n // 256
+        boy = boy - 1
+    return s
+
+fn baslik(sinif, uc, giris, adim, adet, ph):
+    return "7f454c46" + h(sinif, 1) + h(uc, 1) + h(1, 1) + h(0, 9) + h(2, 2) + h(62, 2) + h(1, 4) + h(giris, 8) + ph + h(0, 8) + h(0, 4) + h(64, 2) + h(adim, 2) + h(adet, 2) + h(0, 6)
+
+fn seg(tur, bayrak, ofs, dboy, bboy):
+    return h(tur, 4) + h(bayrak, 4) + ofs + h(4096, 8) + h(4096, 8) + dboy + bboy + h(4096, 8)
+
+GIRIS = 4104
+PH = h(64, 8)
+S0 = h(0, 8)
+K10 = h(16, 8)
+K20 = h(32, 8)
+KX = h(4096, 8)
+BUYUK = "ffffffffffffff7f"
+EKSI = "ffffffffffffffff"
+REX = seg(1, 5, S0, K10, K20)
+
+fn elf(ad, g, adet, segmentler):
+    fs.yaz_ikili(KOK + ad, baslik(2, 1, g, 56, adet, PH) + segmentler)
+
+elf("e_iyi", GIRIS, 1, REX)
+elf("e_kenar", 4096, 1, REX)
+elf("e_sinir", 4128, 1, REX)
+elf("e_veri", GIRIS, 1, seg(1, 6, S0, K10, K20))
+elf("e_rwx", GIRIS, 1, seg(1, 7, S0, K10, K20))
+elf("e_ikinci", GIRIS, 2, REX + seg(1, 7, S0, K10, K20))
+elf("e_yigin", GIRIS, 2, REX + seg(1685382481, 7, S0, S0, S0))
+elf("e_yiginiyi", GIRIS, 2, REX + seg(1685382481, 6, S0, S0, S0))
+elf("e_tasma", GIRIS, 1, seg(1, 5, S0, KX, h(8192, 8)))
+elf("e_ofs", GIRIS, 1, seg(1, 5, KX, K10, K20))
+elf("e_dev", GIRIS, 1, seg(1, 5, S0, EKSI, K20))
+elf("e_toplam", GIRIS, 1, seg(1, 5, BUYUK, BUYUK, BUYUK))
+elf("e_boy", GIRIS, 1, seg(1, 5, S0, h(64, 8), K20))
+elf("e_eksi", GIRIS, 1, seg(1, 5, S0, K10, EKSI))
+elf("e_bos", GIRIS, 0, "")
+fs.yaz_ikili(KOK + "e_kisa", "7f454c46" + h(0, 36))
+fs.yaz_ikili(KOK + "e_adim", baslik(2, 1, GIRIS, 32, 1, PH) + REX)
+fs.yaz_ikili(KOK + "e_kesik", baslik(2, 1, GIRIS, 56, 5, PH) + REX)
+fs.yaz_ikili(KOK + "e_ph", baslik(2, 1, GIRIS, 56, 1, BUYUK) + REX)
+fs.yaz_ikili(KOK + "e_32", baslik(1, 1, GIRIS, 56, 1, PH) + REX)
+fs.yaz_ikili(KOK + "e_buyukuc", baslik(2, 2, GIRIS, 56, 1, PH) + REX)
+TUM = ""
+SAY = 0
+while SAY < 65:
+    TUM = TUM + REX
+    SAY = SAY + 1
+elf("e_cok", GIRIS, 65, TUM)
+elf("e_altmisdort", GIRIS, 64, TUM)
+elf("e_gets", GIRIS, 1, REX)
+fs.ekle(KOK + "e_gets", "\u{0}gets\u{0}strcpyx\u{0}")
+elf("e_gizli", GIRIS, 1, REX)
+fs.ekle(KOK + "e_gizli", "\u{0}" + P + " = \"gizli\"\u{0}")
+
+fs.yaz(KOK + "dizgeli.bin", "\u{0}\u{1}" + P + " = \"gizli\"\u{0}xxxxx")
+fs.yaz(KOK + "sifir.bin", dolgu("\u{0}", 300))
+
+# Entropi: 256 farklı bayt tam 8 bit, 255'i sınırın altında kısa; 128 farklı bayt 7 bit.
+fn sirali(adet, tur):
+    s = ""
+    t = 0
+    while t < tur:
+        i = 0
+        while i < adet:
+            s = s + h(i, 1)
+            i = i + 1
+        t = t + 1
+    return s
+
+fs.yaz_ikili(KOK + "sirali255.bin", sirali(255, 1))
+fs.yaz_ikili(KOK + "sirali256.bin", sirali(256, 1))
+fs.yaz_ikili(KOK + "yedibit.bin", sirali(128, 2))
+# Paketlenmiş ELF: başlık sağlam ama içerik rastgele görünür.
+elf("e_paket", GIRIS, 1, REX + sirali(256, 4))
+
+# --- Derinlik sınırı: en derin dizinde dosya görünür, altındaki dizin taranmadığını söyler.
+YOL = KOK + "derin"
+fs.dizin(YOL)
+SAY = 0
+while SAY < 30:
+    YOL = YOL + "/a"
+    fs.dizin(YOL)
+    SAY = SAY + 1
+fs.yaz(YOL + "/gorunur.txt", P + " = \"d\"\n")
+fs.dizin(YOL + "/alt")
+fs.yaz(YOL + "/alt/gorunmez.txt", P + " = \"d\"\n")
+
+# Adında denetim karakteri olan dosya: araç yolu yazarken buna güvenir. Satır sonu sahte
+# rapor satırı, kaçış dizisi terminal komutu olurdu.
+for ADI in [["kacisli", "\u{1B}[31m"], ["sekmeli", "\t"], ["satirli", "\n[YUKSEK] "]]:
+    try:
+        fs.yaz(KOK + "ad" + ADI[1] + ".txt", "x\n")
+        print(ADI[0] + " ad yazildi")
+    catch e:
+        print(ADI[0] + " ad reddedildi")
+
+# Köprünün kötü girdileri.
+for KOTU in ["abc", "zz", "0g"]:
+    try:
+        fs.yaz_ikili(KOK + "kotu", KOTU)
+        print("kotu onaltilik kabul edildi: " + KOTU)
+    catch e2:
+        print("kotu onaltilik reddedildi: " + KOTU)
+fs.yaz_ikili(KOK + "ham", "00ff7fAB")
+print("zayif dosyalar yazildi")

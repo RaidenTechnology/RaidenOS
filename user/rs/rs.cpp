@@ -324,6 +324,23 @@ std::string dizgeler(const std::string& v, uint64_t enaz)
     return sonuc;
 }
 
+bool onaltilik_coz(const std::string& metin, std::string& cikti)
+{
+    if (metin.size() % 2) return false;
+    const auto hane = [](char c) -> int {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        return -1;
+    };
+    for (uint64_t i = 0; i + 1 < metin.size(); i += 2) {
+        const int y = hane(metin[i]), d = hane(metin[i + 1]);
+        if (y < 0 || d < 0) return false;
+        cikti += static_cast<char>(y * 16 + d);
+    }
+    return true;
+}
+
 Sonuc fs_cagrisi(const std::string& fn, const std::vector<Arg>& a)
 {
     constexpr uint64_t KONUM_AZAMI = 1ull << 40;
@@ -340,10 +357,13 @@ Sonuc fs_cagrisi(const std::string& fn, const std::vector<Arg>& a)
         const long r = dosya_oku(yol, s);
         return r < 0 ? ret(r) : dize_sonuc(std::move(s));
     }
-    if (fn == "yaz" || fn == "ekle") {
+    if (fn == "yaz" || fn == "ekle" || fn == "yaz_ikili") {
         if (a.size() != 2 || !a[1].dize) return hata_sonuc(ad, "kullanim: fs." + fn + "(yol, metin)");
-        const std::string& veri = *a[1].dize;
-        const long t = raiden::dosya_ac(yol.data(), yol.size(), fn == "yaz" ? raiden::KIP_YAZ : raiden::KIP_EKLE);
+        // Metin 0x80 ustu tek bayt tasiyamaz (UTF-8 kodlanir): ham bayt onaltilik gelir.
+        std::string ikili;
+        if (fn == "yaz_ikili" && !onaltilik_coz(*a[1].dize, ikili)) return hata_sonuc(ad, "kullanim: fs.yaz_ikili(yol, cift haneli onaltilik)");
+        const std::string& veri = fn == "yaz_ikili" ? ikili : *a[1].dize;
+        const long t = raiden::dosya_ac(yol.data(), yol.size(), fn == "ekle" ? raiden::KIP_EKLE : raiden::KIP_YAZ);
         if (t < 0) return ret(t);
         long g = 0;
         for (uint64_t i = 0; i < veri.size() && g >= 0; i += static_cast<uint64_t>(g)) {
@@ -480,7 +500,7 @@ void kopru_kur(rs::Interpreter& y)
 {
     std::vector<std::pair<std::string, std::string>> kayit;
     for (const char* f : {"saat", "uyu", "kimlik", "yetenek", "argc", "arg", "yaz", "satir", "cik"}) kayit.emplace_back("sys", f);
-    for (const char* f : {"oku", "yaz", "ekle", "sil", "dizin", "listele", "onaltilik", "cdizge", "dizgeler", "frekans", "boy", "mevcut", "dizin_mi"}) kayit.emplace_back("fs", f);
+    for (const char* f : {"oku", "yaz", "yaz_ikili", "ekle", "sil", "dizin", "listele", "onaltilik", "cdizge", "dizgeler", "frekans", "boy", "mevcut", "dizin_mi"}) kayit.emplace_back("fs", f);
     for (const char* f : {"sha256", "sha256_dosya", "rastgele", "rastgele_kaynak"}) kayit.emplace_back("kripto", f);
     for (const char* f : {"bagla", "gonder", "oku", "kapat", "tara", "yakala_ac", "yakala_oku", "yakala_kapat", "udp_ac", "udp_gonder", "udp_oku", "udp_kapat", "bilgi"}) kayit.emplace_back("ag", f);
     // Köprünün hata kanalı metne gömme yapan içindir, betik yazarına "host kendi istisnasını

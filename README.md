@@ -290,7 +290,22 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       alır, ceza sırasında yazılanlar atılır (`root`, `rootozel`). Sınırlar: kalıcı disk olmadığı için
       parola sistem içinden değiştirilemez ve ceza sayacı açılışta sıfırlanır; oturum zaman aşımına
       uğramaz; okumak hâlâ herkese açık; diski ele geçiren çekirdeği değiştirebilir.
-- [ ] ScarletQuartz: dosya yolunu sınayan güvenlik aracı, logo `docs/scarletquartz/`
+- [x] ScarletQuartz katman 1 (`user/rs/araclar/scarletquartz.rai`, logo `docs/scarletquartz/`):
+      root kabuğunda `scarletquartz [yol]` (yol verilmezse sorar) dosyaları yalnızca okur ve 18
+      kurala göre yer, sorun, neden, öneriyle rapor verir: gömülü özel anahtar, AKIA anahtarı ve
+      parola; ELF'te W+X segment, çalıştırılabilir yığın, tutarsız segment boyu, giriş noktası,
+      bozuk başlık, `gets`/`strcpy` adları; metinde terminal kaçışı ve görünmez yön karakteri
+      (Trojan Source); `.rai` betiğinde girdinin yazma/silme yoluna gitmesi ve `http://`;
+      yüksek entropi (paketlenmiş ELF dahil). Taranamayanı da söyler (çok büyük, çok derin,
+      okunamayan). Gizli değeri ve dosya içeriğini terminale yazmaz; çıkış kodu bulguda 1.
+      `scarlet` senaryosu `zayifyap.rai`'nin açık ve yakın benzer örneklerinde 39 kaydı birebir
+      bekler, `/prog` temiz, `/bin`'de yüksek ve orta yok. Sınırlar: yalnız bilinen kalıplar,
+      "bulgu yok" açık yok demek değildir; betik izleme tek adımlı ve 512 karakterlik ifadeyle
+      sınırlı (yanlış alarm da kaçırma da olur); `gets` adı çağrı kanıtı değildir; metin 256 KiB,
+      ikili 8 MiB, derinlik 32 ile sınırlı; root kapısı kullanım kuralıdır, okuma herkese açık
+      olduğundan `rs /bin/scarletquartz.rai` aynı taramayı yapar. Yolun güvenli yazılması
+      çekirdeğin denetim karakterli dosya adını reddetmesine dayanır (senaryo sınar)
+- [ ] ScarletQuartz katman 2: örnek girdilerle sınama (fuzzing), yalnız seçilen programda
 - [ ] Midas: dosya yolundaki geçmiş saldırı izlerini raporlayan araç, logo `docs/midas/`. Ön koşulu
       denetim kaydı ve kalıcı disk; rapor "saldırı olmadı" diyemez, kapsamıyla "iz yok" der
 - [ ] Siber güvenlik: TLS
@@ -316,7 +331,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 57 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
+./tools/tum-testler.ps1  # 58 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, ScarletQuartz, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv

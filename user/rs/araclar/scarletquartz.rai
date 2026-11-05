@@ -1,0 +1,438 @@
+# scarletquartz [yol]: dosya yolunu okuyarak açık arar, yerini ve nedenini raporlar. Katman 1:
+# hiçbir şey çalıştırmaz, yazma izni almaz. Dosyalar düşmanca olabilir: içerikten terminale tek
+# bayt gitmez, gizli değerler yazılmaz, her konum ve boy kullanılmadan denetlenir.
+import std.math
+include fs
+include sys
+
+# Dilde atama dış kapsamda da arar: küreseller BÜYÜK harfle, işlev içi adlarla çakışmaz.
+METIN_AZAMI = 262144
+IKILI_AZAMI = 8388608
+DERIN_AZAMI = 32
+ORNEK_AZAMI = 5
+SEGMENT_AZAMI = 64
+IFADE_AZAMI = 512
+ENTROPI_ESIK = 7.5
+ENTROPI_ENAZ = 256
+
+KURALLAR = {
+    "SQ-G01": ["YUKSEK", "gomulu ozel anahtar", "anahtari okuyan sahibi gibi davranabilir", "anahtari iptal edip yenileyin, dosyayi kaldirin"],
+    "SQ-G02": ["YUKSEK", "gomulu erisim anahtari (AKIA)", "bulut hesabi bu anahtarla kullanilabilir", "anahtari iptal edin, ortam degiskenine tasiyin"],
+    "SQ-G03": ["YUKSEK", "gomulu parola ya da gizli deger", "dosyayi okuyabilen herkes degeri ogrenir", "degeri dosyadan cikarin, tuzlu ozet ya da gizli depo kullanin"],
+    "SQ-E01": ["YUKSEK", "segment hem yazilir hem calistirilir", "yazilan veri kod olarak calistirilabilir (W^X yok)", "kod ve veriyi ayri segmentlere bolun"],
+    "SQ-E03": ["YUKSEK", "giris noktasi calistirilabilir segmentte degil", "dosya bozuk ya da kurcalanmis olabilir", "dosyayi guvenilir kaynaktan yeniden derleyin"],
+    "SQ-E04": ["YUKSEK", "segment boylari tutarsiz", "dosya disini ya da eksik bellegi gosteren yukleyiciyi yaniltabilir", "dosyayi guvenilir kaynaktan yeniden derleyin"],
+    "SQ-E05": ["ORTA", "yigin calistirilabilir", "yigina tasan veri kod olarak calisabilir", "-z noexecstack ile baglayin"],
+    "SQ-E06": ["ORTA", "sinirsiz bellek islevi adi", "boy denetimsiz kopyalama tasmaya yol acar (ad dizgede goruldu, cagri kaniti degil)", "boy alan surumlere gecin"],
+    "SQ-E07": ["ORTA", "ELF basligi bozuk", "ayristiricilari yaniltabilir, icerik okunamadi", "dosyayi guvenilir kaynaktan yeniden derleyin"],
+    "SQ-M01": ["ORTA", "metinde terminal kacis dizisi", "cat ile acan kisinin terminalini yonetebilir", "dosyayi inceleyin, ESC baytini kaldirin"],
+    "SQ-M02": ["ORTA", "gorunmez yon denetim karakteri", "kod gorundugunden farkli okunur (Trojan Source)", "U+202A-202E ve U+2066-2069 karakterlerini kaldirin"],
+    "SQ-R01": ["DUSUK", "dogrulanmamis girdi yazma yolunda", "kullanici girdisi denetimsiz dosya yazar ya da siler (olasi)", "yolu izin verilen dizine gore denetleyin"],
+    "SQ-R02": ["DUSUK", "sifresiz http adresi", "trafik yolda okunup degistirilebilir", "TLS gelene kadar dis aga guvenmeyin"],
+    "SQ-B01": ["BILGI", "icerik sifreli ya da sikistirilmis gorunuyor", "yuksek entropi: icerik bu katmanda taranamadi", "kaynagini dogrulayin"],
+    "SQ-K01": ["BILGI", "dosya taranmadi: cok buyuk", "bu dosyanin icerigi rapora dahil degil", "parcalayip ayri tarayin"],
+    "SQ-K02": ["BILGI", "ELF64 kucuk uclu degil", "segmentleri bu katmanda okunmadi", "elle inceleyin"],
+    "SQ-K03": ["BILGI", "dizin taranmadi: cok derin", "bu dizinin altindakiler rapora dahil degil", "alt dizini ayrica tarayin"],
+    "SQ-K04": ["BILGI", "dosya okunamadi", "bu dosya rapora dahil degil", "izinleri ve dosyayi denetleyin"]
+}
+DERECELER = ["YUKSEK", "ORTA", "DUSUK", "BILGI"]
+
+# Kendi kaynağı kendini ele vermesin: kalıplar parçalı yazılır.
+PEM_BAS = "-----BEG" + "IN "
+PEM_SON = "PRIVATE KE" + "Y-----"
+AKIA_ON = "AK" + "IA"
+HTTP_ON = "http" + "://"
+GIZLI_ADLAR = ["parola", "sifre", "şifre", "password", "passwd", "secret", "api_key", "apikey", "token", "access_key", "private_key"]
+TEHLIKELI_ADLAR = ["gets", "strcpy", "strcat", "sprintf", "vsprintf"]
+YAZMA_KAPILARI = ["fs.sil(", "fs.yaz(", "fs.ekle(", "fs.dizin("]
+ESC = "\u{1B}"
+BIDI = ["\u{202A}", "\u{202B}", "\u{202C}", "\u{202D}", "\u{202E}", "\u{2066}", "\u{2067}", "\u{2068}", "\u{2069}"]
+BUYUK_RAKAM = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+SINIR = " \t()[]{},.+-*/%=<>!:\"'"
+ONALTI = "0123456789abcdef"
+
+KAYITLAR = []
+TOPLAMLAR = {"YUKSEK": 0, "ORTA": 0, "DUSUK": 0, "BILGI": 0}
+TARANAN = 0
+ATLANAN = 0
+
+# Yol rapora yazılmadan temizlenir. Denetim baytı buraya gelemez: satır düzenleyici 0x20 altını
+# almaz, çekirdek denetim karakterli dosya adını reddeder (senaryo sınar), sürecin yazdığı
+# kaçış baytı da terminalde nokta olur. Yön karakterleri ise geçerli UTF-8: onları araç siler.
+fn temiz(metin):
+    for yon in BIDI:
+        metin = metin.replace(yon, ".")
+    return metin
+
+# Dosya ve kural başına tek kayıt; yerlerin ilk birkaçı yazılır, gerisi sayılır. Dosyalar sırayla
+# tarandığından aynı dosyanın kayıtları sondadır: arama listenin tamamını dolaşmaz.
+fn kayit_bul(kod, yol):
+    sira = KAYITLAR.len() - 1
+    while sira >= 0 and KAYITLAR[sira]["yol"] == yol:
+        if KAYITLAR[sira]["kod"] == kod:
+            return KAYITLAR[sira]
+        sira = sira - 1
+    return nil
+
+fn bulgu(kod, yol, yer):
+    kayit = kayit_bul(kod, yol)
+    if kayit == nil:
+        kayit = {"kod": kod, "yol": yol, "yerler": [], "toplam": 0}
+        KAYITLAR.push(kayit)
+    kayit["toplam"] = kayit["toplam"] + 1
+    derece = KURALLAR[kod][0]
+    TOPLAMLAR[derece] = TOPLAMLAR[derece] + 1
+    if yer != "" and kayit["yerler"].len() < ORNEK_AZAMI:
+        kayit["yerler"].push(yer)
+
+# Anahtar adından sonra atama ve boş olmayan düz metin gelmeli. Ad başka adın parçasıysa
+# (parola_boy) ya da değer hesaplanıyorsa (f"...", değişken) gizli değer yazılı değildir.
+fn deger_mi(sonrasi):
+    kalan = sonrasi.trim()
+    # JSON'da önce adı kapatan tırnak gelir, atama ondan sonradır.
+    if kalan.startsWith("\"") or kalan.startsWith("'"):
+        kalan = kalan[1..kalan.len()].trim()
+    atandi = false
+    for atama in ["==", "=", ":"]:
+        if not atandi and kalan.startsWith(atama):
+            kalan = kalan[atama.len()..kalan.len()].trim()
+            atandi = true
+    if not atandi:
+        return false
+    tirnak = ""
+    if kalan.startsWith("\""):
+        tirnak = "\""
+    elif kalan.startsWith("'"):
+        tirnak = "'"
+    else:
+        return false
+    icerik = kalan[1..kalan.len()]
+    return icerik.contains(tirnak) and not icerik.startsWith(tirnak) and not icerik.startsWith(" ")
+
+fn atama_var(kucuk, ad):
+    parcalar = kucuk.split(ad)
+    sira = 1
+    while sira < parcalar.len():
+        if deger_mi(parcalar[sira]):
+            return true
+        sira = sira + 1
+    return false
+
+fn akia_var(satir):
+    parcalar = satir.split(AKIA_ON)
+    sira = 1
+    while sira < parcalar.len():
+        aday = parcalar[sira]
+        if aday.len() >= 16:
+            tamam = true
+            for harf in aday[0..16]:
+                tamam = tamam and BUYUK_RAKAM.contains(harf)
+            if tamam:
+                return true
+        sira = sira + 1
+    return false
+
+fn gizli_ara(satir, yol, yer):
+    if satir.contains(PEM_BAS) and satir.contains(PEM_SON):
+        bulgu("SQ-G01", yol, yer)
+    if satir.contains(AKIA_ON) and akia_var(satir):
+        bulgu("SQ-G02", yol, yer)
+    kucuk = satir.lower()
+    for ad in GIZLI_ADLAR:
+        if kucuk.contains(ad) and atama_var(kucuk, ad):
+            bulgu("SQ-G03", yol, yer)
+            return nil
+
+fn gizli_olabilir(metin):
+    if metin.contains(PEM_BAS) or metin.contains(AKIA_ON):
+        return true
+    kucuk = metin.lower()
+    for ad in GIZLI_ADLAR:
+        if kucuk.contains(ad):
+            return true
+    return false
+
+# Yazma çağrısının ilk argümanı. Düz metin içeriği atılır, f-string içeriği kalır: yol burada
+# oluşur. Tek satır, sınırlı boy: düşman satır dizge dizinini karesel yoramaz.
+fn ilk_arguman(kalan):
+    if kalan.len() > IFADE_AZAMI:
+        kalan = kalan[0..IFADE_AZAMI]
+    ifade = ""
+    derinlik = 0
+    icinde = ""
+    bicimli = false
+    onceki = ""
+    kacis = false
+    for harf in kalan:
+        if icinde != "":
+            if kacis:
+                kacis = false
+            elif harf == "\\":
+                kacis = true
+            elif harf == icinde:
+                icinde = ""
+            elif bicimli:
+                ifade = ifade + harf
+        elif harf == "\"" or harf == "'":
+            icinde = harf
+            bicimli = onceki == "f"
+        elif harf == "(" or harf == "[":
+            derinlik = derinlik + 1
+            ifade = ifade + harf
+        elif harf == ")" or harf == "]":
+            if derinlik == 0:
+                return ifade
+            derinlik = derinlik - 1
+            ifade = ifade + harf
+        elif harf == "," and derinlik == 0:
+            return ifade
+        else:
+            ifade = ifade + harf
+        onceki = harf
+    return ifade
+
+fn sozcuk_var(metin, ad):
+    parcalar = metin.split(ad)
+    sira = 1
+    while sira < parcalar.len():
+        sol = parcalar[sira - 1]
+        sag = parcalar[sira]
+        sol_iyi = sol.len() == 0 or SINIR.contains(sol[sol.len() - 1])
+        sag_iyi = sag.len() == 0 or SINIR.contains(sag[0])
+        if sol_iyi and sag_iyi:
+            return true
+        sira = sira + 1
+    return false
+
+fn girdi_iceriyor(ifade, kirli):
+    if ifade.contains("sys.arg(") or ifade.contains("sys.satir("):
+        return true
+    for ad in kirli.keys():
+        if sozcuk_var(ifade, ad):
+            return true
+    return false
+
+# Tek geçişli ve tek adımlı izleme: x = sys.arg(0), sonra fs.sil(x). Yorum satırı sayılmaz.
+fn betik_tara(satirlar, yol):
+    kirli = {}
+    no = 0
+    for ham in satirlar:
+        no = no + 1
+        satir = ham.trim()
+        if not satir.startsWith("#"):
+            if satir.contains(HTTP_ON):
+                bulgu("SQ-R02", yol, f"satir {no}")
+            for kapi in YAZMA_KAPILARI:
+                if satir.contains(kapi):
+                    if girdi_iceriyor(ilk_arguman(satir.split(kapi)[1]), kirli):
+                        bulgu("SQ-R01", yol, f"satir {no}")
+            if (satir.contains("sys.arg(") or satir.contains("sys.satir(")) and satir.contains("="):
+                ad = satir.split("=")[0].trim()
+                if ad.len() > 0 and ad.len() < 64 and not ad.contains(" ") and not ad.contains("("):
+                    kirli[ad] = 1
+
+fn metin_tara(yol, metin):
+    gizli_var = gizli_olabilir(metin)
+    kacis_var = metin.contains(ESC)
+    bidi_var = false
+    for bd in BIDI:
+        bidi_var = bidi_var or metin.contains(bd)
+    betik = yol.endsWith(".rai")
+    if not gizli_var and not kacis_var and not bidi_var and not betik:
+        return nil
+    satirlar = metin.split("\n")
+    if gizli_var or kacis_var or bidi_var:
+        no = 0
+        for satir in satirlar:
+            no = no + 1
+            yer = f"satir {no}"
+            if gizli_var:
+                gizli_ara(satir, yol, yer)
+            if kacis_var and satir.contains(ESC):
+                bulgu("SQ-M01", yol, yer)
+            if bidi_var:
+                bulundu = false
+                for bd2 in BIDI:
+                    bulundu = bulundu or satir.contains(bd2)
+                if bulundu:
+                    bulgu("SQ-M02", yol, yer)
+    if betik:
+        betik_tara(satirlar, yol)
+
+fn kucuk_uclu(hx, konum, boy):
+    d = 0
+    sira = boy - 1
+    while sira >= 0:
+        d = d * 256 + ONALTI.indexOf(hx[(konum + sira) * 2]) * 16 + ONALTI.indexOf(hx[(konum + sira) * 2 + 1])
+        sira = sira - 1
+    return d
+
+# Toplama taşabilir: önce parçalar tek tek sınanır.
+fn dosyada(konum, boy, dosya_boy):
+    return konum >= 0 and boy >= 0 and konum <= dosya_boy and boy <= dosya_boy and konum + boy <= dosya_boy
+
+fn elf_tara(yol, bas, dosya_boy):
+    if dosya_boy < 64:
+        bulgu("SQ-E07", yol, "baslik kisa")
+        return nil
+    if kucuk_uclu(bas, 4, 1) != 2 or kucuk_uclu(bas, 5, 1) != 1:
+        bulgu("SQ-K02", yol, "")
+        return nil
+    giris = kucuk_uclu(bas, 24, 8)
+    ph = kucuk_uclu(bas, 32, 8)
+    adim = kucuk_uclu(bas, 54, 2)
+    adet = kucuk_uclu(bas, 56, 2)
+    if adet == 0:
+        return nil
+    if adim != 56 or adet > SEGMENT_AZAMI:
+        bulgu("SQ-E07", yol, "program basligi boyu ya da sayisi")
+        return nil
+    if not dosyada(ph, adet * 56, dosya_boy):
+        bulgu("SQ-E07", yol, "program basliklari dosya disinda")
+        return nil
+    m = fs.onaltilik(yol, adet * 56, ph)
+    giris_iyi = false
+    sira = 0
+    while sira < adet:
+        k = sira * 56
+        tur = kucuk_uclu(m, k, 4)
+        bayrak = kucuk_uclu(m, k + 4, 4)
+        yazilir = bayrak % 4 >= 2
+        calisir = bayrak % 2 == 1
+        if tur == 1:
+            konum = kucuk_uclu(m, k + 8, 8)
+            sanal = kucuk_uclu(m, k + 16, 8)
+            dboy = kucuk_uclu(m, k + 32, 8)
+            bboy = kucuk_uclu(m, k + 40, 8)
+            if yazilir and calisir:
+                bulgu("SQ-E01", yol, f"segment {sira}")
+            # dosyada() dboy >= 0 der; eksi bboy da dboy > bboy ile yakalanır.
+            if not dosyada(konum, dboy, dosya_boy) or dboy > bboy:
+                bulgu("SQ-E04", yol, f"segment {sira}")
+            if calisir and giris >= sanal and giris - sanal < bboy:
+                giris_iyi = true
+        elif tur == 1685382481 and calisir:
+            bulgu("SQ-E05", yol, f"segment {sira}")
+        sira = sira + 1
+    if not giris_iyi:
+        bulgu("SQ-E03", yol, "")
+
+fn ikili_tara(yol, elf):
+    dizgeler = fs.dizgeler(yol, 4)
+    if gizli_olabilir(dizgeler):
+        for satir in dizgeler.split("\n"):
+            gizli_ara(satir, yol, "ikili dizge")
+    if elf:
+        ara = "\n" + dizgeler + "\n"
+        for ad in TEHLIKELI_ADLAR:
+            if ara.contains("\n" + ad + "\n"):
+                bulgu("SQ-E06", yol, ad)
+
+fn entropi(sayimlar):
+    toplam = 0
+    for s in sayimlar:
+        toplam = toplam + int(s)
+    h = 0.0
+    for s2 in sayimlar:
+        n = int(s2)
+        if n > 0:
+            p = n / toplam
+            h = h - p * math.log(p) / math.log(2.0)
+    return h
+
+fn dosya_tara(yol):
+    TARANAN = TARANAN + 1
+    boy = int(fs.boy(yol))
+    if boy == 0:
+        return nil
+    bas = fs.onaltilik(yol, 64)
+    elf = bas.startsWith("7f454c46")
+    if elf:
+        elf_tara(yol, bas, boy)
+    if boy > IKILI_AZAMI:
+        bulgu("SQ-K01", yol, "")
+        ATLANAN = ATLANAN + 1
+        return nil
+    sayimlar = fs.frekans(yol).split(",")
+    if elf or int(sayimlar[0]) > 0:
+        ikili_tara(yol, elf)
+        # Paketlenmiş ELF de sayılır: dizgeleri gizli, yukarıdaki kurallar içini göremez.
+        if boy >= ENTROPI_ENAZ and entropi(sayimlar) >= ENTROPI_ESIK:
+            bulgu("SQ-B01", yol, "")
+        return nil
+    if boy > METIN_AZAMI:
+        bulgu("SQ-K01", yol, "")
+        ATLANAN = ATLANAN + 1
+        return nil
+    metin_tara(yol, fs.oku(yol))
+
+fn gez(yol, derin):
+    try:
+        if fs.dizin_mi(yol) != 1:
+            dosya_tara(yol)
+            return nil
+        if derin >= DERIN_AZAMI:
+            bulgu("SQ-K03", yol, "")
+            ATLANAN = ATLANAN + 1
+            return nil
+        liste = fs.listele(yol)
+        if liste.len() == 0:
+            return nil
+        taban = yol
+        if not taban.endsWith("/"):
+            taban = taban + "/"
+        for ad in liste.split("\n"):
+            gez(taban + ad.replace("/", ""), derin + 1)
+    catch e:
+        bulgu("SQ-K04", yol, "")
+        ATLANAN = ATLANAN + 1
+
+fn raporla():
+    for derece in DERECELER:
+        for kayit in KAYITLAR:
+            kural = KURALLAR[kayit["kod"]]
+            if kural[0] == derece:
+                print(f"[{derece}] {kayit["kod"]} {temiz(kayit["yol"])}")
+                fazla = kayit["toplam"] - kayit["yerler"].len()
+                if kayit["yerler"].len() > 0:
+                    yerler = kayit["yerler"].join(", ")
+                    if fazla > 0:
+                        yerler = yerler + f" (+{fazla} benzer)"
+                    print("  yer: " + yerler)
+                print("  sorun: " + kural[1])
+                print("  neden: " + kural[2])
+                print("  oneri: " + kural[3])
+
+if sys.argc() > 1:
+    print("kullanim: scarletquartz [yol]")
+    sys.cik(2)
+
+HEDEF = ""
+if sys.argc() == 1:
+    HEDEF = sys.arg(0)
+else:
+    sys.yaz("Taranacak yol: ")
+    HEDEF = sys.satir().trim()
+if HEDEF == "":
+    print("kullanim: scarletquartz [yol]")
+    sys.cik(2)
+
+VAR_MI = 0
+try:
+    VAR_MI = fs.mevcut(HEDEF)
+catch hata:
+    print("scarletquartz: " + temiz(hata.message))
+    sys.cik(2)
+if VAR_MI != 1:
+    print("scarletquartz: " + temiz(HEDEF) + ": boyle bir yol yok")
+    sys.cik(2)
+
+print("ScarletQuartz katman 1: " + temiz(HEDEF) + " okunuyor, dosyalar degistirilmez")
+gez(HEDEF, 0)
+raporla()
+if KAYITLAR.len() == 0:
+    print("bilinen kaliplarla bulgu yok")
+print(f"ozet: {TARANAN} dosya, {ATLANAN} atlandi; {TOPLAMLAR["YUKSEK"]} yuksek, {TOPLAMLAR["ORTA"]} orta, {TOPLAMLAR["DUSUK"]} dusuk, {TOPLAMLAR["BILGI"]} bilgi")
+print("kapsam: yalniz okuma ve bilinen kaliplar; bulgu olmamasi acik olmadigini kanitlamaz")
+if TOPLAMLAR["YUKSEK"] + TOPLAMLAR["ORTA"] + TOPLAMLAR["DUSUK"] > 0:
+    sys.cik(1)

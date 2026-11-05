@@ -418,6 +418,100 @@ $senaryolar = @(
            if (([regex]::Matches($seri, "root: parola yanlis")).Count -ne 2) { "varsayilan ve sinir asan parola reddedilmeli" }
        }
        SeriGirdi = ("root`rraiden`r$([char]1)root`r$([char]5)k$([char]0x131)z$([char]0x131)l kuvars$('x' * 501)$([char]5)`r$([char]1)root`r$([char]5)k$([char]0x131)z$([char]0x131)l kuvars$('x' * 500)$([char]5)`r$([char]1)+yaz yaz /veri/o OZELYAZI`r$([char]1)cat /veri/o`r$([char]1)bitti`r") }
+    # ScarletQuartz: zayifyap.rai'nin ekledigi her acik tam yerinde bulunmali, yakin benzerler sessiz
+    # kalmali. Bulgu listesi kume olarak karsilastirilir: eksik de fazla da hatadir. Dosya icerigi
+    # terminale gitmez; root disinda arac acilmaz; /bin ve /prog tarandiginda arac dusmez.
+    @{ Ad = "scarlet";   Test = "";          Bellek = "512M"; Sure = 420; GirisYok = $true
+       Bekle = @("scarletquartz: root ister: once root yazin", "kotu onaltilik reddedildi: abc", "kotu onaltilik reddedildi: zz", "kotu onaltilik reddedildi: 0g", "zayif dosyalar yazildi", "kacisli ad reddedildi", "sekmeli ad reddedildi", "satirli ad reddedildi", "NOT: ad yazildi", "kullanim: scarletquartz [yol]", "scarletquartz: /yok: boyle bir yol yok", "Taranacak yol: ", "bilinen kaliplarla bulgu yok", "seri satiri: bitti", "NOT:SQ-K04", "NOT:Sayfa hatasi", "NOT:hata: ")
+       BekleSonra = {
+           $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log")) -replace "`r", ""
+           $bolum = { param($komut)
+               $i = $seri.IndexOf("raiden# $komut`n")
+               if ($i -lt 0) { return $null }
+               $j = $seri.IndexOf("raiden", $i + 8)
+               if ($j -lt 0) { return $null }
+               $seri.Substring($i, $j - $i)
+           }
+           $bul = { param($metin)
+               foreach ($m in [regex]::Matches($metin, '(?m)^(\[[A-Z]+\] SQ-[A-Z0-9]+ .+)$(\n  yer: (.+)$)?')) { "$($m.Groups[1].Value) | $($m.Groups[3].Value)" }
+           }
+           $tum = & $bolum "scarletquartz /veri/zayif"
+           if (-not $tum) { "tam tarama bolumu yok"; return }
+           $beklenen = @(
+               "[YUKSEK] SQ-G01 /veri/zayif/anahtar.pem | satir 2",
+               "[YUKSEK] SQ-G03 /veri/zayif/ayar.rai | satir 2, satir 3, satir 15",
+               "[YUKSEK] SQ-G02 /veri/zayif/ayar.rai | satir 4",
+               "[DUSUK] SQ-R02 /veri/zayif/ayar.rai | satir 14",
+               "[YUKSEK] SQ-G03 /veri/zayif/sizinti.json | satir 1",
+               "[ORTA] SQ-M01 /veri/zayif/kacis.txt | satir 2",
+               "[ORTA] SQ-M02 /veri/zayif/bidi.rai | satir 2, satir 3, satir 4, satir 5",
+               "[DUSUK] SQ-R01 /veri/zayif/girdi.rai | satir 2, satir 3, satir 8, satir 10",
+               "[YUKSEK] SQ-G03 /veri/zayif/cok.txt | satir 1, satir 2, satir 3, satir 4, satir 5 (+2 benzer)",
+               "[YUKSEK] SQ-G03 /veri/zayif/sinir.txt | satir 1",
+               "[BILGI] SQ-K01 /veri/zayif/buyuk.txt | ",
+               "[YUKSEK] SQ-E03 /veri/zayif/e_sinir | ",
+               "[YUKSEK] SQ-E03 /veri/zayif/e_veri | ",
+               "[YUKSEK] SQ-E01 /veri/zayif/e_rwx | segment 0",
+               "[YUKSEK] SQ-E01 /veri/zayif/e_ikinci | segment 1",
+               "[ORTA] SQ-E05 /veri/zayif/e_yigin | segment 1",
+               "[YUKSEK] SQ-E04 /veri/zayif/e_tasma | segment 0",
+               "[YUKSEK] SQ-E04 /veri/zayif/e_ofs | segment 0",
+               "[YUKSEK] SQ-E04 /veri/zayif/e_dev | segment 0",
+               "[YUKSEK] SQ-E04 /veri/zayif/e_toplam | segment 0",
+               "[YUKSEK] SQ-E04 /veri/zayif/e_boy | segment 0",
+               "[YUKSEK] SQ-E04 /veri/zayif/e_eksi | segment 0",
+               "[YUKSEK] SQ-E03 /veri/zayif/e_eksi | ",
+               "[ORTA] SQ-E07 /veri/zayif/e_kisa | baslik kisa",
+               "[ORTA] SQ-E07 /veri/zayif/e_adim | program basligi boyu ya da sayisi",
+               "[ORTA] SQ-E07 /veri/zayif/e_kesik | program basliklari dosya disinda",
+               "[ORTA] SQ-E07 /veri/zayif/e_ph | program basliklari dosya disinda",
+               "[ORTA] SQ-E07 /veri/zayif/e_cok | program basligi boyu ya da sayisi",
+               "[BILGI] SQ-K02 /veri/zayif/e_32 | ",
+               "[BILGI] SQ-K02 /veri/zayif/e_buyukuc | ",
+               "[ORTA] SQ-E06 /veri/zayif/e_gets | gets",
+               "[YUKSEK] SQ-G03 /veri/zayif/e_gizli | ikili dizge",
+               "[YUKSEK] SQ-G03 /veri/zayif/dizgeli.bin | ikili dizge",
+               "[BILGI] SQ-B01 /veri/zayif/sirali256.bin | ",
+               "[BILGI] SQ-B01 /veri/zayif/e_paket | ",
+               "[YUKSEK] SQ-G02 /veri/zayif/bulut.txt | satir 1",
+               "[YUKSEK] SQ-G03 /veri/zayif/buyukharf.txt | satir 1",
+               "[YUKSEK] SQ-G03 /veri/zayif/derin/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/gorunur.txt | satir 1",
+               "[BILGI] SQ-K03 /veri/zayif/derin/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/alt | ")
+           $gercek = @(& $bul $tum)
+           foreach ($s in $beklenen) { if ($gercek -cnotcontains $s) { "eksik bulgu: $s" } }
+           foreach ($s in $gercek) { if ($beklenen -cnotcontains $s) { "fazla bulgu: $s" } }
+           if ($tum -cnotmatch "ozet: 48 dosya, 2 atlandi; 30 yuksek, 12 orta, 5 dusuk, 6 bilgi") { "ozet tutmuyor" }
+           if ($tum -cnotmatch "kapsam: yalniz okuma") { "kapsam yazilmadi" }
+           if ($tum.Contains([string][char]27) -or $tum.Contains([string][char]0x202E)) { "denetim karakteri terminale gitti" }
+           foreach ($g in @("gizli1", "abc'", "qzdene", "qzx1", "qzb1", "QZXWVU")) { if ($tum.Contains($g)) { "gizli deger yazildi: $g" } }
+           # Derece sirasi: yuksek once, bilgi son.
+           $sira = @{ YUKSEK = 0; ORTA = 1; DUSUK = 2; BILGI = 3 }; $once = 0
+           foreach ($s in $gercek) { $d = $sira[$s.Substring(1, $s.IndexOf("]") - 1)]; if ($d -lt $once) { "derece sirasi bozuk: $s" }; $once = $d }
+           $tek = & $bolum "scarletquartz /veri/zayif/ayar.rai"
+           if (-not $tek -or @(& $bul $tek).Count -ne 3 -or $tek -cnotmatch "ozet: 1 dosya, 0 atlandi; 4 yuksek, 0 orta, 1 dusuk, 0 bilgi") { "tek dosya taramasi yanlis" }
+           $sor = $seri.IndexOf("Taranacak yol: ")
+           if ($sor -lt 0 -or $seri.IndexOf("/veri/zayif/temiz.rai okunuyor", $sor) -lt 0) { "sorulan yol taranmadi" }
+           # Bos yol: yol yok hatasi degil kullanim yazilir.
+           $bos = $seri.IndexOf("Taranacak yol: ", $sor + 1)
+           $bos_son = if ($bos -ge 0) { $seri.IndexOf("raiden#", $bos) } else { -1 }
+           if ($bos_son -lt 0 -or $seri.Substring($bos, $bos_son - $bos) -cnotmatch 'kullanim: scarletquartz \[yol\]') { "bos yol kullanim yazmadi" }
+           $yazi = [regex]::Matches($seri, "scarletquartz: root ister").Count
+           if ($yazi -ne 2) { "root disinda red $yazi kez, 2 olmali" }
+           # Oz tarama: sistemin kendi araclarinda ve programlarinda yuksek ya da orta bulgu olmamali.
+           $b = & $bolum "scarletquartz /bin"
+           if (-not $b -or $b -cnotmatch "ozet: \d+ dosya, 0 atlandi; 0 yuksek, 0 orta") { "/bin oz taramasi temiz degil" }
+           $b = & $bolum "scarletquartz /prog"
+           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 12 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
+           # Cikis kodu: bulgu 1, kullanim ve yol hatasi 2, temiz 0. Tarama sirasi ps listesinde.
+           if ($seri -cnotmatch "rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 0\n") { "cikis kodlari yanlis" }
+           # Terminalden gelen yol da yon karakterini tasiyamaz.
+           if ($seri.Contains("/yok.x: boyle bir yol yok") -eq $false) { "yoldaki yon karakteri temizlenmedi" }
+           if ($seri.Contains([string][char]0x202E + "x: boyle")) { "yon karakteri terminale gitti" }
+       }
+       SeriGirdi = ("scarletquartz /veri`r$([char]1)root`rraiden`r$([char]1)rs +yaz zayifyap.rai`r$([char]1)" +
+                    "scarletquartz /veri/zayif`r$([char]1)scarletquartz /veri/zayif/ayar.rai`r$([char]1)scarletquartz /yok`r$([char]1)scarletquartz a b`r$([char]1)" +
+                    "scarletquartz`r$([char]2)/veri/zayif/temiz.rai`r$([char]1)ps`r$([char]1)scarletquartz`r$([char]2)`r$([char]1)scarletquartz /yok$([char]0x202E)x`r$([char]1)hexdump /veri/zayif/ham`r$([char]1)" +
+                    "scarletquartz /bin`r$([char]1)scarletquartz /prog`r$([char]1)cik`r$([char]1)scarletquartz /veri`r$([char]1)bitti`r") }
     @{ Ad = "rastgeler"; Test = "";          Bellek = "512M"; QemuEk = @("-cpu", "qemu64,+rdrand")
        Bekle = @("Rastgele  : ChaCha20; kaynak RDRAND", "rastgele farkli: true", "rastgele kaynak: rdrand", "seri satiri: bitti", "NOT:kaynak zamanlama", "NOT:hata: ")
        BekleSonra = $acilislar_farkli
