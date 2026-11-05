@@ -75,7 +75,37 @@ $ortak = @(
 )
 # ToUpper() Türkçe yerelde "cift" → "CİFT" (noktalı İ) yapar ve makro adı bozulur.
 if ($Test) { $ortak += "-DRAIDEN_TEST_$($Test.ToUpperInvariant())" }
+
+# Root parolasi: yalnizca tuzlu ozeti imaja girer, duz metin hicbir dosyaya yazilmaz. Tuz bir kez
+# uretilir, build/ altinda kalir. Parola kalici ortam degiskeninden: testler de ayni yerden okur.
+$uretilen = Join-Path $kok "build\uretilen"
+New-Item -ItemType Directory -Force $uretilen | Out-Null
+$root_varsayilan = -not $env:RAIDEN_ROOT_PAROLA
+$root_parola = if ($root_varsayilan) { "raiden" } else { $env:RAIDEN_ROOT_PAROLA }
+if ($root_parola.Length -gt 512) { throw "Root parolasi en cok 512 karakter olabilir." }
+$tuz_dosyasi = Join-Path $uretilen "root_tuz.bin"
+if (-not (Test-Path $tuz_dosyasi)) {
+    $yeni_tuz = New-Object byte[] 16
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($yeni_tuz)
+    [IO.File]::WriteAllBytes($tuz_dosyasi, $yeni_tuz)
+}
+$root_tuz = [IO.File]::ReadAllBytes($tuz_dosyasi)
+$root_yineleme = 100000
+$turetici = [Security.Cryptography.Rfc2898DeriveBytes]::new([Text.Encoding]::UTF8.GetBytes($root_parola), $root_tuz, $root_yineleme, [Security.Cryptography.HashAlgorithmName]::SHA256)
+$root_ozet = $turetici.GetBytes(32)
+$turetici.Dispose()
+$dizi = { param($b) ($b | ForEach-Object { "0x{0:x2}" -f $_ }) -join ", " }
+[IO.File]::WriteAllText((Join-Path $uretilen "root_parola.inc"), @"
+// build.ps1 uretti.
+constexpr unsigned char ROOT_TUZ[] = {$(& $dizi $root_tuz)};
+constexpr unsigned char ROOT_OZET[] = {$(& $dizi $root_ozet)};
+constexpr unsigned ROOT_YINELEME = $root_yineleme;
+constexpr bool ROOT_VARSAYILAN = $($root_varsayilan.ToString().ToLowerInvariant());
+"@)
+if ($root_varsayilan) { Write-Host "Root parolasi: varsayilan (RAIDEN_ROOT_PAROLA ile degisir)" -ForegroundColor Yellow }
+
 $cpp_bayraklari = $ortak + @(
+    "-I", $uretilen,
     "-std=c++20",
     "-fno-exceptions", "-fno-rtti",         # çekirdek çekirdeğinde ikisi de yok (VM Faz 2'de ayrı)
     "-fno-threadsafe-statics"               # __cxa_guard_* çağrısı üretme

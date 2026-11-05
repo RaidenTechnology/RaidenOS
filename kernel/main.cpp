@@ -35,6 +35,7 @@
 #include "surucu/seri.hpp"
 #include "surucu/virtio_ag.hpp"
 #include "ag/dhcp.hpp"
+#include "yetki.hpp"
 #include "zaman.hpp"
 
 namespace {
@@ -251,7 +252,7 @@ void satir_gorevi(void*)
     static uint32_t satir[AZAMI];
     int n = 0;
     int asan = 0;   // sığmayan karakterler: kısalmış satır çalışmaz, anlamı değişmiş olabilir
-    seri::yaz("raiden> ");
+    seri::yaz(kabuk::istem());
     for (;;) {
         // Ön plan süreci bitince kabuk geri gelir. Yarım satır kabuğa kalır ve görünür:
         // Enter'a basılmadan çalışmaz.
@@ -260,11 +261,21 @@ void satir_gorevi(void*)
         if (on_plan && !on_planda) {
             surec::on_plan_birak();
             if (n) seri::yaz("\n");
-            seri::yaz("raiden> ");
+            seri::yaz(kabuk::istem());
             for (int i = 0; i < n; i++) seri::yaz_utf8(satir[i]);
         }
         const char* kaynak = "";
         const uint32_t k = girdi_al(kaynak);
+        // Parola kipinde hiçbir şey yansımaz ve satır hiçbir yere gitmez.
+        const bool gizli = kabuk::parola_kipinde();
+        if (gizli && k == 3) {
+            seri::yaz("^C\n");
+            yetki::sil(satir, sizeof satir);
+            n = asan = 0;
+            kabuk::parola_vazgec();
+            seri::yaz(kabuk::istem());
+            continue;
+        }
         if (on_planda && k == 3) {
             seri::yaz("^C\n");
             surec::oldur(on_plan);
@@ -284,7 +295,7 @@ void satir_gorevi(void*)
                 asan--;
             } else if (n) {
                 n--;
-                seri::yaz("\b \b");
+                if (!gizli) seri::yaz("\b \b");
             }
             continue;
         }
@@ -295,16 +306,25 @@ void satir_gorevi(void*)
                 continue;
             }
             satir[n++] = k;
-            seri::yaz_utf8(k);
+            if (!gizli) seri::yaz_utf8(k);
             continue;
         }
         seri::yaz("\n");
+        if (gizli) {
+            kabuk::parola_bitti(satir, n, asan != 0);
+            yetki::sil(satir, sizeof satir);
+            n = asan = 0;
+            // Ceza sırasında yazılan parola komut olarak çalışıp ekrana düşmesin.
+            while (girdi_al(kaynak)) {}
+            seri::yaz(kabuk::istem());
+            continue;
+        }
         if (asan) {
             seri::yaz("satir cok uzun, calistirilmadi: en cok ");
             seri::yaz_sayi(AZAMI);
             seri::yaz(" karakter\n");
             n = asan = 0;
-            if (!on_planda) seri::yaz("raiden> ");
+            if (!on_planda) seri::yaz(kabuk::istem());
             continue;
         }
         if (on_planda) {
@@ -316,7 +336,7 @@ void satir_gorevi(void*)
             continue;
         }
         if (kabuk::calistir(satir, n)) {
-            if (!surec::on_plan_kimlik()) seri::yaz("raiden> ");
+            if (!surec::on_plan_kimlik() && !kabuk::parola_kipinde()) seri::yaz(kabuk::istem());
             n = 0;
             continue;
         }
@@ -329,7 +349,8 @@ void satir_gorevi(void*)
             if (i) seri::yaz(" ");
             yaz_kod_noktasi(satir[i]);
         }
-        seri::yaz("]\nraiden> ");
+        seri::yaz("]\n");
+        seri::yaz(kabuk::istem());
         n = 0;
     }
 }
@@ -416,6 +437,7 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     tcp::oz_sinama();
     udp::oz_sinama();
     dhcp::oz_sinama();
+    yetki::oz_sinama();
     paket::izle();
     virtio_ag::kur();
     virtio_ag::oz_sinama();

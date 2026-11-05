@@ -281,6 +281,18 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       teklif ve onaylar, red, kayıp paket, yenilemede red, kira sonu. Sunucu kimlik doğrulamaz
       (DHCP'nin doğası): aynı ağdaki sahte sunucu geçerli görünen kira verebilir. Teklif edilen
       adresin ağda boş olduğu ARP ile sınanmaz; bu yüzden adres çakışması fark edilmez
+- [x] Root oturumu (`kernel/yetki.cpp`): `root` parola sorar, istem `raiden# ` olur, `cik` kapatır.
+      `+ag`, `+tara`, `+yaz`, `+yakala` yalnızca bu oturumda verilebilir; root süreçlere kendiliğinden
+      izin vermez. Varsayılan parola `raiden`, herkesçe bilinir ve girişte uyarı verir; değiştirmek
+      için `RAIDEN_ROOT_PAROLA` ayarlanıp derlenir. İmaja yalnızca tuzlu özet girer
+      (PBKDF2-HMAC-SHA256, 100.000 yineleme; OWASP daha yükseğini önerir, tek çekirdekte ve QEMU'da
+      girişi yavaşlatmamak için böyle). Parola yansımaz, yanlış deneme 1 s'den 30 s'ye artan ceza
+      alır, ceza sırasında yazılanlar atılır (`root`, `rootozel`). Sınırlar: kalıcı disk olmadığı için
+      parola sistem içinden değiştirilemez ve ceza sayacı açılışta sıfırlanır; oturum zaman aşımına
+      uğramaz; okumak hâlâ herkese açık; diski ele geçiren çekirdeği değiştirebilir.
+- [ ] ScarletQuartz: dosya yolunu sınayan güvenlik aracı, logo `docs/scarletquartz/`
+- [ ] Midas: dosya yolundaki geçmiş saldırı izlerini raporlayan araç, logo `docs/midas/`. Ön koşulu
+      denetim kaydı ve kalıcı disk; rapor "saldırı olmadı" diyemez, kapsamıyla "iz yok" der
 - [ ] Siber güvenlik: TLS
 - [ ] Yazılım: sistem içi RaidenScript IDE, hata ayıklayıcı
 - [ ] Varsayılan diller: RaidenOS'a başka dil eklense de RaidenScript ön kurulu ve ilk seçenek
@@ -304,7 +316,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 55 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
+./tools/tum-testler.ps1  # 57 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv

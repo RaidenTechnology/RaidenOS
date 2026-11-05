@@ -14,6 +14,14 @@ constexpr int SATIR_AZAMI = 512;
 // sınırlıdır) ve true döner. Değilse hiçbir şey yazmadan false.
 bool calistir(const uint32_t* satir, int uzunluk);
 
+// Sıradaki satır komut değil root parolası: yankılanmaz, satır düzenleyici bunu sorar.
+bool parola_kipinde();
+void parola_bitti(const uint32_t* satir, int uzunluk, bool asti);
+void parola_vazgec();
+
+// "raiden> " ya da root oturumunda "raiden# ".
+const char* istem();
+
 // Kod noktasını yazar, bayt sayısını döner; h en az 4 bayt.
 uint32_t utf8_yaz(uint32_t k, char* h);
 

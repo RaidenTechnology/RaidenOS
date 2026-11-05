@@ -126,7 +126,7 @@ $senaryolar = @(
     # Guvenlik araclari: ozet ve segmentler host araclariyla karsilastirilir (BekleSonra derlemeden
     # sonra hesaplanir). Tarama iki parcaya bolunen aralikta da bulur; izinsiz arac reddedilir.
     @{ Ad = "guvenlik";  Test = "";          Bellek = "512M"; Sure = 240; Dinleyici = @(18081, 23); QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0")
-       Bekle = @("yakalandi: kripto.sha256: kullanim", "yakalandi: kripto.sha256_dosya: /yok: dosya yok", "yakalandi: fs.dizgeler: /yok: dosya yok", "yakalandi: fs.dizgeler: kullanim", "yakalandi: fs.frekans: /yok: dosya yok", "kripto: tamam", "kullanim: sha256", "sha256: kripto.sha256_dosya: /yok: dosya yok", "kullanim: strings", "strings: fs.dizgeler: kullanim", "kullanim: entropi", "/veri/bos: 0 bayt, 0", "kullanim: elf", "elf: /bin/elf.rai: ELF degil", "elf: /veri/kisa: kesik dosya", "elf: /veri/yarim: kesik dosya", "LOAD rwx 0x0000000000001000 dosya 16 bellek 32", "0x0000000060000000 r-- 0x0000000000000000 dosya 0 bellek 0", "2 segment", "dikkat: 1 segment hem yazilabilir hem calistirilabilir", "ELF64 x86-64, calistirilabilir, giris 0x0000000000001078", "ikili dosyalar yazildi", "`nxyz`nY$([char]0x131)ld$([char]0x131)r$([char]0x131)m $([char]0x11F)$([char]0xFC)$([char]0x15F)`n`tabcd`n", "`nY$([char]0x131)ld$([char]0x131)r$([char]0x131)m $([char]0x11F)$([char]0xFC)$([char]0x15F)`n`tabcd`nraiden> strings /veri/ikili 6", "23/tcp acik  telnet", " acik, 5 port", "YANKI:GET / HTTP/1.0`n", "elf: fs.onaltilik: /yok: dosya yok", "00000000  7f 45 4c 46 02 01 01", "tara: ag.tara: izin yok", "18081/tcp acik", "--- 1 acik, 4 port", "--- 1 acik, 258 port", "tara: ag.tara: yalnizca yerel ag", "kullanim: +tara tara", "baglan: ag.bagla: izin yok", "baglandi: 10.0.2.2:18081", "RAIDEN-TEST-220", "YANKI:selam dunya", "[karsi taraf kapatti]", "baglan: ag.bagla: ", "YANKI:GET /deneme HTTP/1.0`nHost: 10.0.2.2`nConnection: close`n`n", "http: ag.bagla: izin yok", "seri satiri: bitti", "NOT:yanlis ", "NOT:hata beklenirdi", "NOT:-7 port", "NOT:ag.tara: kullanim", "NOT:Sayfa hatasi", "NOT:terminate:")
+       Bekle = @("yakalandi: kripto.sha256: kullanim", "yakalandi: kripto.sha256_dosya: /yok: dosya yok", "yakalandi: fs.dizgeler: /yok: dosya yok", "yakalandi: fs.dizgeler: kullanim", "yakalandi: fs.frekans: /yok: dosya yok", "kripto: tamam", "kullanim: sha256", "sha256: kripto.sha256_dosya: /yok: dosya yok", "kullanim: strings", "strings: fs.dizgeler: kullanim", "kullanim: entropi", "/veri/bos: 0 bayt, 0", "kullanim: elf", "elf: /bin/elf.rai: ELF degil", "elf: /veri/kisa: kesik dosya", "elf: /veri/yarim: kesik dosya", "LOAD rwx 0x0000000000001000 dosya 16 bellek 32", "0x0000000060000000 r-- 0x0000000000000000 dosya 0 bellek 0", "2 segment", "dikkat: 1 segment hem yazilabilir hem calistirilabilir", "ELF64 x86-64, calistirilabilir, giris 0x0000000000001078", "ikili dosyalar yazildi", "`nxyz`nY$([char]0x131)ld$([char]0x131)r$([char]0x131)m $([char]0x11F)$([char]0xFC)$([char]0x15F)`n`tabcd`n", "`nY$([char]0x131)ld$([char]0x131)r$([char]0x131)m $([char]0x11F)$([char]0xFC)$([char]0x15F)`n`tabcd`nraiden# strings /veri/ikili 6", "23/tcp acik  telnet", " acik, 5 port", "YANKI:GET / HTTP/1.0`n", "elf: fs.onaltilik: /yok: dosya yok", "00000000  7f 45 4c 46 02 01 01", "tara: ag.tara: izin yok", "18081/tcp acik", "--- 1 acik, 4 port", "--- 1 acik, 258 port", "tara: ag.tara: yalnizca yerel ag", "kullanim: +tara tara", "baglan: ag.bagla: izin yok", "baglandi: 10.0.2.2:18081", "RAIDEN-TEST-220", "YANKI:selam dunya", "[karsi taraf kapatti]", "baglan: ag.bagla: ", "YANKI:GET /deneme HTTP/1.0`nHost: 10.0.2.2`nConnection: close`n`n", "http: ag.bagla: izin yok", "seri satiri: bitti", "NOT:yanlis ", "NOT:hata beklenirdi", "NOT:-7 port", "NOT:ag.tara: kullanim", "NOT:Sayfa hatasi", "NOT:terminate:")
        BekleSonra = {
            $h = { param($y) (Get-FileHash $y -Algorithm SHA256).Hash.ToLower() }
            $entropi = {
@@ -383,6 +383,41 @@ $senaryolar = @(
            if ($yok -ne 1) { "DHCP cevabi yok $yok kez yazildi, 1 kez yazilmali" }
        }
        SeriGirdi = ("$([char]2)$([char]2)$([char]2)ag`r$([char]1)ping 192.168.50.1 1`r$([char]1)rs +ag agbilgi.rai`r$([char]1)+ag dns lan.test`r$([char]1)$("$([char]2)" * 15)ping 192.168.50.1 1`r$([char]1)ag`r$([char]1)$("$([char]2)" * 22)ag`r$([char]1)+ag dns lan.test`r$([char]1)ping 8.8.8.8 1`r$([char]1)bitti`r") }
+    # Root: izin yalnizca oturumda verilir, parola yankilanmaz ve komuta dusmez, yanlis deneme ceza
+    # alir, satir siniri asan parola tutmaz, cikinca izin yine verilemez. Her izin kapisi ayri sinanir.
+    @{ Ad = "root";      Test = "";          Bellek = "512M"; Sure = 120; GirisYok = $true
+       Bekle = @("yetki oz sinama:", "cik: root oturumu yok", "root: parola yanlis", "Parola: ^C", "root oturumu acildi", "uyari: varsayilan parola", "root: oturum zaten acik", "raiden# ", "ROOTYAZI", "root oturumu kapandi", "kullanim: root", "seri satiri: bitti", "NOT:yanlisparola", "NOT:seri satiri: raiden", "NOT:seri satiri: DUSEN", "NOT:seri satiri: rai", "NOT:Sayfa hatasi", "NOT:hata: ")
+       BekleSonra = {
+           $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log")) -replace "`r", ""
+           $red = [regex]::Matches($seri, "izin vermek root ister").Count
+           if ($red -ne 6) { "izin reddi $red kez, 6 olmali" }
+           $bos = [regex]::Matches($seri, "Parola: `n").Count
+           if ($bos -ne 5) { "parola satiri $bos kez bos, 5 olmali: yankilanmis olabilir" }
+           if (([regex]::Matches($seri, "root: parola yanlis")).Count -ne 4) { "yanlis parola bildirimi 4 kez olmali" }
+           $yazi = ([regex]::Matches($seri, "(?m)^ROOTYAZI$")).Count
+           if ($yazi -ne 3) { "giristen sonra ceza sifirlanmadi: ROOTYAZI $yazi kez, 3 olmali" }
+           if ($seri -cmatch "(?m)^KACAK$") { "izinsiz yazma gerceklesti" }
+           $once = $seri.IndexOf("root oturumu acildi"); $sonra = $seri.IndexOf("root oturumu kapandi")
+           if ($once -lt 0 -or $sonra -lt $once) { "oturum sirasi bozuk" }
+           elseif ($seri.IndexOf("ROOTYAZI", $sonra) -lt 0) { "root kapaninca izinsiz okuma calismadi" }
+           if ($seri.IndexOf("raiden# ") -lt $once) { "root istemi oturumdan once" }
+           if ($sonra -ge 0 -and $seri.IndexOf("raiden# ", $sonra) -ge 0) { "root kapaninca istem degismedi" }
+       }
+       SeriGirdi = ("+yaz yaz /veri/kacak KACAK`r$([char]1)calistir +ag selam`r$([char]1)rs +yaz agbilgi.rai`r$([char]1)+yaz include fs`r$([char]1)cik`r$([char]1)root x`r$([char]1)" +
+                    "root`ryanlisparola`rDUSEN`r$([char]1)root`rrai$([char]3)$([char]1)" +
+                    "root`r$([char]5)raiden$('x' * 600)$([char]5)`r$([char]1)root`rucuncu`r$([char]2)DUSEN`r$([char]1)" +
+                    "root`rraiX$([char]8)den`r$([char]1)root`r$([char]1)+yaz yaz /veri/kok ROOTYAZI`r$([char]1)cat /veri/kok`r$([char]1)cik`r$([char]1)" +
+                    "cat /veri/kok`r$([char]1)+yaz yaz /veri/kacak KACAK`r$([char]1)+tara tara 10.0.2.2 1-2`r$([char]1)cat /veri/kacak`r$([char]1)root`rsifirlandi`r$([char]2)$([char]2)cat /veri/kok`r$([char]1)$([char]1)bitti`r") }
+    # Ozel parola tam satir siniri boyunda: derlenen ozet kullanilir, varsayilan tutmaz, uyari cikmaz.
+    # Turkce harf ve uzun anahtar iki yanda ayni olmali (build.ps1'deki .NET, cekirdekteki PBKDF2).
+    # Sinirdan bir fazla yazan, parolanin dogru basini yazmis olsa da giremez.
+    @{ Ad = "rootozel";  Test = "";          Bellek = "512M"; Sure = 60; GirisYok = $true; RootParola = "k$([char]0x131)z$([char]0x131)l kuvars$('x' * 500)"
+       Bekle = @("root oturumu acildi", "OZELYAZI", "seri satiri: bitti", "NOT:uyari: varsayilan", "NOT:Sayfa hatasi", "NOT:hata: ")
+       BekleSonra = {
+           $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log"))
+           if (([regex]::Matches($seri, "root: parola yanlis")).Count -ne 2) { "varsayilan ve sinir asan parola reddedilmeli" }
+       }
+       SeriGirdi = ("root`rraiden`r$([char]1)root`r$([char]5)k$([char]0x131)z$([char]0x131)l kuvars$('x' * 501)$([char]5)`r$([char]1)root`r$([char]5)k$([char]0x131)z$([char]0x131)l kuvars$('x' * 500)$([char]5)`r$([char]1)+yaz yaz /veri/o OZELYAZI`r$([char]1)cat /veri/o`r$([char]1)bitti`r") }
     @{ Ad = "rastgeler"; Test = "";          Bellek = "512M"; QemuEk = @("-cpu", "qemu64,+rdrand")
        Bekle = @("Rastgele  : ChaCha20; kaynak RDRAND", "rastgele farkli: true", "rastgele kaynak: rdrand", "seri satiri: bitti", "NOT:kaynak zamanlama", "NOT:hata: ")
        BekleSonra = $acilislar_farkli
@@ -513,6 +548,13 @@ function Lan-Baslat {
     $p
 }
 
+# Izin veren senaryo once root olur; izin vermeyen sifirsiz kalir, kisitli kabuk da sinansin.
+function Root-Girisli($s) {
+    if ($s.GirisYok -or $s.SeriGirdi -cnotmatch '\+(ag|tara|yaz|yakala)\b') { return $s.SeriGirdi }
+    $parola = if ($env:RAIDEN_ROOT_PAROLA) { $env:RAIDEN_ROOT_PAROLA } else { "raiden" }
+    "root`r$parola`r$([char]1)" + $s.SeriGirdi
+}
+
 function Sayi([string]$metin, [string]$desen) {
     $m = [regex]::Match($metin, $desen)
     if ($m.Success) { [int]$m.Groups[1].Value } else { $null }
@@ -527,7 +569,7 @@ $turlar = foreach ($s in $senaryolar) {
         try {
             if ($tur -gt 1 -and -not $derlendi) { throw "ilk turda derlenemedi" }
             $ek = if ($s.Tuslar) { @{ Tuslar = $s.Tuslar; Bekle = "klavye satiri:" } }
-                  elseif ($s.SeriGirdi) { @{ SeriGirdi = $s.SeriGirdi; Bekle = "seri satiri:" } }
+                  elseif ($s.SeriGirdi) { @{ SeriGirdi = (Root-Girisli $s); Bekle = "seri satiri:" } }
                   else { @{} }
             if ($s.QemuEk) { $ek.QemuEk = $s.QemuEk }
             if ($s.Sure) { $ek.Sure = $s.Sure }
@@ -535,7 +577,10 @@ $turlar = foreach ($s in $senaryolar) {
             if ($s.SahteDns) { $dinleyiciler += Dns-Baslat $s.SahteDns }
             if ($s.SahteLan) { $dinleyiciler += Lan-Baslat }
             try {
-                & "$kok\tools\boot-testi.ps1" -Test $s.Test -Bellek $s.Bellek -Derlemeden:($tur -gt 1) @ek *> $gunluk
+                $parola_eski = $env:RAIDEN_ROOT_PAROLA
+                if ($s.RootParola) { $env:RAIDEN_ROOT_PAROLA = $s.RootParola }
+                try { & "$kok\tools\boot-testi.ps1" -Test $s.Test -Bellek $s.Bellek -Derlemeden:($tur -gt 1) @ek *> $gunluk }
+                finally { $env:RAIDEN_ROOT_PAROLA = $parola_eski }
             } finally {
                 foreach ($d in $dinleyiciler) { $d.Stop() }
             }

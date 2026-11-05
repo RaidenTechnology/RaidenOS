@@ -98,7 +98,7 @@ function Tuslari-Gonder([string[]]$tuslar) {
 function Seriye-Gonder([string]$metin) {
     $istemci = New-Object System.Net.Sockets.TcpClient("127.0.0.1", $seri_port)
     $akis = $istemci.GetStream()
-    $istem = { ([regex]::Matches("$(Get-Content $seri -Raw -ErrorAction SilentlyContinue)", "raiden> ")).Count }
+    $istem = { ([regex]::Matches("$(Get-Content $seri -Raw -ErrorAction SilentlyContinue)", "raiden[>#] ")).Count }
     # Çıktı logfile'dan okunur ama soketten de boşaltılmalı: tampon dolunca QEMU neredeyse durur.
     $cop = New-Object byte[] 65536
     $bosalt = { while ($akis.DataAvailable) { [void]$akis.Read($cop, 0, $cop.Length) } }
