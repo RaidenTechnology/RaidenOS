@@ -33,6 +33,7 @@ bool yetenek_coz(const char* s, uint32_t& yetenek)
     else if (ayni(s, "+tara")) yetenek |= abi::YET_TARA;
     else if (ayni(s, "+yaz")) yetenek |= abi::YET_YAZ;
     else if (ayni(s, "+yakala")) yetenek |= abi::YET_YAKALA;
+    else if (ayni(s, "+sina")) yetenek |= abi::YET_SINA;
     else return false;
     return true;
 }
@@ -52,6 +53,7 @@ bool izin_verilebilir(uint32_t yetenek)
     ekle(abi::YET_TARA, "+tara");
     ekle(abi::YET_YAZ, "+yaz");
     ekle(abi::YET_YAKALA, "+yakala");
+    ekle(abi::YET_SINA, "+sina");
     denetim::kaydet(denetim::Olay::YetkiReddi, 0, "kabuk", yetenek, 0, ek, b);
     return false;
 }
@@ -97,8 +99,8 @@ void yardim()
     seri::yaz("  ag                  adres, ARP tablosu, sayaclar\n");
     seri::yaz("  ping <ip> [adet]    yanki istegi (1-100, varsayilan 4)\n");
     seri::yaz("  programlar          gomulu kullanici programlari\n");
-    seri::yaz("  calistir [+ag] [+tara] [+yaz] [+yakala] <program> [arg]  halka 3'te surec; izinler + ile verilir\n");
-    seri::yaz("  rs [+ag] [+tara] [+yaz] [+yakala] [dosya.rai]  RaidenScript: dosya yoksa etkilesimli; terminal ona gecer\n");
+    seri::yaz("  calistir [+ag] [+tara] [+yaz] [+yakala] [+sina] <program> [arg]  halka 3'te surec; izinler + ile verilir\n");
+    seri::yaz("  rs [+ag] [+tara] [+yaz] [+yakala] [+sina] [dosya.rai]  RaidenScript: dosya yoksa etkilesimli; terminal ona gecer\n");
     seri::yaz("  ls cat hexdump mkdir rm yaz duzenle  /bin'deki RaidenScript araclari; yazan: +yaz rm /veri/a\n");
     seri::yaz("  sha256 strings entropi elf  dosya inceleme; programlar /prog altinda\n");
     seri::yaz("  scarletquartz [yol]         root: yolu okuyarak acik arar, yerini raporlar\n");
@@ -183,7 +185,7 @@ void calistir_komutu(int n, char* const* s)
     bool iyi = true;
     for (; i < n && s[i][0] == '+'; i++) iyi = yetenek_coz(s[i], yetenek) && iyi;
     if (!iyi || i >= n) {
-        seri::yaz("kullanim: calistir [+ag] [+tara] [+yaz] [+yakala] <program> [argumanlar]; liste icin: programlar\n");
+        seri::yaz("kullanim: calistir [+ag] [+tara] [+yaz] [+yakala] [+sina] <program> [argumanlar]; liste icin: programlar\n");
         return;
     }
     if (!izin_verilebilir(yetenek)) return;
@@ -206,7 +208,7 @@ void rs_komutu(int n, char* const* s)
     uint32_t yetenek = 0;
     for (; i < n && s[i][0] == '+'; i++) {
         if (!yetenek_coz(s[i], yetenek)) {
-            seri::yaz("kullanim: rs [+ag] [+tara] [+yaz] [+yakala] [dosya.rai]\n");
+            seri::yaz("kullanim: rs [+ag] [+tara] [+yaz] [+yakala] [+sina] [dosya.rai]\n");
             return;
         }
     }

@@ -76,7 +76,7 @@ $senaryolar = @(
     # TCP: QEMU kullanıcı ağında 10.0.2.2 hostun kendisidir. Host tarafında bu
     # betiğin açtığı dinleyici tek açık porttur; tarayıcı onu bulmalı, gerçek
     # bağlantı selamı okuyup yankıyı almalı, yerel ağ dışı tarama reddedilmeli.
-    @{ Ad = "tcp";       Test = "";          Bellek = "512M"; Dinleyici = 18081; Sure = 90; Bekle = @("tara: izin yok", "baglan: izin yok", "uzun tarama basliyor", "tcp_sinama +tara: olduruldu", "66  tara +tara: bitti, cikis 1", "(tara): sonlandirildi", "tara: yalnizca yerel ag", "kullanim: tara", "tara: ag.tara: izin yok", "18081 acik", "--- 1 acik", "baglandi: 10.0.2.2:18081", "RAIDEN-TEST-220", "YANKI:selam", "[karsi taraf kapatti]", "baglan: 30 bayt alindi", "tara +tara: bitti, cikis 0", "seri satiri: bitti")
+    @{ Ad = "tcp";       Test = "";          Bellek = "512M"; Dinleyici = 18081; Sure = 90; Bekle = @("tara: izin yok", "baglan: izin yok", "uzun tarama basliyor", "tcp_sinama +tara: olduruldu", "67  tara +tara: bitti, cikis 1", "(tara): sonlandirildi", "tara: yalnizca yerel ag", "kullanim: tara", "tara: ag.tara: izin yok", "18081 acik", "--- 1 acik", "baglandi: 10.0.2.2:18081", "RAIDEN-TEST-220", "YANKI:selam", "[karsi taraf kapatti]", "baglan: 30 bayt alindi", "tara +tara: bitti, cikis 0", "seri satiri: bitti")
        QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0"); SeriGirdi = ("calistir tara 10.0.2.2 18081`r$([char]1)calistir baglan 10.0.2.2 18081`r$([char]1)tara 10.0.2.2`r$([char]1)$([char]2)" +
                     # Tek çağrılık uzun tarama öldürülünce hemen bitmeli: ps "oluyor" değil "olduruldu" demeli.
                     "calistir +tara tcp_sinama 10.0.2.2 1 tara_kes`rbekle 500`roldur tcp_sinama`rps`r" +
@@ -501,7 +501,7 @@ $senaryolar = @(
            $b = & $bolum "scarletquartz /bin"
            if (-not $b -or $b -cnotmatch "ozet: \d+ dosya, 0 atlandi; 0 yuksek, 0 orta") { "/bin oz taramasi temiz degil" }
            $b = & $bolum "scarletquartz /prog"
-           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 12 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
+           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 13 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
            # Cikis kodu: bulgu 1, kullanim ve yol hatasi 2, temiz 0. Tarama sirasi ps listesinde.
            if ($seri -cnotmatch "rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 0\n") { "cikis kodlari yanlis" }
            # Terminalden gelen yol da yon karakterini tasiyamaz.
@@ -512,6 +512,40 @@ $senaryolar = @(
                     "scarletquartz /veri/zayif`r$([char]1)scarletquartz /veri/zayif/ayar.rai`r$([char]1)scarletquartz /yok`r$([char]1)scarletquartz a b`r$([char]1)" +
                     "scarletquartz`r$([char]2)/veri/zayif/temiz.rai`r$([char]1)ps`r$([char]1)scarletquartz`r$([char]2)`r$([char]1)scarletquartz /yok$([char]0x202E)x`r$([char]1)hexdump /veri/zayif/ham`r$([char]1)" +
                     "scarletquartz /bin`r$([char]1)scarletquartz /prog`r$([char]1)cik`r$([char]1)scarletquartz /veri`r$([char]1)bitti`r") }
+    # SYS_SINA: hedef izinsiz, sessiz, girdisi verilen alt surec; olduren bekleyenin hedefi de olur.
+    # Hedefin cikisi, cokmesi ve reddi terminale ve denetim kaydina gitmez; sinamanin kendisi gider.
+    @{ Ad = "sina";      Test = "";          Bellek = "512M"; Sure = 180
+       Bekle = @("sina_sinama: tamam", "sina_sinama: bitti, cikis 0", "sina_sinama +yaz +sina: bitti, cikis 0", "sina_sinama +sina: bitti, cikis 0", "rs (sinanan): calisiyor", "sina_sinama +sina: olduruldu", "rs (sinanan): olduruldu",
+                 "yetenek: sina", "bas: bitti 0 7", "cikti: girdi: x|arg: [a b]|arg: [c]|yetenek: []|", "cokme: coktu 14 true true", "zaman: zaman", "bos arg: yetenek: []",
+                 "sure 0: sys.sina: /betik/sinahedef.rai: gecersiz deger", "sure 10001: sys.sina: kullanim: sys.sina(yol, girdi, ms[, argumanlar])", "sure 1.5: sys.sina: kullanim:", "sure 100: sys.sina: kullanim:","yol: sys.sina: /yok.rai: dosya yok", "arg: sys.sina: kullanim:", "sinayap bitti",
+                 "izin vermek root ister", "seri satiri: bitti", "NOT:(rodata_yaz)", "NOT:girdi: bir", "NOT:satir 99", "NOT:bilinmeyen", "NOT:sure kabul edildi")
+       BekleSonra = {
+           $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log")) -replace "`r", ""
+           $i = $seri.IndexOf("raiden# denetim`n")
+           if ($i -lt 0) { "denetim listesi yok"; return }
+           $j = $seri.IndexOf("raiden", $i + 8); if ($j -lt 0) { $j = $seri.Length }
+           $gelen = @(foreach ($m in [regex]::Matches($seri.Substring($i, $j - $i), '(?m)^#\d+ \d+\.\d{3} s (.+)$')) {
+               $s = $m.Groups[1].Value -replace 'surec [1-9]\d*', 'surec N' -replace 'son \d+\.\d{3} s', 'son T'
+               if ($s -cmatch 'sina|cokme|\(rs\)|rodata') { $s }
+           })
+           $beklenen = @(
+               "cagri-reddi surec N (sina_sinama) cagri 32 x2, son T",
+               "sinama surec N (sina_sinama) yol /betik/sinahedef.rai x7, son T",
+               "sinama surec N (sina_sinama) yol /prog/rodata_yaz",
+               "sinama surec N (sina_sinama) yol /prog/sina_sinama",
+               "sinama surec N (sina_sinama) yol /betik/sinahedef.rai x40, son T",
+               "sinama surec N (sina_sinama) yol /betik/sinahedef.rai",
+               "sinama surec N (sina_sinama) yol /betik/sinahedef.rai",
+               "sinama surec N (rs) yol /betik/sinahedef.rai",
+               "sinama surec N (rs) yol /prog/rodata_yaz",
+               "sinama surec N (rs) yol /betik/sinahedef.rai x2, son T",
+               "yetki-reddi surec 0 (kabuk) istenen +sina")
+           if (($gelen -join "|") -cne ($beklenen -join "|")) { "denetim: beklenen [$($beklenen -join ' | ')] gelen [$($gelen -join ' | ')]" }
+       }
+       SeriGirdi = (("calistir sina_sinama izinsiz", "bekle 3000", "ps", "calistir +sina +yaz sina_sinama", "bekle 20000", "bekle 20000", "ps",
+                     "calistir +sina sina_sinama bekle", "bekle 2000", "oldur rs", "bekle 1000", "ps",
+                     "calistir +sina sina_sinama bekle", "bekle 2000", "ps", "oldur sina_sinama", "bekle 1000", "ps",
+                     "rs +sina sinayap.rai", "cik", "calistir +sina sina_sinama izinsiz", "root`rraiden", "denetim") -join "`r$([char]1)") + "`r$([char]1)bitti`r" }
     @{ Ad = "denetim";   Test = "";          Bellek = "512M"; Sure = 240; GirisYok = $true
        Bekle = @("denetim oz sinama:", "kullanim: denetim", "denetim: root ister: once root yazin", "denetimyap bitti: kucuk", "denetimyap bitti: bin", "denetimyap bitti: sel", "seri satiri: bitti", "NOT:yazildi: ", "NOT:hata: ")
        BekleSonra = {
@@ -709,7 +743,7 @@ function Lan-Baslat {
 
 # Izin veren senaryo once root olur; izin vermeyen sifirsiz kalir, kisitli kabuk da sinansin.
 function Root-Girisli($s) {
-    if ($s.GirisYok -or $s.SeriGirdi -cnotmatch '\+(ag|tara|yaz|yakala)\b') { return $s.SeriGirdi }
+    if ($s.GirisYok -or $s.SeriGirdi -cnotmatch '\+(ag|tara|yaz|yakala|sina)\b') { return $s.SeriGirdi }
     $parola = if ($env:RAIDEN_ROOT_PAROLA) { $env:RAIDEN_ROOT_PAROLA } else { "raiden" }
     "root`r$parola`r$([char]1)" + $s.SeriGirdi
 }

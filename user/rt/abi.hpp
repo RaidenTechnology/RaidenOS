@@ -39,6 +39,7 @@ enum Cagri : long {
     SYS_RASTGELE,       // (adres, boy) -> boy; en çok GIRIS_CIKIS_AZAMI
     SYS_RASTGELE_KAYNAK, // -> RASTGELE_*
     SYS_AG_BILGI,       // (AgBilgi*)                                        YET_AG
+    SYS_SINA,           // (SinamaIstegi*, SinamaSonucu*): hedefi izinsiz koşturur   YET_SINA
 };
 
 // Çekirdek üretecinin tohumu. ZAYIF: geçerli donanım üreteci yok, yalnız zamanlama.
@@ -50,6 +51,7 @@ enum Yetenek : unsigned {
     YET_TARA = 1u << 1,     // aktif port taraması; hedef yalnızca yerel ağ
     YET_YAZ = 1u << 2,      // dosya sistemine yazma; okumak herkese açık
     YET_YAKALA = 1u << 3,   // bu makineden geçen çerçeveleri görme
+    YET_SINA = 1u << 4,     // programı verilen girdiyle izinsiz alt süreçte koşturma
 };
 
 enum Hata : long {
@@ -110,6 +112,35 @@ struct PaketBaslik {
     unsigned long zaman_ms;
     unsigned kayip;     // bu çerçeveden önce atılan
     unsigned giden;     // 1: giden, 0: gelen
+};
+
+// SYS_SINA: hedef `/prog/<ad>` (gömülü program) ya da `.rai` betiği (rs ile). Alt süreç hiçbir
+// izin almaz, terminale yazamaz ve terminalden okuyamaz; girdisi `girdi`dir, bitince satır
+// okuması 0 döner. Argümanlar sıfırla ayrılır (hedefin argv[1..]'i). Çağıran, alt süreç
+// bitene ya da süre dolup öldürülene dek bekler.
+struct SinamaIstegi {
+    const char* yol;
+    unsigned long yol_boy;
+    const char* arg;
+    unsigned long arg_boy;
+    const char* girdi;
+    unsigned long girdi_boy;
+    unsigned long sure_ms;
+};
+
+// OLDURULDU: süre dolmadan başkası öldürdü (kabukta `oldur`).
+enum SinamaDurumu : unsigned long { SINAMA_BITTI, SINAMA_COKTU, SINAMA_ZAMAN_ASIMI, SINAMA_OLDURULDU };
+
+constexpr unsigned long SINAMA_ARG_AZAMI = 512, SINAMA_ARG_ADET = 7, SINAMA_SURE_AZAMI = 10000, SINAMA_CIKTI = 256;
+
+struct SinamaSonucu {
+    unsigned long durum;        // SinamaDurumu
+    unsigned long cikis_kodu;   // SINAMA_BITTI
+    unsigned long istisna, hata_kodu, rip, adres;   // SINAMA_COKTU; adres sayfa hatasında
+    unsigned long sure_ms;
+    unsigned long cikti_toplam; // alt sürecin yazdığı bayt
+    unsigned long cikti_boy;    // ciktiya düşen: yazılanın son SINAMA_CIKTI baytı
+    char cikti[SINAMA_CIKTI];
 };
 
 // Süreç öbeği burada başlar, SYS_OBEK_BUYUT ile yukarı doğru büyür.

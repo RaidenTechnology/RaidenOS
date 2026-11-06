@@ -315,6 +315,18 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       satırı birebir ve halka dönüşünü bekler. Sınırlar: yeniden açılışta silinir (kalıcı disk
       yok); çok sayıda farklı olay eski olayları halkadan atabilir; özet zinciri yok, kaydın
       değiştirilmediği kanıtlanamaz; çekirdek içi öz sınama süreçleri kaydedilmez
+- [x] Sınama çağrısı (`SYS_SINA`, izin `+sina`, RaidenScript'te `sys.sina`): bir süreç yalnızca
+      `/prog/<ad>` gömülü programı ya da var olan `.rai` betiğini hedef olarak koşturabilir.
+      Hedef izinsizdir (kendisi de sınama yapamaz), terminale yazamaz ve terminalden okuyamaz:
+      girdisini (en çok 4 KiB) çağıran verir, çıktısının son 256 baytı geri döner. En çok 7
+      argüman, 1-10.000 ms süre; süre dolarsa hedef öldürülür, bekleyen öldürülürse hedef de ölür.
+      Sonuç: bitti/çöktü/zaman aşımı/öldürüldü, çıkış kodu, istisna, RIP ve hata adresi. Yuva
+      sonuç okunana dek tutulur. Denetim kaydına her sınama yoluyla girer (`x40`); hedefin
+      çöküşü ve izinsiz çağrısı girmez, yoksa tek bir sınama oturumu halkayı süpürürdü. Yolda
+      sıfır bayt reddedilir. `sina` senaryosu hata kodlarını, kısa tamponda bölünen satırı, 40
+      arka arkaya sınamayı (tablo 16 yuva) ve iki yönde öldürmeyi sınar. Sınırlar: hedef çağıranla
+      aynı çekirdeği paylaşır, zaman aşımı en az 1 ms adımlıdır; hedefin bellek ve dosya
+      kullanımı ayrıca sınırlanmaz (okuma herkese açık)
 - [ ] ScarletQuartz katman 2: örnek girdilerle sınama (fuzzing), yalnız seçilen programda
 - [ ] Midas: dosya yolundaki geçmiş saldırı izlerini raporlayan araç, logo `docs/midas/`. Ön koşulu
       denetim kaydı ve kalıcı disk; rapor "saldırı olmadı" diyemez, kapsamıyla "iz yok" der
@@ -341,7 +353,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 59 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, ScarletQuartz, denetim kaydı, her çökme türü; her biri
+./tools/tum-testler.ps1  # 60 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, ScarletQuartz, denetim kaydı, sınama çağrısı, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv

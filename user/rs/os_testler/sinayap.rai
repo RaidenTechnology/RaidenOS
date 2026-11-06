@@ -1,0 +1,33 @@
+# sys.sina köprüsünün sınaması: `rs +sina sinayap.rai`. Hedef /betik/sinahedef.rai.
+include sys
+
+print("yetenek: " + sys.yetenek())
+
+# Argümanlar satır sonuyla ayrılır; dönen metnin ilk satırı sayılar, ardından çıktı.
+s = sys.sina("/betik/sinahedef.rai", "yaz\nx", 2000, "a b\nc")
+bas = s.split("\n")[0]
+p = bas.split(" ")
+print("bas: " + p[0] + " " + p[1] + " " + str(p.len()))
+print("cikti: " + s[bas.len() + 1..].replaceAll("\n", "|"))
+
+r = sys.sina("/prog/rodata_yaz", "", 2000).split("\n")[0].split(" ")
+print("cokme: " + r[0] + " " + r[2] + " " + str(r[3].startsWith("0x4")) + " " + str(r[4].startsWith("0x4")))
+
+print("zaman: " + sys.sina("/betik/sinahedef.rai", "dongu\n", 200).split(" ")[0])
+print("bos arg: " + sys.sina("/betik/sinahedef.rai", "yaz\n", 2000, "").split("\n")[1])
+
+for yanlis in [0, 10001, 1.5, "100"]:
+    try:
+        sys.sina("/betik/sinahedef.rai", "", yanlis)
+        print("sure kabul edildi")
+    catch e:
+        print("sure " + str(yanlis) + ": " + e.message)
+try:
+    sys.sina("/yok.rai", "", 100)
+catch e:
+    print("yol: " + e.message)
+try:
+    sys.sina("/betik/sinahedef.rai", "", 100, 5)
+catch e:
+    print("arg: " + e.message)
+print("sinayap bitti")

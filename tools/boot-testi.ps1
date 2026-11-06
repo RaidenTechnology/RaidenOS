@@ -116,7 +116,8 @@ function Seriye-Gonder([string]$metin) {
         }
         if ($b -eq 1) {
             # Yeni istem gelmeden bir sonraki satırı yazma: yankı sürecin çıktısına karışır.
-            $son = (Get-Date).AddSeconds(30)
+            # 60 s: derin.rai'nin 200 x 500 karelik istisna döngüsü QEMU'da ~30 s sürer.
+            $son = (Get-Date).AddSeconds(60)
             while ((& $istem) -le $gorulen -and (Get-Date) -lt $son) { & $bosalt; Start-Sleep -Milliseconds 50 }
             $gorulen = & $istem
             continue

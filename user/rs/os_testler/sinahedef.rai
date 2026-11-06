@@ -1,0 +1,38 @@
+# SYS_SINA'nın hedefi: ilk girdi satırı ne yapacağını seçer. sina_sinama ve ScarletQuartz
+# katman 2 senaryosu bunu koşturur; kendi başına anlamı yok.
+include sys
+
+komut = sys.satir().trim()
+if komut == "yaz":
+    # Girdinin kalanını, argümanları ve izinleri geri yazar: hedef ne gördü?
+    satir = sys.satir()
+    while satir != "":
+        sys.yaz("girdi: " + satir)
+        satir = sys.satir()
+    i = 0
+    while i < sys.argc():
+        print("arg: [" + sys.arg(i) + "]")
+        i = i + 1
+    print("yetenek: [" + sys.yetenek() + "]")
+elif komut == "cik":
+    sys.cik(int(sys.satir().trim()))
+elif komut == "dongu":
+    while true:
+        komut = komut
+elif komut == "hata":
+    int("sayi degil")
+elif komut == "sina":
+    # Hedefin izni yok: kendisi de hedef koşturamaz.
+    try:
+        sys.sina("/betik/sinahedef.rai", "", 100)
+        print("sina: calisti")
+    catch e:
+        print("sina: " + e.message)
+elif komut == "uzun":
+    # Çıktının yalnız sonu çağırana döner.
+    i = 0
+    while i < 100:
+        print("satir " + str(i))
+        i = i + 1
+else:
+    print("bilinmeyen: [" + komut + "]")

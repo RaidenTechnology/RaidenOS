@@ -19,6 +19,7 @@ enum class Olay : uint8_t {
     CagriReddi,     // süreç izni olmayan çağrı yaptı; deger: çağrı numarası
     DosyaReddi,     // süreç izni olmayan dosya işlemi yaptı; ek: yol, deger: çağrı numarası
     Cokme,          // süreç istisnayla öldü; deger: vektör, deger2: RIP
+    Sinama,         // süreç SYS_SINA ile hedef koşturdu; ek: hedefin yolu
 };
 
 // Süreç kimliği 0 kabuktur. ek isteğe bağlı, ham bayttır: yazdırılırken temizlenir.

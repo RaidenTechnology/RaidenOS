@@ -61,6 +61,50 @@ bool tam(const Arg& a, uint64_t azami, uint64_t& d)
     return static_cast<double>(d) == a.sayi;
 }
 
+std::string onaltilik(uint64_t d)
+{
+    static const char R[] = "0123456789abcdef";
+    char t[19] = "0x";
+    int n = 0;
+    for (uint64_t k = d; k; k >>= 4) n++;
+    if (!n) n = 1;
+    for (int i = n - 1; i >= 0; i--, d >>= 4) t[2 + i] = R[d & 15];
+    t[2 + n] = 0;
+    return t;
+}
+
+// sys.sina(yol, girdi, ms[, argumanlar]): argümanlar satır sonuyla ayrılır. Dönen metnin ilk
+// satırı "durum cikis istisna rip adres ms toplam", ardından hedefin çıktısının son baytları.
+Sonuc sina_cagrisi(const std::vector<Arg>& a)
+{
+    uint64_t ms = 0;
+    if (a.size() < 3 || a.size() > 4 || !a[0].dize || !a[1].dize || !tam(a[2], raiden::SINAMA_SURE_AZAMI, ms) || (a.size() == 4 && !a[3].dize)) {
+        return hata_sonuc("sys.sina", "kullanim: sys.sina(yol, girdi, ms[, argumanlar])");
+    }
+    std::string arg;
+    if (a.size() == 4 && !a[3].dize->empty()) {
+        arg = *a[3].dize;
+        for (char& c : arg)
+            if (c == '\n') c = 0;
+        arg += '\0';
+    }
+    const std::string& yol = *a[0].dize;
+    const std::string& girdi = *a[1].dize;
+    const raiden::SinamaIstegi istek{yol.data(), yol.size(), arg.data(), arg.size(), girdi.data(), girdi.size(), ms};
+    static raiden::SinamaSonucu r;
+    const long n = raiden::sina(&istek, &r);
+    if (n < 0) return hata_sonuc("sys.sina", yol + ": " + raiden::hata_metni(n));
+    static const char* const DURUM[] = {"bitti", "coktu", "zaman", "olduruldu"};
+    std::string s = r.durum < 4 ? DURUM[r.durum] : "?";
+    for (const std::string& p : {std::to_string(r.cikis_kodu), std::to_string(r.istisna), onaltilik(r.rip), onaltilik(r.adres), std::to_string(r.sure_ms), std::to_string(r.cikti_toplam)}) {
+        s += ' ';
+        s += p;
+    }
+    s += '\n';
+    s.append(r.cikti, r.cikti_boy);
+    return dize_sonuc(s);
+}
+
 // Betiğin kendi argümanları: sys.arg ile okunur.
 long betik_argc;
 char** betik_argv;
@@ -102,8 +146,10 @@ Sonuc sys_cagrisi(const std::string& fn, const std::vector<Arg>& a)
         if (y & raiden::YET_TARA) s += s.empty() ? "tara" : ",tara";
         if (y & raiden::YET_YAZ) s += s.empty() ? "yaz" : ",yaz";
         if (y & raiden::YET_YAKALA) s += s.empty() ? "yakala" : ",yakala";
+        if (y & raiden::YET_SINA) s += s.empty() ? "sina" : ",sina";
         return dize_sonuc(s);
     }
+    if (fn == "sina") return sina_cagrisi(a);
     uint64_t ms = 0;
     if (a.size() != 1 || !tam(a[0], 3600000, ms)) return hata_sonuc(ad, "kullanim: sys.uyu(ms), 0-3600000");
     raiden::uyu(ms);
@@ -499,7 +545,7 @@ Sonuc kripto_cagrisi(const std::string& fn, const std::vector<Arg>& a)
 void kopru_kur(rs::Interpreter& y)
 {
     std::vector<std::pair<std::string, std::string>> kayit;
-    for (const char* f : {"saat", "uyu", "kimlik", "yetenek", "argc", "arg", "yaz", "satir", "cik"}) kayit.emplace_back("sys", f);
+    for (const char* f : {"saat", "uyu", "kimlik", "yetenek", "argc", "arg", "yaz", "satir", "cik", "sina"}) kayit.emplace_back("sys", f);
     for (const char* f : {"oku", "yaz", "yaz_ikili", "ekle", "sil", "dizin", "listele", "onaltilik", "cdizge", "dizgeler", "frekans", "boy", "mevcut", "dizin_mi"}) kayit.emplace_back("fs", f);
     for (const char* f : {"sha256", "sha256_dosya", "rastgele", "rastgele_kaynak"}) kayit.emplace_back("kripto", f);
     for (const char* f : {"bagla", "gonder", "oku", "kapat", "tara", "yakala_ac", "yakala_oku", "yakala_kapat", "udp_ac", "udp_gonder", "udp_oku", "udp_kapat", "bilgi"}) kayit.emplace_back("ag", f);
