@@ -11,6 +11,7 @@
 #include "../bellek/fiziksel.hpp"
 #include "../bellek/sanal.hpp"
 #include "../cokme.hpp"
+#include "../denetim.hpp"
 #include "../dosya/dosya.hpp"
 #include "../gorev.hpp"
 #include "../surucu/seri.hpp"
@@ -805,6 +806,19 @@ uint64_t obek_buyut_cagrisi(Surec& s, uint64_t bayt)
     return eski;
 }
 
+// Yol alan çağrının reddinde yol da kayda girer: Midas "bu yola ne denendi" diye sorar. Yol
+// okunamazsa (kötü adres) olay yine kaydedilir, yalnız yolsuz.
+void izin_reddini_kaydet(const Surec& s, uint64_t no, uint64_t a1, uint64_t a2)
+{
+    if (no == abi::SYS_DOSYA_AC || no == abi::SYS_DOSYA_SIL || no == abi::SYS_DIZIN_OLUSTUR) {
+        char yol[abi::YOL_AZAMI];
+        const bool okundu = yol_al(s, a1, a2, yol) == 0;
+        denetim::kaydet(denetim::Olay::DosyaReddi, s.kimlik, s.ad, no, 0, okundu ? yol : nullptr, okundu ? static_cast<uint32_t>(a2) : 0);
+        return;
+    }
+    denetim::kaydet(denetim::Olay::CagriReddi, s.kimlik, s.ad, no);
+}
+
 } // namespace
 
 // syscall.S buraya kesmeler açık, sürecin çekirdek yığınında gelir.
@@ -858,6 +872,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
         break;
     default: break;
     }
+    if (sonuc == HATA_IZIN && !s.sessiz) izin_reddini_kaydet(s, no, a1, a2);
     donus_denetimi();
     return sonuc;
 }
@@ -1037,6 +1052,7 @@ void istisna(const KesmeBilgisi& b)
             seri::yaz_hex(s.adres);
         }
         seri::yaz("; sonlandirildi, sistem calisiyor\n");
+        denetim::kaydet(denetim::Olay::Cokme, s.kimlik, s.ad, b.vektor, b.rip);
     }
     bitir(s);
 }

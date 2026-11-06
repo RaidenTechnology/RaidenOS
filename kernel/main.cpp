@@ -36,6 +36,7 @@
 #include "surucu/virtio_ag.hpp"
 #include "ag/dhcp.hpp"
 #include "yetki.hpp"
+#include "denetim.hpp"
 #include "zaman.hpp"
 
 namespace {
@@ -311,7 +312,7 @@ void satir_gorevi(void*)
         }
         seri::yaz("\n");
         if (gizli) {
-            kabuk::parola_bitti(satir, n, asan != 0);
+            kabuk::parola_bitti(satir, n, asan != 0, kaynak);
             yetki::sil(satir, sizeof satir);
             n = asan = 0;
             // Ceza sırasında yazılan parola komut olarak çalışıp ekrana düşmesin.
@@ -438,6 +439,7 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     udp::oz_sinama();
     dhcp::oz_sinama();
     yetki::oz_sinama();
+    denetim::oz_sinama();
     paket::izle();
     virtio_ag::kur();
     virtio_ag::oz_sinama();

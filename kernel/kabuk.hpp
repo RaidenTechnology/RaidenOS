@@ -16,7 +16,7 @@ bool calistir(const uint32_t* satir, int uzunluk);
 
 // Sıradaki satır komut değil root parolası: yankılanmaz, satır düzenleyici bunu sorar.
 bool parola_kipinde();
-void parola_bitti(const uint32_t* satir, int uzunluk, bool asti);
+void parola_bitti(const uint32_t* satir, int uzunluk, bool asti, const char* kaynak);
 void parola_vazgec();
 
 // "raiden> " ya da root oturumunda "raiden# ".

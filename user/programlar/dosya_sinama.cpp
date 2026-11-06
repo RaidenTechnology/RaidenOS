@@ -56,6 +56,9 @@ void izinsiz()
     gerekli(ac("bozuk", KIP_YAZ) == HATA_IZIN);
     gerekli(sil("/veri") == HATA_IZIN);
     gerekli(dizin("/veri/izinsiz") == HATA_IZIN);
+    // Okunamayan yol da önce izne takılır; denetim kaydına yol yerine "okunamadi" girer.
+    gerekli(dosya_ac(reinterpret_cast<const char*>(0xFFFF800000000000), 6, KIP_YAZ) == HATA_IZIN);
+    gerekli(dosya_sil("/veri", 100000) == HATA_IZIN);
 
     gerekli(ac("/yok", KIP_OKU) == HATA_YOK);
     gerekli(ac("/betik", KIP_OKU) == HATA_DIZIN);

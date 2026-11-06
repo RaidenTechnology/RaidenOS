@@ -512,6 +512,71 @@ $senaryolar = @(
                     "scarletquartz /veri/zayif`r$([char]1)scarletquartz /veri/zayif/ayar.rai`r$([char]1)scarletquartz /yok`r$([char]1)scarletquartz a b`r$([char]1)" +
                     "scarletquartz`r$([char]2)/veri/zayif/temiz.rai`r$([char]1)ps`r$([char]1)scarletquartz`r$([char]2)`r$([char]1)scarletquartz /yok$([char]0x202E)x`r$([char]1)hexdump /veri/zayif/ham`r$([char]1)" +
                     "scarletquartz /bin`r$([char]1)scarletquartz /prog`r$([char]1)cik`r$([char]1)scarletquartz /veri`r$([char]1)bitti`r") }
+    @{ Ad = "denetim";   Test = "";          Bellek = "512M"; Sure = 240; GirisYok = $true
+       Bekle = @("denetim oz sinama:", "kullanim: denetim", "denetim: root ister: once root yazin", "denetimyap bitti: kucuk", "denetimyap bitti: bin", "denetimyap bitti: sel", "seri satiri: bitti", "NOT:yazildi: ", "NOT:hata: ")
+       BekleSonra = {
+           $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log")) -replace "`r", ""
+           $parcalar = @(); $i = 0
+           while (($i = $seri.IndexOf("raiden# denetim`n", $i)) -ge 0) {
+               $j = $seri.IndexOf("raiden", $i + 8); if ($j -lt 0) { $j = $seri.Length }
+               $parcalar += ,$seri.Substring($i, $j - $i); $i = $j
+           }
+           if ($parcalar.Count -ne 2) { "root denetim listesi $($parcalar.Count) kez, 2 olmali"; return }
+           $duz = { param($p) foreach ($m in [regex]::Matches($p, '(?m)^#\d+ \d+\.\d{3} s (.+)$')) { $m.Groups[1].Value -replace 'surec [1-9]\d*', 'surec N' -replace 'son \d+\.\d{3} s', 'son T' -replace 'RIP \S+', 'RIP X' } }
+           $cagri = { param($no, $ek) "cagri-reddi surec N (izin_sinama) cagri $no$ek" }
+           $beklenen = @(
+               "yetki-reddi surec 0 (kabuk) istenen denetim",
+               "yetki-reddi surec 0 (kabuk) istenen +yaz",
+               "yetki-reddi surec 0 (kabuk) istenen scarletquartz",
+               "root-yanlis surec 0 (kabuk) kaynak seri x2, son T",
+               "root-yanlis surec 0 (kabuk) kaynak seri satir siniri asildi",
+               "root-giris surec 0 (kabuk) kaynak seri",
+               "dosya-reddi surec N (rs) cagri 13 yol /veri/hedef x50, son T",
+               "dosya-reddi surec N (rs) cagri 13 yol /veri/?[31m???x",
+               "dosya-reddi surec N (rs) cagri 13 yol /veri/$('u' * 42)...",
+               "dosya-reddi surec N (rs) cagri 13 yol /bin/ls.rai",
+               "dosya-reddi surec N (rs) cagri 13 yol /bin/ls.rai",
+               (& $cagri 6 " x2, son T"), (& $cagri 7 ""), (& $cagri 8 ""), (& $cagri 9 ""),
+               (& $cagri 25 " x2, son T"), (& $cagri 26 ""), (& $cagri 27 ""), (& $cagri 28 ""), (& $cagri 31 ""),
+               (& $cagri 10 " x2, son T"), (& $cagri 21 ""), (& $cagri 22 " x2, son T"), (& $cagri 23 ""),
+               "cagri-reddi surec N (dosya_sinama) cagri 15",
+               "dosya-reddi surec N (dosya_sinama) cagri 13 yol /veri/izinsiz x2, son T",
+               "dosya-reddi surec N (dosya_sinama) cagri 13 yol bozuk",
+               "dosya-reddi surec N (dosya_sinama) cagri 17 yol /veri",
+               "dosya-reddi surec N (dosya_sinama) cagri 18 yol /veri/izinsiz",
+               "dosya-reddi surec N (dosya_sinama) cagri 13 yol okunamadi",
+               "dosya-reddi surec N (dosya_sinama) cagri 17 yol okunamadi",
+               "dosya-reddi surec N (dosya_sinama) cagri 13 yol /betik/sayilar.rai",
+               "cokme surec N (rodata_yaz) Sayfa hatasi (#PF) RIP X",
+               "root-cikis surec 0 (kabuk)",
+               "yetki-reddi surec 0 (kabuk) istenen denetim",
+               "root-giris surec 0 (kabuk) kaynak seri")
+           $gercek = @(& $duz $parcalar[0])
+           $n = [Math]::Max($beklenen.Count, $gercek.Count)
+           for ($k = 0; $k -lt $n; $k++) { if ($beklenen[$k] -cne $gercek[$k]) { "satir $($k + 1): beklenen [$($beklenen[$k])] gelen [$($gercek[$k])]"; break } }
+           if ($parcalar[0] -cnotmatch "denetim kaydi: 36 satir, 0 kayip \(halka 128\)") { "ilk liste basligi yanlis" }
+           $siralar = @([regex]::Matches($parcalar[0], '(?m)^#(\d+) ') | ForEach-Object { [int]$_.Groups[1].Value })
+           if (($siralar -join ",") -cne ((1..36) -join ",")) { "sira numaralari yanlis: $($siralar -join ',')" }
+           # Ayni surecte arka arkaya: ayni kimlik. Farkli kosu: farkli kimlik, bu yuzden birlesmedi.
+           $rs = @([regex]::Matches($parcalar[0], '(?m)dosya-reddi surec (\d+) \(rs\)') | ForEach-Object { $_.Groups[1].Value })
+           if ($rs.Count -ne 5 -or ($rs[0..3] | Select-Object -Unique).Count -ne 1 -or $rs[3] -eq $rs[4]) { "rs kimlikleri yanlis: $($rs -join ',')" }
+           # Cokme satirindaki RIP cekirdegin cokme yazisindakiyle ayni.
+           $rip = [regex]::Match($seri, '\(rodata_yaz\): Sayfa hatasi \(#PF\), RIP (0x[0-9A-Fa-f]+)')
+           if (-not $rip.Success -or $parcalar[0] -cnotmatch "cokme surec \d+ \(rodata_yaz\) Sayfa hatasi \(#PF\) RIP $($rip.Groups[1].Value)`n") { "cokme RIP kayda dogru girmedi" }
+           # Halka doner: 200 farkli yoldan sonra en eski 108 satir gider, kayip sayilir.
+           $ikinci = $parcalar[1]
+           if ($ikinci -cnotmatch "denetim kaydi: 236 satir, 108 kayip \(halka 128\)") { "ikinci liste basligi yanlis" }
+           $satirlar = @([regex]::Matches($ikinci, '(?m)^#\d+ .+$') | ForEach-Object { $_.Value })
+           if ($satirlar.Count -ne 128) { "ikinci listede $($satirlar.Count) satir, 128 olmali" }
+           elseif ($satirlar[0] -cnotmatch '^#109 .+ yol /veri/s72$' -or $satirlar[127] -cnotmatch '^#236 .+ yol /veri/s199$') { "halka sinirlari yanlis: $($satirlar[0]) / $($satirlar[127])" }
+           foreach ($p in $parcalar) { if ($p.Contains([string][char]27) -or $p.Contains([string][char]0x202E)) { "denetim karakteri terminale gitti" } }
+       }
+       SeriGirdi = ("denetim fazla`r$([char]1)denetim`r$([char]1)calistir +yaz rodata_yaz`r$([char]1)scarletquartz /veri`r$([char]1)" +
+                    "root`rkotu1`r$([char]1)root`rkotu2`r$([char]1)root`r$('x' * 600)`r$([char]1)root`rraiden`r$([char]1)" +
+                    "rs denetimyap.rai kucuk`r$([char]1)rs +yaz denetimyap.rai bin`r$([char]1)" +
+                    "calistir izin_sinama yok`r$([char]1)$([char]2)calistir dosya_sinama`r$([char]1)$([char]2)calistir rodata_yaz`r$([char]1)$([char]2)" +
+                    "cik`r$([char]1)denetim`r$([char]1)root`rraiden`r$([char]1)denetim`r$([char]1)" +
+                    "rs denetimyap.rai sel`r$([char]1)denetim`r$([char]1)bitti`r") }
     @{ Ad = "rastgeler"; Test = "";          Bellek = "512M"; QemuEk = @("-cpu", "qemu64,+rdrand")
        Bekle = @("Rastgele  : ChaCha20; kaynak RDRAND", "rastgele farkli: true", "rastgele kaynak: rdrand", "seri satiri: bitti", "NOT:kaynak zamanlama", "NOT:hata: ")
        BekleSonra = $acilislar_farkli

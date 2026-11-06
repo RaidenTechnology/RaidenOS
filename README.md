@@ -305,6 +305,16 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       ikili 8 MiB, derinlik 32 ile sınırlı; root kapısı kullanım kuralıdır, okuma herkese açık
       olduğundan `rs /bin/scarletquartz.rai` aynı taramayı yapar. Yolun güvenli yazılması
       çekirdeğin denetim karakterli dosya adını reddetmesine dayanır (senaryo sınar)
+- [x] Denetim kaydı (`kernel/denetim.cpp`): root girişi ve yanlış parola (kaynağıyla: seri,
+      klavye; parola kayda girmez), root olmayan kabukta istenen izin ve root aracı, süreçlerin
+      izinsiz çağrısı, izinsiz dosya işleminin yolu ve çöken süreç (istisna, RIP) kaydedilir.
+      Root kabuğunda `denetim` eskiden yeniye listeler. 128 satırlık halka: dolunca en eski
+      gider, kaç satırın gittiği yazılır; arka arkaya aynı olay tek satırda sayılır (`x50`),
+      tek bir kaba kuvvet denemesi halkayı boşaltamaz. Yol düşmanca olabilir: terminale yalnız
+      yazdırılabilir ASCII gider, 48 bayttan uzunu `...` ile kesilir. `denetim` senaryosu 36
+      satırı birebir ve halka dönüşünü bekler. Sınırlar: yeniden açılışta silinir (kalıcı disk
+      yok); çok sayıda farklı olay eski olayları halkadan atabilir; özet zinciri yok, kaydın
+      değiştirilmediği kanıtlanamaz; çekirdek içi öz sınama süreçleri kaydedilmez
 - [ ] ScarletQuartz katman 2: örnek girdilerle sınama (fuzzing), yalnız seçilen programda
 - [ ] Midas: dosya yolundaki geçmiş saldırı izlerini raporlayan araç, logo `docs/midas/`. Ön koşulu
       denetim kaydı ve kalıcı disk; rapor "saldırı olmadı" diyemez, kapsamıyla "iz yok" der
@@ -331,7 +341,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 58 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, ScarletQuartz, her çökme türü; her biri
+./tools/tum-testler.ps1  # 59 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, ScarletQuartz, denetim kaydı, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv

@@ -1,0 +1,34 @@
+# Denetim kaydı sınaması: izinsiz dosya işlemleri çekirdekte reddedilir ve kayda girer.
+#   denetimyap kucuk  aynı yol 50 kez, kaçışlı yol, uzun yol, /bin
+#   denetimyap bin    yalnız /bin (salt okunur: +yaz olsa da reddedilir)
+#   denetimyap sel    200 farklı yol: halka döner, kayıp sayılır
+include fs
+include sys
+
+fn dene(yol):
+    try:
+        fs.yaz(yol, "x")
+        print("yazildi: " + yol)
+    catch e:
+        return nil
+
+KIP = sys.arg(0)
+if KIP == "kucuk":
+    SAY = 0
+    while SAY < 50:
+        dene("/veri/hedef")
+        SAY = SAY + 1
+    dene("/veri/\u{1B}[31m\u{202E}x")
+    UZUN = "/veri/"
+    while UZUN.len() < 80:
+        UZUN = UZUN + "u"
+    dene(UZUN)
+    dene("/bin/ls.rai")
+elif KIP == "bin":
+    dene("/bin/ls.rai")
+elif KIP == "sel":
+    SAY = 0
+    while SAY < 200:
+        dene(f"/veri/s{SAY}")
+        SAY = SAY + 1
+print("denetimyap bitti: " + KIP)
