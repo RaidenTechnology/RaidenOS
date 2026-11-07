@@ -119,8 +119,8 @@ void ap_kur()
 namespace {
 
 // ICR iki yazmaç: araya kesme girip başka bir IPI hedefi yazarsa yanlış
-// çekirdeğe giderdi. Kesmesiz bölge yalnız bu çekirdeği korur; IPI gönderen
-// tek çekirdek şimdilik BSP.
+// çekirdeğe giderdi. Kesmesiz bölge yeter: aynı adreste her çekirdek kendi
+// APIC'ini (ve kendi ICR'ını) görür, çekirdekler birbirinin ICR'ını ezemez.
 void ipi(uint8_t hedef, uint32_t komut)
 {
     cpu::KesmesizBolge bolge;
@@ -136,6 +136,13 @@ void sipi_gonder(uint8_t hedef, uint8_t sayfa) { ipi(hedef, ICR_SIPI | sayfa); }
 // Kısaltma 11 (bit 19:18): hedef alanı yok sayılır. INIT bekleyen (uyandırılmamış)
 // çekirdekler sabit teslimli IPI'yi yok sayar.
 void ipi_digerlerine(uint8_t vektor) { ipi(0, 0x3u << 18 | 1u << 14 | vektor); }
+void ipi_gonder(uint8_t hedef, uint8_t vektor) { ipi(hedef, 1u << 14 | vektor); }
+
+void zamanlayici_maskele(bool maskeli)
+{
+    const uint32_t lvt = oku(LVT_ZAMANLAYICI);
+    yaz(LVT_ZAMANLAYICI, maskeli ? lvt | MASKELI : lvt & ~MASKELI);
+}
 
 void sayac_tek_atis(uint32_t baslangic)
 {

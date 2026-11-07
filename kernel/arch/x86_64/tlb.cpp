@@ -63,6 +63,9 @@ void vur(uint64_t sanal)
         yerel::Veri& v = yerel::al(i);
         if (i == ben) continue;
         while (__atomic_load_n(&v.tlb_var, __ATOMIC_ACQUIRE)) {
+            // Beklenen çekirdek çöktüyse hiç yanıtlamaz: dökümü ikinci bir
+            // panikle bölme, dur (kesmeler kapalı: durdurma IPI'si gelmez).
+            kilit::cokuyorsa_dur();
             if (cpu::tsc() > son) {
                 seri::yaz("tlb: cekirdek ");
                 seri::yaz_sayi(i);

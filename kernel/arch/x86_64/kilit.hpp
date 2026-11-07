@@ -31,8 +31,12 @@ namespace tlb { void bekleyeni_isle(); }    // tlb.hpp; kilit beklerken posta ku
 
 namespace kilit {
 
-// cokme.cpp: döküm başladıysa true.
+// cokme.cpp: bu çekirdek döküm yazıyorsa true.
 bool cokme_suruyor();
+// cokme.cpp: başka bir çekirdek döküm yazıyorsa bu çekirdeği durdurur (dönmez);
+// yoksa hemen döner. Çöken çekirdeğin bıraktığı kilidi bekleyen ya da yarım
+// kalmış bir yapıya kilitsiz dalacak olan çekirdek böylece yerinde durur.
+void cokuyorsa_dur();
 [[noreturn]] void ayni_cekirdek(const char* ad);
 
 class Kilit {
@@ -60,9 +64,11 @@ public:
         for (;;) {
             if (!__atomic_exchange_n(&tutulu_, 1, __ATOMIC_ACQUIRE)) break;
             // Kesme kapalı bekliyoruz: IPI gelmez. Tutan çekirdek bir TLB vurusu
-            // içinde bizi bekliyor olabilir (tlb.hpp): posta kutusuna bak.
+            // içinde bizi bekliyor olabilir (tlb.hpp): posta kutusuna bak. Ya da
+            // kilidi tutarken çökmüştür: durdurma IPI'si de gelmez, kendimiz dururuz.
             while (__atomic_load_n(&tutulu_, __ATOMIC_RELAXED)) {
                 tlb::bekleyeni_isle();
+                cokuyorsa_dur();
                 __asm__ volatile("pause");
             }
         }

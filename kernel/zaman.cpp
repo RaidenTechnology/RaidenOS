@@ -32,21 +32,19 @@ volatile uint64_t panik_tiki = 0;   // 0: kurulmadı
 
 void zamanlayici_kesmesi(kesme::Cerceve&)
 {
-    // Görev halkası ve süre hesabı yalnızca açılış çekirdeğinde (SMP adım 5'e
-    // kadar). Öbürleri kendi tikini sayar ve döner.
+    // Ortak tik sayacı ve rastgelelik yalnızca açılış çekirdeğinde; her
+    // çekirdek kendi tikini sayar ve kendi görev halkasını işler (SMP adım 5b).
     yerel::Veri& v = yerel::bu();
     v.tik = v.tik + 1;
-    if (v.sira != 0) {
-        apic::eoi();
-        return;
-    }
-    tikler = tikler + 1;
-    rastgele::olay(tsc());
+    if (v.sira == 0) {
+        tikler = tikler + 1;
+        rastgele::olay(tsc());
 #if defined(RAIDEN_TEST_KESMEPANIK)
-    // Kesme içinden çökme: yığın izi kesilen koda (main.cpp'deki test
-    // beklemesi) kadar uzanmalı.
-    if (panik_tiki && tikler == panik_tiki) cokme::panik("zamanlayici kesmesinde kasitli panik");
+        // Kesme içinden çökme: yığın izi kesilen koda (main.cpp'deki test
+        // beklemesi) kadar uzanmalı.
+        if (panik_tiki && tikler == panik_tiki) cokme::panik("zamanlayici kesmesinde kasitli panik");
 #endif
+    }
     // EOI önce: gorev::tik() başka bir göreve geçerse bu işleyiciye o görevin
     // sırası yeniden gelene kadar dönülmez; o sürede APIC yeni tik vermeli.
     apic::eoi();

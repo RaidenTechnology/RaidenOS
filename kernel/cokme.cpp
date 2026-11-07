@@ -1,4 +1,5 @@
 #include "cokme.hpp"
+#include "arch/x86_64/apic.hpp"
 #include "arch/x86_64/cpu.hpp"
 #include "arch/x86_64/io.hpp"
 #include "arch/x86_64/kilit.hpp"
@@ -7,6 +8,7 @@
 #include "bellek/sanal.hpp"
 #include "bellek/yigin.hpp"
 #include "gorev.hpp"
+#include "smp.hpp"
 #include "surucu/seri.hpp"
 
 extern "C" char __cekirdek_basi[];
@@ -22,8 +24,13 @@ const BootFramebuffer* ekran = nullptr;
 
 } // namespace
 
-// Döküm başladı: kilitler beklemesiz geçer (kilit.hpp).
+// Döküm başladı: döken çekirdekte kilitler beklemesiz geçer (kilit.hpp).
 volatile bool suruyor = false;
+// Dökümü yazan çekirdeğin sırası; tek bir çekirdek döker. Aynı anda çöken
+// ikincisi sessizce durur: iki döküm seri portta harf harf karışırdı.
+uint32_t dokum_cekirdegi = 0xFFFFFFFF;
+
+bool dokum_bende() { return __atomic_load_n(&dokum_cekirdegi, __ATOMIC_ACQUIRE) == yerel::bu().sira; }
 
 namespace {
 
@@ -54,7 +61,16 @@ void baslik()
     __asm__ volatile("cli" ::: "memory");
     // seri ve görev kodu gs:0'a dokunur: yanlışsa önce düzelt.
     const bool gs_onarildi = yerel::onar();
+    uint32_t bos = 0xFFFFFFFF;
+    const uint32_t ben = yerel::bu().sira;
+    if (!__atomic_compare_exchange_n(&dokum_cekirdegi, &bos, ben, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE) && bos != ben)
+        io::durdur();
     suruyor = true;
+    // Öbür çekirdekler çalışmayı sürdürürse dökümün ortasına kendi çıktılarını
+    // ya da (bu çekirdeği bekleyen bir TLB vuruşundan) ikinci bir panik
+    // yazarlar. Kesmesi kapalı olanlara IPI gitmez: onlar kilit ve vuruş
+    // beklerken kendileri durur (kilit::cokuyorsa_dur).
+    if (smp::ayakta() > 1) apic::ipi_digerlerine(kesme::VEKTOR_DUR);
     // Ekran artık çökme ekranının: terminal aynası dökümü onun üstüne yazmasın
     // (çöken, terminalin kendisi de olabilir).
     seri::ayna_kur(nullptr);
@@ -286,7 +302,12 @@ void panik(const char* neden)
 
 namespace kilit {
 
-bool cokme_suruyor() { return cokme::suruyor; }
+bool cokme_suruyor() { return cokme::suruyor && cokme::dokum_bende(); }
+
+void cokuyorsa_dur()
+{
+    if (cokme::suruyor && !cokme::dokum_bende()) io::durdur();
+}
 
 void ayni_cekirdek(const char* ad)
 {

@@ -30,6 +30,11 @@ void ap_kur();
 void init_gonder(uint8_t hedef);                  // INIT: hedef bekleme (wait-for-SIPI) kipine
 void sipi_gonder(uint8_t hedef, uint8_t sayfa);   // başlangıç: CS:IP = sayfa*0x100:0
 void ipi_digerlerine(uint8_t vektor);              // sabit teslim, "kendim hariç herkes" kısaltması
+void ipi_gonder(uint8_t hedef, uint8_t vektor);    // sabit teslim, tek çekirdeğe (fiziksel hedef)
+
+// Bu çekirdeğin periyodik zamanlayıcısı sayar ama kesme vermez (true) ya da
+// yeniden verir (false). Sınamalar için: hlt'i yalnızca IPI bitirsin.
+void zamanlayici_maskele(bool maskeli);
 
 // Zamanlayıcı sayacı bölen 16 ile çalışır. Frekansı makineye göre değişir,
 // bu yüzden zaman.cpp onu önce tek atışla PIT'e karşı ölçer.

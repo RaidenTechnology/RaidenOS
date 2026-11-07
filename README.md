@@ -141,7 +141,7 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 - [x] Uyku: `bekle_ms` görevi süre dolana kadar sıradan çıkarır; tik vakti
       geleni uyandırır, kimse hazır değilse işlemci `hlt`'te bekler. Uyanan
       görev çalışanı kesmez, sırasını bekler (meşgulken en çok bir dilim geç)
-- [ ] Çok çekirdek (SMP): uyanan görev, çalışanı kesmek yerine boştaki başka
+- [x] Çok çekirdek (SMP): uyanan görev, çalışanı kesmek yerine boştaki başka
       bir çekirdekte hemen çalışsın. Sırasıyla:
       1. [x] MADT'den işlemci listesi (I/O APIC ile aynı tablo), QEMU'da `-smp 4`
          (`run.ps1` ve testlerin varsayılanı; `boot-testi.ps1 -Cekirdek N`)
@@ -161,8 +161,8 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
          kendi tik sayacı) `gs` tabanında. Halka 3 sınırında `swapgs`: syscall,
          halka 3'ten gelen kesme ve ilk iniş; sürecin GS tabanı hep 0
          (FSGSBASE kapalı), görev değişiminde saklanacak bir şey yok. AP'ler
-         kendi APIC zamanlayıcısıyla tik sayıp `hlt`'te bekler; zaman
-         kesmesinin görev/süre işi yalnızca BSP'de. Öz sınama: AP'nin GS'i
+         kendi APIC zamanlayıcısıyla tik sayar; ortak tik sayacı ve
+         rastgelelik yalnızca BSP'de (görev halkası 5b'de her çekirdekte). Öz sınama: AP'nin GS'i
          kendi bloğu, kendi TSS'i yüklü, tiki ilerliyor. `gs_oku` süreci gs'ye
          kendi seçicisini yükleyip syscall ve kesmelerden sonra `gs:0x10`
          okur: hata adresi 0x10 olmalı (çekirdek bloğu sızmamalı). Çökme
@@ -174,16 +174,16 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
          bilet kilidi QEMU'nun sırayla dönen çekirdeklerinde 4 çekirdekte
          12,8 s, 8'de 55 s sürüyordu (sıradaki çalışmıyorsa kilit boşta
          bekler). Aynı çekirdek aynı kilidi ikinci kez isterse panik
-         (`kilitiki` testi); döküm sürerken kilitler sınırlı bekleyip geçer.
+         (`kilitiki` testi); döküm sürerken döken çekirdekte kilitler sınırlı
+         bekleyip geçer, öbür çekirdekler durur (aşağıda, 5b).
          Öz sınama bütün çekirdekleri bir engelde buluşturup aynı anda
          çalıştırır: kilitli oku-bekle-yaz sayacı kayıpsız, pmm aynı sayfayı
          iki çekirdeğe vermiyor (imza), boş sayfa sayısı geri dönüyor.
          Kilitsiz sayaç (5000/20000), kilitsiz pmm ve atomik olmayan kilit
          sınamada yakalandı. Engelsiz ilk sürüm kilitsiz hâli de geçiriyordu:
          AP'ler işi kendi tiklerinde görüyor, döngüler çakışmıyordu.
-         Görev halkası adım 5'e kaldı: kilit görev değişimi boyunca tutulur,
-         yeni görevin ilk komutu onu bırakmalı (zamanlayıcıyla birlikte)
-      5. Görevleri çekirdeklere dağıtma, boştaki çekirdeği IPI ile dürtme;
+         Görev halkası adım 5b'de kilitlendi (aşağıda)
+      5. [x] Görevleri çekirdeklere dağıtma, boştaki çekirdeği IPI ile dürtme;
          sayfa tablosu değişince TLB vurusu (shootdown)
          - [x] TLB vurusu (`kernel/arch/x86_64/tlb.cpp`): `vmm::kaldir` vmm
            kilidini bıraktıktan sonra öbür ayaktaki çekirdeklere posta kutusu
@@ -195,8 +195,34 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
            sayfayı görüyordu: QEMU da tablo yazımını izlemiyor); BSP kilit
            tutarken vurur, kilidi bekleyen AP yanıtlamalı (kancasız sürüm
            kilitleniyordu). Süreç alanları henüz yalnızca BSP'de: CR3 yeter
-         - [ ] Görev halkası kilidi ve çekirdek başına çalıştırma, boştakini
-           IPI ile dürtme
+         - [x] Görev halkası kilidi ve çekirdek başına çalıştırma, boştakini
+           IPI ile dürtme (`kernel/gorev.cpp`): her çekirdeğin kendi halkası
+           ve kilidi var; AP'nin açılış akışı o halkanın kök görevi ("bosta"),
+           her çekirdeğin tiki kendi halkasını işler (uyandırma, önleme).
+           Görev göç etmez: halkayı yalnızca kendi çekirdeği çalıştırdığından
+           kilit `baglam_degistir`'den önce bırakılır (kesmeler kapalı kalır),
+           geçişin öbür yanına taşınmaz. `olustur` yaratanın çekirdeğine koyar:
+           sürücüler, kabuk ve süreçler BSP'de kalır, tek çekirdek varsayımları
+           bozulmaz; başka çekirdek `olustur_cekirdekte` ile açıkça istenir.
+           `durt` ve `yasiyor_mu` bütün halkalara bakar. Hlt'e girmeden önce
+           `bosta` kilit altında açılır, görev koyan onu kilit altında okur ve
+           IPI (0xF1) yollar: uyandırma kaçmaz. Kimlik halkaya girmeden alınır
+           (girdikten sonra görev öbür çekirdekte bitip gömülebilir). Biten
+           görevin yığınını kendi çekirdeği gömer; liste kilit altında alınır,
+           yığınlar kilit dışında bırakılır (birak → TLB vuruşu öbürlerini
+           bekler). Öz sınama: her AP'de görev kendi çekirdeğinde ve BSP
+           uyurken ilerler; bir AP'de üç inatçı görev önlenir; AP'de uyku;
+           AP'nin tiki maskeliyken yeni görevi ve `durt`'u yalnızca IPI
+           başlatır/uyandırır; durmadan vazgeçen iki görevin halkasına BSP 200
+           görev koyar, hepsi çalışır; yığınlar geri döner. Yakalandığı
+           denenen mutantlar: ekleme IPI'si yok, `durt` IPI'si yok, AP tiki
+           halkayı işlemiyor, `yasiyor_mu` yalnız kendi halkasında, AP ölüleri
+           gömmüyor, kilitsiz ekleme (3/3, 200'de 4-7 görev kayıp), `bosta`
+           kilit dışında (kayıp uyandırma).
+           Çökme: dökümü tek çekirdek yazar (aynı anda çöken ikincisi durur),
+           öbürlerine durdurma IPI'si (0xF2) gider; kesmesi kapalı olanlar
+           kilit ve vuruş beklerken kendileri durur. Önceden AP'deki bir vuruş
+           çökmüş BSP'yi bekleyip dökümün ortasına ikinci bir panik yazıyordu
       **Azami sınır:** `acpi::CEKIRDEK_AZAMI` = 8, sabit dizi boyu; MADT daha
       fazlasını bildirse de fazlası uyandırılmaz, yalnızca uyarı yazılır
 - [x] PCI tarama (`kernel/surucu/pci.cpp`): bütün veri yolları, aygıt tablosu, BAR
