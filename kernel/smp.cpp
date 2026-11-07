@@ -4,6 +4,7 @@
 #include "arch/x86_64/cpu.hpp"
 #include "arch/x86_64/gdt.hpp"
 #include "arch/x86_64/kesme.hpp"
+#include "arch/x86_64/yerel.hpp"
 #include "bellek/fiziksel.hpp"
 #include "bellek/sanal.hpp"
 #include "bellek/yigin.hpp"
@@ -20,6 +21,8 @@ extern "C" const char trambolin_basi[], trambolin_param[], trambolin_sonu[];
 extern "C" [[noreturn]] void smp_ap_giris(uint64_t no);
 
 namespace smp {
+
+static_assert(yerel::AZAMI == acpi::CEKIRDEK_AZAMI, "cekirdek basina blok sayisi MADT siniriyla ayni olmali");
 
 namespace {
 
@@ -49,6 +52,9 @@ struct Cekirdek {
     uint8_t madt_kimlik;        // MADT'nin söylediği yerel APIC kimliği
     bool bsp;
     bool ayakta;
+    uint32_t sira;              // yerel::Veri sırası: BSP 0, AP'ler 1…
+    uint16_t tr;                // AP'nin yüklediği görev yazmacı (TSS seçicisi)
+    uint64_t gs;                // AP'nin GS_BASE'i
     uint32_t apic;              // AP'nin kendi okuduğu kimlik
     uint64_t apic_taban;
     Yazmaclar y;                // AP'nin yükledikten SONRA okudukları
@@ -124,7 +130,7 @@ bool uyandir(int i)
     if (!y.ust) cokme::panik("smp: AP yigini icin bellek yok");
     auto* p = vmm::fiz<TramParam>(trambolin + static_cast<uint64_t>(trambolin_param - trambolin_basi));
     p->yigin = y.ust;
-    p->no = static_cast<uint64_t>(i);
+    p->no = static_cast<uint64_t>(i);   // AP, sırasını cekirdekler[i].sira'dan okur
     __atomic_thread_fence(__ATOMIC_SEQ_CST);
 
     const uint8_t hedef = cekirdekler[i].madt_kimlik;
@@ -138,9 +144,9 @@ bool uyandir(int i)
     // QEMU'da (TCG) ilk komutlar ev sahibi iş parçacığı uyanınca çalışır: bol pay.
     const uint64_t son = zaman::ms() + 500;
     while (!ayakta_mi(i) && zaman::ms() < son) bekle_us(50);
-    if (ayakta_mi(i)) return true;
-    yigin::birak(y);    // uyanmadı: yığına dokunmamış olmalı
-    return false;
+    // Uyanmadıysa yığın geri verilmez: geç uyanırsa başkasına verilmiş bir
+    // yığını ezerdi. Aynı sebeple sırası (ve bloğu) da başkasına verilmez.
+    return ayakta_mi(i);
 }
 
 void sina(const char* ne, int i, bool kosul)
@@ -162,12 +168,15 @@ void kur(const BootInfo& bi)
     const uint32_t bsp = apic::kimlik();
     kayitli = m.cekirdek_sayisi < acpi::CEKIRDEK_AZAMI ? m.cekirdek_sayisi : acpi::CEKIRDEK_AZAMI;
     bool bsp_bulundu = false;
+    uint32_t sonraki = 1;
     for (int i = 0; i < kayitli; i++) {
         cekirdekler[i].madt_kimlik = m.apic_kimlik[i];
         cekirdekler[i].bsp = m.apic_kimlik[i] == bsp;
+        cekirdekler[i].sira = cekirdekler[i].bsp ? 0 : sonraki++;
         bsp_bulundu |= cekirdekler[i].bsp;
     }
     if (!bsp_bulundu) cokme::panik("smp: acilis islemcisi MADT'de yok");
+    yerel::bu().apic = bsp;
     uyanan = 1;
 
     if (kayitli == 1) {
@@ -236,17 +245,38 @@ void oz_sinama()
         sina("CR4 BSP ile ayni olmali (SMEP/SMAP/UMIP)", i, c.y.cr4 == bsp_yaz.cr4);
         sina("EFER BSP ile ayni olmali (NXE/SCE)", i, c.y.efer == bsp_yaz.efer);
         sina("PAT BSP ile ayni olmali (WC girdisi)", i, c.y.pat == bsp_yaz.pat);
+        const yerel::Veri& v = yerel::al(c.sira);
+        sina("GS_BASE kendi blogunu gostermeli", i, c.gs == reinterpret_cast<uint64_t>(&v) && v.oz == &v);
+        sina("blok sirasi ve APIC kimligi tutmali", i, v.sira == c.sira && v.apic == c.apic);
+        sina("kendi TSS'i yuklu olmali", i, c.tr == gdt::TSS);
+        sina("TSS BSP'ninkinden ayri olmali", i, &v.tss != &yerel::bu().tss);
         for (int j = 0; j < i; j++)
             sina("iki cekirdek ayni APIC kimligini okudu", i, cekirdekler[j].bsp || !ayakta_mi(j) || cekirdekler[j].apic != c.apic);
     }
     sina("ayakta sayisi tutmali", ap, ap + 1 == uyanan);
+    sina("BSP sirasi 0 olmali", 0, yerel::bu().sira == 0 && yerel::gs_tabani() == reinterpret_cast<uint64_t>(&yerel::bu()));
+
+    // Her AP kendi APIC zamanlayıcısıyla kesme alıyor mu? 30 ms'de ~30 tik.
+    uint64_t once[acpi::CEKIRDEK_AZAMI];
+    for (int i = 0; i < kayitli; i++) once[i] = yerel::al(cekirdekler[i].sira).tik;
+    zaman::bekle_ms(30);
+    int tikleyen = 0;
+    for (int i = 0; i < kayitli; i++) {
+        const Cekirdek& c = cekirdekler[i];
+        if (c.bsp || !ayakta_mi(i)) continue;
+        const uint64_t fark = yerel::al(c.sira).tik - once[i];
+        sina("AP'nin kendi zamanlayici tiki ilerlemeli", i, fark > 0);
+        tikleyen++;
+    }
     seri::yaz("smp oz sinama: ");
     if (!ap) {
         seri::yaz("tek cekirdek, sinanacak AP yok\n");
         return;
     }
     seri::yaz_sayi(static_cast<uint64_t>(ap));
-    seri::yaz(" AP ayakta; APIC kimligi, CR0/CR3/CR4, EFER ve PAT BSP ile ayni\n");
+    seri::yaz(" AP ayakta; APIC kimligi, CR0/CR3/CR4, EFER ve PAT BSP ile ayni; her birinin kendi GS blogu ve TSS'i var, ");
+    seri::yaz_sayi(static_cast<uint64_t>(tikleyen));
+    seri::yaz(" AP kendi tikini sayiyor\n");
 }
 
 } // namespace smp
@@ -257,8 +287,10 @@ void oz_sinama()
 extern "C" [[noreturn]] void smp_ap_giris(uint64_t no)
 {
     using namespace smp;
+    Cekirdek& c = cekirdekler[no];
     cpu::cr3_yaz(vmm::cekirdek_koku());
-    gdt::ap_yukle();
+    yerel::kur(c.sira);
+    gdt::kur();
     kesme::yukle();
 
     cpu::msr_yaz(cpu::MSR_PAT, bsp_yaz.pat);
@@ -267,12 +299,17 @@ extern "C" [[noreturn]] void smp_ap_giris(uint64_t no)
     cpu::cr0_yaz(bsp_yaz.cr0);
     apic::ap_kur();
 
-    Cekirdek& c = cekirdekler[no];
     c.apic = apic::kimlik();
+    yerel::bu().apic = c.apic;
+    __asm__ volatile("str %0" : "=r"(c.tr));
+    c.gs = yerel::gs_tabani();
     c.apic_taban = apic::kendi_taban();
     c.cr3 = cpu::cr3();
     c.y = oku();
     __atomic_store_n(&c.ayakta, true, __ATOMIC_RELEASE);
 
-    for (;;) __asm__ volatile("cli; hlt");
+    // Boşta: kendi tikini sayar (zaman.cpp, BSP olmayan dal), başka iş yok.
+    zaman::ap_kur();
+    __asm__ volatile("sti" ::: "memory");
+    for (;;) __asm__ volatile("hlt");
 }

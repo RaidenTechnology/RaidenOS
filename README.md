@@ -156,7 +156,18 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
          karşılaştırır; CR4/PAT/EFER kopyası silinince yakalandığı denendi.
          Senaryolar: `normal` (4), `smp1` (tek çekirdek), `smpfazla` (10,
          `-cpu max`: 7 AP uyanır, 2'si sınır dışında uyarıyla kalır)
-      3. Çekirdek başına veri (`gs` tabanı): kendi `simdiki`, TSS, APIC tiki
+      3. [x] Çekirdek başına veri (`kernel/arch/x86_64/yerel.hpp`): her çekirdeğin
+         bloğu (`simdiki`, GDT, TSS, çift hata yığını, syscall geçici alanı,
+         kendi tik sayacı) `gs` tabanında. Halka 3 sınırında `swapgs`: syscall,
+         halka 3'ten gelen kesme ve ilk iniş; sürecin GS tabanı hep 0
+         (FSGSBASE kapalı), görev değişiminde saklanacak bir şey yok. AP'ler
+         kendi APIC zamanlayıcısıyla tik sayıp `hlt`'te bekler; zaman
+         kesmesinin görev/süre işi yalnızca BSP'de. Öz sınama: AP'nin GS'i
+         kendi bloğu, kendi TSS'i yüklü, tiki ilerliyor. `gs_oku` süreci gs'ye
+         kendi seçicisini yükleyip syscall ve kesmelerden sonra `gs:0x10`
+         okur: hata adresi 0x10 olmalı (çekirdek bloğu sızmamalı). Çökme
+         dökümü GS bozuksa önce onarır (`yerel::onar`, `gsbozuk` testi);
+         eskiden kendi içinde sonsuza dek yeniden başlıyordu
       4. `cpu::KesmesizBolge` artık yetmez (yalnız kendi çekirdeğini durdurur):
          pmm/öbek/vmm/yığın/seri ve görev halkası için döndürmeli kilit
          (spinlock) + kesmesiz bölge

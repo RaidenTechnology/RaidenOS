@@ -16,6 +16,7 @@
 #include "arch/x86_64/cpu.hpp"
 #include "arch/x86_64/ioapic.hpp"
 #include "arch/x86_64/gdt.hpp"
+#include "arch/x86_64/yerel.hpp"
 #include "arch/x86_64/io.hpp"
 #include "arch/x86_64/kesme.hpp"
 #include "bellek/fiziksel.hpp"
@@ -135,6 +136,12 @@ void kuruculari_cagir()
     __asm__ volatile("movabsq $0x0000123400000000, %%rsp; int3" ::: "memory");
 #elif defined(RAIDEN_TEST_PANIK)
     cokme::panik("kasitli panik testi");
+#elif defined(RAIDEN_TEST_GSBOZUK)
+    // syscall ile swapgs arasına düşen bir NMI gibi: GS sürecin tabanında (0),
+    // çekirdek bloğu öteki yuvada. Döküm önce GS'yi onarmalı, yoksa kendi
+    // içinde sayfa hatasıyla sonsuza dek yeniden başlardı.
+    __asm__ volatile("swapgs" ::: "memory");
+    cokme::panik("GS bozukken kasitli panik");
 #elif defined(RAIDEN_TEST_CIFTBIRAK)
     uint64_t sayfa = pmm::ayir();
     pmm::birak(sayfa);
@@ -365,6 +372,7 @@ BootInfo bilgi;
 
 extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
 {
+    yerel::kur(0);      // ilk iş: seri ve görev kodu bile gs:0'a dokunur
     seri::baslat();
     kuruculari_cagir();
 

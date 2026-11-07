@@ -25,6 +25,10 @@ void kur();
 uint64_t tik();
 uint64_t tsc_hz();
 
+// AP'de: kendi APIC zamanlayıcısını BSP'nin ölçtüğü aynı hızla başlatır
+// (çekirdeklerin APIC sayacı aynı veri yolu saatinden).
+void ap_kur();
+
 // zaman::kur()'dan beri geçen milisaniye (TSC'den).
 uint64_t ms();
 

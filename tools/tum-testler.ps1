@@ -34,13 +34,14 @@ $acilislar_farkli = {
 
 # Ad, -Test değeri, bellek, beklenen metin (hepsi aynı çıktıda geçmeli).
 $senaryolar = @(
-    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "elf oz sinama:", "elf oz sinama:", "surec oz sinama:", "udp oz sinama:", "rastgele oz sinama:", "Rastgele  : ChaCha20; kaynak zamanlama (zayif)", "yakala oz sinama:", "SMP       : 4 cekirdek, BSP apic 0; 3 AP uyandi; trambolin @", "smp oz sinama: 3 AP ayakta; APIC kimligi, CR0/CR3/CR4, EFER ve PAT BSP ile ayni", "Cekirdek bekliyor") }
+    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "elf oz sinama:", "elf oz sinama:", "surec oz sinama:", "udp oz sinama:", "rastgele oz sinama:", "Rastgele  : ChaCha20; kaynak zamanlama (zayif)", "yakala oz sinama:", "SMP       : 4 cekirdek, BSP apic 0; 3 AP uyandi; trambolin @", "smp oz sinama: 3 AP ayakta; APIC kimligi, CR0/CR3/CR4, EFER ve PAT BSP ile ayni; her birinin kendi GS blogu ve TSS'i var, 3 AP kendi tikini sayiyor", "Cekirdek bekliyor") }
     @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "surec oz sinama:", "Cekirdek bekliyor") }
     @{ Ad = "sayfa";     Test = "sayfa";     Bellek = "512M"; Bekle = @("Sayfa hatasi (#PF)", "sayfa yok, yazma, cekirdek") }
     @{ Ad = "ud";        Test = "ud";        Bellek = "512M"; Bekle = @("Gecersiz komut (#UD)") }
     @{ Ad = "bolme";     Test = "bolme";     Bellek = "512M"; Bekle = @("Bolme hatasi (#DE)") }
     @{ Ad = "cift";      Test = "cift";      Bellek = "512M"; Bekle = @("Cift hata (#DF)") }
     @{ Ad = "panik";     Test = "panik";     Bellek = "512M"; Bekle = @("Panik    : kasitli panik testi") }
+    @{ Ad = "gsbozuk";   Test = "gsbozuk";   Bellek = "512M"; Bekle = @("Not      : GS bir cekirdek blogunu gostermiyordu, onarildi", "Gorev    : ana", "Panik    : GS bozukken kasitli panik", "test_cokmesi") }
     @{ Ad = "ciftbirak"; Test = "ciftbirak"; Bellek = "512M"; Bekle = @("pmm: cift birakma") }
     @{ Ad = "ramdisi";   Test = "ramdisi";   Bellek = "512M"; Bekle = @("pmm: RAM olmayan sayfa") }
     @{ Ad = "null";      Test = "null";      Bellek = "512M"; Bekle = @("CR2=0x0000000000000010", "sayfa yok, okuma, cekirdek") }
@@ -76,7 +77,7 @@ $senaryolar = @(
     # TCP: QEMU kullanıcı ağında 10.0.2.2 hostun kendisidir. Host tarafında bu
     # betiğin açtığı dinleyici tek açık porttur; tarayıcı onu bulmalı, gerçek
     # bağlantı selamı okuyup yankıyı almalı, yerel ağ dışı tarama reddedilmeli.
-    @{ Ad = "tcp";       Test = "";          Bellek = "512M"; Dinleyici = 18081; Sure = 90; Bekle = @("tara: izin yok", "baglan: izin yok", "uzun tarama basliyor", "tcp_sinama +tara: olduruldu", "67  tara +tara: bitti, cikis 1", "(tara): sonlandirildi", "tara: yalnizca yerel ag", "kullanim: tara", "tara: ag.tara: izin yok", "18081 acik", "--- 1 acik", "baglandi: 10.0.2.2:18081", "RAIDEN-TEST-220", "YANKI:selam", "[karsi taraf kapatti]", "baglan: 30 bayt alindi", "tara +tara: bitti, cikis 0", "seri satiri: bitti")
+    @{ Ad = "tcp";       Test = "";          Bellek = "512M"; Dinleyici = 18081; Sure = 90; Bekle = @("tara: izin yok", "baglan: izin yok", "uzun tarama basliyor", "tcp_sinama +tara: olduruldu", "68  tara +tara: bitti, cikis 1", "(tara): sonlandirildi", "tara: yalnizca yerel ag", "kullanim: tara", "tara: ag.tara: izin yok", "18081 acik", "--- 1 acik", "baglandi: 10.0.2.2:18081", "RAIDEN-TEST-220", "YANKI:selam", "[karsi taraf kapatti]", "baglan: 30 bayt alindi", "tara +tara: bitti, cikis 0", "seri satiri: bitti")
        QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0"); SeriGirdi = ("calistir tara 10.0.2.2 18081`r$([char]1)calistir baglan 10.0.2.2 18081`r$([char]1)tara 10.0.2.2`r$([char]1)$([char]2)" +
                     # Tek çağrılık uzun tarama öldürülünce hemen bitmeli: ps "oluyor" değil "olduruldu" demeli.
                     "calistir +tara tcp_sinama 10.0.2.2 1 tara_kes`rbekle 500`roldur tcp_sinama`rps`r" +
@@ -690,7 +691,7 @@ $senaryolar = @(
     # -cpu max: AP'ler SMEP/SMAP/UMIP açık CR4'ü de kopyalamalı (öz sınama karşılaştırır).
     @{ Ad = "smp1";      Test = "";          Bellek = "512M"; Cekirdek = 1; Bekle = @("MADT: 1 cekirdek", "SMP       : tek cekirdek", "smp oz sinama: tek cekirdek, sinanacak AP yok", "Cekirdek bekliyor") }
     @{ Ad = "smpfazla";  Test = "";          Bellek = "512M"; Cekirdek = 10; QemuEk = @("-cpu", "max")
-       Bekle = @("MADT: 10 cekirdek", "(UYARI: CEKIRDEK_AZAMI'dan fazlasi kaydedilmedi)", "SMP       : 10 cekirdek, BSP apic 0; 7 AP uyandi (UYARI: 2 cekirdek CEKIRDEK_AZAMI disinda, uyandirilmadi)", "smp oz sinama: 7 AP ayakta", "SMEP acik, SMAP acik, UMIP acik", "Cekirdek bekliyor") }
+       Bekle = @("MADT: 10 cekirdek", "(UYARI: CEKIRDEK_AZAMI'dan fazlasi kaydedilmedi)", "SMP       : 10 cekirdek, BSP apic 0; 7 AP uyandi (UYARI: 2 cekirdek CEKIRDEK_AZAMI disinda, uyandirilmadi)", "smp oz sinama: 7 AP ayakta", "7 AP kendi tikini sayiyor", "SMEP acik, SMAP acik, UMIP acik", "Cekirdek bekliyor") }
 )
 if ($Yalniz.Count) { $senaryolar = $senaryolar | Where-Object { $Yalniz -contains $_.Ad } }
 

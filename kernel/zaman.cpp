@@ -2,6 +2,7 @@
 #include "arch/x86_64/apic.hpp"
 #include "arch/x86_64/cpu.hpp"
 #include "arch/x86_64/kesme.hpp"
+#include "arch/x86_64/yerel.hpp"
 #include "kripto/rastgele.hpp"
 #include "cokme.hpp"
 #include "gorev.hpp"
@@ -31,6 +32,14 @@ volatile uint64_t panik_tiki = 0;   // 0: kurulmadı
 
 void zamanlayici_kesmesi(kesme::Cerceve&)
 {
+    // Görev halkası ve süre hesabı yalnızca açılış çekirdeğinde (SMP adım 5'e
+    // kadar). Öbürleri kendi tikini sayar ve döner.
+    yerel::Veri& v = yerel::bu();
+    v.tik = v.tik + 1;
+    if (v.sira != 0) {
+        apic::eoi();
+        return;
+    }
     tikler = tikler + 1;
     rastgele::olay(tsc());
 #if defined(RAIDEN_TEST_KESMEPANIK)
@@ -83,6 +92,8 @@ void kur()
     seri::yaz_sayi(HZ);
     seri::yaz(" Hz periyodik tik (PIT ile olculdu)\n");
 }
+
+void ap_kur() { apic::periyodik_baslat(kesme::VEKTOR_ZAMANLAYICI, static_cast<uint32_t>(sayac_hz / HZ)); }
 
 #if defined(RAIDEN_TEST_KESMEPANIK)
 void kesmede_panik_kur() { panik_tiki = tikler + 50; }

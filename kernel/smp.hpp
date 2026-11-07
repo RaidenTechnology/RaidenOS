@@ -12,11 +12,10 @@
 // 16 bitten 64 bite çıkarır, smp_ap_giris BSP'nin kontrol yazmaçlarını, PAT'ını,
 // GDT'sini ve IDT'sini yükler, yerel APIC'ini açar ve "ayaktayım" der.
 //
-// Şimdilik AP'ler iş almaz: kesmeler kapalı, hlt'te park ederler. Görev
-// alabilmeleri için sıradaki adımlar gerekli (README, SMP): çekirdek başına veri
-// (gs tabanı, TSS), paylaşılan yapılar için döndürmeli kilit, görev dağıtımı.
-// TSS yüklenmediği için park hâlindeki bir AP'de istisna olmamalı; olmuyor:
-// cli; hlt dışında hiçbir şey çalıştırmıyorlar.
+// Adım 3: her çekirdeğin kendi bloğu (yerel.hpp: gs tabanı, GDT, TSS, çift hata
+// yığını, simdiki) var. AP'ler henüz görev almaz: kendi APIC zamanlayıcılarıyla
+// tik sayıp hlt'te beklerler. Görev alabilmeleri için sıradaki adımlar gerekli
+// (README, SMP): paylaşılan yapılar için döndürmeli kilit, görev dağıtımı.
 namespace smp {
 
 // surec::kur()'dan sonra: AP'ler BSP'nin SON CR4/EFER'ini (SMEP, SMAP, SCE…)

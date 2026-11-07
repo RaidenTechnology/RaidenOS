@@ -80,6 +80,12 @@ kesme_donanim_basi:
  * için call anında rsp yine 16'nın katı, System V'nin istediği gibi.
  */
 kesme_ortak:
+    /* Halka 3'ten geldiysek gs sürecin: çekirdek bloğunu geri al (yerel.hpp).
+     * Yığında: vektör, hata kodu, rip, cs. */
+    testb   $3, 24(%rsp)
+    jz      1f
+    swapgs
+1:
     pushq   %rax
     pushq   %rbx
     pushq   %rcx
@@ -120,6 +126,10 @@ kesme_ortak_donus:
     popq    %rbx
     popq    %rax
     addq    $16, %rsp           /* vektör + hata kodu */
+    testb   $3, 8(%rsp)         /* halka 3'e dönüyorsak gs yine sürecin */
+    jz      1f
+    swapgs
+1:
     iretq
 
     .section .rodata

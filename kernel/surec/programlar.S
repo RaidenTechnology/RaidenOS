@@ -299,6 +299,23 @@ BAS kanonik_olmayan_rsp
     BITIR   99
 SON kanonik_olmayan_rsp
 
+/* swapgs sınaması (yerel.hpp): süreç gs'ye kendi seçicisini yükler, bir syscall
+ * yapar, sonra halka 3'te döner ki zamanlayıcı kesmeleri burada yakalasın.
+ * Çekirdek her girişte kendi bloğunu, her çıkışta sürecin tabanını (0) geri
+ * koymalı: gs:0x10 okuması 0x10 adresinde sayfa hatası verir. Çekirdek bloğunun
+ * adresi sızsaydı hata başka (çekirdek) bir adreste olurdu. */
+BAS gs_oku
+    movw    $0x1B, %ax                  /* gdt::KULLANICI_VERI: taban 0 */
+    movw    %ax, %gs
+    movl    $1, %edi
+    CAGRI   2                           /* SYS_UYU 1 ms */
+    movl    $20000000, %ecx
+1:  decl    %ecx
+    jnz     1b
+    movq    %gs:0x10, %rax
+    BITIR   99
+SON gs_oku
+
 COKEN cli_dene          cli
 COKEN hlt_dene          hlt
 COKEN port_dene         outb %al, $0x80

@@ -1,6 +1,7 @@
 #include "cokme.hpp"
 #include "arch/x86_64/cpu.hpp"
 #include "arch/x86_64/io.hpp"
+#include "arch/x86_64/yerel.hpp"
 #include "bellek/obek.hpp"
 #include "bellek/sanal.hpp"
 #include "bellek/yigin.hpp"
@@ -43,10 +44,13 @@ void baslik()
 {
     // Panik kesmeler açıkken de gelebilir; döküm yarıda zamanlayıcıyla bölünmesin.
     __asm__ volatile("cli" ::: "memory");
+    // seri ve görev kodu gs:0'a dokunur: yanlışsa önce düzelt.
+    const bool gs_onarildi = yerel::onar();
     // Ekran artık çökme ekranının: terminal aynası dökümü onun üstüne yazmasın
     // (çöken, terminalin kendisi de olabilir).
     seri::ayna_kur(nullptr);
     seri::yaz("\n!!! RaidenOS CEKIRDEK COKTU !!!\n");
+    if (gs_onarildi) seri::yaz("Not      : GS bir cekirdek blogunu gostermiyordu, onarildi (swapgs eksik?)\n");
     if (const char* ad = gorev::simdiki_ad()) {
         seri::yaz("Gorev    : ");
         seri::yaz(ad);

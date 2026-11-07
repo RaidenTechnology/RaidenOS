@@ -3,26 +3,24 @@
  *
  * syscall yığın değiştirmez: rsp hâlâ sürecin (ve süreç oraya ne isterse koyar).
  * Bu yüzden çekirdek yığınına geçene kadar hiçbir şey itilmez; FMASK IF'i
- * temizlediği için arada kesme de gelemez. Tek çekirdekte bir global yeter; SMP
- * gelince burası swapgs ve çekirdek başına alan ister.
+ * temizlediği için arada kesme de gelemez. Geçici alan ve yığın tepesi çekirdek
+ * başına (yerel.hpp): swapgs ile gs çekirdeğin bloğunu gösterir, gs:8 sürecin
+ * rsp'si için geçici yer, gs:16 şu anki görevin çekirdek yığını. Dönüşte
+ * swapgs sürecin GS tabanını (hep 0) geri koyar.
  *
  * Çağrı düzeni: rax numara, rdi rsi rdx r10 argüman, rax sonuç. rcx ve r11'i
  * işlemci bozar (dördüncü argüman bu yüzden rcx'te değil); rdi, rsi, rdx, r8-r10
  * dönüşte sıfırlanır (çekirdek değeri sızmasın).
  * rbx, rbp, r12-r15 korunur.
  */
-    .bss
-    .balign 8
-syscall_kullanici_rsp:
-    .quad 0
-
     .text
     .global syscall_giris
     .type syscall_giris, @function
 syscall_giris:
-    movq    %rsp, syscall_kullanici_rsp(%rip)
-    movq    cekirdek_yigin_ust(%rip), %rsp
-    pushq   syscall_kullanici_rsp(%rip)
+    swapgs
+    movq    %rsp, %gs:8
+    movq    %gs:16, %rsp
+    pushq   %gs:8
     pushq   %rcx                    /* sürecin rip'i */
     pushq   %r11                    /* sürecin rflags'i */
     pushq   %rbp
@@ -47,6 +45,7 @@ syscall_giris:
     popq    %r11
     popq    %rcx
     popq    %rsp
+    swapgs
     /* rcx kanonik olmasaydı sysret halka 0'da, sürecin rsp'siyle #GP verirdi.
      * rcx, syscall komutundan sonraki adres; süreç KULLANICI_UST'ün üstünde kod
      * bulunduramaz (vmm::alan_sayfa_ekle reddeder), yani bu olamaz. */
@@ -81,5 +80,6 @@ kullaniciya_gir:
     xorl    %r13d, %r13d
     xorl    %r14d, %r14d
     xorl    %r15d, %r15d
+    swapgs                          /* çekirdek bloğu KERNEL_GS_BASE'e, süreç tabanı 0 */
     iretq
     .size kullaniciya_gir, . - kullaniciya_gir

@@ -17,11 +17,11 @@ constexpr uint16_t TSS            = 0x28;       // 16 baytlık sistem tanımlay�
 // TSS'teki kesme yığını (IST) indeksleri. 0 "yığın değiştirme" demek.
 constexpr uint8_t IST_CIFT_HATA = 1;
 
+// Bu çekirdeğin GDT'sini ve TSS'ini (yerel::Veri içinde) kurup yükler. Her
+// çekirdeğin kendi TSS'i var: ltr TSS'i meşgul işaretler, ikinci çekirdek
+// aynısını yükleyemez; rsp0 ve çift hata yığını da çekirdeğe özgü.
+// yerel::kur()'dan sonra, kesmeler kapalıyken.
 void kur();
-
-// AP'de: aynı GDT'yi yükler, segmentleri yeniler. TSS yüklenmez: tek TSS'in
-// meşgul biti ikinci ltr'de #GP verir; çekirdek başına TSS SMP adım 3'te.
-void ap_yukle();
 
 // Halka 3'ten çekirdeğe geçişte kullanılacak yığın (TSS.rsp0 ve syscall girişi).
 // Görev değişiminde çağrılır: her sürecin kendi çekirdek yığını var.

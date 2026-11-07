@@ -1,6 +1,7 @@
 #include "gorev.hpp"
 #include "arch/x86_64/cpu.hpp"
 #include "arch/x86_64/gdt.hpp"
+#include "arch/x86_64/yerel.hpp"
 #include "bellek/sanal.hpp"
 #include "bellek/yigin.hpp"
 #include "cokme.hpp"
@@ -30,7 +31,9 @@ struct Gorev {
 };
 
 Gorev ana;
-Gorev* simdiki = nullptr;           // kur()'a kadar nullptr: vazgec/tik bir şey yapmaz
+// Bu çekirdekte çalışan görev (yerel::Veri). kur()'a kadar nullptr: vazgec/tik
+// bir şey yapmaz.
+Gorev*& simdiki_() { return reinterpret_cast<Gorev*&>(yerel::bu().simdiki); }
 Gorev* olular = nullptr;            // bitmiş ama yığını henüz geri verilmemiş görevler
 uint64_t son_kimlik = 0;
 uint64_t gecisler = 0;
@@ -62,18 +65,18 @@ bool onle_mi(const Gorev& g, uint64_t simdi)
 // Vakti gelen uyuyanları HAZIR yap.
 void uyandir(uint64_t simdi)
 {
-    Gorev* g = simdiki;
+    Gorev* g = simdiki_();
     do {
         if (g->durum == Durum::UYUYOR && simdi >= g->uyanma) g->durum = Durum::HAZIR;
         g = g->sonraki;
-    } while (g != simdiki);
+    } while (g != simdiki_());
 }
 
 // Yeni görev çalışanın hemen arkasına girer: ilk sıra ona gelir.
 void halkaya_ekle(Gorev* g)
 {
-    g->sonraki = simdiki->sonraki;
-    simdiki->sonraki = g;
+    g->sonraki = simdiki_()->sonraki;
+    simdiki_()->sonraki = g;
 }
 
 void halkadan_cikar(Gorev* g)
@@ -109,7 +112,7 @@ Gorev* siradaki_hazir(Gorev* eski)
 // burada, çağıranın yığınında hlt ile beklenir (ayrı bir boşta görevi yok).
 bool gec()
 {
-    Gorev* eski = simdiki;
+    Gorev* eski = simdiki_();
     Gorev* yeni = siradaki_hazir(eski);
     while (!yeni) {
         if (eski->durum == Durum::CALISIYOR || eski->durum == Durum::HAZIR) {
@@ -138,7 +141,7 @@ bool gec()
     }
     yeni->durum = Durum::CALISIYOR;
     yeni->dilim_basi = cpu::tsc();
-    simdiki = yeni;
+    simdiki_() = yeni;
     gecisler++;
 
     // Ana görev halka 3'e hiç inmez; açılış yığınının üstü burada lazım değil.
@@ -176,7 +179,7 @@ void kur()
     ana.durum = Durum::CALISIYOR;
     ana.sonraki = &ana;
     ana.dilim_basi = cpu::tsc();
-    simdiki = &ana;
+    simdiki_() = &ana;
 
     seri::yaz("Gorevler: zamanlayici acik, ");
     seri::yaz_sayi(DILIM_MS);
@@ -187,7 +190,7 @@ void kur()
 
 uint64_t olustur(const char* ad, Islev islev, void* arg)
 {
-    if (!simdiki) cokme::panik("gorev: kur()'dan once olustur() cagrildi");
+    if (!simdiki_()) cokme::panik("gorev: kur()'dan once olustur() cagrildi");
     Gorev* g = new Gorev;
     g->yigin = yigin::ayir();
     if (!g->yigin.alt) {
@@ -219,51 +222,51 @@ uint64_t olustur(const char* ad, Islev islev, void* arg)
 
 bool vazgec()
 {
-    if (!simdiki) return false;
+    if (!simdiki_()) return false;
     cpu::KesmesizBolge bolge;
     return gec();
 }
 
 bool uyu(uint64_t uyanma_tsc)
 {
-    if (!simdiki) return false;
+    if (!simdiki_()) return false;
     cpu::KesmesizBolge bolge;
-    simdiki->uyanma = uyanma_tsc;
-    simdiki->durum = Durum::UYUYOR;
+    simdiki_()->uyanma = uyanma_tsc;
+    simdiki_()->durum = Durum::UYUYOR;
     gec();
     return true;
 }
 
 void durt(uint64_t kimlik)
 {
-    if (!simdiki) return;
+    if (!simdiki_()) return;
     cpu::KesmesizBolge bolge;
-    Gorev* g = simdiki;
+    Gorev* g = simdiki_();
     do {
         if (g->kimlik == kimlik && g->durum == Durum::UYUYOR) g->durum = Durum::HAZIR;
         g = g->sonraki;
-    } while (g != simdiki);
+    } while (g != simdiki_());
 }
 
 void tik()
 {
-    if (!simdiki) return;
+    if (!simdiki_()) return;
     const uint64_t simdi = cpu::tsc();
     uyandir(simdi);
-    if (!bosta && onle_mi(*simdiki, simdi)) gec();
+    if (!bosta && onle_mi(*simdiki_(), simdi)) gec();
 }
 
 void alan_kur(uint64_t kok)
 {
     cpu::KesmesizBolge bolge;
-    simdiki->kok = kok;
+    simdiki_()->kok = kok;
     cpu::cr3_yaz(kok);
 }
 
 void fpu_kur(void* alan)
 {
     cpu::KesmesizBolge bolge;
-    simdiki->fpu = alan;
+    simdiki_()->fpu = alan;
     if (alan) {
         cpu::clts();
         cpu::fxrstor(alan);
@@ -274,18 +277,18 @@ void fpu_kur(void* alan)
 
 bool yasiyor_mu(uint64_t kimlik)
 {
-    if (!simdiki) return false;
+    if (!simdiki_()) return false;
     cpu::KesmesizBolge bolge;
-    Gorev* g = simdiki;
+    Gorev* g = simdiki_();
     do {
         if (g->kimlik == kimlik && g->durum != Durum::BITTI) return true;
         g = g->sonraki;
-    } while (g != simdiki);
+    } while (g != simdiki_());
     return false;
 }
 
-const char* simdiki_ad() { return simdiki ? simdiki->ad : nullptr; }
-uint64_t simdiki_kimlik() { return simdiki ? simdiki->kimlik : 0; }
+const char* simdiki_ad() { return simdiki_() ? simdiki_()->ad : nullptr; }
+uint64_t simdiki_kimlik() { return simdiki_() ? simdiki_()->kimlik : 0; }
 uint64_t gecis_sayisi() { return gecisler; }
 
 namespace {
@@ -447,11 +450,11 @@ void oz_sinama()
 }
 
 // Görev işlevi döndüğünde gorev_baslangic buraya gelir (baglam.S). C
-// bağlantılı ama gorev ad alanında: halkaya ve simdiki'ye erişebilsin.
+// bağlantılı ama gorev ad alanında: halkaya ve simdiki_()'ye erişebilsin.
 extern "C" [[noreturn]] void gorev_bitti()
 {
     __asm__ volatile("cli" ::: "memory");
-    simdiki->durum = Durum::BITTI;
+    simdiki_()->durum = Durum::BITTI;
     gec();
     cokme::panik("gorev: biten bir goreve geri donuldu");
 }

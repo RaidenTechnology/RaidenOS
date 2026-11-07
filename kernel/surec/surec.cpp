@@ -23,7 +23,8 @@
     X(null_oku) X(cekirdek_oku) X(hhdm_yaz) X(cekirdek_calistir) X(kod_yaz) X(yigin_calistir)  \
     X(yigin_tasma) X(kotu_rsp) X(kanonik_olmayan_rsp)                                          \
     X(cli_dene) X(hlt_dene) X(port_dene) X(cr3_dene) X(sysret_dene) X(int_dene) X(int3_dene)   \
-    X(fpu_sakla) X(fpu_temiz) X(sse_istisna) X(x87_istisna) X(gecersiz_komut) X(sifira_bol)
+    X(fpu_sakla) X(fpu_temiz) X(sse_istisna) X(x87_istisna) X(gecersiz_komut) X(sifira_bol)   \
+    X(gs_oku)
 
 #define BILDIR(ad) extern "C" const char prog_##ad[], prog_##ad##_son[];
 PROGRAMLAR(BILDIR)
@@ -1319,6 +1320,19 @@ void oz_sinama()
         }
         if (b.olum == OLUM_YOK && s.cikis_kodu) yanlis(b.program, "cikis kodu sifir degil");
         if (b.olum != OLUM_YOK && b.hata != HERHANGI && s.hata_kodu != b.hata) yanlis(b.program, "hata kodu beklenen degil");
+        adet++;
+    }
+
+    // swapgs: sürecin GS tabanı syscall ve halka 3'teki kesmelerden sonra da 0.
+    {
+        Surec& s = bitene_dek("gs_oku", baslat_ic("gs_oku", true));
+        if (s.olum != 14 || s.hata_kodu != PF_U) yanlis("gs_oku", "beklenen sebeple bitmedi");
+        if (s.adres != 0x10) {
+            seri::yaz("surec oz sinama: gs_oku hata adresi ");
+            seri::yaz_hex(s.adres);
+            seri::yaz('\n');
+            yanlis("gs_oku", "surecin GS tabani 0 degil (cekirdek blogu sizdi?)");
+        }
         adet++;
     }
 
