@@ -501,7 +501,7 @@ $senaryolar = @(
            $b = & $bolum "scarletquartz /bin"
            if (-not $b -or $b -cnotmatch "ozet: \d+ dosya, 0 atlandi; 0 yuksek, 0 orta") { "/bin oz taramasi temiz degil" }
            $b = & $bolum "scarletquartz /prog"
-           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 13 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
+           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 15 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
            # Cikis kodu: bulgu 1, kullanim ve yol hatasi 2, temiz 0. Tarama sirasi ps listesinde.
            if ($seri -cnotmatch "rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 0\n") { "cikis kodlari yanlis" }
            # Terminalden gelen yol da yon karakterini tasiyamaz.
@@ -512,6 +512,69 @@ $senaryolar = @(
                     "scarletquartz /veri/zayif`r$([char]1)scarletquartz /veri/zayif/ayar.rai`r$([char]1)scarletquartz /yok`r$([char]1)scarletquartz a b`r$([char]1)" +
                     "scarletquartz`r$([char]2)/veri/zayif/temiz.rai`r$([char]1)ps`r$([char]1)scarletquartz`r$([char]2)`r$([char]1)scarletquartz /yok$([char]0x202E)x`r$([char]1)hexdump /veri/zayif/ham`r$([char]1)" +
                     "scarletquartz /bin`r$([char]1)scarletquartz /prog`r$([char]1)cik`r$([char]1)scarletquartz /veri`r$([char]1)bitti`r") }
+    # ScarletQuartz katman 2: calistirilabilenler izinsiz alt surecte ornek girdilerle denenir.
+    # Hedefler bilerek aciklidir: zayif_hedef yigin tasmasi ve kilitlenme, sinahedef.rai kilitlenme
+    # ve yakalanmamis hata. Tohum sabit: ayni imaj ayni raporu verir; RIP derlemeye bagli, maskelenir.
+    @{ Ad = "scarlet2";  Test = "";          Bellek = "512M"; Sure = 600
+       Bekle = @("scarletquartz: katman 2 +sina ister: +sina scarletquartz --sina <yol>", "katman 2: /prog/zayif_hedef sinaniyor, 80 deneme",
+                 "katman 2: /betik/sinahedef.rai sinaniyor, 60 deneme", "katman 2: /prog/sina_kenar sinaniyor, 200 deneme", "katman 2: 8 hedef, 8 deneme", "NOT:Sayfa hatasi", "NOT:hata: ")
+       BekleSonra = {
+           $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log")) -replace "`r", ""
+           $bolum = { param($komut)
+               $i = $seri.IndexOf("raiden# $komut`n")
+               if ($i -lt 0) { return $null }
+               $j = $seri.IndexOf("raiden", $i + 8)
+               if ($j -lt 0) { return $null }
+               $seri.Substring($i, $j - $i)
+           }
+           $bul = { param($metin)
+               # Programin kendi adresleri derlemeye bagli, maskelenir; girdiden gelen RIP kalir.
+               foreach ($m in [regex]::Matches($metin, '(?m)^(\[[A-Z]+\] SQ-[A-Z0-9]+ .+)$(\n  yer: (.+)$)?')) { ("$($m.Groups[1].Value) | $($m.Groups[3].Value)") -replace 'RIP 0x4[0-9a-f]{5};', 'RIP X;' }
+           }
+           $karsilastir = { param($ad, $metin, $beklenen, $ozet)
+               if (-not $metin) { "$ad bolumu yok"; return }
+               $gercek = @(& $bul $metin)
+               foreach ($s in $beklenen) { if ($gercek -cnotcontains $s) { "$ad eksik bulgu: $s" } }
+               foreach ($s in $gercek) { if ($beklenen -cnotcontains $s) { "$ad fazla bulgu: $s" } }
+               if (-not $metin.Contains($ozet)) { "$ad ozet tutmuyor" }
+           }
+           $kul = [regex]::Matches($seri, "kullanim: scarletquartz \[yol\] \| \+sina scarletquartz --sina <yol> \[deneme 1-1000\]").Count
+           if ($kul -ne 4) { "kullanim $kul kez, 4 olmali" }
+           # Yigin tasmasi: 32 baytlik tampona "uzun:" yiginla yazilir, donus adresi girdinin baytlari olur.
+           & $karsilastir "zayif_hedef" (& $bolum "+sina scarletquartz --sina /prog/zayif_hedef 80") @(
+               '[YUKSEK] SQ-F01 /prog/zayif_hedef | deneme 62: #PF RIP X; girdi "uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:...", deneme 65: #GP RIP 0x757a753a6e757a75; girdi "uzun:uzu?:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:...", arg "{"',
+               '[ORTA] SQ-F02 /prog/zayif_hedef | deneme 10: 2000 ms; girdi "bekle\n"') "ozet: 1 dosya, 0 atlandi; 2 yuksek, 1 orta, 0 dusuk, 0 bilgi`nkapsam: okuma, bilinen kaliplar ve 80 ornek girdi;"
+           & $karsilastir "sinahedef" (& $bolum "+sina scarletquartz --sina /betik/sinahedef.rai 60") @(
+               '[ORTA] SQ-F02 /betik/sinahedef.rai | deneme 8: 2000 ms; girdi "dongu\n"',
+               '[DUSUK] SQ-F03 /betik/sinahedef.rai | deneme 7: cikis 1; girdi "cik\n"') "ozet: 1 dosya, 0 atlandi; 0 yuksek, 1 orta, 1 dusuk, 0 bilgi"
+           # sina_kenar: dort sinir tetigi, fuzzer'in dort ic kararini gozlemlenebilir kilar.
+           # Bos girdi ilk denemede kilitlenir: katman 2 once bos girdiyi dener (deneme 1). Gorunmez
+           # bayt (GENEL_SOZLUK "\u{0}") cok_A ile coker; onizleme o bayti '?' yapar -> rapora
+           # kacis bayt1 sizmaz. Uzun ISARET sozcugu sozluge yalniz boy siniri (32) kalkinca girer,
+           # toplam>1300 yalniz girdi kesimi (1300) kalkinca olur: ikisi de temiz kosuda cok_B/cok_C
+           # uretmez, yani asagidaki iki bulgudan fazlasi cikmamali.
+           & $karsilastir "sina_kenar" (& $bolum "+sina scarletquartz --sina /prog/sina_kenar 200") @(
+               '[YUKSEK] SQ-F01 /prog/sina_kenar | deneme 44: #PF RIP X; girdi "?\n"',
+               '[ORTA] SQ-F02 /prog/sina_kenar | deneme 1: 2000 ms; girdi ""') "ozet: 1 dosya, 0 atlandi; 1 yuksek, 1 orta, 0 dusuk, 0 bilgi"
+           # En cok 8 hedef; kalanlar sinanmadi diye raporlanir. Katman 1 bulgulari (SQ-R01) da yerinde.
+           $bin = @("[DUSUK] SQ-R01 /bin/duzenle.rai | satir 111", "[DUSUK] SQ-R01 /bin/mkdir.rai | satir 9", "[DUSUK] SQ-R01 /bin/rm.rai | satir 9", "[DUSUK] SQ-R01 /bin/yaz.rai | satir 14")
+           foreach ($a in @("ls", "mkdir", "paket", "rm", "scarletquartz", "sha256", "strings", "tara", "yaz")) { $bin += "[BILGI] SQ-K05 /bin/$a.rai | " }
+           & $karsilastir "/bin" (& $bolum "+sina scarletquartz --sina /bin 1") $bin "ozet: 17 dosya, 0 atlandi; 0 yuksek, 0 orta, 4 dusuk, 9 bilgi`nkapsam: okuma, bilinen kaliplar ve 8 ornek girdi;"
+           # Sinama oturumu denetim kaydinda tek satir; hedeflerin cokmesi kayda girmez.
+           if ($seri -cnotmatch "sinama surec \d+ \(rs\) yol /prog/zayif_hedef x80, son") { "denetimde zayif_hedef x80 yok" }
+           if ($seri -cnotmatch "sinama surec \d+ \(rs\) yol /betik/sinahedef.rai x60, son") { "denetimde sinahedef x60 yok" }
+           if ($seri -cnotmatch "sinama surec \d+ \(rs\) yol /prog/sina_kenar x200, son") { "denetimde sina_kenar x120 yok" }
+           if ($seri -cmatch "(?m)^#\d+ .*(cokme|cagri-reddi)") { "hedefin cokmesi ya da reddi kayda girdi" }
+           # Hedefin ciktisi terminale gitmez (sinahedef "arg: [" ve "yetenek: [" yazar).
+           if ($seri.Contains("yetenek: [") -or $seri.Contains("arg: [")) { "hedefin ciktisi terminale gitti" }
+       }
+       # sina_kenar koşusu gerçek koşulardan önce: ardından gelen zayif+sinahedef+bin çocukları onun
+       # #PF ile çöken alt süreçlerini ps penceresinden siler (yoksa ps'te "Sayfa hatasi" görünür).
+       SeriGirdi = (@("scarletquartz --sina /prog/zayif_hedef", "+sina scarletquartz --sina", "+sina scarletquartz --sina /prog/zayif_hedef 0",
+                      "+sina scarletquartz --sina /prog/zayif_hedef abc", "+sina scarletquartz --sina /prog/zayif_hedef 1001",
+                      "+sina scarletquartz --sina /prog/sina_kenar 200",
+                      "+sina scarletquartz --sina /prog/zayif_hedef 80", "+sina scarletquartz --sina /betik/sinahedef.rai 60",
+                      "+sina scarletquartz --sina /bin 1", "ps", "denetim") -join "`r$([char]1)") + "`r$([char]1)bitti`r" }
     # SYS_SINA: hedef izinsiz, sessiz, girdisi verilen alt surec; olduren bekleyenin hedefi de olur.
     # Hedefin cikisi, cokmesi ve reddi terminale ve denetim kaydina gitmez; sinamanin kendisi gider.
     @{ Ad = "sina";      Test = "";          Bellek = "512M"; Sure = 180

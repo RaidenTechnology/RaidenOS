@@ -19,6 +19,10 @@ elif komut == "cik":
 elif komut == "dongu":
     while true:
         komut = komut
+elif komut == "dongu2":
+    # İkinci kilitlenme sözcüğü: dedup sınaması için (aynı imza bir kez raporlanır).
+    while true:
+        komut = komut
 elif komut == "hata":
     int("sayi degil")
 elif komut == "sina":

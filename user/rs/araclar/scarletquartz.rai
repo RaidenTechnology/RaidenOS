@@ -33,7 +33,11 @@ KURALLAR = {
     "SQ-K01": ["BILGI", "dosya taranmadi: cok buyuk", "bu dosyanin icerigi rapora dahil degil", "parcalayip ayri tarayin"],
     "SQ-K02": ["BILGI", "ELF64 kucuk uclu degil", "segmentleri bu katmanda okunmadi", "elle inceleyin"],
     "SQ-K03": ["BILGI", "dizin taranmadi: cok derin", "bu dizinin altindakiler rapora dahil degil", "alt dizini ayrica tarayin"],
-    "SQ-K04": ["BILGI", "dosya okunamadi", "bu dosya rapora dahil degil", "izinleri ve dosyayi denetleyin"]
+    "SQ-K04": ["BILGI", "dosya okunamadi", "bu dosya rapora dahil degil", "izinleri ve dosyayi denetleyin"],
+    "SQ-F01": ["YUKSEK", "program girdiyle coktu", "saldirgan girdisi bellegi bozabilir ya da programi durdurabilir", "yerdeki girdiyle yeniden uretip sinir denetimini duzeltin"],
+    "SQ-F02": ["ORTA", "girdi programi kilitledi", "tek bir girdi programi surekli mesgul eder (hizmet reddi)", "donguye ve girdi boyuna sinir koyun"],
+    "SQ-F03": ["DUSUK", "betik yakalanmamis hatayla durdu", "beklenmeyen girdi betigi yarida keser", "girdiyi denetleyin, hatayi try ile yakalayin"],
+    "SQ-K05": ["BILGI", "dosya sinanmadi", "katman 2 en cok 8 dosya sinar, bu dosya disarida kaldi", "dosyayi ayrica secin"]
 }
 DERECELER = ["YUKSEK", "ORTA", "DUSUK", "BILGI"]
 
@@ -55,6 +59,28 @@ KAYITLAR = []
 TOPLAMLAR = {"YUKSEK": 0, "ORTA": 0, "DUSUK": 0, "BILGI": 0}
 TARANAN = 0
 ATLANAN = 0
+
+# Katman 2: seçilen programlar izinsiz alt süreçte örnek girdilerle koşar (SYS_SINA). Tohum
+# sabittir: aynı yol aynı girdileri dener, rapordaki deneme numarası yeniden üretilebilir.
+SINA_ACIK = false
+SINA_DENEME = 60
+SINA_DENEME_AZAMI = 1000
+SINA_SURE = 2000
+SINA_DOSYA_AZAMI = 8
+SINA_SOZLUK_AZAMI = 48
+SINA_SOZ_BOY = 32
+SINA_SATIR_ADET = 8
+SINA_GIRDI_AZAMI = 1300
+SINA_ARG_AZAMI = 160
+SINA_BUYUME = 32
+TOHUM = 20261106
+HEDEFLER = []
+SINANAN = 0
+DENENEN = 0
+GENEL_SOZLUK = ["0", "1", "-1", "255", "65536", "4294967296", "99999999999999999999", "1e999", "%s%s%n", "../../..", "/", "\u{0}", "\u{7F}", "\u{FF}", "\u{202E}", "\t", " ", "\"", "'", "\\", "{", "[", "nil", "true"]
+KARAKTERLER = "aZ09 !\"#%&'()*+,-./:;<=>?@[\\]^_`{|}~\u{0}\u{1B}\u{7F}\u{FF}\u{202E}"
+YAZILIR = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+ISTISNALAR = {"0": "#DE", "1": "#DB", "3": "#BP", "6": "#UD", "13": "#GP", "14": "#PF", "16": "#MF", "17": "#AC", "19": "#XM"}
 
 # Yol rapora yazılmadan temizlenir. Denetim baytı buraya gelemez: satır düzenleyici 0x20 altını
 # almaz, çekirdek denetim karakterli dosya adını reddeder (senaryo sınar), sürecin yazdığı
@@ -347,6 +373,9 @@ fn dosya_tara(yol):
         return nil
     bas = fs.onaltilik(yol, 64)
     elf = bas.startsWith("7f454c46")
+    # Katman 2 yalnız çalıştırılabileni koşturur: betik ve /prog'daki gömülü program.
+    if SINA_ACIK and (yol.endsWith(".rai") or (elf and yol.startsWith("/prog/"))):
+        HEDEFLER.push(yol)
     if elf:
         elf_tara(yol, bas, boy)
     if boy > IKILI_AZAMI:
@@ -403,18 +432,259 @@ fn raporla():
                 print("  neden: " + kural[2])
                 print("  oneri: " + kural[3])
 
-if sys.argc() > 1:
-    print("kullanim: scarletquartz [yol]")
+# ---- Katman 2 ----------------------------------------------------------------------------
+
+# Sabit tohumlu doğrusal eşlik üreteci; üst bitler kullanılır (alt bitleri zayıf).
+fn zar(n):
+    TOHUM = (TOHUM * 1103515245 + 12345) % 2147483648
+    return (TOHUM // 65536) % n
+
+fn listede(liste, x):
+    for o in liste:
+        if o == x:
+            return true
+    return false
+
+# Rapora giden girdi: yazdırılabilir ASCII kalır, gerisi '?', satır sonu \n olarak görünür.
+fn onizleme(metin):
+    s = ""
+    n = 0
+    for harf in metin:
+        if n >= 60:
+            return s + "..."
+        if harf == "\n":
+            s = s + "\\n"
+        elif YAZILIR.contains(harf):
+            s = s + harf
+        else:
+            s = s + "?"
+        n = n + 1
+    return s
+
+# Dalları seçen sözcükler programın kendisindedir: betiğin dize sabitleri, ELF'in dizgeleri.
+fn sozluk_kur(yol):
+    sozluk = []
+    adaylar = []
+    if yol.endsWith(".rai"):
+        for satir in fs.oku(yol).split("\n"):
+            parcalar = satir.split("\"")
+            sira = 1
+            while sira < parcalar.len():
+                adaylar.push(parcalar[sira])
+                sira = sira + 2
+    else:
+        adaylar = fs.dizgeler(yol, 4).split("\n")
+    for aday in adaylar:
+        if sozluk.len() < SINA_SOZLUK_AZAMI and aday.len() > 0 and aday.len() <= SINA_SOZ_BOY and not aday.contains("\\") and not listede(sozluk, aday):
+            sozluk.push(aday)
+    for genel in GENEL_SOZLUK:
+        if not listede(sozluk, genel):
+            sozluk.push(genel)
+    return sozluk
+
+fn buyut(s, kat):
+    if s.len() == 0:
+        s = "A"
+    t = ""
+    while kat > 0 and t.len() < SINA_GIRDI_AZAMI:
+        t = t + s
+        kat = kat - 1
+    return t
+
+# Bir ile üç arası adım: satır ekle, değiştir, uzat, büyüt, karakter boz, sil, kes, argüman.
+fn mutasyon(giris, sozluk):
+    satirlar = giris["girdi"].copy()
+    argler = giris["arg"].copy()
+    adim = 1 + zar(3)
+    while adim > 0:
+        secim = zar(8)
+        soz = sozluk[zar(sozluk.len())]
+        if secim == 0 or satirlar.len() == 0:
+            satirlar.push(soz)
+        elif secim == 1:
+            satirlar[zar(satirlar.len())] = soz
+        elif secim == 2:
+            i = zar(satirlar.len())
+            satirlar[i] = satirlar[i] + soz
+        elif secim == 3:
+            i = zar(satirlar.len())
+            satirlar[i] = buyut(satirlar[i], 2 + zar(SINA_BUYUME))
+        elif secim == 4:
+            i = zar(satirlar.len())
+            s = satirlar[i]
+            harf = KARAKTERLER[zar(KARAKTERLER.len())]
+            if s.len() == 0:
+                satirlar[i] = harf
+            else:
+                j = zar(s.len())
+                satirlar[i] = s[0..j] + harf + s[j + 1..]
+        elif secim == 5:
+            atilan = zar(satirlar.len())
+            kalan = []
+            k = 0
+            while k < satirlar.len():
+                if k != atilan:
+                    kalan.push(satirlar[k])
+                k = k + 1
+            satirlar = kalan
+        elif secim == 6:
+            if argler.len() < 3:
+                argler.push(soz)
+            else:
+                argler[zar(3)] = soz
+        else:
+            i = zar(satirlar.len())
+            if satirlar[i].len() > 1:
+                satirlar[i] = satirlar[i][0..zar(satirlar[i].len())]
+        adim = adim - 1
+    if satirlar.len() > SINA_SATIR_ADET:
+        satirlar = satirlar[0..SINA_SATIR_ADET]
+    return {"girdi": satirlar, "arg": argler}
+
+fn girdi_metni(giris):
+    girdi = ""
+    for s in giris["girdi"]:
+        girdi = girdi + s + "\n"
+    if girdi.len() > SINA_GIRDI_AZAMI:
+        girdi = girdi[0..SINA_GIRDI_AZAMI]
+    return girdi
+
+fn arg_metni(giris):
+    a = giris["arg"].join("\n")
+    if a.len() > SINA_ARG_AZAMI:
+        a = a[0..SINA_ARG_AZAMI]
+    return a
+
+# Çekirdek reddederse (yer yok, girdi çok baytlı karakterle sınırı aştı) deneme boşa gider.
+fn sina_bir(yol, giris):
+    DENENEN = DENENEN + 1
+    try:
+        return sys.sina(yol, girdi_metni(giris), SINA_SURE, arg_metni(giris))
+    catch e:
+        return ""
+
+fn yer_metni(deneme, ne, giris):
+    yer = "deneme " + str(deneme) + ": " + ne + "; girdi \"" + onizleme(girdi_metni(giris)) + "\""
+    if giris["arg"].len() > 0:
+        yer = yer + ", arg \"" + onizleme(arg_metni(giris)) + "\""
+    return yer
+
+# rs yakalanmamış hatada 1 ile çıkar ve tanının sonuna "N hata" yazar.
+fn betik_hatasi(cikti):
+    satirlar = cikti.trim().split("\n")
+    son = satirlar[satirlar.len() - 1].trim()
+    if son.len() == 0:
+        return false
+    return son.endsWith(" hata") and "0123456789".contains(son[0])
+
+# Sonucun imzası: aynı imzalı ikinci sonuç yeni bulgu ya da yeni havuz girdisi değildir.
+fn degerlendir(yol, sonuc, deneme, giris, imzalar):
+    bas = sonuc.split("\n")[0]
+    p = bas.split(" ")
+    if p[0] == "coktu":
+        ad = "#" + p[2]
+        if listede(ISTISNALAR.keys(), p[2]):
+            ad = ISTISNALAR[p[2]]
+        imza = "coktu " + p[2] + " " + p[3]
+        if not listede(imzalar, imza):
+            bulgu("SQ-F01", yol, yer_metni(deneme, ad + " RIP " + p[3], giris))
+        return imza
+    if p[0] == "zaman":
+        if not listede(imzalar, "zaman"):
+            bulgu("SQ-F02", yol, yer_metni(deneme, str(SINA_SURE) + " ms", giris))
+        return "zaman"
+    if p[0] == "bitti" and p[1] == "1" and yol.endsWith(".rai") and betik_hatasi(sonuc[bas.len() + 1..]):
+        if not listede(imzalar, "betik hatasi"):
+            bulgu("SQ-F03", yol, yer_metni(deneme, "cikis 1", giris))
+        return "betik hatasi"
+    return p[0] + " " + p[1]
+
+# Önce boş girdi ve sözlüğün her sözcüğü tek başına (dalı seçen sözcük), sonra yeni sonuç
+# veren her girdinin büyütülmüşü (taşma), kalan denemeler havuzdan mutasyon.
+fn hedef_sina(yol):
+    SINANAN = SINANAN + 1
+    sozluk = sozluk_kur(yol)
+    print("katman 2: " + temiz(yol) + " sinaniyor, " + str(SINA_DENEME) + " deneme, sozluk " + str(sozluk.len()))
+    imzalar = []
+    havuz = []
+    buyutulen = 0
+    deneme = 0
+    while deneme < SINA_DENEME:
+        giris = nil
+        if deneme == 0:
+            giris = {"girdi": [], "arg": []}
+        elif deneme <= sozluk.len():
+            giris = {"girdi": [sozluk[deneme - 1]], "arg": []}
+        elif buyutulen < havuz.len():
+            onceki = havuz[buyutulen]
+            satirlar = []
+            for s in onceki["girdi"]:
+                satirlar.push(buyut(s, SINA_BUYUME))
+            if satirlar.len() == 0:
+                satirlar.push(buyut("", SINA_BUYUME))
+            giris = {"girdi": satirlar, "arg": onceki["arg"]}
+            buyutulen = buyutulen + 1
+        elif havuz.len() == 0:
+            giris = {"girdi": [], "arg": []}
+        else:
+            giris = mutasyon(havuz[zar(havuz.len())], sozluk)
+        deneme = deneme + 1
+        sonuc = sina_bir(yol, giris)
+        if sonuc != "":
+            imza = degerlendir(yol, sonuc, deneme, giris, imzalar)
+            # Çöken ve kilitleyen girdi havuza girmez: üstüne mutasyon aynı bulguyu yineler,
+            # kilitleyen her deneme de süreyi boşa harcar.
+            if not listede(imzalar, imza):
+                imzalar.push(imza)
+                if imza != "zaman" and not imza.startsWith("coktu"):
+                    havuz.push(giris)
+
+fn katman2():
+    sira = 0
+    for yol in HEDEFLER:
+        if sira < SINA_DOSYA_AZAMI:
+            hedef_sina(yol)
+        else:
+            bulgu("SQ-K05", yol, "")
+        sira = sira + 1
+    print("katman 2: " + str(SINANAN) + " hedef, " + str(DENENEN) + " deneme")
+
+KULLANIM = "kullanim: scarletquartz [yol] | +sina scarletquartz --sina <yol> [deneme 1-1000]"
+ARGLAR = []
+SIRA = 0
+while SIRA < sys.argc():
+    ARGLAR.push(sys.arg(SIRA))
+    SIRA = SIRA + 1
+if ARGLAR.len() > 0 and ARGLAR[0] == "--sina":
+    SINA_ACIK = true
+    ARGLAR = ARGLAR[1..]
+    if ARGLAR.len() == 0 or ARGLAR.len() > 2:
+        print(KULLANIM)
+        sys.cik(2)
+    if ARGLAR.len() == 2:
+        try:
+            SINA_DENEME = int(ARGLAR[1])
+        catch e:
+            SINA_DENEME = 0
+        if SINA_DENEME < 1 or SINA_DENEME > SINA_DENEME_AZAMI:
+            print(KULLANIM)
+            sys.cik(2)
+        ARGLAR = ARGLAR[0..1]
+    if not listede(sys.yetenek().split(","), "sina"):
+        print("scarletquartz: katman 2 +sina ister: +sina scarletquartz --sina <yol>")
+        sys.cik(2)
+if ARGLAR.len() > 1:
+    print(KULLANIM)
     sys.cik(2)
 
 HEDEF = ""
-if sys.argc() == 1:
-    HEDEF = sys.arg(0)
+if ARGLAR.len() == 1:
+    HEDEF = ARGLAR[0]
 else:
     sys.yaz("Taranacak yol: ")
     HEDEF = sys.satir().trim()
 if HEDEF == "":
-    print("kullanim: scarletquartz [yol]")
+    print(KULLANIM)
     sys.cik(2)
 
 VAR_MI = 0
@@ -428,11 +698,18 @@ if VAR_MI != 1:
     sys.cik(2)
 
 print("ScarletQuartz katman 1: " + temiz(HEDEF) + " okunuyor, dosyalar degistirilmez")
+if SINA_ACIK:
+    print("katman 2: calistirilabilenler izinsiz alt surecte ornek girdilerle denenir (tohum " + str(TOHUM) + ")")
 gez(HEDEF, 0)
+if SINA_ACIK:
+    katman2()
 raporla()
 if KAYITLAR.len() == 0:
     print("bilinen kaliplarla bulgu yok")
 print(f"ozet: {TARANAN} dosya, {ATLANAN} atlandi; {TOPLAMLAR["YUKSEK"]} yuksek, {TOPLAMLAR["ORTA"]} orta, {TOPLAMLAR["DUSUK"]} dusuk, {TOPLAMLAR["BILGI"]} bilgi")
-print("kapsam: yalniz okuma ve bilinen kaliplar; bulgu olmamasi acik olmadigini kanitlamaz")
+if SINA_ACIK:
+    print("kapsam: okuma, bilinen kaliplar ve " + str(DENENEN) + " ornek girdi; bulgu olmamasi acik olmadigini kanitlamaz")
+else:
+    print("kapsam: yalniz okuma ve bilinen kaliplar; bulgu olmamasi acik olmadigini kanitlamaz")
 if TOPLAMLAR["YUKSEK"] + TOPLAMLAR["ORTA"] + TOPLAMLAR["DUSUK"] > 0:
     sys.cik(1)

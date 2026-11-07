@@ -282,7 +282,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       (DHCP'nin doğası): aynı ağdaki sahte sunucu geçerli görünen kira verebilir. Teklif edilen
       adresin ağda boş olduğu ARP ile sınanmaz; bu yüzden adres çakışması fark edilmez
 - [x] Root oturumu (`kernel/yetki.cpp`): `root` parola sorar, istem `raiden# ` olur, `cik` kapatır.
-      `+ag`, `+tara`, `+yaz`, `+yakala` yalnızca bu oturumda verilebilir; root süreçlere kendiliğinden
+      `+ag`, `+tara`, `+yaz`, `+yakala`, `+sina` yalnızca bu oturumda verilebilir; root süreçlere kendiliğinden
       izin vermez. Varsayılan parola `raiden`, herkesçe bilinir ve girişte uyarı verir; değiştirmek
       için `RAIDEN_ROOT_PAROLA` ayarlanıp derlenir. İmaja yalnızca tuzlu özet girer
       (PBKDF2-HMAC-SHA256, 100.000 yineleme; OWASP daha yükseğini önerir, tek çekirdekte ve QEMU'da
@@ -327,7 +327,25 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       arka arkaya sınamayı (tablo 16 yuva) ve iki yönde öldürmeyi sınar. Sınırlar: hedef çağıranla
       aynı çekirdeği paylaşır, zaman aşımı en az 1 ms adımlıdır; hedefin bellek ve dosya
       kullanımı ayrıca sınırlanmaz (okuma herkese açık)
-- [ ] ScarletQuartz katman 2: örnek girdilerle sınama (fuzzing), yalnız seçilen programda
+- [x] ScarletQuartz katman 2 (fuzzing): root kabuğunda `+sina scarletquartz --sina <yol> [deneme]`
+      katman 1 taramasının üstüne yoldaki `.rai` betiklerini ve `/prog` programlarını `SYS_SINA` ile
+      izinsiz alt süreçte örnek girdilerle koşturur (varsayılan 60, en çok 1000 deneme, hedef
+      başına 2 s). Önce boş girdi, sonra sözlüğün her sözcüğü tek başına (betiğin dize sabitleri,
+      ELF'in dizgeleri: dalı seçen sözcük oradadır), sonra yeni sonuç veren girdinin büyütülmüşü
+      (taşma), kalanı satır ekleme, değiştirme, uzatma, karakter bozma, silme, kesme ve argüman
+      mutasyonları. Çöken ve kilitleyen girdi havuza girmez. Bulgular: SQ-F01 çökme (istisna,
+      RIP, girdi), SQ-F02 kilitlenme, SQ-F03 yakalanmamış betik hatası; aynı imza bir kez.
+      Girdi rapora yazdırılabilir ASCII ve 60 karakterle geçer. Tohum sabit: aynı imaj aynı raporu
+      verir. `scarlet2` senaryosu bilerek açıklı `zayif_hedef`te yığın taşmasını (dönüş adresi
+      girdinin baytları: `#GP RIP 0x757a753a6e757a75` = "uzun:uzu") ve kilitlenmeyi, `sinahedef.rai`'de
+      kilitlenme ve betik hatasını birebir bekler. Üçüncü hedef `sina_kenar` dört sınır davranışını
+      gözlemlenebilir kılar (mutasyon sınamasıyla doğrulandı: her biri bozulunca `scarlet2` düşer):
+      önce boş girdinin denenmesi (kilit, deneme 1), görünmez baytın önizlemede `?` olması (rapora
+      kaçış baytı sızmaz), sözlük 32 bayt ve girdi 1300 bayt sınırları. Sınırlar: kara kutu, kapsam ölçümü yok (sözlük
+      ve büyütme bunu kısmen kapatır); en çok 8 hedef (kalanı SQ-K05), satır en çok 1300 bayt,
+      girdi 4 KiB; çöken girdi küçültülmez; hedefin yalnız son 256 bayt çıktısı görülür; sinanan
+      süreçler denetim kaydına tek tek değil oturum olarak girer; ağ, dosya yazma, izinli yollar
+      sınanmaz (hedef izinsizdir)
 - [ ] Midas: dosya yolundaki geçmiş saldırı izlerini raporlayan araç, logo `docs/midas/`. Ön koşulu
       denetim kaydı ve kalıcı disk; rapor "saldırı olmadı" diyemez, kapsamıyla "iz yok" der
 - [ ] Siber güvenlik: TLS
@@ -353,7 +371,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 60 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, ScarletQuartz, denetim kaydı, sınama çağrısı, her çökme türü; her biri
+./tools/tum-testler.ps1  # 61 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, ScarletQuartz (2 katman), denetim kaydı, sınama çağrısı, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv
