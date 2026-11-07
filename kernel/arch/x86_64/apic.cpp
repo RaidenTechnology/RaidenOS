@@ -21,6 +21,8 @@ enum : uint32_t {
     TPR             = 0x080,    // öncelik eşiği: altındaki kesmeler bekletilir
     EOI             = 0x0B0,
     SVR             = 0x0F0,    // sahte kesme vektörü + APIC yazılım açma biti
+    ICR_ALT         = 0x300,    // IPI komutu; yazılınca gönderilir
+    ICR_UST         = 0x310,    // IPI hedefi (bit 31:24)
     LVT_ZAMANLAYICI = 0x320,
     LVT_HATA        = 0x370,
     ILK_SAYAC       = 0x380,
@@ -32,6 +34,12 @@ constexpr uint32_t MASKELI   = 1u << 16;
 constexpr uint32_t PERIYODIK = 1u << 17;
 constexpr uint32_t SVR_ACIK  = 1u << 8;
 constexpr uint32_t BOLEN_16  = 0x3;
+constexpr uint32_t ICR_BEKLIYOR = 1u << 12;     // teslim edilmedi
+constexpr uint32_t ICR_INIT     = 0x5u << 8 | 1u << 14;     // INIT, seviye: assert
+constexpr uint32_t ICR_SIPI     = 0x6u << 8 | 1u << 14;     // başlangıç IPI'si
+constexpr uint64_t TABAN_MASKE  = 0x000FFFFFFFFFF000;
+
+uint64_t bsp_taban = 0;
 
 volatile uint32_t* yazmaclar = nullptr;
 
@@ -70,7 +78,8 @@ void kur()
     kesme::isleyici_kaydet(kesme::VEKTOR_APIC_SAHTE, sahte_kesme);
 
     const uint64_t msr = cpu::msr_oku(MSR_APIC_TABANI);
-    const uint64_t taban = msr & 0x000FFFFFFFFFF000;
+    const uint64_t taban = msr & TABAN_MASKE;
+    bsp_taban = taban;
     cpu::msr_yaz(MSR_APIC_TABANI, msr | MSR_APIC_ACIK);
 
     // Aygıt yazmacı: önbelleğe alınırsa okumalar bayat, yazmalar gecikmeli olur.
@@ -94,6 +103,36 @@ void kur()
 void eoi() { yaz(EOI, 0); }
 
 uint32_t kimlik() { return oku(KIMLIK) >> 24; }
+
+uint64_t taban() { return bsp_taban; }
+uint64_t kendi_taban() { return cpu::msr_oku(MSR_APIC_TABANI) & TABAN_MASKE; }
+
+void ap_kur()
+{
+    cpu::msr_yaz(MSR_APIC_TABANI, cpu::msr_oku(MSR_APIC_TABANI) | MSR_APIC_ACIK);
+    yaz(TPR, 0);
+    yaz(LVT_ZAMANLAYICI, MASKELI);
+    yaz(LVT_HATA, MASKELI);
+    yaz(SVR, SVR_ACIK | kesme::VEKTOR_APIC_SAHTE);
+}
+
+namespace {
+
+// ICR iki yazmaç: araya kesme girip başka bir IPI hedefi yazarsa yanlış
+// çekirdeğe giderdi. Kesmesiz bölge yalnız bu çekirdeği korur; IPI gönderen
+// tek çekirdek şimdilik BSP.
+void ipi(uint8_t hedef, uint32_t komut)
+{
+    cpu::KesmesizBolge bolge;
+    yaz(ICR_UST, static_cast<uint32_t>(hedef) << 24);
+    yaz(ICR_ALT, komut);
+    while (oku(ICR_ALT) & ICR_BEKLIYOR) __asm__ volatile("pause");
+}
+
+} // namespace
+
+void init_gonder(uint8_t hedef) { ipi(hedef, ICR_INIT); }
+void sipi_gonder(uint8_t hedef, uint8_t sayfa) { ipi(hedef, ICR_SIPI | sayfa); }
 
 void sayac_tek_atis(uint32_t baslangic)
 {

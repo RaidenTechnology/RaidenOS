@@ -60,6 +60,12 @@ void kur()
     cpu::idt_yukle(&isaretci);
 }
 
+void yukle()
+{
+    const cpu::TabloIsaretcisi isaretci{sizeof(tablo) - 1, reinterpret_cast<uint64_t>(tablo)};
+    cpu::idt_yukle(&isaretci);
+}
+
 void isleyici_kaydet(uint8_t vektor, Isleyici isleyici)
 {
     if (vektor < ISTISNA_SAYISI) cokme::panik("kesme: istisna vektorune isleyici kaydedilemez");

@@ -17,6 +17,19 @@ void eoi();
 
 uint32_t kimlik();
 
+// Yazmaçların fiziksel tabanı: kur()'da BSP'nin MSR'ından okunan / bu
+// çekirdeğin MSR'ında yazan (AP öz sınaması ikisini karşılaştırır).
+uint64_t taban();
+uint64_t kendi_taban();
+
+// AP'de: kendi APIC'ini açar (MSR + SVR), zamanlayıcı ve hata LVT'leri maskeli.
+// Yazmaç eşlemesi BSP'ninki: her çekirdek aynı fiziksel adreste kendi APIC'ini görür.
+void ap_kur();
+
+// İşlemciler arası kesme (IPI), Intel SDM Cilt 3, 10.6.1. Teslim edilene kadar bekler.
+void init_gonder(uint8_t hedef);                  // INIT: hedef bekleme (wait-for-SIPI) kipine
+void sipi_gonder(uint8_t hedef, uint8_t sayfa);   // başlangıç: CS:IP = sayfa*0x100:0
+
 // Zamanlayıcı sayacı bölen 16 ile çalışır. Frekansı makineye göre değişir,
 // bu yüzden zaman.cpp onu önce tek atışla PIT'e karşı ölçer.
 void sayac_tek_atis(uint32_t baslangic);

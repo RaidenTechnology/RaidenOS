@@ -44,7 +44,7 @@ $eski_giris = [Console]::InputEncoding
 try {
     $surec = Start-Process $qemu -NoNewWindow -PassThru -ArgumentList @(
         # max: SMEP/SMAP/UMIP ve RDSEED/RDRAND açık; yoksa üreteç zayıf kaynağa düşer.
-        "-machine", "q35", "-cpu", "max", "-m", "512M",
+        "-machine", "q35", "-cpu", "max", "-m", "512M", "-smp", "4",
         "-drive", "if=pflash,format=raw,readonly=on,file=`"$ovmf`"",
         "-drive", "format=raw,file=fat:rw:build/esp",
         "-serial", "stdio",

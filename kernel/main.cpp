@@ -27,6 +27,7 @@
 #include "kripto/rastgele.hpp"
 #include "gorev.hpp"
 #include "kabuk.hpp"
+#include "smp.hpp"
 #include "surec/elf.hpp"
 #include "dosya/dosya.hpp"
 #include "surec/surec.hpp"
@@ -426,6 +427,8 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     surec::kur();
     elf::oz_sinama();
     surec::oz_sinama();
+    smp::kur(*bi);      // AP'ler BSP'nin son CR4/EFER'ini kopyalar: surec::kur()'dan sonra
+    smp::oz_sinama();
     ioapic::oz_sinama();
     klavye::oz_sinama();
     klavye::kur();      // yoksa uyarır; satır görevi seri terminalle yine çalışır

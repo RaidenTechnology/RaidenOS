@@ -143,17 +143,27 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       görev çalışanı kesmez, sırasını bekler (meşgulken en çok bir dilim geç)
 - [ ] Çok çekirdek (SMP): uyanan görev, çalışanı kesmek yerine boştaki başka
       bir çekirdekte hemen çalışsın. Sırasıyla:
-      1. MADT'den işlemci listesi (I/O APIC ile aynı tablo), QEMU'da `-smp 4`
-      2. Uygulama işlemcilerini (AP) INIT–SIPI–SIPI ile uyandırma; 16 bit
-         başlangıç kodu 1 MB altında bir sayfada
+      1. [x] MADT'den işlemci listesi (I/O APIC ile aynı tablo), QEMU'da `-smp 4`
+         (`run.ps1` ve testlerin varsayılanı; `boot-testi.ps1 -Cekirdek N`)
+      2. [x] Uygulama işlemcilerini (AP) INIT–SIPI–SIPI ile uyandırma
+         (`kernel/smp.cpp`): `kernel/arch/x86_64/trambolin.S` 1 MB altındaki
+         boş bir sayfaya kopyalanır, AP'yi 16 → 32 → 64 bite çıkarır. Sayfalama
+         açılırken komut düşük adreste olduğundan trambolinin kendi PML4'ü var
+         (ilk 2 MB kimlik + çekirdeğin üst yarısı); çekirdeğe girince AP asıl
+         köke geçer, BSP'nin CR0/CR4/EFER/PAT'ını, GDT ve IDT'sini yükler,
+         yerel APIC'ini açar ve `hlt`'te park eder (iş almaz). Öz sınama her
+         AP'nin kendi okuduğu APIC kimliğini ve yazmaçlarını BSP'ninkilerle
+         karşılaştırır; CR4/PAT/EFER kopyası silinince yakalandığı denendi.
+         Senaryolar: `normal` (4), `smp1` (tek çekirdek), `smpfazla` (10,
+         `-cpu max`: 7 AP uyanır, 2'si sınır dışında uyarıyla kalır)
       3. Çekirdek başına veri (`gs` tabanı): kendi `simdiki`, TSS, APIC tiki
       4. `cpu::KesmesizBolge` artık yetmez (yalnız kendi çekirdeğini durdurur):
          pmm/öbek/vmm/yığın/seri ve görev halkası için döndürmeli kilit
          (spinlock) + kesmesiz bölge
       5. Görevleri çekirdeklere dağıtma, boştaki çekirdeği IPI ile dürtme;
          sayfa tablosu değişince TLB vurusu (shootdown)
-      **Azami sınır:** `CEKIRDEK_AZAMI` (ör. 8) sabit dizi boyu; MADT daha
-      fazlasını bildirse de fazlası uyutulmaz, yalnızca uyarı yazılır
+      **Azami sınır:** `acpi::CEKIRDEK_AZAMI` = 8, sabit dizi boyu; MADT daha
+      fazlasını bildirse de fazlası uyandırılmaz, yalnızca uyarı yazılır
 - [x] PCI tarama (`kernel/surucu/pci.cpp`): bütün veri yolları, aygıt tablosu, BAR
       adres ve boyutları. Öz sınama tabloyu aygıtlardan yeniden okur, framebuffer
       adresini ekran aygıtının BAR'ında arar (`pci` senaryosu: köprü arkasında ağ kartı)

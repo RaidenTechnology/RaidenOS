@@ -31,6 +31,9 @@ constexpr uint8_t VEKTOR_APIC_SAHTE  = 0xFF;
 using Isleyici = void (*)(Cerceve& c);
 
 void kur();
+
+// AP'de: kur()'un doldurduğu aynı IDT'yi yükler (tablo bütün çekirdeklerde ortak).
+void yukle();
 void isleyici_kaydet(uint8_t vektor, Isleyici isleyici);
 
 inline void ac() { __asm__ volatile("sti" ::: "memory"); }

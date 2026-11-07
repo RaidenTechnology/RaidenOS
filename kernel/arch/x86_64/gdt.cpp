@@ -65,6 +65,12 @@ void kur()
     cpu::tss_yukle(TSS);
 }
 
+void ap_yukle()
+{
+    const cpu::TabloIsaretcisi isaretci{sizeof(tablo) - 1, reinterpret_cast<uint64_t>(tablo)};
+    cpu::gdt_yukle(&isaretci, CEKIRDEK_KOD, CEKIRDEK_VERI);
+}
+
 void cekirdek_yigini_kur(uint64_t ust)
 {
     tss.rsp[0] = ust;

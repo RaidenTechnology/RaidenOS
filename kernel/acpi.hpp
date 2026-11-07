@@ -13,7 +13,7 @@
 // o bellek ileride pmm'e verilebilir.
 namespace acpi {
 
-constexpr int CEKIRDEK_AZAMI = 16;  // fazlası kaydedilmez, yalnızca sayılır
+constexpr int CEKIRDEK_AZAMI = 8;   // fazlası kaydedilmez ve uyandırılmaz, yalnızca sayılır
 constexpr int IOAPIC_AZAMI   = 4;
 constexpr int ISO_AZAMI      = 16;
 

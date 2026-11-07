@@ -13,6 +13,8 @@ param(
     [string]$Test = "",
     [int]$Sure = 30,
     [string]$Bellek = "512M",
+    # QEMU -smp: AP uyandırma her açılışta sınansın diye varsayılan 4.
+    [int]$Cekirdek = 4,
     # "Cekirdek bekliyor" görülünce QEMU monitöründen sırayla basılacak
     # tuşlar (sendkey adları: "shift-a", "alt_r-q", "apostrophe", "ret"…).
     # Ardından $Bekle aranır.
@@ -60,7 +62,7 @@ $seri_arg = if ($SeriGirdi) {
     "-serial", "file:build/test/seri.log"
 }
 $surec = Start-Process $qemu -PassThru -WindowStyle Hidden -ArgumentList (@(
-    "-machine", "q35", "-m", $Bellek,
+    "-machine", "q35", "-m", $Bellek, "-smp", $Cekirdek,
     "-drive", "if=pflash,format=raw,readonly=on,file=`"$ovmf`"",
     "-drive", "format=raw,file=fat:rw:build/esp",
     "-display", "none") + $seri_arg + @(
