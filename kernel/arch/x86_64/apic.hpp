@@ -29,6 +29,7 @@ void ap_kur();
 // İşlemciler arası kesme (IPI), Intel SDM Cilt 3, 10.6.1. Teslim edilene kadar bekler.
 void init_gonder(uint8_t hedef);                  // INIT: hedef bekleme (wait-for-SIPI) kipine
 void sipi_gonder(uint8_t hedef, uint8_t sayfa);   // başlangıç: CS:IP = sayfa*0x100:0
+void ipi_digerlerine(uint8_t vektor);              // sabit teslim, "kendim hariç herkes" kısaltması
 
 // Zamanlayıcı sayacı bölen 16 ile çalışır. Frekansı makineye göre değişir,
 // bu yüzden zaman.cpp onu önce tek atışla PIT'e karşı ölçer.

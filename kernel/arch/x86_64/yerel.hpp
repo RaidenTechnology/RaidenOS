@@ -35,6 +35,9 @@ struct alignas(64) Veri {
     uint32_t apic;
     void* simdiki;              // gorev.cpp: bu çekirdekte çalışan görev
     volatile uint64_t tik;      // bu çekirdeğin zamanlayıcı kesmesi sayısı
+    bool ayakta;                // IPI alabilir (tlb vurusu hedefi); smp.cpp açar
+    uint32_t tlb_var;           // tlb.cpp posta kutusu: 1 = tlb_adres silinmeli
+    uint64_t tlb_adres;
     alignas(16) uint64_t gdt[7];
     Tss tss;
     alignas(16) uint8_t cift_hata_yigini[16 * 1024];   // IST1: asıl yığın bozuk olabilir

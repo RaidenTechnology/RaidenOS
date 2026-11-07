@@ -5,6 +5,7 @@
 #include "arch/x86_64/gdt.hpp"
 #include "arch/x86_64/kesme.hpp"
 #include "arch/x86_64/kilit.hpp"
+#include "arch/x86_64/tlb.hpp"
 #include "arch/x86_64/yerel.hpp"
 #include "bellek/fiziksel.hpp"
 #include "bellek/sanal.hpp"
@@ -178,6 +179,7 @@ void kur(const BootInfo& bi)
     }
     if (!bsp_bulundu) cokme::panik("smp: acilis islemcisi MADT'de yok");
     yerel::bu().apic = bsp;
+    yerel::bu().ayakta = true;
     uyanan = 1;
 
     if (kayitli == 1) {
@@ -190,6 +192,7 @@ void kur(const BootInfo& bi)
     if (vmm::cekirdek_koku() >= 0x100000000) cokme::panik("smp: cekirdek koku 4 GiB ustunde");
     bsp_yaz = oku();
     trambolini_kur();
+    tlb::kur();     // AP ayakta der demez vuruş hedefi olur
 
     int uyanmayan = 0;
     for (int i = 0; i < kayitli; i++) {
@@ -347,6 +350,91 @@ void kilit_sinama(int ap)
     seri::yaz(" ms)\n");
 }
 
+// ---- TLB vurusu sınaması ----------------------------------------------------
+// Bir AP sınama adresini okur (TLB'si eşlemeyi önbelleğe alır). BSP adresi başka
+// bir fiziksel sayfaya taşır; AP yeniden okur. Vuruş olmasa AP eski sayfayı
+// görmeyi sürdürürdü (QEMU da gerçek işlemci gibi tablo yazımını izlemez).
+constexpr uint64_t SINAMA_ADRESI = 0xFFFFE00100000000;   // yığın bölgesinin ötesi, boş
+constexpr uint64_t ESKI = 0x1111111111111111, YENI = 0x2222222222222222;
+volatile uint64_t tlb_asama = 0;
+volatile uint64_t tlb_okunan[2];
+
+void tlb_isi(uint32_t)
+{
+    tlb_okunan[0] = *reinterpret_cast<volatile uint64_t*>(SINAMA_ADRESI);
+    __atomic_store_n(&tlb_asama, 1, __ATOMIC_RELEASE);
+    // Kesmeler açık: vuruş IPI'si burada gelir.
+    while (__atomic_load_n(&tlb_asama, __ATOMIC_ACQUIRE) != 2) __asm__ volatile("pause");
+    tlb_okunan[1] = *reinterpret_cast<volatile uint64_t*>(SINAMA_ADRESI);
+    __atomic_store_n(&tlb_asama, 3, __ATOMIC_RELEASE);
+}
+
+// Kilitlenme tuzağı: BSP bir kilit tutarken vurur, AP aynı kilidi kesmesi
+// kapalı bekliyor. AP IPI'yi alamaz; vuruşu kilit beklerken posta kutusundan
+// görmeli (kilit.hpp), yoksa ikisi de sonsuza dek bekler.
+void tlb_kilit_isi(uint32_t)
+{
+    while (__atomic_load_n(&tlb_asama, __ATOMIC_ACQUIRE) != 4) __asm__ volatile("pause");
+    kilit::KilitliBolge bolge(sinama_kilidi);
+    __atomic_store_n(&tlb_asama, 5, __ATOMIC_RELEASE);
+}
+
+bool asama_bekle(uint64_t n)
+{
+    const uint64_t son = zaman::ms() + 5000;
+    while (__atomic_load_n(&tlb_asama, __ATOMIC_ACQUIRE) != n && zaman::ms() < son) zaman::bekle_ms(1);
+    return tlb_asama == n;
+}
+
+void tlb_sinama()
+{
+    int ap = -1;
+    for (int i = 0; i < kayitli && ap < 0; i++)
+        if (!cekirdekler[i].bsp && ayakta_mi(i)) ap = i;
+    if (ap < 0) return;
+
+    const uint64_t eski = pmm::ayir(), yeni = pmm::ayir();
+    if (!eski || !yeni) cokme::panik("smp: tlb sinamasi icin bellek yok");
+    *vmm::fiz<volatile uint64_t>(eski) = ESKI;
+    *vmm::fiz<volatile uint64_t>(yeni) = YENI;
+    vmm::esle(SINAMA_ADRESI, eski, SAYFA, vmm::YAZILIR | vmm::CALISTIRILAMAZ);
+
+    const uint64_t vurus_once = tlb::vurus_sayisi();
+    tlb_asama = 0;
+    __atomic_store_n(&isler[ap], &tlb_isi, __ATOMIC_RELEASE);
+    sina("AP sinama adresini okumali", ap, asama_bekle(1) && tlb_okunan[0] == ESKI);
+
+    if (vmm::kaldir(SINAMA_ADRESI) != eski) cokme::panik("smp: tlb sinama eslemesi kaldirilamadi");
+    vmm::esle(SINAMA_ADRESI, yeni, SAYFA, vmm::YAZILIR | vmm::CALISTIRILAMAZ);
+    __atomic_store_n(&tlb_asama, 2, __ATOMIC_RELEASE);
+    sina("AP ikinci okumayi bitirmeli", ap, asama_bekle(3));
+    if (tlb_okunan[1] != YENI) {
+        seri::yaz("smp sinama: AP eski sayfayi gordu: ");
+        seri::yaz_hex(tlb_okunan[1]);
+        seri::yaz("\n");
+        sina("vurustan sonra AP yeni sayfayi gormeli (bayat TLB)", ap, false);
+    }
+    sina("kaldir bir vurus yapmali", ap, tlb::vurus_sayisi() == vurus_once + 1);
+
+    vmm::kaldir(SINAMA_ADRESI);
+
+    vmm::esle(SINAMA_ADRESI, eski, SAYFA, vmm::YAZILIR | vmm::CALISTIRILAMAZ);
+    __atomic_store_n(&isler[ap], &tlb_kilit_isi, __ATOMIC_RELEASE);
+    {
+        kilit::KilitliBolge bolge(sinama_kilidi);
+        __atomic_store_n(&tlb_asama, 4, __ATOMIC_RELEASE);
+        bekle_us(20000);                    // AP işi görüp kilidi beklemeye başlasın
+        vmm::kaldir(SINAMA_ADRESI);         // AP kesmesi kapalı dönüyor: posta kutusu
+    }
+    sina("kilit bekleyen AP vurusu yanitlamali", ap, asama_bekle(5));
+
+    pmm::birak(eski);
+    pmm::birak(yeni);
+    seri::yaz("tlb oz sinama: AP eslemeyi onbellege aldi, BSP adresi tasidi; vurustan sonra AP yeni sayfayi gordu; kilit bekleyen AP de yanitladi (");
+    seri::yaz_sayi(tlb::vurus_sayisi());
+    seri::yaz(" vurus)\n");
+}
+
 } // namespace
 
 void oz_sinama()
@@ -396,6 +484,7 @@ void oz_sinama()
     seri::yaz_sayi(static_cast<uint64_t>(tikleyen));
     seri::yaz(" AP kendi tikini sayiyor\n");
     kilit_sinama(ap);
+    tlb_sinama();
 }
 
 } // namespace smp
@@ -425,6 +514,7 @@ extern "C" [[noreturn]] void smp_ap_giris(uint64_t no)
     c.apic_taban = apic::kendi_taban();
     c.cr3 = cpu::cr3();
     c.y = oku();
+    __atomic_store_n(&yerel::bu().ayakta, true, __ATOMIC_RELEASE);
     __atomic_store_n(&c.ayakta, true, __ATOMIC_RELEASE);
 
     // Boşta: kendi tikini sayar (zaman.cpp, BSP olmayan dal); her uyanışta iş

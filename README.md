@@ -185,6 +185,18 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
          yeni görevin ilk komutu onu bırakmalı (zamanlayıcıyla birlikte)
       5. Görevleri çekirdeklere dağıtma, boştaki çekirdeği IPI ile dürtme;
          sayfa tablosu değişince TLB vurusu (shootdown)
+         - [x] TLB vurusu (`kernel/arch/x86_64/tlb.cpp`): `vmm::kaldir` vmm
+           kilidini bıraktıktan sonra öbür ayaktaki çekirdeklere posta kutusu
+           + "kendim hariç herkes" IPI'si (0xF0) yollar, hepsi silene dek
+           bekler; 1 s'de yanıt yoksa yanıtlamayanı söyleyip panik. Kilidi
+           kesmesi kapalı bekleyen çekirdek IPI alamaz: beklerken posta
+           kutusuna bakar. Öz sınama: AP eşlemeyi önbelleğe alır, BSP adresi
+           başka sayfaya taşır, AP yeni sayfayı görmeli (vuruşsuz sürümde eski
+           sayfayı görüyordu: QEMU da tablo yazımını izlemiyor); BSP kilit
+           tutarken vurur, kilidi bekleyen AP yanıtlamalı (kancasız sürüm
+           kilitleniyordu). Süreç alanları henüz yalnızca BSP'de: CR3 yeter
+         - [ ] Görev halkası kilidi ve çekirdek başına çalıştırma, boştakini
+           IPI ile dürtme
       **Azami sınır:** `acpi::CEKIRDEK_AZAMI` = 8, sabit dizi boyu; MADT daha
       fazlasını bildirse de fazlası uyandırılmaz, yalnızca uyarı yazılır
 - [x] PCI tarama (`kernel/surucu/pci.cpp`): bütün veri yolları, aygıt tablosu, BAR

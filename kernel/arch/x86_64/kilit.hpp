@@ -27,6 +27,8 @@
 // Aynı çekirdeğin aynı kilidi ikinci kez istemesi kilitlenmedir: panik
 // (çökme dökümü sürerken hariç: döküm, kilidi tutarken çöken kodun kilidinden
 // geçebilmeli).
+namespace tlb { void bekleyeni_isle(); }    // tlb.hpp; kilit beklerken posta kutusu
+
 namespace kilit {
 
 // cokme.cpp: döküm başladıysa true.
@@ -57,7 +59,12 @@ public:
         }
         for (;;) {
             if (!__atomic_exchange_n(&tutulu_, 1, __ATOMIC_ACQUIRE)) break;
-            while (__atomic_load_n(&tutulu_, __ATOMIC_RELAXED)) __asm__ volatile("pause");
+            // Kesme kapalı bekliyoruz: IPI gelmez. Tutan çekirdek bir TLB vurusu
+            // içinde bizi bekliyor olabilir (tlb.hpp): posta kutusuna bak.
+            while (__atomic_load_n(&tutulu_, __ATOMIC_RELAXED)) {
+                tlb::bekleyeni_isle();
+                __asm__ volatile("pause");
+            }
         }
         __atomic_store_n(&sahip_, ben, __ATOMIC_RELAXED);
         return true;

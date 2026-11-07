@@ -133,6 +133,9 @@ void ipi(uint8_t hedef, uint32_t komut)
 
 void init_gonder(uint8_t hedef) { ipi(hedef, ICR_INIT); }
 void sipi_gonder(uint8_t hedef, uint8_t sayfa) { ipi(hedef, ICR_SIPI | sayfa); }
+// Kısaltma 11 (bit 19:18): hedef alanı yok sayılır. INIT bekleyen (uyandırılmamış)
+// çekirdekler sabit teslimli IPI'yi yok sayar.
+void ipi_digerlerine(uint8_t vektor) { ipi(0, 0x3u << 18 | 1u << 14 | vektor); }
 
 void sayac_tek_atis(uint32_t baslangic)
 {

@@ -2,6 +2,7 @@
 #include "fiziksel.hpp"
 #include "../arch/x86_64/cpu.hpp"
 #include "../arch/x86_64/kilit.hpp"
+#include "../arch/x86_64/tlb.hpp"
 #include "../cokme.hpp"
 #include "../surucu/seri.hpp"
 
@@ -303,7 +304,9 @@ void esle(uint64_t sanal, uint64_t fiziksel, uint64_t boyut, uint64_t bayrak)
     aralik_esle(sanal, fiziksel, boyut, bayrak);
 }
 
-uint64_t kaldir(uint64_t sanal)
+namespace {
+
+uint64_t kaldir_kilitli(uint64_t sanal)
 {
     kilit::KilitliBolge bolge(kilidi);
     uint64_t* t = tablo(kok);
@@ -319,6 +322,18 @@ uint64_t kaldir(uint64_t sanal)
     pte = 0;
     cpu::invlpg(sanal);
     sayfa_4k--;
+    return fiziksel;
+}
+
+} // namespace
+
+// Vuruş vmm kilidi bırakıldıktan sonra: öbür çekirdek vmm'i bekliyorsa da
+// posta kutusuna bakar (kilit.hpp) ama kilit zinciri kısa kalsın. Fiziksel
+// sayfa çağırana ancak bütün çekirdekler sildikten sonra döner.
+uint64_t kaldir(uint64_t sanal)
+{
+    const uint64_t fiziksel = kaldir_kilitli(sanal);
+    if (fiziksel) tlb::vur(sanal);
     return fiziksel;
 }
 
