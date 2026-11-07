@@ -1,6 +1,7 @@
 #include "sanal.hpp"
 #include "fiziksel.hpp"
 #include "../arch/x86_64/cpu.hpp"
+#include "../arch/x86_64/kilit.hpp"
 #include "../cokme.hpp"
 #include "../surucu/seri.hpp"
 
@@ -15,6 +16,9 @@ extern "C" char yigin_koruma[];
 namespace vmm {
 
 namespace {
+
+// Bu yapının döndürmeli kilidi: çekirdekler arası (kilit.hpp). Sıra: obek/yigin → vmm → pmm.
+kilit::Kilit kilidi{"vmm"};
 
 constexpr uint64_t SAYFA     = pmm::SAYFA;
 constexpr uint64_t IKI_MB    = 0x200000;
@@ -231,7 +235,7 @@ uint64_t cekirdek_koku() { return kok; }
 
 uint64_t alan_olustur()
 {
-    cpu::KesmesizBolge bolge;
+    kilit::KilitliBolge bolge(kilidi);
     const uint64_t yeni = pmm::ayir();
     if (!yeni) return 0;
     alan_sayfalari++;
@@ -245,7 +249,7 @@ uint64_t alan_olustur()
 bool alan_sayfa_ekle(uint64_t alan, uint64_t sanal, uint64_t bayrak, uint64_t& fiziksel)
 {
     if (sanal >= KULLANICI_UST || sanal % SAYFA) return false;
-    cpu::KesmesizBolge bolge;
+    kilit::KilitliBolge bolge(kilidi);
     uint64_t* t = tablo(alan);
     for (int seviye = 3; seviye >= 1 && t; seviye--) t = alan_alt(t, (sanal >> (12 + 9 * seviye)) & 511);
     if (!t) return false;
@@ -262,7 +266,7 @@ bool alan_sayfa_ekle(uint64_t alan, uint64_t sanal, uint64_t bayrak, uint64_t& f
 
 void alan_yok_et(uint64_t alan)
 {
-    cpu::KesmesizBolge bolge;
+    kilit::KilitliBolge bolge(kilidi);
     if ((cpu::cr3() & ADRES_4K) == alan) cokme::panik("vmm: yuklu adres alani yikilamaz");
     if (alan == kok) cokme::panik("vmm: cekirdek alani yikilamaz");
     const auto birak = [](uint64_t f) {
@@ -295,13 +299,13 @@ uint64_t alan_sayfa_sayisi() { return alan_sayfalari; }
 void esle(uint64_t sanal, uint64_t fiziksel, uint64_t boyut, uint64_t bayrak)
 {
     if (!kayma) cokme::panik("vmm: esle() kur()'dan once cagrildi");
-    cpu::KesmesizBolge bolge;
+    kilit::KilitliBolge bolge(kilidi);
     aralik_esle(sanal, fiziksel, boyut, bayrak);
 }
 
 uint64_t kaldir(uint64_t sanal)
 {
-    cpu::KesmesizBolge bolge;
+    kilit::KilitliBolge bolge(kilidi);
     uint64_t* t = tablo(kok);
     for (int seviye = 3; seviye >= 1; seviye--) {
         const uint64_t g = t[(sanal >> (12 + 9 * seviye)) & 511];

@@ -1,4 +1,5 @@
 #include "obek.hpp"
+#include "../arch/x86_64/kilit.hpp"
 #include "fiziksel.hpp"
 #include "sanal.hpp"
 #include "../arch/x86_64/cpu.hpp"
@@ -10,6 +11,9 @@ extern "C" void* memset(void*, int, size_t);
 namespace obek {
 
 namespace {
+
+// Bu yapının döndürmeli kilidi: çekirdekler arası (kilit.hpp). Sıra: obek/yigin → vmm → pmm.
+kilit::Kilit kilidi{"obek"};
 
 constexpr uint64_t SAYFA      = pmm::SAYFA;
 constexpr uint64_t DILIM      = 16 * 1024;   // dilim boyu ve her öbek bloğunun hizası
@@ -179,7 +183,7 @@ void* buyuk_ayir(size_t boyut)
 
 void* ayir(size_t boyut)
 {
-    cpu::KesmesizBolge bolge;
+    kilit::KilitliBolge bolge(kilidi);
     if (boyut == 0) boyut = 1;
     if (boyut > BUYUK_ESIK) return buyuk_ayir(boyut);
     int sinif = 0;
@@ -190,7 +194,7 @@ void* ayir(size_t boyut)
 void birak(void* p)
 {
     if (!p) return;
-    cpu::KesmesizBolge bolge;
+    kilit::KilitliBolge bolge(kilidi);
     const uint64_t a = reinterpret_cast<uint64_t>(p);
     if (a < TABAN || a >= sanal_ust) bozuk(p, "obekten gelmemis isaretci");
 

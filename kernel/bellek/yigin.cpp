@@ -1,4 +1,5 @@
 #include "yigin.hpp"
+#include "../arch/x86_64/kilit.hpp"
 #include "fiziksel.hpp"
 #include "sanal.hpp"
 #include "../arch/x86_64/cpu.hpp"
@@ -8,6 +9,9 @@
 namespace yigin {
 
 namespace {
+
+// Bu yapının döndürmeli kilidi: çekirdekler arası (kilit.hpp). Sıra: obek/yigin → vmm → pmm.
+kilit::Kilit kilidi{"yigin"};
 
 constexpr uint64_t SAYFA = pmm::SAYFA;
 static_assert(AZAMI / SAYFA < 256, "sayfa sayisi uint8_t'ye sigmali");
@@ -51,7 +55,7 @@ void sayfalari_kaldir(uint64_t alt, uint64_t sayfa)
 Yigin ayir(uint64_t boyut)
 {
     if (boyut == 0 || boyut > AZAMI) cokme::panik("yigin: gecersiz boyut");
-    cpu::KesmesizBolge bolge;
+    kilit::KilitliBolge bolge(kilidi);
     const uint64_t sayfa = (boyut + SAYFA - 1) / SAYFA;
 
     const uint64_t i = yuva_bul();
@@ -76,7 +80,7 @@ Yigin ayir(uint64_t boyut)
 
 void birak(const Yigin& y)
 {
-    cpu::KesmesizBolge bolge;
+    kilit::KilitliBolge bolge(kilidi);
     if (y.ust <= TABAN || y.ust > SON || (y.ust - TABAN) % YUVA)
         cokme::panik("yigin: bolge disi ya da yuva tepesi olmayan yigin birakildi");
     const uint64_t i = (y.ust - TABAN) / YUVA - 1;

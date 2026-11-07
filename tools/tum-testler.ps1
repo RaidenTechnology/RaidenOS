@@ -34,13 +34,14 @@ $acilislar_farkli = {
 
 # Ad, -Test değeri, bellek, beklenen metin (hepsi aynı çıktıda geçmeli).
 $senaryolar = @(
-    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "elf oz sinama:", "elf oz sinama:", "surec oz sinama:", "udp oz sinama:", "rastgele oz sinama:", "Rastgele  : ChaCha20; kaynak zamanlama (zayif)", "yakala oz sinama:", "SMP       : 4 cekirdek, BSP apic 0; 3 AP uyandi; trambolin @", "smp oz sinama: 3 AP ayakta; APIC kimligi, CR0/CR3/CR4, EFER ve PAT BSP ile ayni; her birinin kendi GS blogu ve TSS'i var, 3 AP kendi tikini sayiyor", "Cekirdek bekliyor") }
+    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "elf oz sinama:", "elf oz sinama:", "surec oz sinama:", "udp oz sinama:", "rastgele oz sinama:", "Rastgele  : ChaCha20; kaynak zamanlama (zayif)", "yakala oz sinama:", "SMP       : 4 cekirdek, BSP apic 0; 3 AP uyandi; trambolin @", "kilit oz sinama: 4 cekirdek ayni anda: 20000 kilitli artirma, kayip yok; pmm 4 x 2000 ayir/birak, cakisma yok, bos sayfa geri dondu (", "smp oz sinama: 3 AP ayakta; APIC kimligi, CR0/CR3/CR4, EFER ve PAT BSP ile ayni; her birinin kendi GS blogu ve TSS'i var, 3 AP kendi tikini sayiyor", "Cekirdek bekliyor") }
     @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "surec oz sinama:", "Cekirdek bekliyor") }
     @{ Ad = "sayfa";     Test = "sayfa";     Bellek = "512M"; Bekle = @("Sayfa hatasi (#PF)", "sayfa yok, yazma, cekirdek") }
     @{ Ad = "ud";        Test = "ud";        Bellek = "512M"; Bekle = @("Gecersiz komut (#UD)") }
     @{ Ad = "bolme";     Test = "bolme";     Bellek = "512M"; Bekle = @("Bolme hatasi (#DE)") }
     @{ Ad = "cift";      Test = "cift";      Bellek = "512M"; Bekle = @("Cift hata (#DF)") }
     @{ Ad = "panik";     Test = "panik";     Bellek = "512M"; Bekle = @("Panik    : kasitli panik testi") }
+    @{ Ad = "kilitiki";  Test = "kilitiki";  Bellek = "512M"; Bekle = @("kilit: sinama ayni cekirdekte ikinci kez istendi", "Panik    : kilit: ozyinelemeli alma", "test_cokmesi") }
     @{ Ad = "gsbozuk";   Test = "gsbozuk";   Bellek = "512M"; Bekle = @("Not      : GS bir cekirdek blogunu gostermiyordu, onarildi", "Gorev    : ana", "Panik    : GS bozukken kasitli panik", "test_cokmesi") }
     @{ Ad = "ciftbirak"; Test = "ciftbirak"; Bellek = "512M"; Bekle = @("pmm: cift birakma") }
     @{ Ad = "ramdisi";   Test = "ramdisi";   Bellek = "512M"; Bekle = @("pmm: RAM olmayan sayfa") }
@@ -691,7 +692,7 @@ $senaryolar = @(
     # -cpu max: AP'ler SMEP/SMAP/UMIP açık CR4'ü de kopyalamalı (öz sınama karşılaştırır).
     @{ Ad = "smp1";      Test = "";          Bellek = "512M"; Cekirdek = 1; Bekle = @("MADT: 1 cekirdek", "SMP       : tek cekirdek", "smp oz sinama: tek cekirdek, sinanacak AP yok", "Cekirdek bekliyor") }
     @{ Ad = "smpfazla";  Test = "";          Bellek = "512M"; Cekirdek = 10; QemuEk = @("-cpu", "max")
-       Bekle = @("MADT: 10 cekirdek", "(UYARI: CEKIRDEK_AZAMI'dan fazlasi kaydedilmedi)", "SMP       : 10 cekirdek, BSP apic 0; 7 AP uyandi (UYARI: 2 cekirdek CEKIRDEK_AZAMI disinda, uyandirilmadi)", "smp oz sinama: 7 AP ayakta", "7 AP kendi tikini sayiyor", "SMEP acik, SMAP acik, UMIP acik", "Cekirdek bekliyor") }
+       Bekle = @("MADT: 10 cekirdek", "(UYARI: CEKIRDEK_AZAMI'dan fazlasi kaydedilmedi)", "SMP       : 10 cekirdek, BSP apic 0; 7 AP uyandi (UYARI: 2 cekirdek CEKIRDEK_AZAMI disinda, uyandirilmadi)", "smp oz sinama: 7 AP ayakta", "kilit oz sinama: 8 cekirdek ayni anda: 20000 kilitli artirma, kayip yok; pmm 8 x 1000 ayir/birak, cakisma yok", "7 AP kendi tikini sayiyor", "SMEP acik, SMAP acik, UMIP acik", "Cekirdek bekliyor") }
 )
 if ($Yalniz.Count) { $senaryolar = $senaryolar | Where-Object { $Yalniz -contains $_.Ad } }
 

@@ -1,6 +1,7 @@
 #include "cokme.hpp"
 #include "arch/x86_64/cpu.hpp"
 #include "arch/x86_64/io.hpp"
+#include "arch/x86_64/kilit.hpp"
 #include "arch/x86_64/yerel.hpp"
 #include "bellek/obek.hpp"
 #include "bellek/sanal.hpp"
@@ -18,6 +19,13 @@ namespace cokme {
 namespace {
 
 const BootFramebuffer* ekran = nullptr;
+
+} // namespace
+
+// Döküm başladı: kilitler beklemesiz geçer (kilit.hpp).
+volatile bool suruyor = false;
+
+namespace {
 
 constexpr const char* ISTISNA_ADLARI[kesme::ISTISNA_SAYISI] = {
     "Bolme hatasi (#DE)",          "Hata ayiklama (#DB)",
@@ -46,6 +54,7 @@ void baslik()
     __asm__ volatile("cli" ::: "memory");
     // seri ve görev kodu gs:0'a dokunur: yanlışsa önce düzelt.
     const bool gs_onarildi = yerel::onar();
+    suruyor = true;
     // Ekran artık çökme ekranının: terminal aynası dökümü onun üstüne yazmasın
     // (çöken, terminalin kendisi de olabilir).
     seri::ayna_kur(nullptr);
@@ -274,3 +283,17 @@ void panik(const char* neden)
 }
 
 } // namespace cokme
+
+namespace kilit {
+
+bool cokme_suruyor() { return cokme::suruyor; }
+
+void ayni_cekirdek(const char* ad)
+{
+    seri::yaz("kilit: ");
+    seri::yaz(ad);
+    seri::yaz(" ayni cekirdekte ikinci kez istendi\n");
+    cokme::panik("kilit: ozyinelemeli alma (kendi kendini kilitleme)");
+}
+
+} // namespace kilit

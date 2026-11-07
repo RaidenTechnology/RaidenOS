@@ -9,7 +9,7 @@
 
 param(
     [string]$Bekle = "",
-    [ValidateSet("", "sayfa", "ud", "bolme", "cift", "panik", "ciftbirak", "ramdisi", "null", "yazkod", "nx", "yigin", "obekcift", "obekuaf", "obektasma", "kesmepanik", "kesmeyok", "isyigini", "gorevpanik", "yazimpanik", "gsbozuk")]
+    [ValidateSet("", "sayfa", "ud", "bolme", "cift", "panik", "ciftbirak", "ramdisi", "null", "yazkod", "nx", "yigin", "obekcift", "obekuaf", "obektasma", "kesmepanik", "kesmeyok", "isyigini", "gorevpanik", "yazimpanik", "gsbozuk", "kilitiki")]
     [string]$Test = "",
     [int]$Sure = 30,
     [string]$Bellek = "512M",

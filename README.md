@@ -168,9 +168,21 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
          okur: hata adresi 0x10 olmalı (çekirdek bloğu sızmamalı). Çökme
          dökümü GS bozuksa önce onarır (`yerel::onar`, `gsbozuk` testi);
          eskiden kendi içinde sonsuza dek yeniden başlıyordu
-      4. `cpu::KesmesizBolge` artık yetmez (yalnız kendi çekirdeğini durdurur):
-         pmm/öbek/vmm/yığın/seri ve görev halkası için döndürmeli kilit
-         (spinlock) + kesmesiz bölge
+      4. [x] Döndürmeli kilit (`kernel/arch/x86_64/kilit.hpp`): `KilitliBolge`
+         önce kesmeleri kapatır, sonra döner. pmm, öbek, vmm, yığın ve seri
+         donanım yolu kilitli (sıra: öbek/yığın → vmm → pmm). Sına-sına-kur;
+         bilet kilidi QEMU'nun sırayla dönen çekirdeklerinde 4 çekirdekte
+         12,8 s, 8'de 55 s sürüyordu (sıradaki çalışmıyorsa kilit boşta
+         bekler). Aynı çekirdek aynı kilidi ikinci kez isterse panik
+         (`kilitiki` testi); döküm sürerken kilitler sınırlı bekleyip geçer.
+         Öz sınama bütün çekirdekleri bir engelde buluşturup aynı anda
+         çalıştırır: kilitli oku-bekle-yaz sayacı kayıpsız, pmm aynı sayfayı
+         iki çekirdeğe vermiyor (imza), boş sayfa sayısı geri dönüyor.
+         Kilitsiz sayaç (5000/20000), kilitsiz pmm ve atomik olmayan kilit
+         sınamada yakalandı. Engelsiz ilk sürüm kilitsiz hâli de geçiriyordu:
+         AP'ler işi kendi tiklerinde görüyor, döngüler çakışmıyordu.
+         Görev halkası adım 5'e kaldı: kilit görev değişimi boyunca tutulur,
+         yeni görevin ilk komutu onu bırakmalı (zamanlayıcıyla birlikte)
       5. Görevleri çekirdeklere dağıtma, boştaki çekirdeği IPI ile dürtme;
          sayfa tablosu değişince TLB vurusu (shootdown)
       **Azami sınır:** `acpi::CEKIRDEK_AZAMI` = 8, sabit dizi boyu; MADT daha

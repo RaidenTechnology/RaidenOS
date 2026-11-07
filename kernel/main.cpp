@@ -17,6 +17,7 @@
 #include "arch/x86_64/ioapic.hpp"
 #include "arch/x86_64/gdt.hpp"
 #include "arch/x86_64/yerel.hpp"
+#include "arch/x86_64/kilit.hpp"
 #include "arch/x86_64/io.hpp"
 #include "arch/x86_64/kesme.hpp"
 #include "bellek/fiziksel.hpp"
@@ -136,6 +137,11 @@ void kuruculari_cagir()
     __asm__ volatile("movabsq $0x0000123400000000, %%rsp; int3" ::: "memory");
 #elif defined(RAIDEN_TEST_PANIK)
     cokme::panik("kasitli panik testi");
+#elif defined(RAIDEN_TEST_KILITIKI)
+    // Aynı çekirdek aynı kilidi ikinci kez: sessizce sonsuza dek dönmek yerine panik.
+    static kilit::Kilit k{"sinama"};
+    kilit::KilitliBolge bir(k);
+    kilit::KilitliBolge iki(k);
 #elif defined(RAIDEN_TEST_GSBOZUK)
     // syscall ile swapgs arasına düşen bir NMI gibi: GS sürecin tabanında (0),
     // çekirdek bloğu öteki yuvada. Döküm önce GS'yi onarmalı, yoksa kendi

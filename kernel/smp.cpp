@@ -4,6 +4,7 @@
 #include "arch/x86_64/cpu.hpp"
 #include "arch/x86_64/gdt.hpp"
 #include "arch/x86_64/kesme.hpp"
+#include "arch/x86_64/kilit.hpp"
 #include "arch/x86_64/yerel.hpp"
 #include "bellek/fiziksel.hpp"
 #include "bellek/sanal.hpp"
@@ -231,6 +232,123 @@ void kur(const BootInfo& bi)
 
 int ayakta() { return uyanan; }
 
+namespace {
+
+// ---- Kilit sınaması: bütün çekirdekler aynı anda --------------------------
+// AP'nin iş yuvası (smp_ap_giris'teki boşta döngüsü her tikte bakar). Görev
+// dağıtımı (adım 5) gelene kadar çekirdekler arası tek iş yolu bu.
+using Is = void (*)(uint32_t sira);
+Is isler[acpi::CEKIRDEK_AZAMI];
+
+// Toplam iş sabit, çekirdeklere bölünür: QEMU'da (tek iş parçacıklı TCG) bekleyen
+// çekirdek dilimini dönerek harcar, iş çekirdek başına sabit olsa 8 çekirdekte
+// sınama açılışı dakikalarca uzatırdı.
+constexpr uint64_t ARTIRMA_TOPLAM = 20000;
+constexpr uint64_t PMM_TOPLAM = 8000;
+uint64_t ARTIRMA = 0, PMM_TUR = 0;     // çekirdek başına; kilit_sinama hesaplar
+constexpr uint64_t IMZA_SOZCUK = 64;
+
+kilit::Kilit sinama_kilidi{"smp sinama"};
+volatile uint64_t paylasilan = 0;       // kasıtlı olarak atomik değil: oku, artır, yaz
+volatile uint64_t pmm_cakisma = 0;
+volatile uint64_t biten = 0;
+volatile uint64_t hazir = 0;            // başlangıç engeli: herkes gelince birlikte başlanır
+uint64_t katilan = 0;
+
+// AP'ler işi kendi tiklerinde (≤ 1 ms gecikmeyle) görür; engel olmasa BSP işini
+// bitirmiş olur ve döngüler hiç çakışmaz: kilitsiz sürüm de "geçerdi".
+void engel(volatile uint64_t& sayac)
+{
+    __atomic_fetch_add(&sayac, 1, __ATOMIC_ACQ_REL);
+    while (__atomic_load_n(&sayac, __ATOMIC_ACQUIRE) < katilan) __asm__ volatile("pause");
+}
+
+void sayac_yuku(uint32_t)
+{
+    for (uint64_t k = 0; k < ARTIRMA; k++) {
+        kilit::KilitliBolge bolge(sinama_kilidi);
+        // Oku-bekle-yaz: pencere bilerek geniş. QEMU (TCG) bir çeviri bloğunu
+        // bölmeden çalıştırır; tek blokluk oku-artır-yaz kilitsiz de "atomik"
+        // görünür ve kilitsiz sürüm sınamadan geçerdi. pause döngüsü bloğu böler.
+        const uint64_t x = paylasilan;
+        for (int i = 0; i < 16; i++) __asm__ volatile("pause");
+        paylasilan = x + 1;
+    }
+}
+
+// Aynı sayfa iki çekirdeğe birden verilirse imzalardan biri ötekini ezer.
+void pmm_yuku(uint32_t sira)
+{
+    for (uint64_t k = 0; k < PMM_TUR; k++) {
+        const uint64_t s = pmm::ayir();
+        if (!s) continue;
+        volatile uint64_t* p = vmm::fiz<volatile uint64_t>(s);
+        const uint64_t imza = (static_cast<uint64_t>(sira) << 56) | k;
+        for (uint64_t i = 0; i < IMZA_SOZCUK; i++) p[i] = imza ^ i;
+        for (uint64_t i = 0; i < IMZA_SOZCUK; i++)
+            if (p[i] != (imza ^ i)) {
+                __atomic_fetch_add(&pmm_cakisma, 1, __ATOMIC_RELAXED);
+                break;
+            }
+        pmm::birak(s);
+    }
+}
+
+volatile uint64_t hazir2 = 0;
+
+void yuk(uint32_t sira)
+{
+    engel(hazir);
+    sayac_yuku(sira);
+    engel(hazir2);
+    pmm_yuku(sira);
+    __atomic_fetch_add(&biten, 1, __ATOMIC_RELEASE);
+}
+
+void kilit_sinama(int ap)
+{
+    const uint64_t bos_once = pmm::bos_sayfa();
+    paylasilan = 0;
+    biten = 0;
+    hazir = 0;
+    hazir2 = 0;
+    katilan = static_cast<uint64_t>(ap + 1);
+    ARTIRMA = ARTIRMA_TOPLAM / katilan;
+    PMM_TUR = PMM_TOPLAM / katilan;
+    const uint64_t bas = zaman::ms();
+    for (int i = 0; i < kayitli; i++)
+        if (!cekirdekler[i].bsp && ayakta_mi(i)) __atomic_store_n(&isler[i], &yuk, __ATOMIC_RELEASE);
+    yuk(0);
+    const uint64_t son = zaman::ms() + 20000;
+    while (__atomic_load_n(&biten, __ATOMIC_ACQUIRE) < static_cast<uint64_t>(ap + 1) && zaman::ms() < son) zaman::bekle_ms(5);
+
+    sina("butun cekirdekler isini bitirmeli", 0, biten == static_cast<uint64_t>(ap + 1));
+    if (paylasilan != ARTIRMA * (ap + 1)) {
+        seri::yaz("smp sinama: kilitli sayac ");
+        seri::yaz_sayi(paylasilan);
+        seri::yaz(", beklenen ");
+        seri::yaz_sayi(ARTIRMA * (ap + 1));
+        seri::yaz("\n");
+        sina("kilitli artirmada kayip olmamali", 0, false);
+    }
+    sina("pmm ayni sayfayi iki cekirdege vermemeli", 0, pmm_cakisma == 0);
+    sina("pmm bos sayfa sayisi geri donmeli", 0, pmm::bos_sayfa() == bos_once);
+
+    seri::yaz("kilit oz sinama: ");
+    seri::yaz_sayi(static_cast<uint64_t>(ap + 1));
+    seri::yaz(" cekirdek ayni anda: ");
+    seri::yaz_sayi(paylasilan);
+    seri::yaz(" kilitli artirma, kayip yok; pmm ");
+    seri::yaz_sayi(static_cast<uint64_t>(ap + 1));
+    seri::yaz(" x ");
+    seri::yaz_sayi(PMM_TUR);
+    seri::yaz(" ayir/birak, cakisma yok, bos sayfa geri dondu (");
+    seri::yaz_sayi(zaman::ms() - bas);
+    seri::yaz(" ms)\n");
+}
+
+} // namespace
+
 void oz_sinama()
 {
     int ap = 0;
@@ -277,6 +395,7 @@ void oz_sinama()
     seri::yaz(" AP ayakta; APIC kimligi, CR0/CR3/CR4, EFER ve PAT BSP ile ayni; her birinin kendi GS blogu ve TSS'i var, ");
     seri::yaz_sayi(static_cast<uint64_t>(tikleyen));
     seri::yaz(" AP kendi tikini sayiyor\n");
+    kilit_sinama(ap);
 }
 
 } // namespace smp
@@ -308,8 +427,15 @@ extern "C" [[noreturn]] void smp_ap_giris(uint64_t no)
     c.y = oku();
     __atomic_store_n(&c.ayakta, true, __ATOMIC_RELEASE);
 
-    // Boşta: kendi tikini sayar (zaman.cpp, BSP olmayan dal), başka iş yok.
+    // Boşta: kendi tikini sayar (zaman.cpp, BSP olmayan dal); her uyanışta iş
+    // yuvasına bakar (şimdilik yalnızca kilit sınaması koyar).
     zaman::ap_kur();
     __asm__ volatile("sti" ::: "memory");
-    for (;;) __asm__ volatile("hlt");
+    for (;;) {
+        if (Is is = __atomic_load_n(&isler[no], __ATOMIC_ACQUIRE)) {
+            __atomic_store_n(&isler[no], nullptr, __ATOMIC_RELAXED);
+            is(c.sira);
+        }
+        __asm__ volatile("hlt");
+    }
 }

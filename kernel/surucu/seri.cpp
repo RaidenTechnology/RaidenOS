@@ -1,4 +1,5 @@
 #include "seri.hpp"
+#include "../arch/x86_64/kilit.hpp"
 #include "../arch/x86_64/apic.hpp"
 #include "../arch/x86_64/cpu.hpp"
 #include "../arch/x86_64/io.hpp"
@@ -10,6 +11,8 @@
 namespace seri {
 
 namespace {
+
+kilit::Kilit donanim_kilidi{"seri"};
 
 constexpr uint16_t COM1 = 0x3F8;
 
@@ -191,6 +194,10 @@ void yaz(char c)
     const bool acikti = cpu::kesmeler_acik();
     cpu::KesmesizBolge bolge;
     yazim_bekle(acikti);
+    // Görev düzeyindeki yazım kilidi uyuyabilir, çekirdekler arası değil. UART
+    // ve ayna yalnızca bu kısa bölümde, döndürmeli kilitle korunur: iki
+    // çekirdeğin baytları karışabilir ama donanım ve ayna durumu bozulmaz.
+    kilit::KilitliBolge donanim(donanim_kilidi);
     if (c == '\n') {
         // Terminaller satır başını ayrıca ister; aynaya yalnızca '\n' gider.
         while (!(io::inb(HAT_DURUM) & VERICI_BOS)) {}
