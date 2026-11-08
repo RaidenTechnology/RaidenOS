@@ -34,7 +34,7 @@ $acilislar_farkli = {
 
 # Ad, -Test değeri, bellek, beklenen metin (hepsi aynı çıktıda geçmeli).
 $senaryolar = @(
-    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "elf oz sinama:", "elf oz sinama:", "surec oz sinama:", "udp oz sinama:", "rastgele oz sinama:", "Rastgele  : ChaCha20; kaynak zamanlama (zayif)", "yakala oz sinama:", "SMP       : 4 cekirdek, BSP apic 0; 3 AP uyandi; trambolin @", "tlb oz sinama: AP eslemeyi onbellege aldi, BSP adresi tasidi; vurustan sonra AP yeni sayfayi gordu; kilit bekleyen AP de yanitladi", "kilit oz sinama: 4 cekirdek ayni anda: 20000 kilitli artirma, kayip yok; pmm 4 x 2000 ayir/birak, cakisma yok, bos sayfa geri dondu (", "smp oz sinama: 3 AP ayakta; APIC kimligi, CR0/CR3/CR4, EFER ve PAT BSP ile ayni; her birinin kendi GS blogu ve TSS'i var, 3 AP kendi tikini sayiyor", "gorev dagitimi oz sinama: 3 AP'de gorev kendi cekirdeginde calisti, BSP uyurken ilerledi; ilk AP'de 3 inatci gorev onlendi; AP'de 10 x 5 ms uyku; tik kapaliyken durtme IPI'si yeni gorevi baslatti ve uyuyani uyandirdi; donen halkaya 200 gorev kondu, hepsi calisti; yiginlar geri dondu (", "Cekirdek bekliyor") }
+    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "Disk      : virtio-blk yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "elf oz sinama:", "elf oz sinama:", "surec oz sinama:", "udp oz sinama:", "rastgele oz sinama:", "Rastgele  : ChaCha20; kaynak zamanlama (zayif)", "yakala oz sinama:", "SMP       : 4 cekirdek, BSP apic 0; 3 AP uyandi; trambolin @", "tlb oz sinama: AP eslemeyi onbellege aldi, BSP adresi tasidi; vurustan sonra AP yeni sayfayi gordu; kilit bekleyen AP de yanitladi", "kilit oz sinama: 4 cekirdek ayni anda: 20000 kilitli artirma, kayip yok; pmm 4 x 2000 ayir/birak, cakisma yok, bos sayfa geri dondu (", "smp oz sinama: 3 AP ayakta; APIC kimligi, CR0/CR3/CR4, EFER ve PAT BSP ile ayni; her birinin kendi GS blogu ve TSS'i var, 3 AP kendi tikini sayiyor", "gorev dagitimi oz sinama: 3 AP'de gorev kendi cekirdeginde calisti, BSP uyurken ilerledi; ilk AP'de 3 inatci gorev onlendi; AP'de 10 x 5 ms uyku; tik kapaliyken durtme IPI'si yeni gorevi baslatti ve uyuyani uyandirdi; donen halkaya 200 gorev kondu, hepsi calisti; yiginlar geri dondu (", "Cekirdek bekliyor") }
     @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "surec oz sinama:", "Cekirdek bekliyor") }
     @{ Ad = "sayfa";     Test = "sayfa";     Bellek = "512M"; Bekle = @("Sayfa hatasi (#PF)", "sayfa yok, yazma, cekirdek") }
     @{ Ad = "ud";        Test = "ud";        Bellek = "512M"; Bekle = @("Gecersiz komut (#UD)") }
@@ -676,6 +676,27 @@ $senaryolar = @(
                     "calistir izin_sinama yok`r$([char]1)$([char]2)calistir dosya_sinama`r$([char]1)$([char]2)calistir rodata_yaz`r$([char]1)$([char]2)" +
                     "cik`r$([char]1)denetim`r$([char]1)root`rraiden`r$([char]1)denetim`r$([char]1)" +
                     "rs denetimyap.rai sel`r$([char]1)denetim`r$([char]1)bitti`r") }
+    # virtio-blk. Imzali disk yazma sinamasindan gecer; yazilanlar ayrica ev sahibinde, imaj dosyasindan
+    # dogrulanir (surucunun kendi okumasina guvenilmez). Imzasiz disk kullanicinindir: tek bayti degismemeli.
+    @{ Ad = "disk";      Test = "";          Bellek = "512M"
+       Hazirla = { $d = New-Object byte[] (1024 * 1024); $m = [Text.Encoding]::ASCII.GetBytes("RAIDEN-DISK-SINAMA"); [Array]::Copy($m, $d, $m.Length); [IO.File]::WriteAllBytes((Join-Path $kok "build\test\disk.img"), $d) }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/disk.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("Disk      : virtio-blk, 2048 sektor (1 MiB), MSI-X -> vektor 0x0000000000000051", "disk oz sinama: sinir denetimi, kesme, 20 sektor yaz/oku (DMA parcalari), son sektor, bosaltma, iki gorev ayni anda; dogru.", "Cekirdek bekliyor")
+       BekleSonra = {
+           $d = [IO.File]::ReadAllBytes((Join-Path $kok "build\test\disk.img"))
+           foreach ($i in @(0, 1, 511, 512, 5000, 10239)) { $b = ($i * 31 + ($i -shr 9) + 0x5A) -band 255; if ($d[16 * 512 + $i] -ne $b) { "imajda desen yanlis: bayt $i" } }
+           if ($d[$d.Length - 512] -ne 0xC0 -or $d[$d.Length - 1] -ne (0xC0 -bxor 255)) { "imajda son sektor yanlis" }
+           if ($d[15 * 512] -ne 0 -or $d[36 * 512 + 512 * 2] -ne 0) { "sinama bolgesi disina yazilmis" }
+       } }
+    @{ Ad = "diskkul";   Test = "";          Bellek = "512M"
+       Hazirla = { $d = New-Object byte[] (1024 * 1024); (New-Object Random 7).NextBytes($d); [IO.File]::WriteAllBytes((Join-Path $kok "build\test\disk2.img"), $d); $script:disk_ozet = (Get-FileHash (Join-Path $kok "build\test\disk2.img")).Hash }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/disk2.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("disk oz sinama: salt okuma sinamasi gecti (sinir denetimi, kesme); sinama imzasi yok, yazilmadi.", "Cekirdek bekliyor")
+       BekleSonra = { if ((Get-FileHash (Join-Path $kok "build\test\disk2.img")).Hash -ne $script:disk_ozet) { "kullanici diski degisti" } } }
+    @{ Ad = "diskro";    Test = "";          Bellek = "512M"
+       Hazirla = { $d = New-Object byte[] (1024 * 1024); $m = [Text.Encoding]::ASCII.GetBytes("RAIDEN"); [Array]::Copy($m, $d, $m.Length); [IO.File]::WriteAllBytes((Join-Path $kok "build\test\disk3.img"), $d) }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,readonly=on,file=build/test/disk3.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("Disk      : virtio-blk, 2048 sektor (1 MiB), salt okunur, MSI-X", "disk oz sinama: salt okuma sinamasi gecti", "Cekirdek bekliyor") }
     @{ Ad = "rastgeler"; Test = "";          Bellek = "512M"; QemuEk = @("-cpu", "qemu64,+rdrand")
        Bekle = @("Rastgele  : ChaCha20; kaynak RDRAND", "rastgele farkli: true", "rastgele kaynak: rdrand", "seri satiri: bitti", "NOT:kaynak zamanlama", "NOT:hata: ")
        BekleSonra = $acilislar_farkli
@@ -835,6 +856,7 @@ $turlar = foreach ($s in $senaryolar) {
                   elseif ($s.SeriGirdi) { @{ SeriGirdi = (Root-Girisli $s); Bekle = "seri satiri:" } }
                   else { @{} }
             if ($s.QemuEk) { $ek.QemuEk = $s.QemuEk }
+            if ($s.Hazirla) { & $s.Hazirla }
             if ($s.Sure) { $ek.Sure = $s.Sure }
             if ($s.Cekirdek) { $ek.Cekirdek = $s.Cekirdek }
             $dinleyiciler = @(foreach ($port in @($s.Dinleyici)) { if ($port) { Dinleyici-Baslat $port } })

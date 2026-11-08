@@ -37,6 +37,7 @@
 #include "surucu/pci.hpp"
 #include "surucu/seri.hpp"
 #include "surucu/virtio_ag.hpp"
+#include "surucu/virtio_disk.hpp"
 #include "ag/dhcp.hpp"
 #include "yetki.hpp"
 #include "denetim.hpp"
@@ -458,6 +459,8 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     yetki::oz_sinama();
     denetim::oz_sinama();
     paket::izle();
+    virtio_disk::kur();
+    virtio_disk::oz_sinama();
     virtio_ag::kur();
     virtio_ag::oz_sinama();
     ag::kur();

@@ -10,46 +10,22 @@
 #include "../zaman.hpp"
 #include "pci.hpp"
 #include "seri.hpp"
+#include "virtio.hpp"
 
 namespace virtio_ag {
 
 namespace {
 
-constexpr uint16_t SATICI = 0x1AF4;
+using namespace virtio;
+
 constexpr uint16_t KIMLIK_GECIS = 0x1000, KIMLIK_MODERN = 0x1041;   // geçiş dönemi ve 1.0
 
-// Yetenek türleri (virtio 1.0 §4.1.4) ve MSI-X (PCI).
-constexpr uint8_t YETENEK_SATICI = 0x09, YETENEK_MSIX = 0x11;
-constexpr uint8_t TUR_ORTAK = 1, TUR_BILDIRIM = 2, TUR_AYGIT = 4;
+constexpr uint64_t F_MAC = 1ULL << 5;
 
-// Ortak yapılandırma yazmaçları.
-constexpr uint32_t OZELLIK_SEC = 0, OZELLIK = 4, SURUCU_SEC = 8, SURUCU = 12,
-                   MSIX_AYAR = 16, DURUM = 20, KUYRUK_SEC = 22, KUYRUK_BOY = 24,
-                   KUYRUK_MSIX = 26, KUYRUK_AC = 28, KUYRUK_BILDIRIM = 30,
-                   KUYRUK_TANIM = 32, KUYRUK_SURUCU = 40, KUYRUK_AYGIT = 48;
-
-// Durum bitleri.
-constexpr uint8_t D_TANIDI = 1, D_SURUCU = 2, D_HAZIR = 4, D_OZELLIK_TAMAM = 8;
-
-constexpr uint64_t F_MAC = 1ULL << 5, F_SURUM_1 = 1ULL << 32;
-
-constexpr uint16_t VEKTOR_YOK = 0xFFFF;
 constexpr uint16_t BOY = 64;            // kuyruk başına girdi
 constexpr uint32_t TAMPON = 2048;
 constexpr uint32_t BASLIK = 12;         // virtio_net_hdr, F_SURUM_1 ile hep 12
 constexpr uint32_t CERCEVE_AZAMI = 1514;
-
-struct Tanim {
-    uint64_t adres;
-    uint32_t uzunluk;
-    uint16_t bayrak;
-    uint16_t sonraki;
-};
-constexpr uint16_t T_YAZILIR = 2;       // kart yazar (alım tamponu)
-
-struct Biten {
-    uint32_t kimlik, uzunluk;
-};
 
 // Üç dizi tek sayfada: tanımlar 0, avail 1024, used 1536 (hizalar sağlanır).
 struct Kuyruk {
@@ -72,10 +48,8 @@ Izleyici izleyici = nullptr;
 Sayac sayaclar = {};
 uint64_t alim_gorevi_kimlik = 0;
 
-template <typename T> T oku(uint32_t ofs) { return *reinterpret_cast<volatile T*>(ortak + ofs); }
-template <typename T> void yaz(uint32_t ofs, T d) { *reinterpret_cast<volatile T*>(ortak + ofs) = d; }
-
-void engel() { __asm__ volatile("" ::: "memory"); }     // x86: yazılar sıralı, derleyici de sıralasın
+template <typename T> T oku(uint32_t ofs) { return virtio::oku<T>(ortak, ofs); }
+template <typename T> void yaz(uint32_t ofs, T d) { virtio::yaz<T>(ortak, ofs, d); }
 
 uint64_t sayfa()
 {
@@ -157,50 +131,6 @@ void alim_gorevi(void*)
     }
 }
 
-struct Yetenekler {
-    volatile uint8_t* ortak = nullptr;
-    volatile uint8_t* bildirim = nullptr;
-    volatile uint8_t* aygit = nullptr;
-    uint32_t carpan = 0;
-};
-
-Yetenekler yetenekleri_oku(const pci::Aygit& a)
-{
-    Yetenekler y;
-    for (uint8_t o = pci::yetenek_bul(a, YETENEK_SATICI); o; o = pci::yetenek_bul(a, YETENEK_SATICI, o)) {
-        const uint8_t tur = pci::oku8(a, o + 3), bar = pci::oku8(a, o + 4);
-        if (tur != TUR_ORTAK && tur != TUR_BILDIRIM && tur != TUR_AYGIT) continue;
-        volatile uint8_t* taban = pci::bar_esle(a, bar);
-        if (!taban) continue;
-        volatile uint8_t* p = taban + pci::oku32(a, o + 8);
-        if (tur == TUR_ORTAK) y.ortak = p;
-        else if (tur == TUR_AYGIT) y.aygit = p;
-        else {
-            y.bildirim = p;
-            y.carpan = pci::oku32(a, o + 16);
-        }
-    }
-    return y;
-}
-
-// Tek MSI-X girdisi (0): yerel APIC'e VEKTOR_AG olarak gelir. I/O APIC ve
-// ACPI'nin yönlendirme tablosu gerekmez.
-bool msix_kur(const pci::Aygit& a)
-{
-    const uint8_t o = pci::yetenek_bul(a, YETENEK_MSIX);
-    if (!o) return false;
-    const uint32_t tablo = pci::oku32(a, o + 4);
-    volatile uint8_t* taban = pci::bar_esle(a, tablo & 7);
-    if (!taban) return false;
-    auto* g = reinterpret_cast<volatile uint32_t*>(taban + (tablo & ~7u));
-    g[0] = 0xFEE00000u | apic::kimlik() << 12;
-    g[1] = 0;
-    g[2] = kesme::VEKTOR_AG;
-    g[3] = 0;                                   // maskeli değil
-    pci::yaz16(a, o + 2, pci::oku16(a, o + 2) | 1 << 15);
-    return true;
-}
-
 const pci::Aygit* karti_bul()
 {
     for (uint32_t i = 0; i < pci::adet(); i++) {
@@ -236,26 +166,10 @@ bool kur()
     aygit_ayar = y.aygit;
 
     kesme::isleyici_kaydet(kesme::VEKTOR_AG, kesme_isleyici);
-    if (!msix_kur(*kart)) cokme::panik("virtio_ag: MSI-X yok");
+    if (!msix_kur(*kart, kesme::VEKTOR_AG)) cokme::panik("virtio_ag: MSI-X yok");
 
-    // Başlatma sırası: virtio 1.0 §3.1.1.
-    yaz<uint8_t>(DURUM, 0);
-    while (oku<uint8_t>(DURUM)) {}
-    yaz<uint8_t>(DURUM, D_TANIDI);
-    yaz<uint8_t>(DURUM, D_TANIDI | D_SURUCU);
-
-    yaz<uint32_t>(OZELLIK_SEC, 0);
-    uint64_t ozellik = oku<uint32_t>(OZELLIK);
-    yaz<uint32_t>(OZELLIK_SEC, 1);
-    ozellik |= static_cast<uint64_t>(oku<uint32_t>(OZELLIK)) << 32;
-    if (!(ozellik & F_SURUM_1) || !(ozellik & F_MAC)) cokme::panik("virtio_ag: F_VERSION_1 ya da F_MAC yok");
-    const uint64_t istenen = F_SURUM_1 | F_MAC;
-    yaz<uint32_t>(SURUCU_SEC, 0);
-    yaz<uint32_t>(SURUCU, static_cast<uint32_t>(istenen));
-    yaz<uint32_t>(SURUCU_SEC, 1);
-    yaz<uint32_t>(SURUCU, static_cast<uint32_t>(istenen >> 32));
-    yaz<uint8_t>(DURUM, D_TANIDI | D_SURUCU | D_OZELLIK_TAMAM);
-    if (!(oku<uint8_t>(DURUM) & D_OZELLIK_TAMAM)) cokme::panik("virtio_ag: ozellikler kabul edilmedi");
+    uint64_t kabul = 0;
+    if (!ozellik_anlas(ortak, F_SURUM_1 | F_MAC, 0, kabul)) cokme::panik("virtio_ag: F_VERSION_1 ya da F_MAC yok");
 
     yaz<uint16_t>(MSIX_AYAR, VEKTOR_YOK);
     kuyruk_kur(alim, 0, y.carpan, y.bildirim, 0);
