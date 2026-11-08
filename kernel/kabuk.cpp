@@ -13,11 +13,8 @@ namespace kabuk {
 namespace {
 
 constexpr int AZAMI_SOZCUK = 8;
-
 bool parola_bekleniyor = false;
-
 static_assert(SATIR_AZAMI * 4 < abi::GIRIS_CIKIS_AZAMI, "en uzun satir on plan girdisine sigmali");
-
 bool ayni(const char* a, const char* b)
 {
     while (*a && *a == *b) {
@@ -26,7 +23,6 @@ bool ayni(const char* a, const char* b)
     }
     return *a == *b;
 }
-
 bool yetenek_coz(const char* s, uint32_t& yetenek)
 {
     if (ayni(s, "+ag")) yetenek |= abi::YET_AG;
@@ -37,8 +33,6 @@ bool yetenek_coz(const char* s, uint32_t& yetenek)
     else return false;
     return true;
 }
-
-// Süreçlere izni yalnızca root verir. Süreçler başka süreç başlatamaz: tek kapı burası.
 bool izin_verilebilir(uint32_t yetenek)
 {
     if (!yetenek || yetki::root_mu()) return true;
@@ -57,8 +51,6 @@ bool izin_verilebilir(uint32_t yetenek)
     denetim::kaydet(denetim::Olay::YetkiReddi, 0, "kabuk", yetenek, 0, ek, b);
     return false;
 }
-
-// Root olmayan kabukta root işi istendi: kullanım kuralı ama iz bırakır.
 void root_reddi(const char* ne)
 {
     seri::yaz(ne);
@@ -67,7 +59,6 @@ void root_reddi(const char* ne)
     while (ne[b]) b++;
     denetim::kaydet(denetim::Olay::YetkiReddi, 0, "kabuk", 0, 0, ne, b);
 }
-
 bool sayi_coz(const char* s, uint32_t& v)
 {
     if (!*s) return false;
@@ -80,7 +71,6 @@ bool sayi_coz(const char* s, uint32_t& v)
     v = static_cast<uint32_t>(t);
     return true;
 }
-
 void sure_yaz(uint64_t us)
 {
     seri::yaz_sayi(us / 1000);
@@ -91,7 +81,6 @@ void sure_yaz(uint64_t us)
     seri::yaz(static_cast<char>('0' + k % 10));
     seri::yaz(" ms");
 }
-
 void yardim()
 {
     seri::yaz("Komutlar:\n");
@@ -118,7 +107,6 @@ void yardim()
     seri::yaz("  denetim             root: giris denemeleri, reddedilen izinler, coken surecler\n");
     seri::yaz("  oldur <kimlik|ad>   sureci sonlandirir\n");
 }
-
 void ping(int n, const char* const* s)
 {
     uint32_t hedef, adet = 4;
@@ -177,10 +165,8 @@ void ping(int n, const char* const* s)
     }
     seri::yaz('\n');
 }
-
 void calistir_komutu(int n, char* const* s)
 {
-    // Program adından önceki +izinler: yetkiyi burada kullanıcı verir.
     int i = 1;
     uint32_t yetenek = 0;
     bool iyi = true;
@@ -201,8 +187,6 @@ void calistir_komutu(int n, char* const* s)
     seri::yaz(s[i]);
     seri::yaz('\n');
 }
-
-// RaidenScript ön planda: terminal ona geçer, bitince kabuk döner. Ctrl+C keser.
 void rs_komutu(int n, char* const* s)
 {
     int i = 1;
@@ -217,12 +201,7 @@ void rs_komutu(int n, char* const* s)
     if (!surec::baslat_on_plan("rs", yetenek, n - i, s + i)) seri::yaz("rs: baslatilamadi, yer kalmadi\n");
 }
 
-// Yalnızca root kabuğunda açılır. Bu bir yetki sınırı değil, kullanım kuralıdır: okumak herkese
-// açık, rs /bin/scarletquartz.rai aynı okumayı yapar.
 constexpr const char* ROOT_ARACLARI[] = {"scarletquartz"};
-
-// Yerleşik olmayan komut: /bin/<ad>.rai varsa RaidenScript ön planda çalıştırır.
-// Başına izin yazılabilir: +yaz rm /veri/a
 bool arac_komutu(int n, char* const* s)
 {
     int i = 0;
@@ -256,9 +235,6 @@ bool arac_komutu(int n, char* const* s)
     if (!surec::baslat_on_plan("rs", yetenek, adet, arg)) seri::yaz("rs: baslatilamadi, yer kalmadi\n");
     return true;
 }
-
-// Kabuk komutu olmayan satır dili andırıyorsa. Düz sözcük ("lss") betik sayılmaz: yazım
-// yanlışı istemi değiştirmesin. Anahtar sözcükler yalnızca deyim başlatanlar.
 bool betige_benziyor(const char* s)
 {
     if (*s >= '0' && *s <= '9') return true;
@@ -275,8 +251,6 @@ bool betige_benziyor(const char* s)
     }
     return false;
 }
-
-// Satır olduğu gibi gider: sözcük sınırı komutlar içindir.
 bool betik_satiri(const uint32_t* satir, int uzunluk)
 {
     static char metin[SATIR_AZAMI * 4 + 1];
@@ -304,7 +278,6 @@ bool betik_satiri(const uint32_t* satir, int uzunluk)
     if (!surec::baslat_on_plan("rs", yetenek, 2, arg)) seri::yaz("rs: baslatilamadi, yer kalmadi\n");
     return true;
 }
-
 void bekle_komutu(int n, char* const* s)
 {
     uint32_t ms;
@@ -314,7 +287,6 @@ void bekle_komutu(int n, char* const* s)
     }
     zaman::bekle_ms(ms);
 }
-
 void root_komutu(int n)
 {
     if (n != 1) {
@@ -328,7 +300,6 @@ void root_komutu(int n)
     seri::yaz("Parola: ");
     parola_bekleniyor = true;
 }
-
 void cik_komutu()
 {
     if (!yetki::root_mu()) {
@@ -339,8 +310,6 @@ void cik_komutu()
     seri::yaz("root oturumu kapandi\n");
     denetim::kaydet(denetim::Olay::RootCikis, 0, "kabuk");
 }
-
-// Kayıt başkalarının denemelerini de gösterir: root ister.
 void denetim_komutu(int n)
 {
     if (n != 1) {
@@ -353,7 +322,6 @@ void denetim_komutu(int n)
     }
     denetim::listele();
 }
-
 void oldur_komutu(int n, char* const* s)
 {
     uint32_t kimlik = 0;
@@ -369,7 +337,7 @@ void oldur_komutu(int n, char* const* s)
     if (!surec::bitmesini_bekle(k, 1000)) seri::yaz("oldur: surec henuz bitmedi\n");
 }
 
-} // namespace
+}
 
 uint32_t utf8_yaz(uint32_t k, char* h)
 {
@@ -397,7 +365,6 @@ uint32_t utf8_yaz(uint32_t k, char* h)
 
 namespace {
 
-// Boşluklardan bölünür; Türkçe harf argümanlarda geçerli.
 bool komut_calistir(const uint32_t* satir, int uzunluk)
 {
     static char tampon[SATIR_AZAMI * 4 + 7];
@@ -421,7 +388,6 @@ bool komut_calistir(const uint32_t* satir, int uzunluk)
     }
     if (!n) return false;
     tampon[t] = 0;
-
     if (ayni(sozcuk[0], "yardim")) yardim();
     else if (ayni(sozcuk[0], "ag")) ag::durum_yaz();
     else if (ayni(sozcuk[0], "ping")) ping(n, sozcuk);
@@ -438,17 +404,14 @@ bool komut_calistir(const uint32_t* satir, int uzunluk)
     return true;
 }
 
-} // namespace
+}
 
 bool calistir(const uint32_t* satir, int uzunluk)
 {
     return komut_calistir(satir, uzunluk) || betik_satiri(satir, uzunluk);
 }
-
 bool parola_kipinde() { return parola_bekleniyor; }
-
 void parola_vazgec() { parola_bekleniyor = false; }
-
 void parola_bitti(const uint32_t* satir, int uzunluk, bool asti, const char* kaynak)
 {
     parola_bekleniyor = false;
@@ -457,7 +420,6 @@ void parola_bitti(const uint32_t* satir, int uzunluk, bool asti, const char* kay
     for (int i = 0; i < uzunluk; i++) b += utf8_yaz(satir[i], bayt + b);
     const bool dogru = yetki::parola_sina(bayt, b, !asti);
     yetki::sil(bayt, b);
-    // Kayda parola girmez, yalnız denemenin nereden geldiği.
     uint32_t kb = 0;
     while (kaynak[kb]) kb++;
     denetim::kaydet(dogru ? denetim::Olay::RootGiris : denetim::Olay::RootYanlis, 0, "kabuk", asti ? 1 : 0, 0, kaynak, kb);
@@ -469,7 +431,6 @@ void parola_bitti(const uint32_t* satir, int uzunluk, bool asti, const char* kay
     seri::yaz("root oturumu acildi; izinler + ile verilir, cik ile donulur\n");
     if (yetki::varsayilan_parola()) seri::yaz("uyari: varsayilan parola kullaniliyor; RAIDEN_ROOT_PAROLA ile derleyip degistirin\n");
 }
-
 const char* istem() { return yetki::root_mu() ? "raiden# " : "raiden> "; }
 
-} // namespace kabuk
+}

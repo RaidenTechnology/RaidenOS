@@ -1,4 +1,3 @@
-// Salt okunur segmente yazmak süreci öldürmeli: ELF izinleri sayfaya geçmiş mi?
 #include "../rt/raiden.hpp"
 
 namespace {

@@ -1,8 +1,5 @@
-# duzenle <yol>: satır düzenleyici; betik sistemin içinde yazılır. Kaydetmek izin ister:
-#   +yaz duzenle /veri/a.rai
 include fs
 include sys
-
 fn yardim():
     print("l [a] [b]    listele")
     print("e [n]        n. satirin onune ekle, yoksa sona; tek basina . bitirir")
@@ -11,7 +8,6 @@ fn yardim():
     print("b <metin>    bul")
     print("k            kaydet")
     print("c            cik; kaydedilmemis degisiklik varsa ikinci c ister")
-
 fn sayi(s):
     n = -1
     try:
@@ -19,25 +15,20 @@ fn sayi(s):
     catch e:
         n = -1
     return n
-
-# Sondaki satır sonu dosyanın değil ayracın parçası: "a\n" tek satırdır.
 fn bol(metin):
     liste = metin.split("\n")
     if liste[liste.len() - 1] == "":
         liste.pop()
     return liste
-
 fn birlestir(liste):
     if liste.len() == 0:
         return ""
     return liste.join("\n") + "\n"
-
 fn listele(liste, a, b):
     i = a
     while i <= b:
         print(f"{i} | {liste[i - 1]}")
         i = i + 1
-
 fn sil(liste, a, b):
     kalan = []
     i = 1
@@ -46,7 +37,6 @@ fn sil(liste, a, b):
             kalan.push(s)
         i = i + 1
     return kalan
-
 fn araya(liste, n, yeni):
     sonuc = []
     i = 1
@@ -60,8 +50,6 @@ fn araya(liste, n, yeni):
         for y in yeni:
             sonuc.push(y)
     return sonuc
-
-# Girdi bitince (Ctrl+D) metin boş döner, bir satır en azından "\n"dir.
 fn satir_al():
     s = sys.satir()
     if s == "":
@@ -147,7 +135,6 @@ while true:
         if n < 1 or n > satirlar.len():
             print(f"kullanim: d <n> <metin>; {satirlar.len()} satir var")
         else:
-            # Girinti ve iç boşluklar korunur: ham satırdan kesilir.
             metin = ""
             if parca.len() > 2:
                 metin = girdi[komut.len() + parca[1].len() + 2..girdi.len()]

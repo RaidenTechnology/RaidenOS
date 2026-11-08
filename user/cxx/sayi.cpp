@@ -1,8 +1,4 @@
-// Sayı ile metin arası: strtod, strto*, to_string, %g ve %f. Çift duyarlıklı değerler
-// büyük tamsayıyla hesaplanır: tam ondalık açılım, kesin yuvarlama. Yavaş ama printf ve
-// strtod'un standart sonucuyla bire bir: betik çıktısı platforma göre değişmesin.
 #include <stdint.h>
-
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
@@ -12,13 +8,11 @@
 
 namespace {
 
-// Taşma olmaz: en büyük kullanım 10^(350+800) * 2^1100 ~ 5000 bit ~ 160 kol.
 class Buyuk {
 public:
     static constexpr int KOL = 256;
     uint32_t k[KOL];
     int n = 0;
-
     explicit Buyuk(uint64_t d = 0)
     {
         while (d) {
@@ -69,7 +63,7 @@ public:
             if (k[i] != o.k[i]) return k[i] < o.k[i] ? -1 : 1;
         return 0;
     }
-    void cikar(const Buyuk& o)      // this >= o
+    void cikar(const Buyuk& o)
     {
         int64_t odunc = 0;
         for (int i = 0; i < n; i++) {
@@ -79,7 +73,6 @@ public:
         }
         while (n && !k[n - 1]) n--;
     }
-    // 10 milyara böl, kalanı döndür.
     uint32_t bol_milyar()
     {
         uint64_t kalan = 0;
@@ -92,21 +85,16 @@ public:
         return static_cast<uint32_t>(kalan);
     }
 };
-
-double birlestir(bool negatif, uint64_t mantis, int us)   // mantis 53 bit, üs IEEE ham
+double birlestir(bool negatif, uint64_t mantis, int us)
 {
     const uint64_t b = (negatif ? 1ull << 63 : 0) | static_cast<uint64_t>(us) << 52 | (mantis & ((1ull << 52) - 1));
     return __builtin_bit_cast(double, b);
 }
-
-// bolum * 2^us2'ye en yakın double (yarıda çifte). kalan: bölümün altında sıfır olmayan bit var.
 double ikili_yuvarla(uint64_t bolum, int us2, bool kalan, bool negatif)
 {
     if (!bolum) return negatif ? -0.0 : 0.0;
     const int b = 64 - __builtin_clzll(bolum);
-    int us = us2 + (b - 1);     // değer = 1.xxx * 2^us
-
-    // Normal: 53 bit; altnormal: daha az.
+    int us = us2 + (b - 1);
     int tutulan = 53;
     if (us < -1022) tutulan = 53 - (-1022 - us);
     if (tutulan < 0) return negatif ? -0.0 : 0.0;
@@ -121,7 +109,6 @@ double ikili_yuvarla(uint64_t bolum, int us2, bool kalan, bool negatif)
         m = bolum << -atilan;
     }
     if (us < -1022) {
-        // Yuvarlanınca en küçük normale çıkabilir: bit 52 üs alanına doğal olarak geçer.
         const uint64_t bit = (negatif ? 1ull << 63 : 0) | m;
         return __builtin_bit_cast(double, bit);
     }
@@ -132,15 +119,11 @@ double ikili_yuvarla(uint64_t bolum, int us2, bool kalan, bool negatif)
     if (us > 1023) return negatif ? -__builtin_inf() : __builtin_inf();
     return birlestir(negatif, m, us + 1023);
 }
-
-// D * 10^E'ye en yakın double (yarıda çifte). D en çok 800 hane; ötesi yapışkan bite.
 double ondalik_coz(const char* basamak, int adet, int e10, bool yapiskan, bool negatif)
 {
     if (!adet) return negatif ? -0.0 : 0.0;
     if (e10 + adet > 310) return negatif ? -__builtin_inf() : __builtin_inf();
     if (e10 + adet < -330) return negatif ? -0.0 : 0.0;
-
-    // Hızlı yol: iki değer de tam temsil edilebiliyorsa tek işlem kesin yuvarlanır.
     if (adet <= 15 && e10 >= -22 && e10 <= 22 && !yapiskan) {
         uint64_t d = 0;
         for (int i = 0; i < adet; i++) d = d * 10 + static_cast<uint64_t>(basamak[i] - '0');
@@ -149,7 +132,6 @@ double ondalik_coz(const char* basamak, int adet, int e10, bool yapiskan, bool n
         const double r = e10 < 0 ? static_cast<double>(d) / on : static_cast<double>(d) * on;
         return negatif ? -r : r;
     }
-
     Buyuk pay, payda(1);
     for (int i = 0; i < adet; i++) {
         if (pay.sifir()) pay = Buyuk(static_cast<uint64_t>(basamak[i] - '0'));
@@ -157,13 +139,10 @@ double ondalik_coz(const char* basamak, int adet, int e10, bool yapiskan, bool n
     }
     if (e10 > 0) pay.on_uzeri(e10);
     else payda.on_uzeri(-e10);
-
-    // pay/payda'yı [2^53, 2^54) aralığına getir: bölümün 54. biti yuvarlama bitidir.
     const int kayma = 54 - (pay.bit_boyu() - payda.bit_boyu());
     const int us2 = -kayma;
     if (kayma > 0) pay.sola(kayma);
     else payda.sola(-kayma);
-    // Uzun bölme, 56 bit bölüm yeter.
     uint64_t bolum = 0;
     {
         Buyuk bolen = payda;
@@ -174,15 +153,11 @@ double ondalik_coz(const char* basamak, int adet, int e10, bool yapiskan, bool n
                 pay.cikar(bolen);
                 bolum |= 1;
             }
-            // Böleni sağa kaydırmak yerine kalanı sola: kol sayısı sabit kalır.
             pay.sola(1);
         }
     }
-    // Bölüm pay/payda'nın tam kısmı: değer = bolum * 2^us2.
     return ikili_yuvarla(bolum, us2, !pay.sifir() || yapiskan, negatif);
 }
-
-// "0x" sonrası: h.hhh[p[+-]d]. p gösterir; hane yoksa nullptr (yalnızca "0" çözülür).
 double onaltilik_coz(const char* p, bool negatif, const char** son)
 {
     const auto hane = [](char c) -> int {
@@ -203,7 +178,6 @@ double onaltilik_coz(const char* p, bool negatif, const char** son)
         if (h < 0) break;
         hane_var = true;
         if (m >> 60) {
-            // 64 bit doldu: geri kalan yalnızca yuvarlamayı etkiler.
             if (h) kalan = true;
             if (!nokta) us += 4;
         } else {
@@ -231,14 +205,11 @@ double onaltilik_coz(const char* p, bool negatif, const char** son)
     return ikili_yuvarla(m, us, kalan, negatif);
 }
 
-// |d|'nin bütün ondalık hanesi: tam (çift değer sonlu ondalıktır). basamak[0] en anlamlı,
-// nokta e10 hanesinden sonra: 0.001 -> "1", e10 = -2.
 struct Acilim {
     char basamak[1100];
     int adet = 0;
-    int e10 = 0;    // 0.basamak * 10^e10
+    int e10 = 0;
 };
-
 void acilim_al(double d, Acilim& a)
 {
     const auto bit = __builtin_bit_cast(uint64_t, d);
@@ -254,19 +225,16 @@ void acilim_al(double d, Acilim& a)
     const int sifirlar = __builtin_ctzll(m);
     m >>= sifirlar;
     us += sifirlar;
-
-    // d = m * 2^us. Eksi üste m*5^-us / 10^-us: tam sayı olur.
     Buyuk b(m);
     int nokta_kaydir = 0;
     if (us >= 0) {
         b.sola(us);
     } else {
         int k = -us;
-        for (; k >= 13; k -= 13) b.carp(1220703125);    // 5^13
+        for (; k >= 13; k -= 13) b.carp(1220703125);
         for (; k > 0; k--) b.carp(5);
         nokta_kaydir = -us;
     }
-    // Sağdan sola dokuzar hane.
     char ters[1100];
     int n = 0;
     while (!b.sifir()) {
@@ -282,8 +250,6 @@ void acilim_al(double d, Acilim& a)
     a.e10 = n - nokta_kaydir;
     while (a.adet && a.basamak[a.adet - 1] == '0') a.adet--;
 }
-
-// İlk k haneye yuvarla (yarıda çifte; açılım tam olduğu için kesin). k <= 0 da olabilir.
 void yuvarla(Acilim& a, int k)
 {
     if (k >= a.adet) return;
@@ -308,7 +274,6 @@ void yuvarla(Acilim& a, int k)
         if (i >= 0) {
             a.basamak[i]++;
         } else {
-            // 9.99 -> 10.0: başa bir hane.
             for (int j = a.adet; j > 0; j--) a.basamak[j] = a.basamak[j - 1];
             a.basamak[0] = '1';
             a.adet++;
@@ -317,13 +282,11 @@ void yuvarla(Acilim& a, int k)
     }
     while (a.adet && a.basamak[a.adet - 1] == '0') a.adet--;
 }
-
 std::string ozel(double d)
 {
     if (__builtin_isnan(d)) return __builtin_signbit(d) ? "-nan" : "nan";
     return d < 0 ? "-inf" : "inf";
 }
-
 template <class U>
 std::string yaz_u(U d, bool negatif)
 {
@@ -336,15 +299,12 @@ std::string yaz_u(U d, bool negatif)
     if (negatif) b[--n] = '-';
     return std::string(b + n, sizeof b - static_cast<size_t>(n));
 }
-
 template <class S>
 std::string yaz_s(S d)
 {
     using U = unsigned long long;
     return d < 0 ? yaz_u(U(0) - static_cast<U>(d), true) : yaz_u(static_cast<U>(d), false);
 }
-
-// strto* çekirdeği. taban 0: önekten anla. tasti: sınır dışına çıktı.
 unsigned long long cozum(const char* s, char** son, int taban, bool& negatif, bool& tasti)
 {
     const char* p = s;
@@ -374,7 +334,7 @@ unsigned long long cozum(const char* s, char** son, int taban, bool& negatif, bo
     return d;
 }
 
-} // namespace
+}
 
 extern "C" {
 
@@ -385,9 +345,7 @@ unsigned long long strtoull(const char* s, char** son, int taban)
     if (tas) return ~0ull;
     return neg ? 0ull - d : d;
 }
-
 unsigned long strtoul(const char* s, char** son, int taban) { return strtoull(s, son, taban); }
-
 long long strtoll(const char* s, char** son, int taban)
 {
     constexpr auto ENCOK = static_cast<unsigned long long>(__LONG_LONG_MAX__);
@@ -396,26 +354,19 @@ long long strtoll(const char* s, char** son, int taban)
     if (tas || d > ENCOK + (neg ? 1 : 0)) return neg ? -__LONG_LONG_MAX__ - 1 : __LONG_LONG_MAX__;
     return neg ? static_cast<long long>(0ull - d) : static_cast<long long>(d);
 }
-
 long strtol(const char* s, char** son, int taban) { return strtoll(s, son, taban); }
-
 int atoi(const char* s) { return static_cast<int>(strtoll(s, nullptr, 10)); }
-
-// Ortam değişkeni yok, tek istisna: çekirdek kaçış dizilerini süzüyor, renkli çıktı
-// ekranda nokta olurdu. NO_COLOR sözleşmesi: tanımlıysa renk kapalı.
 char* getenv(const char* ad)
 {
     static char bir[] = "1";
     return std::string_view(ad) == "NO_COLOR" ? bir : nullptr;
 }
-
 double strtod(const char* s, char** son)
 {
     const char* p = s;
     while (std::isspace(static_cast<unsigned char>(*p))) p++;
     bool negatif = false;
     if (*p == '+' || *p == '-') negatif = *p++ == '-';
-
     const auto kucuk_ayni = [](const char* a, const char* b) {
         for (; *b; a++, b++)
             if (std::tolower(static_cast<unsigned char>(*a)) != *b) return false;
@@ -430,7 +381,6 @@ double strtod(const char* s, char** son)
         if (son) *son = const_cast<char*>(p + 3);
         return negatif ? -__builtin_nan("") : __builtin_nan("");
     }
-
     if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {
         const char* bitis;
         const double d = onaltilik_coz(p + 2, negatif, &bitis);
@@ -439,7 +389,6 @@ double strtod(const char* s, char** son)
             return d;
         }
     }
-
     constexpr int AZAMI_HANE = 800;
     static char basamak[AZAMI_HANE];
     int adet = 0, e10 = 0;
@@ -493,7 +442,7 @@ double strtod(const char* s, char** son)
     return ondalik_coz(basamak, adet, e10, yapiskan, negatif);
 }
 
-} // extern "C"
+}
 
 namespace std {
 
@@ -504,7 +453,6 @@ string to_string(unsigned long d) { return yaz_u(d, false); }
 string to_string(long long d) { return yaz_s(d); }
 string to_string(unsigned long long d) { return yaz_u(d, false); }
 string to_string(double d) { return __bicim_f(d, 6); }
-
 long long stoll(const string& s, size_t* konum, int taban)
 {
     char* son;
@@ -515,20 +463,17 @@ long long stoll(const string& s, size_t* konum, int taban)
     if (konum) *konum = static_cast<size_t>(son - s.c_str());
     return neg ? static_cast<long long>(0ull - d) : static_cast<long long>(d);
 }
-
 int stoi(const string& s, size_t* konum, int taban)
 {
     const long long d = stoll(s, konum, taban);
     if (d > __INT_MAX__ || d < -__INT_MAX__ - 1) throw out_of_range("stoi");
     return static_cast<int>(d);
 }
-
 double stod(const string& s, size_t* konum)
 {
     char* son;
     const double d = strtod(s.c_str(), &son);
     if (son == s.c_str()) throw invalid_argument("stod");
-    // Standart: sonuç double'a sığmıyorsa out_of_range (strtod ERANGE).
     if (__builtin_isinf(d)) {
         const char* p = s.c_str();
         while (*p == ' ' || *p == '+' || *p == '-') p++;
@@ -537,7 +482,6 @@ double stod(const string& s, size_t* konum)
     if (konum) *konum = static_cast<size_t>(son - s.c_str());
     return d;
 }
-
 string __bicim_f(double d, int duyarlik)
 {
     if (__builtin_isnan(d) || __builtin_isinf(d)) return ozel(d);
@@ -560,7 +504,6 @@ string __bicim_f(double d, int duyarlik)
     }
     return s;
 }
-
 string __bicim_g(double d, int duyarlik)
 {
     if (__builtin_isnan(d) || __builtin_isinf(d)) return ozel(d);
@@ -571,8 +514,7 @@ string __bicim_g(double d, int duyarlik)
     string s;
     if (__builtin_signbit(d)) s += '-';
     if (!a.adet) return s += '0';
-
-    const int x = a.e10 - 1;    // bilimsel üs
+    const int x = a.e10 - 1;
     if (x < -4 || x >= duyarlik) {
         s += a.basamak[0];
         if (a.adet > 1) {
@@ -599,10 +541,9 @@ string __bicim_g(double d, int duyarlik)
     }
     return s;
 }
-
 ostream& ostream::operator<<(double d)
 {
     return *this << (bayrak_ & fixed ? __bicim_f(d, duyarlik_) : __bicim_g(d, duyarlik_));
 }
 
-} // namespace std
+}

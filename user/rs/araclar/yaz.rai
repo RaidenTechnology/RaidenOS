@@ -1,7 +1,5 @@
-# +yaz yaz <yol> <sözcükler...>: sözcükleri tek satır olarak dosyaya yazar.
 include fs
 include sys
-
 if sys.argc() < 2:
     print("kullanim: +yaz yaz <yol> <metin>")
     sys.cik(2)

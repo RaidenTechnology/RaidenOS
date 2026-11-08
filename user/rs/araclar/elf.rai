@@ -1,9 +1,5 @@
-# elf <yol> [bolum|sembol]: ELF64 başlığı ve segmentleri; istenirse bölüm ya da sembol tablosu.
-# Hem yazılabilir hem çalıştırılabilir segmenti ve bölümü uyarır. Dosya düşmanca olabilir: her
-# konum ve boy okunmadan denetlenir, adlardaki denetim baytları terminale gitmez.
 include fs
 include sys
-
 fn kullanim():
     print("kullanim: elf <yol> [bolum|sembol]")
     sys.cik(2)
@@ -24,7 +20,6 @@ while n < 16:
     n = n + 1
 
 yol = sys.arg(0)
-
 fn hata(metin):
     print(f"elf: {yol}: {metin}")
     sys.cik(1)
@@ -37,7 +32,6 @@ try:
 catch e:
     print("elf: " + e.message)
     sys.cik(1)
-
 fn cevir(m, konum, boy):
     if (konum + boy) * 2 > m.len():
         hata("kesik dosya")
@@ -47,19 +41,14 @@ fn cevir(m, konum, boy):
         d = d * 256 + H[m[(konum + i) * 2]] * 16 + H[m[(konum + i) * 2 + 1]]
         i = i - 1
     return d
-
 fn sayi(konum, boy):
     return cevir(h, konum, boy)
-
 fn dosyada(konum, boy):
     if konum < 0 or boy < 0 or konum + boy > dosya_boy:
         hata("kesik dosya")
-
-# Tablolar dosyanın sonunda olur: dizge dizini yavaş olduğundan küçük parçalar okunur.
 fn parca(konum, boy):
     dosyada(konum, boy)
     return fs.onaltilik(yol, boy, konum)
-
 fn onaltilik(d):
     s = ""
     i = 0
@@ -68,13 +57,11 @@ fn onaltilik(d):
         d = (d - d % 16) // 16
         i = i + 1
     return "0x" + s
-
 fn tur_adi(t):
     for p in [[1, "LOAD"], [2, "DYNAMIC"], [3, "INTERP"], [4, "NOTE"], [7, "TLS"], [1685382480, "GNU_EH_FRAME"], [1685382481, "GNU_STACK"], [1685382482, "GNU_RELRO"]]:
         if p[0] == t:
             return p[1]
     return onaltilik(t)
-
 fn bayraklar(f):
     s = "-"
     if f % 8 >= 4:
@@ -86,13 +73,11 @@ fn bayraklar(f):
     if f % 2 == 1:
         return s + "x"
     return s + "-"
-
 fn bolum_turu(t):
     for p in [[0, "NULL"], [1, "PROGBITS"], [2, "SYMTAB"], [3, "STRTAB"], [4, "RELA"], [5, "HASH"], [6, "DYNAMIC"], [7, "NOTE"], [8, "NOBITS"], [9, "REL"], [11, "DYNSYM"], [14, "INIT_ARRAY"], [15, "FINI_ARRAY"]]:
         if p[0] == t:
             return p[1]
     return f"tur {t}"
-
 fn bolum_bayragi(b):
     s = ""
     for p in [[1, "W"], [2, "A"], [4, "X"], [16, "M"], [32, "S"], [64, "I"], [128, "L"], [256, "O"], [512, "G"], [1024, "T"]]:
@@ -121,12 +106,10 @@ if makine == 62:
     makine_metni = "x86-64"
 giris = onaltilik(sayi(24, 8))
 print(f"ELF64 {makine_metni}, {tur_metni}, giris {giris}")
-
 shoff = sayi(40, 8)
 shent = sayi(58, 2)
 shnum = sayi(60, 2)
 shstr = sayi(62, 2)
-
 fn bolum_tablosu_denetle():
     if shnum == 0:
         print("bolum tablosu yok")
@@ -135,17 +118,13 @@ fn bolum_tablosu_denetle():
         hata("bozuk bolum tablosu")
     if shstr >= shnum:
         hata("bozuk ad tablosu")
-
 fn bolum(no):
     m = parca(shoff + no * 64, 64)
     return {"ad": cevir(m, 0, 4), "tur": cevir(m, 4, 4), "bayrak": cevir(m, 8, 8), "adres": cevir(m, 16, 8), "konum": cevir(m, 24, 8), "boy": cevir(m, 32, 8), "bag": cevir(m, 40, 4), "es": cevir(m, 56, 8)}
-
-# Ad, tablonun içinden başlamalı; tablo dışını gösteren numara dosyanın başka yerini okutmaz.
 fn ad_oku(tablo, no):
     if no >= tablo["boy"]:
         return "<bozuk ad>"
     return fs.cdizge(yol, tablo["konum"] + no)
-
 fn bolumleri_yaz():
     adlar = bolum(shstr)
     dosyada(adlar["konum"], adlar["boy"])
@@ -164,12 +143,10 @@ fn bolumleri_yaz():
     print(f"{shnum} bolum")
     if wx > 0:
         print(f"dikkat: {wx} bolum hem yazilabilir hem calistirilabilir")
-
 fn ad_sec(liste, deger):
     if deger < liste.len():
         return liste[deger]
     return str(deger)
-
 fn bolum_no(deger):
     if deger == 0:
         return "UND"
@@ -178,7 +155,6 @@ fn bolum_no(deger):
     if deger == 65522:
         return "COM"
     return str(deger)
-
 fn sembolleri_yaz():
     tablo = nil
     no = 0
@@ -228,7 +204,6 @@ else:
     adim = sayi(54, 2)
     adet = sayi(56, 2)
     uyari = 0
-    # İşlevlerin i'si küreseli ezerdi: dilde atama var olan adı dış kapsamda da bulur.
     sira = 0
     while sira < adet:
         k = ph + sira * adim

@@ -1,17 +1,10 @@
-// Yarı açık port tarayıcı: calistir +tara tara <ip> [bas-son]
-// Yalnızca kendi ağın ve izinli olduğun sistemler içindir; çekirdek hedefi yerel
-// ağla sınırlar, bu program sınırı bilmez, reddi kullanıcıya anlatır.
 #include "../rt/raiden.hpp"
 
 using namespace raiden;
 
 namespace {
 
-// Çekirdek aynı anda bu kadar port yoklar; parça parça istemek sonuçları
-// tarama sürerken gösterir.
 constexpr uint32_t PARCA = 32;
-
-// "80" ya da "1-1024".
 bool aralik_coz(const char* s, uint32_t& bas, uint32_t& son)
 {
     char sol[12];
@@ -27,7 +20,7 @@ bool aralik_coz(const char* s, uint32_t& bas, uint32_t& son)
     return bas >= 1 && son <= 65535 && bas <= son && son - bas < TARA_AZAMI_PORT;
 }
 
-} // namespace
+}
 
 extern "C" long ana(long argc, char** argv)
 {
@@ -40,7 +33,6 @@ extern "C" long ana(long argc, char** argv)
         yaz("tara: izin yok; calistir +tara tara <ip> ile baslatin\n");
         return 3;
     }
-
     yaz("TARA ");
     yaz(argv[1]);
     yaz(" ");
@@ -48,7 +40,6 @@ extern "C" long ana(long argc, char** argv)
     yaz("-");
     yaz_sayi(son);
     yaz("\n");
-
     const uint64_t baslama = saat_ms();
     uint64_t acik = 0, kapali = 0, suzgecli = 0;
     for (uint32_t p = bas; p <= son;) {
@@ -75,7 +66,6 @@ extern "C" long ana(long argc, char** argv)
         }
         p = e + 1;
     }
-
     yaz("--- ");
     yaz_sayi(acik);
     yaz(" acik, ");

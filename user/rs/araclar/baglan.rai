@@ -1,8 +1,5 @@
-# baglan <ip> <port> [metin...]: TCP bağlantısı; karşılamayı ve cevabı yazar. İzin ister:
-#   +ag baglan 10.0.2.2 80
 include ag
 include sys
-
 if sys.argc() < 2:
     print("kullanim: +ag baglan <ip> <port> [metin]")
     sys.cik(2)

@@ -1,13 +1,9 @@
-# entropi <yol>...: bayt başına Shannon entropisi. Düz metin 4-5 bit civarıdır, 8'e yakın
-# değer sıkıştırılmış ya da şifreli içeriğe işaret eder; yorumu okuyana bırakılır.
 import std.math
 include fs
 include sys
-
 if sys.argc() == 0:
     print("kullanim: entropi <yol>...")
     sys.cik(2)
-
 fn hesapla(sayimlar):
     toplam = 0
     for s in sayimlar:
@@ -26,7 +22,6 @@ while i < sys.argc():
     yol = sys.arg(i)
     try:
         sonuc = hesapla(fs.frekans(yol).split(","))
-        # Üç basamağa keser; yuvarlama 8.000'i aşamaz.
         deger = math.floor(sonuc[1] * 1000.0) / 1000.0
         print(f"{yol}: {sonuc[0]} bayt, {deger} bit/bayt")
     catch e:

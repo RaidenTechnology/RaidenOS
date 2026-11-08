@@ -15,40 +15,30 @@ constexpr uint8_t PROTO_UDP = 17;
 constexpr uint16_t SUNUCU_PORT = 67, ISTEMCI_PORT = 68;
 constexpr uint32_t UDP_BASLIK = 8, SABIT = 236, SECENEK = SABIT + 4, MESAJ = 300;
 constexpr uint32_t CEREZ = 0x63825363;
-
 constexpr uint8_t S_DOLGU = 0, S_MASKE = 1, S_GECIT = 3, S_DNS = 6, S_ISTENEN = 50, S_SURE = 51, S_TUR = 53, S_SUNUCU = 54, S_LISTE = 55, S_SON = 255;
 constexpr uint8_t T_KESIF = 1, T_TEKLIF = 2, T_ISTEK = 3, T_ONAY = 5, T_RED = 6;
-
-// Çok kısa kira ağı istekle boğar; bu altını kabul etmeyiz.
 constexpr uint32_t ALT_SURE_S = 10;
 constexpr uint32_t GERI_ILK_MS = 1000, GERI_AZAMI_MS = 32000, YENILEME_MS = 2000;
-
 struct Cevap {
     uint8_t tur;
     uint32_t adres, sunucu, maske, gecit, dns, sure;
     bool maske_var;
 };
-
 uint16_t al16(const uint8_t* p) { return static_cast<uint16_t>(p[0] << 8 | p[1]); }
-
 uint32_t al32(const uint8_t* p)
 {
     return static_cast<uint32_t>(p[0]) << 24 | static_cast<uint32_t>(p[1]) << 16 | static_cast<uint32_t>(p[2]) << 8 | p[3];
 }
-
 void koy16(uint8_t* p, uint16_t v)
 {
     p[0] = static_cast<uint8_t>(v >> 8);
     p[1] = static_cast<uint8_t>(v);
 }
-
 void koy32(uint8_t* p, uint32_t v)
 {
     koy16(p, static_cast<uint16_t>(v >> 16));
     koy16(p + 2, static_cast<uint16_t>(v));
 }
-
-// Mesajı çözer: kimlik, donanım adresi ve seçeneklerin sınırları denetlenir.
 bool coz(const uint8_t* m, uint32_t n, const uint8_t* mac, uint32_t kimlik, Cevap& c)
 {
     if (n < SECENEK || m[0] != 2 || m[1] != 1 || m[2] != 6 || al32(m + 4) != kimlik || al32(m + SABIT) != CEREZ) return false;
@@ -80,23 +70,16 @@ bool coz(const uint8_t* m, uint32_t n, const uint8_t* mac, uint32_t kimlik, Ceva
     }
     return bitti;
 }
-
 bool tekil_mi(uint32_t ip)
 {
     const uint32_t a = ip >> 24;
     return a && a != 127 && a < 224;
 }
-
-// En az /8, kesintisiz maske. /31 ve /32'de her adres ağ ya da yayın adresine denk gelir:
-// onları kira_duzelt eler.
 bool maske_gecerli(uint32_t m)
 {
     if (m < 0xFF000000) return false;
     return !(~m & (~m + 1));
 }
-
-// Kira cevabı kullanılabilir mi. Geçit ve DNS'in saçması atılır, adres yine geçerli sayılır:
-// yerel ağ onlarsız da çalışır.
 bool kira_duzelt(Cevap& c)
 {
     if (!c.maske_var) c.maske = 0xFFFFFF00;
@@ -109,23 +92,20 @@ bool kira_duzelt(Cevap& c)
     return true;
 }
 
-// Bir tek cevap beklenir; görev ayarlar, alım görevi doldurur.
 struct Bekleyis {
     bool acik;
-    uint8_t tur;                // T_TEKLIF ya da T_ONAY (T_RED de)
-    uint32_t kimlik, sunucu;    // sunucu: 0 ise herhangi biri
+    uint8_t tur;
+    uint32_t kimlik, sunucu;
     bool geldi;
     Cevap cevap;
 };
 Bekleyis bekleyis;
-
 struct Kira {
     bool var;
     uint32_t sunucu;
     uint64_t bitis_ms;
 };
 Kira kira;
-
 uint32_t hazirla(uint8_t* m, uint8_t tur, uint32_t kimlik, uint32_t kendi, uint32_t istenen, uint32_t sunucu)
 {
     for (uint32_t i = 0; i < MESAJ; i++) m[i] = 0;
@@ -133,7 +113,7 @@ uint32_t hazirla(uint8_t* m, uint8_t tur, uint32_t kimlik, uint32_t kendi, uint3
     m[1] = 1;
     m[2] = 6;
     koy32(m + 4, kimlik);
-    koy16(m + 10, 0x8000);      // cevap yayınla gelsin: adresimiz yokken tekil çerçeve alamayabiliriz
+    koy16(m + 10, 0x8000);
     koy32(m + 12, kendi);
     const uint8_t* mac = ag::mac();
     for (uint32_t i = 0; i < 6; i++) m[28 + i] = mac[i];
@@ -163,7 +143,6 @@ uint32_t hazirla(uint8_t* m, uint8_t tur, uint32_t kimlik, uint32_t kendi, uint3
     m[i++] = S_SON;
     return MESAJ;
 }
-
 void gonder(uint8_t tur, uint32_t kimlik, uint32_t kendi, uint32_t istenen, uint32_t sunucu)
 {
     uint8_t k[UDP_BASLIK + MESAJ];
@@ -176,7 +155,6 @@ void gonder(uint8_t tur, uint32_t kimlik, uint32_t kendi, uint32_t istenen, uint
     koy16(k + 6, s ? s : 0xFFFF);
     ag::yayin_gonder(PROTO_UDP, k, UDP_BASLIK + n);
 }
-
 void bekleyis_ac(uint8_t tur, uint32_t kimlik, uint32_t sunucu)
 {
     cpu::KesmesizBolge bolge;
@@ -186,8 +164,6 @@ void bekleyis_ac(uint8_t tur, uint32_t kimlik, uint32_t sunucu)
     bekleyis.geldi = false;
     bekleyis.acik = true;
 }
-
-// Süre dolana dek bekler; cevap geldiyse true ve bekleyiş kapanır.
 bool cevap_bekle(uint32_t ms, Cevap& c)
 {
     const uint64_t bitis = zaman::ms() + ms;
@@ -204,7 +180,6 @@ bool cevap_bekle(uint32_t ms, Cevap& c)
         zaman::bekle_ms(10);
     }
 }
-
 void kira_yaz(const Cevap& c, const char* nasil)
 {
     seri::YazimKilidi kilit;
@@ -224,7 +199,6 @@ void kira_yaz(const Cevap& c, const char* nasil)
     seri::yaz_sayi(c.sure);
     seri::yaz(" s); ARP, ICMP, TCP ve UDP acik\n");
 }
-
 void kira_tut(const Cevap& c)
 {
     {
@@ -235,7 +209,6 @@ void kira_tut(const Cevap& c)
     }
     ag::ayar_koy(ag::Ayar{c.adres, c.maske, c.gecit, c.dns});
 }
-
 void kira_birak(const char* neden)
 {
     {
@@ -248,8 +221,6 @@ void kira_birak(const char* neden)
     seri::yaz(neden);
     seri::yaz('\n');
 }
-
-// Teklif arar, seçer, onay ister. Onay gelene dek döner.
 void adres_al()
 {
     uint32_t geri = GERI_ILK_MS;
@@ -284,12 +255,9 @@ void adres_al()
             return;
         }
         if (sonuc) seri::yaz("Ag        : DHCP istegi reddedildi, yeniden aranacak\n");
-        // Hemen yeniden sormak reddeden sunucuyu sürekli meşgul eder.
         zaman::bekle_ms(GERI_ILK_MS);
     }
 }
-
-// Kira yarılanınca sunucuya sorar; cevap gelmezse süre dolana dek dener.
 bool kirayi_surdur()
 {
     const uint64_t basla = zaman::ms();
@@ -325,7 +293,6 @@ bool kirayi_surdur()
     kira_yaz(c, "DHCP yenilendi");
     return true;
 }
-
 void gorev_giris(void*)
 {
     for (;;) {
@@ -334,13 +301,12 @@ void gorev_giris(void*)
     }
 }
 
-} // namespace
+}
 
 void kur()
 {
     if (!gorev::olustur("dhcp", gorev_giris, nullptr)) cokme::panik("dhcp gorevi olusturulamadi");
 }
-
 void gelen(uint32_t kaynak, uint32_t hedef, const uint8_t* k, uint32_t n)
 {
     if (n < UDP_BASLIK) return;
@@ -357,7 +323,6 @@ void gelen(uint32_t kaynak, uint32_t hedef, const uint8_t* k, uint32_t n)
     bekleyis.cevap = c;
     bekleyis.geldi = true;
 }
-
 void durum_yaz()
 {
     bool var;
@@ -381,7 +346,6 @@ void durum_yaz()
     seri::yaz_sayi(bitis > simdi ? (bitis - simdi) / 1000 : 0);
     seri::yaz(" s");
 }
-
 void oz_sinama()
 {
     int durum = 0;
@@ -393,8 +357,6 @@ void oz_sinama()
     static constexpr uint32_t KIMLIK = 0x11223344;
     static constexpr uint32_t A = ag::ip_adresi(192, 168, 1, 50), S = ag::ip_adresi(192, 168, 1, 1), M = ag::ip_adresi(255, 255, 255, 0);
     static uint8_t m[600];
-
-    // Tam bir cevap; denemeler bunu bozar. Dönen: toplam boy.
     const auto kur_mesaj = [] {
         for (auto& b : m) b = 0;
         m[0] = 2;
@@ -433,7 +395,6 @@ void oz_sinama()
         m[i++] = S_SON;
         return i;
     };
-    // Seçeneğin değer konumu; mesajda aranır, sabitlere bağlı kalmasın.
     const auto secenek = [](uint32_t n, uint8_t s) -> uint32_t {
         for (uint32_t i = SECENEK; i < n;) {
             if (m[i] == S_DOLGU) {
@@ -448,13 +409,10 @@ void oz_sinama()
     };
     Cevap c;
     const auto kabul = [&c](uint32_t n) { return coz(m, n, MAC, KIMLIK, c) && kira_duzelt(c); };
-
     uint32_t n = kur_mesaj();
     sina(kabul(n), "dhcp: gecerli teklif reddedildi");
     sina(c.tur == T_TEKLIF && c.adres == A && c.sunucu == S && c.maske == M && c.sure == 3600, "dhcp: alanlar yanlis");
     sina(c.gecit == S && c.dns == ag::ip_adresi(8, 8, 8, 8), "dhcp: gecit ya da dns yanlis");
-
-    // Bize ait olmayan ya da bozuk mesaj.
     n = kur_mesaj();
     sina(!coz(m, n, MAC, KIMLIK + 1, c), "dhcp: yanlis kimlik kabul edildi");
     m[33] ^= 1;
@@ -471,12 +429,9 @@ void oz_sinama()
     sina(!coz(m, secenek(n, S_SUNUCU) + 1, MAC, KIMLIK, c), "dhcp: boyu olmayan secenek kabul edildi");
     m[secenek(n, S_SURE) + 1] = 200;
     sina(!coz(m, n, MAC, KIMLIK, c), "dhcp: tasan secenek kabul edildi");
-    // Sınırın dışı okunmaz: mesaj reddedilse de değer oradan alınmış olmamalı.
     n = kur_mesaj();
     sina(!coz(m, secenek(n, S_SURE) + 4, MAC, KIMLIK, c) && !c.sure, "dhcp: secenek degeri sinir disindan okundu");
     sina(!coz(m, secenek(n, S_SURE) + 1, MAC, KIMLIK, c) && !c.sure, "dhcp: secenek boyu sinir disindan okundu");
-
-    // Kullanılamayacak kira.
     const auto adres_red = [&](uint32_t a, const char* neden) {
         n = kur_mesaj();
         koy32(m + 16, a);
@@ -514,16 +469,12 @@ void oz_sinama()
     n = kur_mesaj();
     m[secenek(n, S_SURE)] = 99;
     sina(!kabul(n), "dhcp: suresi olmayan kira kabul edildi");
-
-    // Maske yoksa /24; kısa süre alta çekilir.
     n = kur_mesaj();
     m[secenek(n, S_MASKE)] = 99;
     sina(kabul(n) && c.maske == M, "dhcp: maske yokken varsayilan yanlis");
     n = kur_mesaj();
     koy32(m + secenek(n, S_SURE) + 2, 1);
     sina(kabul(n) && c.sure == ALT_SURE_S, "dhcp: kisa sure kabul edildi");
-
-    // Saçma geçit ve DNS atılır, adres kalır.
     const auto gecit_at = [&](uint32_t g, const char* neden) {
         n = kur_mesaj();
         koy32(m + secenek(n, S_GECIT) + 2, g);
@@ -535,10 +486,9 @@ void oz_sinama()
     n = kur_mesaj();
     koy32(m + secenek(n, S_DNS) + 2, ag::ip_adresi(127, 0, 0, 1));
     sina(kabul(n) && !c.dns, "dhcp: geri donus dns kabul edildi");
-
     seri::yaz("dhcp oz sinama: ");
     seri::yaz_sayi(static_cast<uint64_t>(durum));
     seri::yaz(" durum dogru.\n");
 }
 
-} // namespace dhcp
+}

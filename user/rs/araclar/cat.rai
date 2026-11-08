@@ -1,7 +1,5 @@
-# cat <yol>...: dosyaları olduğu gibi yazar.
 include fs
 include sys
-
 if sys.argc() == 0:
     print("kullanim: cat <yol>...")
     sys.cik(2)

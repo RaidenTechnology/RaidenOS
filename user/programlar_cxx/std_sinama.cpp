@@ -1,8 +1,3 @@
-// Kullanıcı std kütüphanesinin sınaması. Aynı dosya gerçek libstdc++ ile de derlenir
-// (g++ -DYERLI_SINAMA): iki taraf aynı metni üretir, metnin FNV özeti BEKLENEN'le
-// karşılaştırılır. Beklenen değeri bu kütüphane değil gerçek kütüphane üretti.
-// Matematik işlevleri kesin yuvarlanmaz: onlar özete girmez, en çok 2 ULP sınanır
-// (tablo Python'un libm'inden).
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -32,10 +27,8 @@
 namespace {
 
 constexpr uint64_t BEKLENEN = 11170893312430917491ull;
-
 uint64_t ozet = 0xCBF29CE484222325;
 int kalan_hata = 0;
-
 void ozetle(std::string_view s)
 {
     for (const char c : s) {
@@ -72,21 +65,18 @@ uint64_t rastgele()
     durum ^= durum << 17;
     return durum;
 }
-
 double bitten(uint64_t b)
 {
     double d;
     __builtin_memcpy(&d, &b, sizeof d);
     return d;
 }
-
 uint64_t bite(double d)
 {
     uint64_t b;
     __builtin_memcpy(&b, &d, sizeof b);
     return b;
 }
-
 std::string g_bicim(double d, int p)
 {
     std::ostringstream s;
@@ -94,7 +84,6 @@ std::string g_bicim(double d, int p)
     s << d;
     return s.str();
 }
-
 std::string f_bicim(double d, int p)
 {
     std::ostringstream s;
@@ -103,9 +92,6 @@ std::string f_bicim(double d, int p)
     s << d;
     return s.str();
 }
-
-// Çift değer çeşitleri: tam ikili kesirler (yarıda kalanlar burada), altnormaller,
-// sınırlar, rastgele bitler.
 double uret()
 {
     const uint64_t r = rastgele();
@@ -113,13 +99,12 @@ double uret()
     case 0: return bitten(rastgele());
     case 1: return static_cast<double>(static_cast<int64_t>(rastgele() >> 20)) / 1024.0;
     case 2: return static_cast<double>(static_cast<int>(rastgele() % 2001) - 1000) / 8.0;
-    case 3: return bitten(rastgele() >> 12);    // altnormal
+    case 3: return bitten(rastgele() >> 12);
     case 4: return static_cast<double>(rastgele() % 1000000) / 1000.0;
     case 5: return static_cast<double>(rastgele());
     default: return bitten((rastgele() & 0x800FFFFFFFFFFFFF) | (static_cast<uint64_t>(1023 + rastgele() % 40) << 52));
     }
 }
-
 void sayi_bicimleri()
 {
     const double sinirlar[] = {0.0, -0.0, 1.0, -1.0, 0.5, 1.5, 2.5, 0.1, 0.2, 0.3, 1e15, 1e16, 1e21, 1e22, 1e23, 1e100, 1e-5, 1e-4, 9.5, 99.5, 0.95, 0.095,
@@ -141,7 +126,6 @@ void sayi_bicimleri()
         if (i % 16 == 0) kaydet(std::to_string(d));
     }
 }
-
 void metinden_sayi()
 {
     const char* const ozel[] = {"0", "-0", "0.1", "1e400", "-1e400", "1e-400", "2.2250738585072011e-308", "2.2250738585072012e-308",
@@ -158,14 +142,12 @@ void metinden_sayi()
         kaydet(std::to_string(bite(d)) + " " + std::to_string(son - s));
     }
     for (int i = 0; i < 2000; i++) {
-        // printf -> strtod gidiş dönüşü, sonra rastgele uzun ondalıklar.
         const double d = uret();
         if (__builtin_isnan(d)) continue;
         std::string m = g_bicim(d, 17);
         kaydet(std::to_string(bite(std::strtod(m.c_str(), nullptr))));
         m = g_bicim(d, 16);
         kaydet(std::to_string(bite(std::strtod(m.c_str(), nullptr))));
-
         std::string u;
         const int boy = static_cast<int>(rastgele() % 40) + 1;
         for (int k = 0; k < boy; k++) u += static_cast<char>('0' + rastgele() % 10);
@@ -174,7 +156,6 @@ void metinden_sayi()
         u += std::to_string(static_cast<int>(rastgele() % 660) - 330);
         kaydet(std::to_string(bite(std::strtod(u.c_str(), nullptr))));
     }
-
     const char* const tam[] = {"0", "-0", "42", "-42", " 7", "+7", "9223372036854775807", "9223372036854775808", "-9223372036854775808", "-9223372036854775809", "18446744073709551615", "18446744073709551616", "z", "12z", ""};
     for (const char* const s : tam) {
         char* son;
@@ -182,7 +163,6 @@ void metinden_sayi()
         kaydet(std::to_string(a) + " " + std::to_string(son - s));
         const unsigned long long b = std::strtoull(s, &son, 10);
         kaydet(std::to_string(b) + " " + std::to_string(son - s));
-        // Taşanlar özete girmez: atoi'de tanımsız, MinGW'nin strtoull'u da standarda uymuyor.
         if (std::string_view(s).size() <= 9) {
             const unsigned long long c = std::strtoull(s, &son, 16);
             kaydet(std::to_string(c) + " " + std::to_string(son - s));
@@ -198,7 +178,6 @@ void metinden_sayi()
     kaydet(std::to_string(std::strtoull("0b11", nullptr, 2)));
     kaydet(std::to_string(std::strtoull("1011", nullptr, 2)));
     kaydet(std::to_string(std::strtoul("7f", nullptr, 16)));
-
     const auto istisna_adi = [](auto f) -> std::string {
         try {
             size_t k = 0;
@@ -219,7 +198,6 @@ void metinden_sayi()
     for (const long long d : {0ll, -1ll, 1234567890123ll, -9223372036854775807ll - 1, 9223372036854775807ll}) kaydet(std::to_string(d));
 }
 
-// Kaç kopya, kaç taşıma, kaç yıkım: kapların nesne ömrünü doğru yürüttüğünü özetler.
 struct Sayac {
     static inline long kuruldu = 0, kopya = 0, tasima = 0, yikildi = 0;
     int d;
@@ -231,7 +209,6 @@ struct Sayac {
     ~Sayac() { yikildi++; }
     bool operator==(const Sayac& o) const { return d == o.d; }
 };
-
 void dizeler()
 {
     std::string s;
@@ -244,10 +221,10 @@ void dizeler()
     std::string kopya = s;
     std::string tasinan = std::move(kopya);
     ADIM(tasinan == s);
-    ADIM(kopya.empty());    // SSO'da da taşınan boşaldı varsayımı testte: iki kütüphanede de böyle
-    s += s;     // kendine ekleme: büyürken kendi eski belleğini okuyor
+    ADIM(kopya.empty());
+    s += s;
     ADIM(s.size() == 200 && s.substr(100, 100) == tasinan);
-    s.assign(s.c_str() + 150, 50);      // kendi içinden atama
+    s.assign(s.c_str() + 150, 50);
     kaydet(s);
     std::string kisa = "kisa";
     std::string uzun(40, 'x');
@@ -256,7 +233,6 @@ void dizeler()
     kaydet(kisa + "|" + uzun + '|' + "son");
     kaydet("on" + uzun);
     kaydet('c' + uzun);
-
     std::string t = "merhaba dunya merhaba";
     kaydet(std::to_string(t.find("merhaba")));
     kaydet(std::to_string(t.find("merhaba", 1)));
@@ -291,7 +267,7 @@ void dizeler()
     ADIM(t.compare(0, 7, "merhaba") == 0);
     ADIM(std::string("a") < std::string("b"));
     ADIM(std::string("a") < std::string("aa"));
-    ADIM(std::string("\xC3") > std::string("a"));   // işaretsiz karşılaştırma
+    ADIM(std::string("\xC3") > std::string("a"));
     bool yakalandi = false;
     try {
         (void)t.substr(99);
@@ -306,7 +282,6 @@ void dizeler()
         yakalandi = true;
     }
     ADIM(yakalandi);
-
     std::string_view v = t;
     v.remove_prefix(8);
     kaydet(std::string(v.substr(0, 5)));
@@ -314,7 +289,6 @@ void dizeler()
     static_assert(std::string_view("abc").size() == 3);
     static_assert(std::string_view("abc").find('c') == 2);
     static_assert(std::string_view("abcd").substr(1, 2) == std::string_view("bc"));
-
     std::string e;
     for (auto i = t.rbegin(); i != t.rend(); ++i) e += *i;
     kaydet(e);
@@ -322,7 +296,6 @@ void dizeler()
     kaydet(aralik);
     kaydet(std::string(std::string_view("gorunum")));
 }
-
 void vektorler()
 {
     const long once = Sayac::kuruldu + Sayac::kopya + Sayac::tasima - Sayac::yikildi;
@@ -330,7 +303,6 @@ void vektorler()
         std::vector<Sayac> v;
         for (int i = 0; i < 100; i++) v.emplace_back(i);
         ADIM(v.size() == 100 && v[57].d == 57);
-        // Büyürken kendi elemanı: yeni blok açılınca eskileri taşımadan önce kopyalanmalı.
         while (v.size() < v.capacity()) v.emplace_back(1);
         v.push_back(v[0]);
         ADIM(v.back().d == 0);
@@ -351,7 +323,6 @@ void vektorler()
         ADIM(t.empty());
     }
     ADIM(Sayac::kuruldu + Sayac::kopya + Sayac::tasima - Sayac::yikildi == once);
-
     std::vector<int> a = {5, 3, 8, 1, 9, 2};
     std::vector<int> b(a.begin() + 1, a.end());
     a.insert(a.begin() + 2, 77);
@@ -387,7 +358,6 @@ void vektorler()
     }
     ADIM(yakalandi);
 }
-
 void tablolar()
 {
     std::unordered_map<std::string, int> m;
@@ -395,7 +365,7 @@ void tablolar()
     ADIM(m.size() == 5000);
     int* dugum = &m["anahtar123"];
     for (int i = 5000; i < 20000; i++) m["anahtar" + std::to_string(i)] = i;
-    ADIM(dugum == &m["anahtar123"]);    // yeniden karmada düğüm yerinde
+    ADIM(dugum == &m["anahtar123"]);
     for (int i = 0; i < 20000; i += 2) ADIM(m.erase("anahtar" + std::to_string(i)) == 1);
     ADIM(m.erase("yok") == 0);
     ADIM(m.size() == 10000);
@@ -425,7 +395,6 @@ void tablolar()
     ADIM(eklendi && i->second == 9);
     const auto [i2, eklendi2] = m.emplace("taze", 10);
     ADIM(!eklendi2 && i2->second == 9);
-
     std::unordered_map<const int*, int> g;
     const int a = 1, b = 2;
     g[&a] = 1;
@@ -446,7 +415,6 @@ struct Tureyen : Taban {
 struct Paylasilan : std::enable_shared_from_this<Paylasilan> {
     std::shared_ptr<Paylasilan> ben() { return shared_from_this(); }
 };
-
 void isaretciler()
 {
     const long once = Sayac::kuruldu + Sayac::kopya + Sayac::tasima - Sayac::yikildi;
@@ -457,7 +425,6 @@ void isaretciler()
         ADIM(!u && u2->d == 5);
         u2.reset();
         ADIM(!u2);
-
         auto s = std::make_shared<Sayac>(6);
         ADIM(s.use_count() == 1);
         std::shared_ptr<Sayac> s2 = s;
@@ -470,7 +437,6 @@ void isaretciler()
         ADIM(z.expired() && !z.lock());
     }
     ADIM(Sayac::kuruldu + Sayac::kopya + Sayac::tasima - Sayac::yikildi == once);
-
     std::shared_ptr<Taban> t = std::make_shared<Tureyen>();
     ADIM(t->ne() == 2);
     auto d = std::dynamic_pointer_cast<Tureyen>(t);
@@ -485,16 +451,13 @@ void isaretciler()
     ADIM(bos == t && t.use_count() == 3);
 }
 
-// Değerin türlerini yorumlayıcıdaki gibi: bool/int64/double seçimi P0608'e uymalı.
 using Deger = std::variant<std::monostate, bool, int64_t, double, std::shared_ptr<std::string>, std::string>;
-
 int kac_kez = 0;
 int say_ve_don(int x)
 {
     kac_kez++;
     return x;
 }
-
 void degerler()
 {
     Deger d;
@@ -534,10 +497,7 @@ void degerler()
         }, v);
     };
     for (const Deger& v : {Deger(), Deger(true), Deger(static_cast<int64_t>(3)), Deger(1.5), Deger(std::string("s")), Deger(std::make_shared<std::string>("p"))}) kaydet(ne(v));
-
 #ifndef YERLI_SINAMA
-    // Atanan değer eskinin içinde yaşıyor: yıkıcı onu bozar, kopya önce alınmalı. Standart
-    // bunu istemez (emplace önce yıkar, libstdc++ burada düşer); bu kütüphanenin sözü.
     struct Boz {
         std::string s;
         ~Boz() { s = "bozuldu"; }
@@ -546,21 +506,16 @@ void degerler()
     ic = *std::get<std::shared_ptr<Boz>>(ic);
     ADIM(ic.index() == 2 && std::get<Boz>(ic).s == "saglam");
 #endif
-
-    // P0608: metin bool'a dönüşebilir ama seçilen string olmalı; int de bool'a daralmaz.
     std::variant<bool, std::string> secim = "metin";
     ADIM(secim.index() == 1);
     secim = true;
     ADIM(secim.index() == 0);
     std::variant<bool, int64_t, double> sayi = 5;
     ADIM(sayi.index() == 1);
-
-    // Kendi içinden atama: içteki değer, dışını yıkmadan önce alınmalı.
     using Liste = std::vector<std::variant<int64_t, std::shared_ptr<int>>>;
     Liste l = {static_cast<int64_t>(1), std::make_shared<int>(2)};
     l[0] = l[1];
     ADIM(l[0].index() == 1 && *std::get<std::shared_ptr<int>>(l[0]) == 2);
-
     std::optional<int> o;
     ADIM(!o && !o.has_value());
     o = 4;
@@ -578,7 +533,6 @@ void degerler()
         return std::nullopt;
     };
     ADIM(bul(true).value() == "bulundu" && !bul(false));
-
     std::function<int(int)> f;
     ADIM(!f);
     f = [](int x) { return x + 1; };
@@ -609,7 +563,6 @@ void degerler()
     ADIM(ilk == 1 && ikinci == "iki");
 }
 
-// Tablo: Python 3 math (x87'den bağımsız), %.17g. En çok 2 ULP.
 #define F1(ad) static_cast<double (*)(double)>(std::ad)
 struct Mat {
     double (*f)(double);
@@ -693,17 +646,14 @@ const Mat mat_tablo[] = {
     {F1(atan), 3, 1.2490457723982544},
     {nullptr, 0, 0},
 };
-
 int64_t ulp_farki(double a, double b)
 {
     const auto ia = static_cast<int64_t>(bite(a)), ib = static_cast<int64_t>(bite(b));
     if ((ia < 0) != (ib < 0)) return a == b ? 0 : 1000000;
     return ia > ib ? ia - ib : ib - ia;
 }
-
 void matematik()
 {
-    // Yerli derlemede atlanır: MinGW'nin libm'i fsin kullanır, sin(pi/2) tablodan sapar.
 #ifndef YERLI_SINAMA
     for (const Mat* m = mat_tablo; m->f; m++) {
         const double r = m->f(m->x);
@@ -713,7 +663,6 @@ void matematik()
         }
     }
 #endif
-    // Özel değerler: standardın tanımı (C99 Ek F), ULP değil birebir.
     const double s = __builtin_inf(), n = __builtin_nan("");
     ADIM(std::pow(2.0, 10.0) == 1024.0);
     ADIM(std::pow(10.0, 15.0) == 1e15);
@@ -758,7 +707,6 @@ void matematik()
     ADIM(std::isnan(std::atan2(n, 1.0)));
     ADIM(std::isnan(n) && !std::isnan(s) && std::isinf(-s) && !std::isinf(1.0) && std::isfinite(1.0) && !std::isfinite(n));
 }
-
 void metin_akislari()
 {
     std::ostringstream s;
@@ -778,11 +726,9 @@ void metin_akislari()
     ADIM(!yok);
 #endif
 }
-
 void tuketim()
 {
 #ifndef YERLI_SINAMA
-    // Her alt sınamadan sonra öbek düz: kütüphane sızdırmıyor.
     const uint64_t c = obek_canli();
     for (int i = 0; i < 50; i++) {
         std::string s(1000, 'a');
@@ -796,7 +742,7 @@ void tuketim()
 #endif
 }
 
-} // namespace
+}
 
 #ifdef YERLI_SINAMA
 int main()
@@ -814,7 +760,6 @@ extern "C" long ana(long, char**)
     matematik();
     metin_akislari();
     tuketim();
-
     std::ostringstream o;
     o << ozet;
     std::cout << "std_sinama: ozet " << o.str() << '\n';
@@ -823,6 +768,6 @@ extern "C" long ana(long, char**)
         return 1;
     }
     if (kalan_hata) return 2;
-    std::cout << "std_sinama: tamam";     // satır sonu yok: çıkışta boşaltılmalı
+    std::cout << "std_sinama: tamam";
     return 0;
 }

@@ -1,7 +1,4 @@
-// SHA-256 (FIPS 180-4). Parça parça beslenir: dosyanın tamamı belleğe alınmaz. Standart kitaplık
-// istemez: çekirdek de kullanır (kernel/yetki.cpp).
 #pragma once
-
 #include <stdint.h>
 
 class Sha256Ham {
@@ -22,8 +19,6 @@ public:
             }
         }
     }
-
-    // 32 bayt yazar. Nesne bundan sonra kullanılmaz.
     void bitir(unsigned char* cikti)
     {
         const uint64_t bit = toplam_ * 8;
@@ -40,10 +35,8 @@ public:
             for (int j = 0; j < 4; j++) cikti[i * 4 + j] = static_cast<unsigned char>(h_[i] >> (24 - j * 8));
         }
     }
-
 private:
     static uint32_t dondur(uint32_t x, int n) { return x >> n | x << (32 - n); }
-
     void isle()
     {
         static constexpr uint32_t K[64] = {
@@ -79,7 +72,6 @@ private:
         }
         for (int i = 0; i < 8; i++) h_[i] += d[i];
     }
-
     uint32_t h_[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
     unsigned char blok_[64];
     uint64_t dolu_ = 0, toplam_ = 0;

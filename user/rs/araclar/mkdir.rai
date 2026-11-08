@@ -1,7 +1,5 @@
-# +yaz mkdir <yol>
 include fs
 include sys
-
 if sys.argc() != 1:
     print("kullanim: +yaz mkdir <yol>")
     sys.cik(2)

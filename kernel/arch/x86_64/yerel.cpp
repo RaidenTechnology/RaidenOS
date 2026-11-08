@@ -6,11 +6,10 @@ namespace yerel {
 namespace {
 
 constexpr uint32_t MSR_GS_TABANI          = 0xC0000101;
-constexpr uint32_t MSR_CEKIRDEK_GS_TABANI = 0xC0000102;    // swapgs'in öteki yuvası
-
+constexpr uint32_t MSR_CEKIRDEK_GS_TABANI = 0xC0000102;
 Veri veriler[AZAMI];
 
-} // namespace
+}
 
 void kur(uint32_t sira)
 {
@@ -20,9 +19,7 @@ void kur(uint32_t sira)
     cpu::msr_yaz(MSR_GS_TABANI, reinterpret_cast<uint64_t>(&v));
     cpu::msr_yaz(MSR_CEKIRDEK_GS_TABANI, 0);
 }
-
 Veri& al(uint32_t sira) { return veriler[sira]; }
-
 uint64_t gs_tabani() { return cpu::msr_oku(MSR_GS_TABANI); }
 
 namespace {
@@ -34,7 +31,7 @@ bool blok_mu(uint64_t adres)
     return false;
 }
 
-} // namespace
+}
 
 bool onar()
 {
@@ -47,4 +44,4 @@ bool onar()
     return true;
 }
 
-} // namespace yerel
+}

@@ -1,7 +1,5 @@
-# sha256 <yol>...: dosya özeti, sha256sum biçiminde. Okunamayan atlanır, çıkış kodu 1 olur.
 include kripto
 include sys
-
 if sys.argc() == 0:
     print("kullanim: sha256 <yol>...")
     sys.cik(2)

@@ -8,25 +8,22 @@ namespace acpi {
 namespace {
 
 constexpr uint64_t SAYFA = 4096;
-
-// ACPI 6.4 §5.2.5.3. Revision >= 2 ise 36 baytlık uzun hâli geçerli.
 struct [[gnu::packed]] Rsdp {
-    char imza[8];           // "RSD PTR "
-    uint8_t toplam;         // ilk 20 baytın sağlaması
+    char imza[8];
+    uint8_t toplam;
     char oem[6];
     uint8_t surum;
     uint32_t rsdt;
     uint32_t uzunluk;
     uint64_t xsdt;
-    uint8_t uzun_toplam;    // 36 baytın tamamının sağlaması
+    uint8_t uzun_toplam;
     uint8_t _ayrilmis[3];
 };
 static_assert(sizeof(Rsdp) == 36);
 
-// Her tablonun başı (§5.2.6).
 struct [[gnu::packed]] Baslik {
     char imza[4];
-    uint32_t uzunluk;       // başlık dahil
+    uint32_t uzunluk;
     uint8_t surum;
     uint8_t toplam;
     char oem[6];
@@ -37,18 +34,13 @@ struct [[gnu::packed]] Baslik {
 };
 static_assert(sizeof(Baslik) == 36);
 
-// MADT girdi türleri (§5.2.12).
 enum : uint8_t {
     YEREL_APIC        = 0,
     G_IOAPIC          = 1,
     KAYNAK_YENIDEN    = 2,
     YEREL_APIC_ADRESI = 5,
 };
-
 Madt bilgi;
-
-// Tablolar ACPI_RECLAIM/NVS'te (HHDM'de var) ama RSDP gibi parçalar başka
-// türde bir bölgede olabilir. Eşli olmayan sayfayı salt okunur eşle.
 template <typename T>
 const T* goster(uint64_t fiziksel, uint64_t boyut)
 {
@@ -58,22 +50,18 @@ const T* goster(uint64_t fiziksel, uint64_t boyut)
     }
     return vmm::fiz<const T>(fiziksel);
 }
-
 bool toplam_dogru(const void* p, uint64_t boyut)
 {
     uint8_t t = 0;
     for (uint64_t i = 0; i < boyut; i++) t += static_cast<const uint8_t*>(p)[i];
     return t == 0;
 }
-
 bool imza_mi(const char* a, const char* b, int n)
 {
     for (int i = 0; i < n; i++)
         if (a[i] != b[i]) return false;
     return true;
 }
-
-// Başlığı, sonra tablonun tamamını görünür kıl ve sağlamasını denetle.
 const Baslik* tablo_ac(uint64_t fiziksel)
 {
     const Baslik* b = goster<Baslik>(fiziksel, sizeof(Baslik));
@@ -82,21 +70,18 @@ const Baslik* tablo_ac(uint64_t fiziksel)
     if (!toplam_dogru(b, b->uzunluk)) cokme::panik("acpi: tablo saglama toplami hatali");
     return b;
 }
-
-// XSDT (8 baytlık girdiler) ya da RSDT (4 baytlık) içinde imzayı ara.
 const Baslik* tablo_bul(const Baslik* kok, int girdi_boyu, const char* imza)
 {
     const uint64_t adet = (kok->uzunluk - sizeof(Baslik)) / girdi_boyu;
     const auto* girdiler = reinterpret_cast<const uint8_t*>(kok) + sizeof(Baslik);
     for (uint64_t i = 0; i < adet; i++) {
         uint64_t adres = 0;
-        __builtin_memcpy(&adres, girdiler + i * girdi_boyu, girdi_boyu);   // hizasız olabilir
+        __builtin_memcpy(&adres, girdiler + i * girdi_boyu, girdi_boyu);
         const Baslik* b = goster<Baslik>(adres, sizeof(Baslik));
         if (imza_mi(b->imza, imza, 4)) return tablo_ac(adres);
     }
     return nullptr;
 }
-
 void madt_oku(const Baslik* t)
 {
     const auto* p = reinterpret_cast<const uint8_t*>(t);
@@ -105,7 +90,6 @@ void madt_oku(const Baslik* t)
     __builtin_memcpy(&bayraklar, p + 40, 4);
     bilgi.yerel_apic = yerel_apic;
     bilgi.cift_8259 = bayraklar & 1;
-
     for (uint32_t ofs = 44; ofs + 2 <= t->uzunluk;) {
         const uint8_t tur = p[ofs], boy = p[ofs + 1];
         if (boy < 2 || ofs + boy > t->uzunluk) cokme::panik("acpi: MADT girdisi bozuk");
@@ -114,7 +98,7 @@ void madt_oku(const Baslik* t)
         case YEREL_APIC: {
             uint32_t bayrak = 0;
             __builtin_memcpy(&bayrak, g + 4, 4);
-            if (!(bayrak & 1)) break;                   // kapalı işlemci
+            if (!(bayrak & 1)) break;
             if (bilgi.cekirdek_sayisi < CEKIRDEK_AZAMI) bilgi.apic_kimlik[bilgi.cekirdek_sayisi] = g[3];
             bilgi.cekirdek_sayisi++;
             break;
@@ -130,7 +114,7 @@ void madt_oku(const Baslik* t)
             break;
         }
         case KAYNAK_YENIDEN: {
-            if (g[2] != 0) break;                       // yalnızca ISA veri yolu tanımlı
+            if (g[2] != 0) break;
             if (bilgi.iso_sayisi == ISO_AZAMI) cokme::panik("acpi: ISO sayisi ISO_AZAMI'yi asti");
             Iso& iso = bilgi.iso[bilgi.iso_sayisi++];
             iso.kaynak = g[3];
@@ -142,20 +126,19 @@ void madt_oku(const Baslik* t)
             __builtin_memcpy(&bilgi.yerel_apic, g + 4, 8);
             break;
         default:
-            break;                                      // NMI vb.: şimdilik gerekmiyor
+            break;
         }
         ofs += boy;
     }
 }
 
-} // namespace
+}
 
 void kur(uint64_t rsdp_fiziksel)
 {
     if (!rsdp_fiziksel) cokme::panik("acpi: yukleyici RSDP vermedi");
     const Rsdp* r = goster<Rsdp>(rsdp_fiziksel, 20);
     if (!imza_mi(r->imza, "RSD PTR ", 8) || !toplam_dogru(r, 20)) cokme::panik("acpi: RSDP imzasi ya da saglamasi hatali");
-
     const Baslik* kok;
     int girdi_boyu;
     if (r->surum >= 2) {
@@ -171,12 +154,10 @@ void kur(uint64_t rsdp_fiziksel)
         girdi_boyu = 4;
         if (!imza_mi(kok->imza, "RSDT", 4)) cokme::panik("acpi: RSDT imzasi hatali");
     }
-
     const Baslik* m = tablo_bul(kok, girdi_boyu, "APIC");
     if (!m) cokme::panik("acpi: MADT bulunamadi");
     madt_oku(m);
     if (!bilgi.ioapic_sayisi) cokme::panik("acpi: MADT'de I/O APIC yok");
-
     seri::yaz("ACPI      : ");
     seri::yaz(girdi_boyu == 8 ? "XSDT" : "RSDT");
     seri::yaz(", MADT: ");
@@ -198,7 +179,6 @@ void kur(uint64_t rsdp_fiziksel)
         seri::yaz("\n");
     }
 }
-
 const Madt& madt() { return bilgi; }
 
-} // namespace acpi
+}

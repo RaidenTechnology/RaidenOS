@@ -9,16 +9,13 @@ namespace rastgele {
 namespace {
 
 constexpr uint32_t BLOK = 64, ANAHTAR_BOY = 32;
-
 uint32_t anahtar[8];
 uint64_t sayac;
 uint64_t havuz[4];
 uint32_t havuz_sira;
 Kaynak etkin = Kaynak::Zayif;
-
 constexpr uint32_t sol32(uint32_t x, int n) { return x << n | x >> (32 - n); }
 constexpr uint64_t sol64(uint64_t x, int n) { return x << n | x >> (64 - n); }
-
 void ceyrek(uint32_t* d, int a, int b, int c, int e)
 {
     d[a] += d[b]; d[e] = sol32(d[e] ^ d[a], 16);
@@ -26,8 +23,6 @@ void ceyrek(uint32_t* d, int a, int b, int c, int e)
     d[a] += d[b]; d[e] = sol32(d[e] ^ d[a], 8);
     d[c] += d[e]; d[b] = sol32(d[b] ^ d[c], 7);
 }
-
-// RFC 8439 2.3
 void blok(const uint32_t* k, uint32_t ctr, const uint32_t* nonce, uint8_t* cikti)
 {
     uint32_t ilk[16] = {0x61707865, 0x3320646E, 0x79622D32, 0x6B206574};
@@ -51,15 +46,11 @@ void blok(const uint32_t* k, uint32_t ctr, const uint32_t* nonce, uint8_t* cikti
         for (int j = 0; j < 4; j++) cikti[i * 4 + j] = static_cast<uint8_t>(v >> (8 * j));
     }
 }
-
 void sil(void* p, uint64_t boy)
 {
     volatile uint8_t* b = static_cast<volatile uint8_t*>(p);
     for (uint64_t i = 0; i < boy; i++) b[i] = 0;
 }
-
-// İlk bloğun ilk 32 baytı yeni anahtar, gerisi çıktı. Sayaç anahtarla birlikte ilerler ama
-// tekrar etmemesi anahtarın değişmesinden de bağımsız olsun diye saklı.
 void uret(uint32_t* k, uint64_t& ctr, uint8_t* hedef, uint64_t boy)
 {
     uint8_t b[BLOK];
@@ -82,8 +73,6 @@ void uret(uint32_t* k, uint64_t& ctr, uint8_t* hedef, uint64_t boy)
     sil(b, sizeof b);
     sil(yeni, sizeof yeni);
 }
-
-// Havuzu anahtara katar. XOR: anahtar saldırganın bilmediği sürece bilinen havuz zarar vermez.
 void karistir()
 {
     for (int i = 0; i < 4; i++) {
@@ -92,7 +81,6 @@ void karistir()
         havuz[i] = 0;
     }
 }
-
 bool rdrand64(uint64_t& v)
 {
     for (int i = 0; i < 10; i++) {
@@ -102,8 +90,6 @@ bool rdrand64(uint64_t& v)
     }
     return false;
 }
-
-// RDSEED boşalabilir; Intel beklemeyle yeniden denemeyi söylüyor.
 bool rdseed64(uint64_t& v)
 {
     for (int i = 0; i < 256; i++) {
@@ -114,8 +100,6 @@ bool rdseed64(uint64_t& v)
     }
     return false;
 }
-
-// Bazı işlemciler "başarılı" deyip hep aynı değeri döndürdü (0 ya da ~0).
 bool donanim_gecerli(const uint64_t* w)
 {
     for (int i = 0; i < 4; i++) {
@@ -124,7 +108,6 @@ bool donanim_gecerli(const uint64_t* w)
     }
     return true;
 }
-
 bool tohum_al(bool (*oku)(uint64_t&))
 {
     uint64_t w[4];
@@ -135,23 +118,19 @@ bool tohum_al(bool (*oku)(uint64_t&))
     return true;
 }
 
-} // namespace
+}
 
 void olay(uint64_t deger)
 {
     uint64_t& h = havuz[havuz_sira++ & 3];
     h = (sol64(h, 23) ^ deger) * 0x9E3779B97F4A7C15ull;
 }
-
 void kur()
 {
     const bool rdrand_var = cpu::cpuid(1).ecx & (1u << 30);
     const bool rdseed_var = cpu::cpuid(0).eax >= 7 && (cpu::cpuid(7).ebx & (1u << 18));
     if (rdseed_var && tohum_al(rdseed64)) etkin = Kaynak::Rdseed;
     else if (rdrand_var && tohum_al(rdrand64)) etkin = Kaynak::Rdrand;
-
-    // Donanım olsa da katılır: tek kaynağa güvenilmesin. Yalnız kaldığında zayıf sayılır,
-    // çünkü sanal makinede bu farklar öngörülebilir olabilir.
     for (uint32_t i = 0; i < 4096; i++) {
         const uint64_t bas = cpu::tsc();
         for (volatile uint32_t j = 0; j < (i & 15); j = j + 1) {}
@@ -162,11 +141,9 @@ void kur()
     uint8_t cop[BLOK];
     uret(anahtar, sayac, cop, sizeof cop);
     sil(cop, sizeof cop);
-
     seri::yaz("Rastgele  : ChaCha20; kaynak ");
     seri::yaz(etkin == Kaynak::Rdseed ? "RDSEED\n" : etkin == Kaynak::Rdrand ? "RDRAND\n" : "zamanlama (zayif): gecerli donanim ureteci yok\n");
 }
-
 void doldur(void* hedef, uint64_t boy)
 {
     cpu::KesmesizBolge bolge;
@@ -175,16 +152,13 @@ void doldur(void* hedef, uint64_t boy)
     karistir();
     uret(anahtar, sayac, static_cast<uint8_t*>(hedef), boy);
 }
-
 uint32_t u32()
 {
     uint32_t v;
     doldur(&v, sizeof v);
     return v;
 }
-
 Kaynak kaynak() { return etkin; }
-
 void oz_sinama()
 {
     int durum = 0;
@@ -196,8 +170,6 @@ void oz_sinama()
         for (uint32_t i = 0; i < n; i++) if (a[i] != b[i]) return false;
         return true;
     };
-
-    // RFC 8439 2.3.2
     static const uint8_t RFC[BLOK] = {
         0x10, 0xF1, 0xE7, 0xE4, 0xD1, 0x3B, 0x59, 0x15, 0x50, 0x0F, 0xDD, 0x1F, 0xA3, 0x20, 0x71, 0xC4,
         0xC7, 0xD1, 0xF4, 0xC7, 0x33, 0xC0, 0x68, 0x03, 0x04, 0x22, 0xAA, 0x9A, 0xC3, 0xD4, 0x6C, 0x4E,
@@ -208,8 +180,6 @@ void oz_sinama()
     uint8_t b[BLOK], b2[BLOK];
     blok(k_rfc, 1, n_rfc, b);
     sina(ayni(b, RFC, BLOK), "rastgele: chacha20 RFC vektoru tutmadi");
-
-    // uret: ilk bloğun 32 baytı yeni anahtar, çıktı boşluksuz sürer.
     {
         const uint32_t sifir[3] = {0, 0, 0};
         uint32_t k[8];
@@ -230,8 +200,6 @@ void oz_sinama()
         }
         sina(yenilendi, "rastgele: anahtar yenilenmedi");
     }
-
-    // Donanım çıktısının elenmesi.
     {
         const uint64_t iyi[4] = {1, 2, 3, 4}, sifirli[4] = {1, 2, 0, 4}, birli[4] = {~0ull, 2, 3, 4}, tekrar[4] = {7, 2, 3, 7};
         sina(donanim_gecerli(iyi), "rastgele: iyi tohum reddedildi");
@@ -239,8 +207,6 @@ void oz_sinama()
         sina(!donanim_gecerli(birli), "rastgele: birli tohum kabul edildi");
         sina(!donanim_gecerli(tekrar), "rastgele: tekrarli tohum kabul edildi");
     }
-
-    // Havuz: olay iz bırakır, karıştırma anahtara taşır ve boşaltır.
     {
         cpu::KesmesizBolge bolge;
         karistir();
@@ -262,15 +228,11 @@ void oz_sinama()
             sina(anahtar[i * 2 + 1] == (onceki[i * 2 + 1] ^ static_cast<uint32_t>(kopya[i] >> 32)), "rastgele: havuz anahtara gecmedi");
         }
         for (const uint64_t h : havuz) sina(h == 0, "rastgele: havuz bosalmadi");
-
-        // doldur da katar: katmasaydı kesme olayları hiçbir çıktıya ulaşmazdı.
         for (int i = 0; i < 4; i++) olay(0x5678);
         uint8_t tek;
         doldur(&tek, 1);
         for (const uint64_t h : havuz) sina(h == 0, "rastgele: doldur havuzu katmadi");
     }
-
-    // Zamanlayıcı kesmesi havuza iz bırakmalı: donanım yoksa elde kalan tek akış bu.
     zaman::bekle_ms(10);
     {
         cpu::KesmesizBolge bolge;
@@ -278,8 +240,6 @@ void oz_sinama()
         for (const uint64_t h : havuz) if (h != 0) iz = true;
         sina(iz, "rastgele: kesmeler havuza gecmiyor");
     }
-
-    // doldur: çıktılar farklı, anahtar yenilenir, boy aşılmaz.
     {
         uint32_t onceki[8];
         for (int i = 0; i < 8; i++) onceki[i] = anahtar[i];
@@ -291,7 +251,6 @@ void oz_sinama()
         for (int i = 0; i < 8; i++) if (anahtar[i] != onceki[i]) ayni_anahtar = false;
         sina(!ayni_anahtar, "rastgele: doldur anahtari yenilemedi");
         sina(u32() != u32(), "rastgele: u32 tekrarladi");
-
         static uint8_t tampon[4096 + 16];
         static const uint32_t BOYLAR[] = {0, 1, 31, 32, 33, 63, 64, 65, 96, 97, 128, 4096};
         for (const uint32_t n : BOYLAR) {
@@ -300,14 +259,11 @@ void oz_sinama()
             bool sinir = true;
             for (uint32_t i = n; i < sizeof tampon; i++) if (tampon[i] != 0xA5) sinir = false;
             sina(sinir, "rastgele: tampon asildi");
-            // 16 bayt ve üstünde hepsinin 0xA5 kalması doldurulmadı demektir.
             bool yazildi = n < 16;
             for (uint32_t i = 0; i < n; i++) if (tampon[i] != 0xA5) yazildi = true;
             sina(yazildi, "rastgele: tampon doldurulmadi");
         }
     }
-
-    // Dağılım: 64 KiB'de bit dengesi ve her bayt değeri. Kaba bir kapı, istatistik sınaması değil.
     {
         static uint8_t tampon[65536];
         doldur(tampon, sizeof tampon);
@@ -323,10 +279,9 @@ void oz_sinama()
         for (const bool g : goruldu) if (!g) hepsi = false;
         sina(hepsi, "rastgele: eksik bayt degeri");
     }
-
     seri::yaz("rastgele oz sinama: ");
     seri::yaz_sayi(static_cast<uint64_t>(durum));
     seri::yaz(" durum dogru.\n");
 }
 
-} // namespace rastgele
+}

@@ -1,15 +1,9 @@
 #pragma once
-
 #include <stdint.h>
 
-// Yığın çözücü ile kişilik işlevinin ortak sözleşmesi (Itanium C++ ABI, 2. düzey
-// hariç): derleyici yalnızca __gxx_personality_v0 ve _Unwind_Resume adlarını bilir,
-// bu yapılar ikimizin arasında kalır.
 namespace cozucu {
 
-// DWARF yazmaç numaraları (System V x86-64 ABI, şekil 3.36).
 enum Yazmac { RAX = 0, RDX = 1, RBX = 3, RBP = 6, RSP = 7, R12 = 12, R13, R14, R15, RIP = 16, YAZMAC_ADET };
-
 enum Kod {
     KOD_YIGIN_BITTI = 5,
     KOD_YAKALAYICI_VAR = 6,
@@ -17,25 +11,18 @@ enum Kod {
     KOD_DEVAM = 8,
     KOD_HATA = 9,
 };
-
 enum Eylem { EYLEM_ARA = 1, EYLEM_TEMIZLE = 2, EYLEM_YAKALAYICI_CERCEVESI = 4 };
-
 struct IstisnaBasligi {
     uint64_t sinif;
     void (*temizle)(int, IstisnaBasligi*);
-    uint64_t ozel1, ozel2;      // ozel2: arama aşamasının bulduğu çerçevenin rsp'si
+    uint64_t ozel1, ozel2;
 } __attribute__((aligned(16)));
-
-// Çözülmekte olan çerçeve: dönüşte geçerli olacak yazmaçlar.
 struct Baglam {
-    uint64_t y[YAZMAC_ADET];    // cozucu.S doğrudan buna yazar
+    uint64_t y[YAZMAC_ADET];
     uint64_t islev_bas;
     const uint8_t* lsda;
 };
-
 using Kisilik = Kod (*)(int surum, int eylem, uint64_t sinif, IstisnaBasligi*, Baglam*);
-
-// DWARF değişken boylu sayılar ve hizasız okuma: tablolar hizaya uymaz.
 template <typename T>
 inline T ham_oku(const uint8_t*& p)
 {
@@ -44,7 +31,6 @@ inline T ham_oku(const uint8_t*& p)
     p += sizeof d;
     return d;
 }
-
 inline uint64_t uleb(const uint8_t*& p)
 {
     uint64_t d = 0;
@@ -57,7 +43,6 @@ inline uint64_t uleb(const uint8_t*& p)
     } while (b & 0x80);
     return d;
 }
-
 inline int64_t sleb(const uint8_t*& p)
 {
     int64_t d = 0;
@@ -72,4 +57,4 @@ inline int64_t sleb(const uint8_t*& p)
     return d;
 }
 
-} // namespace cozucu
+}

@@ -10,46 +10,30 @@ namespace pci {
 namespace {
 
 constexpr uint16_t ADRES = 0xCF8, VERI = 0xCFC;
-
-// Yapılandırma alanı ofsetleri.
 constexpr uint8_t OFS_KIMLIK = 0x00, OFS_KOMUT = 0x04, OFS_SINIF = 0x08, OFS_BASLIK = 0x0C, OFS_BAR = 0x10;
-
 constexpr uint16_t KOMUT_GC = 1 << 0, KOMUT_BELLEK = 1 << 1;
-
 constexpr uint32_t AZAMI = 64;
 Aygit tablo[AZAMI];
 uint32_t aygit_adedi = 0, fazla = 0;
-
-// Adres ve veri iki ayrı port: arada önlenen bir görev adresi değiştirmesin.
 uint32_t oku32(uint8_t vy, uint8_t ay, uint8_t is, uint8_t ofs)
 {
     cpu::KesmesizBolge bolge;
     io::outl(ADRES, 0x80000000u | vy << 16 | ay << 11 | is << 8 | (ofs & 0xFC));
     return io::inl(VERI);
 }
-
 void yaz32(uint8_t vy, uint8_t ay, uint8_t is, uint8_t ofs, uint32_t deger)
 {
     cpu::KesmesizBolge bolge;
     io::outl(ADRES, 0x80000000u | vy << 16 | ay << 11 | is << 8 | (ofs & 0xFC));
     io::outl(VERI, deger);
 }
-
-// Komut yazmacı için: 32 bit oku-değiştir-yaz yanındaki durum yazmacının
-// "1 yazınca silinir" bitlerini de silerdi.
 void yaz16(uint8_t vy, uint8_t ay, uint8_t is, uint8_t ofs, uint16_t deger)
 {
     cpu::KesmesizBolge bolge;
     io::outl(ADRES, 0x80000000u | vy << 16 | ay << 11 | is << 8 | (ofs & 0xFC));
     io::outw(static_cast<uint16_t>(VERI + (ofs & 2)), deger);
 }
-
 bool ana_kopru(const Aygit& a) { return a.sinif == 0x06 && a.alt_sinif == 0x00; }
-
-// Boyut ölçümü: BAR'a hep 1 yazılır, aygıtın sıfır bıraktığı bitler boyutu
-// verir, eski değer geri konur. Bu arada aygıt yanlış adrese cevap vermesin
-// diye adres çözümü kapalıdır. Ana köprüye dokunulmaz: kapatılırsa yapılandırma
-// portlarının kendisi de susabilir (Linux da aynı nedenle atlar).
 void bar_olc(Aygit& a)
 {
     if (ana_kopru(a)) return;
@@ -62,8 +46,7 @@ void bar_olc(Aygit& a)
         yaz32(vy, ay, is, ofs, 0xFFFFFFFF);
         const uint32_t olcum = oku32(vy, ay, is, ofs);
         yaz32(vy, ay, is, ofs, eski);
-        if (!olcum) continue;           // bu yuva yok
-
+        if (!olcum) continue;
         Bar& b = a.bar[i];
         if (eski & 1) {
             b.tur = BarTuru::GirisCikis;
@@ -78,7 +61,7 @@ void bar_olc(Aygit& a)
             b.taban = static_cast<uint64_t>(eski_ust) << 32 | (eski & ~0xFu);
             b.boyut = ~(static_cast<uint64_t>(olcum_ust) << 32 | (olcum & ~0xFu)) + 1;
             b.onbellekli = eski & 8;
-            i++;                        // üst yuva bu BAR'ın parçası
+            i++;
         } else {
             b.tur = BarTuru::Bellek32;
             b.taban = eski & ~0xFu;
@@ -88,7 +71,6 @@ void bar_olc(Aygit& a)
     }
     yaz16(vy, ay, is, OFS_KOMUT, a.komut);
 }
-
 void kaydet(uint8_t vy, uint8_t ay, uint8_t is, uint32_t kimlik, uint8_t baslik_turu)
 {
     if (aygit_adedi == AZAMI) {
@@ -110,15 +92,11 @@ void kaydet(uint8_t vy, uint8_t ay, uint8_t is, uint32_t kimlik, uint8_t baslik_
     a.bar_adet = baslik_turu == 0 ? 6 : baslik_turu == 1 ? 2 : baslik_turu == 2 ? 1 : 0;
     bar_olc(a);
 }
-
-// ---- Çıktı ----------------------------------------------------------------
-
 void onaltilik(uint32_t v, int hane)
 {
     static constexpr char H[] = "0123456789ABCDEF";
     for (int i = (hane - 1) * 4; i >= 0; i -= 4) seri::yaz(H[v >> i & 0xF]);
 }
-
 void konum_yaz(const Aygit& a)
 {
     onaltilik(a.veri_yolu, 2);
@@ -127,7 +105,6 @@ void konum_yaz(const Aygit& a)
     seri::yaz('.');
     onaltilik(a.islev, 1);
 }
-
 const char* sinif_adi(const Aygit& a)
 {
     static constexpr struct { uint8_t sinif, alt; const char* ad; } ADLAR[] = {
@@ -141,7 +118,6 @@ const char* sinif_adi(const Aygit& a)
         if (s.sinif == a.sinif && s.alt == a.alt_sinif) return s.ad;
     return nullptr;
 }
-
 void boyut_yaz(uint64_t b)
 {
     if (b >= 1ull << 30) { seri::yaz_sayi(b >> 30); seri::yaz(" GB"); }
@@ -149,7 +125,6 @@ void boyut_yaz(uint64_t b)
     else if (b >= 1ull << 10) { seri::yaz_sayi(b >> 10); seri::yaz(" KB"); }
     else { seri::yaz_sayi(b); seri::yaz(" B"); }
 }
-
 void listele(const Aygit& a)
 {
     seri::yaz("  ");
@@ -183,23 +158,21 @@ void listele(const Aygit& a)
     }
 }
 
-} // namespace
+}
 
 void kur()
 {
-    // Bütün veri yolları kaba kuvvetle: köprüleri izlemek gerekmez, birden çok
-    // kök köprülü makineleri de kaçırmaz. 256 x 32 okuma ~1 ms.
     uint32_t yollar = 0;
     for (uint32_t vy = 0; vy < 256; vy++) {
         bool dolu = false;
         for (uint8_t ay = 0; ay < 32; ay++) {
             const uint8_t v = static_cast<uint8_t>(vy);
             const uint32_t ilk = oku32(v, ay, 0, OFS_KIMLIK);
-            if (static_cast<uint16_t>(ilk) == 0xFFFF) continue;     // aygıt yok
+            if (static_cast<uint16_t>(ilk) == 0xFFFF) continue;
             dolu = true;
             const uint8_t baslik = static_cast<uint8_t>(oku32(v, ay, 0, OFS_BASLIK) >> 16);
             kaydet(v, ay, 0, ilk, baslik & 0x7F);
-            if (!(baslik & 0x80)) continue;                         // tek işlevli
+            if (!(baslik & 0x80)) continue;
             for (uint8_t is = 1; is < 8; is++) {
                 const uint32_t k = oku32(v, ay, is, OFS_KIMLIK);
                 if (static_cast<uint16_t>(k) == 0xFFFF) continue;
@@ -208,7 +181,6 @@ void kur()
         }
         if (dolu) yollar++;
     }
-
     seri::yaz("PCI       : ");
     seri::yaz_sayi(aygit_adedi);
     seri::yaz(" aygit, ");
@@ -221,11 +193,9 @@ void kur()
         seri::yaz(" aygit gormezden gelindi\n");
     }
 }
-
 void oz_sinama(const BootFramebuffer& ekran)
 {
     if (!aygit_adedi) cokme::panik("pci: hic aygit yok (ana kopru bile)");
-
     const Aygit* fb_aygit = nullptr;
     uint8_t fb_bar = 0;
     for (uint32_t n = 0; n < aygit_adedi; n++) {
@@ -234,7 +204,6 @@ void oz_sinama(const BootFramebuffer& ekran)
         const uint32_t k = oku32(vy, ay, is, OFS_KIMLIK);
         if (static_cast<uint16_t>(k) != a.satici || k >> 16 != a.kimlik) cokme::panik("pci: aygit kimligi degisti");
         if (static_cast<uint16_t>(oku32(vy, ay, is, OFS_KOMUT)) != a.komut) cokme::panik("pci: komut yazmaci geri konmadi");
-
         for (uint8_t i = 0; i < a.bar_adet; i++) {
             const Bar& b = a.bar[i];
             if (b.tur == BarTuru::Yok) continue;
@@ -250,7 +219,6 @@ void oz_sinama(const BootFramebuffer& ekran)
             }
         }
     }
-
     seri::yaz("pci oz sinama: ");
     seri::yaz_sayi(aygit_adedi);
     seri::yaz(" aygit yeniden okundu, BAR'lar ve komutlar yerinde; ");
@@ -261,39 +229,32 @@ void oz_sinama(const BootFramebuffer& ekran)
         seri::yaz_sayi(fb_bar);
         seri::yaz(" icinde.\n");
     } else {
-        // Gerçek donanımda olabilir (ör. köprünün arkasındaki eski kart); hata değil.
         seri::yaz("framebuffer hicbir ekran aygitinin BAR'inda degil (UYARI).\n");
     }
 }
-
 uint32_t adet() { return aygit_adedi; }
 const Aygit& aygit(uint32_t i) { return tablo[i]; }
-
 uint32_t oku32(const Aygit& a, uint8_t ofs) { return oku32(a.veri_yolu, a.aygit, a.islev, ofs); }
 uint16_t oku16(const Aygit& a, uint8_t ofs) { return static_cast<uint16_t>(oku32(a, ofs) >> ((ofs & 2) * 8)); }
 uint8_t oku8(const Aygit& a, uint8_t ofs) { return static_cast<uint8_t>(oku32(a, ofs) >> ((ofs & 3) * 8)); }
 void yaz16(const Aygit& a, uint8_t ofs, uint16_t deger) { yaz16(a.veri_yolu, a.aygit, a.islev, ofs, deger); }
-
 uint8_t yetenek_bul(const Aygit& a, uint8_t id, uint8_t onceki)
 {
     constexpr uint16_t DURUM_YETENEK = 1 << 4;
     constexpr uint8_t OFS_DURUM = 0x06, OFS_YETENEK = 0x34;
     if (!onceki && !(oku16(a, OFS_DURUM) & DURUM_YETENEK)) return 0;
     uint8_t o = oku8(a, onceki ? onceki + 1 : OFS_YETENEK) & 0xFC;
-    // 48: 256 baytlık alana sığan en çok girdi; bozuk aygıtta döngüye girmesin.
     for (int i = 0; o && i < 48; i++) {
         if (oku8(a, o) == id) return o;
         o = oku8(a, o + 1) & 0xFC;
     }
     return 0;
 }
-
 void efendi_ac(const Aygit& a)
 {
     constexpr uint16_t KOMUT_EFENDI = 1 << 2;
     yaz16(a, OFS_KOMUT, oku16(a, OFS_KOMUT) | KOMUT_BELLEK | KOMUT_EFENDI);
 }
-
 volatile uint8_t* bar_esle(const Aygit& a, uint8_t i)
 {
     if (i >= a.bar_adet) return nullptr;
@@ -304,4 +265,4 @@ volatile uint8_t* bar_esle(const Aygit& a, uint8_t i)
     return vmm::fiz<volatile uint8_t>(b.taban);
 }
 
-} // namespace pci
+}

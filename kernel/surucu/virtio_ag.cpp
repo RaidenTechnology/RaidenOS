@@ -17,27 +17,21 @@ namespace virtio_ag {
 namespace {
 
 using namespace virtio;
-
-constexpr uint16_t KIMLIK_GECIS = 0x1000, KIMLIK_MODERN = 0x1041;   // geçiş dönemi ve 1.0
-
+constexpr uint16_t KIMLIK_GECIS = 0x1000, KIMLIK_MODERN = 0x1041;
 constexpr uint64_t F_MAC = 1ULL << 5;
-
-constexpr uint16_t BOY = 64;            // kuyruk başına girdi
+constexpr uint16_t BOY = 64;
 constexpr uint32_t TAMPON = 2048;
-constexpr uint32_t BASLIK = 12;         // virtio_net_hdr, F_SURUM_1 ile hep 12
+constexpr uint32_t BASLIK = 12;
 constexpr uint32_t CERCEVE_AZAMI = 1514;
-
-// Üç dizi tek sayfada: tanımlar 0, avail 1024, used 1536 (hizalar sağlanır).
 struct Kuyruk {
     uint16_t no = 0;
     volatile uint16_t* bildirim = nullptr;
     volatile Tanim* tanim = nullptr;
-    volatile uint16_t* verilen = nullptr;   // [0] bayrak, [1] sayaç, [2..] halka
-    volatile uint16_t* biten = nullptr;     // [0] bayrak, [1] sayaç, [2..] Biten dizisi
+    volatile uint16_t* verilen = nullptr;
+    volatile uint16_t* biten = nullptr;
     uint16_t son_biten = 0;
-    uint64_t tampon[BOY] = {};              // fiziksel
+    uint64_t tampon[BOY] = {};
 };
-
 volatile uint8_t* ortak = nullptr;
 volatile uint8_t* aygit_ayar = nullptr;
 uint8_t mac_[6];
@@ -47,10 +41,8 @@ Alici alici = nullptr;
 Izleyici izleyici = nullptr;
 Sayac sayaclar = {};
 uint64_t alim_gorevi_kimlik = 0;
-
 template <typename T> T oku(uint32_t ofs) { return virtio::oku<T>(ortak, ofs); }
 template <typename T> void yaz(uint32_t ofs, T d) { virtio::yaz<T>(ortak, ofs, d); }
-
 uint64_t sayfa()
 {
     const uint64_t f = pmm::ayir();
@@ -59,15 +51,12 @@ uint64_t sayfa()
     for (uint32_t i = 0; i < 4096; i++) p[i] = 0;
     return f;
 }
-
-// Kuyruk sayfasını ve iki tampon başına bir sayfayı ayırır, karta tanıtır.
 void kuyruk_kur(Kuyruk& k, uint16_t no, uint32_t carpan, volatile uint8_t* bildirim_tabani, uint16_t vektor)
 {
     k.no = no;
     yaz<uint16_t>(KUYRUK_SEC, no);
     if (oku<uint16_t>(KUYRUK_BOY) < BOY) cokme::panik("virtio_ag: kuyruk cok kisa");
     yaz<uint16_t>(KUYRUK_BOY, BOY);
-
     const uint64_t f = sayfa();
     auto* p = vmm::fiz<volatile uint8_t>(f);
     k.tanim = reinterpret_cast<volatile Tanim*>(p);
@@ -78,7 +67,6 @@ void kuyruk_kur(Kuyruk& k, uint16_t no, uint32_t carpan, volatile uint8_t* bildi
         k.tampon[i] = t;
         k.tampon[i + 1] = t + TAMPON;
     }
-
     yaz<uint64_t>(KUYRUK_TANIM, f);
     yaz<uint64_t>(KUYRUK_SURUCU, f + 1024);
     yaz<uint64_t>(KUYRUK_AYGIT, f + 1536);
@@ -89,7 +77,6 @@ void kuyruk_kur(Kuyruk& k, uint16_t no, uint32_t carpan, volatile uint8_t* bildi
 }
 
 volatile uint64_t kesme_tsc = 0;
-
 void kesme_isleyici(kesme::Cerceve&)
 {
     rastgele::olay(cpu::tsc());
@@ -97,11 +84,7 @@ void kesme_isleyici(kesme::Cerceve&)
     gorev::durt(alim_gorevi_kimlik);
     apic::eoi();
 }
-
 uint16_t biten_sayac(const Kuyruk& k) { return k.biten[1]; }
-
-// Biten tamponları dinleyiciye verip yeniden karta sunar. Kesmeyle dürtülür;
-// durtme uyku başlamadan gelirse kaçmasın diye denetim ve uyku kesmesiz bölgede.
 void alim_gorevi(void*)
 {
     for (;;) {
@@ -125,12 +108,10 @@ void alim_gorevi(void*)
             bildir = true;
         }
         if (bildir) *alim.bildirim = alim.no;
-
         cpu::KesmesizBolge bolge;
         if (alim.son_biten == biten_sayac(alim)) gorev::uyu(cpu::tsc() + zaman::tsc_hz());
     }
 }
-
 const pci::Aygit* karti_bul()
 {
     for (uint32_t i = 0; i < pci::adet(); i++) {
@@ -139,7 +120,6 @@ const pci::Aygit* karti_bul()
     }
     return nullptr;
 }
-
 void mac_yaz(const uint8_t* m)
 {
     static constexpr char H[] = "0123456789ABCDEF";
@@ -150,7 +130,7 @@ void mac_yaz(const uint8_t* m)
     }
 }
 
-} // namespace
+}
 
 bool kur()
 {
@@ -164,17 +144,13 @@ bool kur()
     if (!y.ortak || !y.bildirim || !y.aygit) cokme::panik("virtio_ag: yetenek eksik (virtio 1.0 degil mi?)");
     ortak = y.ortak;
     aygit_ayar = y.aygit;
-
     kesme::isleyici_kaydet(kesme::VEKTOR_AG, kesme_isleyici);
     if (!msix_kur(*kart, kesme::VEKTOR_AG)) cokme::panik("virtio_ag: MSI-X yok");
-
     uint64_t kabul = 0;
     if (!ozellik_anlas(ortak, F_SURUM_1 | F_MAC, 0, kabul)) cokme::panik("virtio_ag: F_VERSION_1 ya da F_MAC yok");
-
     yaz<uint16_t>(MSIX_AYAR, VEKTOR_YOK);
     kuyruk_kur(alim, 0, y.carpan, y.bildirim, 0);
     kuyruk_kur(gonderim, 1, y.carpan, y.bildirim, VEKTOR_YOK);
-
     for (uint16_t i = 0; i < BOY; i++) {
         alim.tanim[i].adres = alim.tampon[i];
         alim.tanim[i].uzunluk = TAMPON;
@@ -184,14 +160,11 @@ bool kur()
     engel();
     alim.verilen[1] = BOY;
     for (int i = 0; i < 6; i++) mac_[i] = aygit_ayar[i];
-
     yaz<uint8_t>(DURUM, D_TANIDI | D_SURUCU | D_OZELLIK_TAMAM | D_HAZIR);
     *alim.bildirim = alim.no;
     kuruldu = true;
-
     alim_gorevi_kimlik = gorev::olustur("ag alim", alim_gorevi, nullptr);
     if (!alim_gorevi_kimlik) cokme::panik("virtio_ag: alim gorevi acilamadi");
-
     seri::yaz("Ag karti  : virtio-net, MAC ");
     mac_yaz(mac_);
     seri::yaz(", kuyruklar ");
@@ -201,20 +174,16 @@ bool kur()
     seri::yaz('\n');
     return true;
 }
-
 bool var_mi() { return kuruldu; }
 const uint8_t* mac() { return mac_; }
 void alici_kur(Alici a) { alici = a; }
 void izleyici_kur(Izleyici i) { izleyici = i; }
-
 uint64_t son_kesme_tsc() { return kesme_tsc; }
-
 Sayac sayac()
 {
     cpu::KesmesizBolge bolge;
     return sayaclar;
 }
-
 bool gonder(const void* cerceve, uint32_t uzunluk)
 {
     if (!kuruldu) return false;
@@ -242,15 +211,11 @@ bool gonder(const void* cerceve, uint32_t uzunluk)
     return true;
 }
 
-// ---- Öz sınama ------------------------------------------------------------
-
 namespace {
 
 constexpr uint8_t GECIT_IP[4] = {10, 0, 2, 2}, BIZIM_IP[4] = {10, 0, 2, 15};
 volatile bool cevap_geldi = false;
 uint8_t cevap_mac[6];
-
-// ARP cevabı mı, sorduğumuz adresten mi: Ethernet türü 0x0806, işlem 2.
 void arp_dinle(const uint8_t* c, uint32_t n)
 {
     if (n < 42 || c[12] != 0x08 || c[13] != 0x06 || c[20] != 0 || c[21] != 2) return;
@@ -260,33 +225,31 @@ void arp_dinle(const uint8_t* c, uint32_t n)
     cevap_geldi = true;
 }
 
-} // namespace
+}
 
 void oz_sinama()
 {
     if (!kuruldu) return;
     uint8_t c[42] = {};
     for (int i = 0; i < 6; i++) {
-        c[i] = 0xFF;                            // yayın
+        c[i] = 0xFF;
         c[6 + i] = mac_[i];
         c[22 + i] = mac_[i];
     }
-    c[12] = 0x08; c[13] = 0x06;                 // ARP
-    c[15] = 1;                                  // donanım: Ethernet
-    c[16] = 0x08;                               // protokol: IPv4
+    c[12] = 0x08; c[13] = 0x06;
+    c[15] = 1;
+    c[16] = 0x08;
     c[18] = 6; c[19] = 4;
-    c[21] = 1;                                  // işlem: soru
+    c[21] = 1;
     for (int i = 0; i < 4; i++) {
         c[28 + i] = BIZIM_IP[i];
         c[38 + i] = GECIT_IP[i];
     }
-
     alici_kur(arp_dinle);
     const uint64_t basla = zaman::ms();
     const bool gitti = gonder(c, sizeof c);
     while (gitti && !cevap_geldi && zaman::ms() - basla < 500) zaman::bekle_ms(1);
     alici_kur(nullptr);
-
     seri::yaz("ag oz sinama: ");
     if (!cevap_geldi) {
         seri::yaz("10.0.2.2 ARP sorusuna cevap gelmedi (kablo ya da kullanici agi yok).\n");
@@ -299,4 +262,4 @@ void oz_sinama()
     seri::yaz(" ms; kesme ve alim gorevi calisiyor.\n");
 }
 
-} // namespace virtio_ag
+}

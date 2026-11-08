@@ -1,24 +1,16 @@
-// Yığın çözücü: .eh_frame'deki CFI programlarını yürütür, çerçeve çerçeve geri gider.
-//
-// Tablolar programın kendi salt okunur bölümünde; bağlayıcı ürettiği için güvenilir
-// ama yine de bozuksa (yanlış sürüm, bilinmeyen kodlama) sessizce yanlış adrese
-// atlamak yerine durulur: arama başarısız olur, __cxa_throw terminate çağırır.
 #include "cozucu.hpp"
 
 using namespace cozucu;
-
 extern "C" const uint8_t __eh_frame_hdr_bas[];
 extern "C" [[noreturn]] void cozucu_kur(const Baglam*);
 
 namespace {
 
-// DWARF işaretçi kodlaması (LSB Core, .eh_frame).
 enum : uint8_t {
     PE_MUTLAK = 0x00, PE_ULEB = 0x01, PE_U2 = 0x02, PE_U4 = 0x03, PE_U8 = 0x04,
     PE_SLEB = 0x09, PE_S2 = 0x0A, PE_S4 = 0x0B, PE_S8 = 0x0C,
     PE_PC = 0x10, PE_VERI = 0x30, PE_DOLAYLI = 0x80, PE_YOK = 0xFF,
 };
-
 bool kodlu_oku(const uint8_t*& p, uint8_t kod, uint64_t& d, uint64_t veri_taban = 0)
 {
     if (kod == PE_YOK) return false;
@@ -54,14 +46,13 @@ struct Cerceve {
     int64_t veri_hiza;
     uint64_t donus_yazmaci;
 };
-
 bool cie_oku(const uint8_t* cie, Cerceve& c, uint8_t& fde_kod, bool& lsda_var, uint8_t& lsda_kod)
 {
     const uint8_t* p = cie;
     const uint32_t boy = ham_oku<uint32_t>(p);
     if (!boy || boy == 0xFFFFFFFF) return false;
     c.cie_son = p + boy;
-    if (ham_oku<uint32_t>(p)) return false;     // CIE kimliği sıfırdır
+    if (ham_oku<uint32_t>(p)) return false;
     const uint8_t surum = *p++;
     if (surum != 1 && surum != 3) return false;
     const char* art = reinterpret_cast<const char*>(p);
@@ -71,7 +62,6 @@ bool cie_oku(const uint8_t* cie, Cerceve& c, uint8_t& fde_kod, bool& lsda_var, u
     c.veri_hiza = sleb(p);
     c.donus_yazmaci = surum == 1 ? *p++ : uleb(p);
     if (c.donus_yazmaci != RIP) return false;
-
     fde_kod = PE_MUTLAK;
     lsda_var = false;
     lsda_kod = PE_YOK;
@@ -93,7 +83,7 @@ bool cie_oku(const uint8_t* cie, Cerceve& c, uint8_t& fde_kod, bool& lsda_var, u
                 c.kisilik = reinterpret_cast<Kisilik>(d);
                 break;
             }
-            case 'S': return false;     // sinyal çerçevesi yok
+            case 'S': return false;
             default: return false;
             }
         }
@@ -104,7 +94,6 @@ bool cie_oku(const uint8_t* cie, Cerceve& c, uint8_t& fde_kod, bool& lsda_var, u
     c.cie_prog = p;
     return true;
 }
-
 bool fde_oku(const uint8_t* fde, Cerceve& c)
 {
     const uint8_t* p = fde;
@@ -113,21 +102,17 @@ bool fde_oku(const uint8_t* fde, Cerceve& c)
     c.fde_son = p + boy;
     const uint8_t* id_yeri = p;
     const uint32_t cie_ofs = ham_oku<uint32_t>(p);
-    if (!cie_ofs) return false;     // bu bir CIE
-
+    if (!cie_ofs) return false;
     uint8_t fde_kod, lsda_kod;
     bool lsda_var;
     if (!cie_oku(id_yeri - cie_ofs, c, fde_kod, lsda_var, lsda_kod)) return false;
-
     uint64_t boyut;
     if (!kodlu_oku(p, fde_kod, c.islev_bas) || !kodlu_oku(p, fde_kod & 0x0F, boyut)) return false;
     c.islev_son = c.islev_bas + boyut;
-
     c.lsda = nullptr;
     const uint64_t uzun = uleb(p);
     const uint8_t* veri_son = p + uzun;
     if (lsda_var) {
-        // Ham değer sıfırsa bu işlevin tablosu yok; pc'ye göreli okunursa sıfır görünmez.
         const uint8_t* lp = p;
         uint64_t ham, d;
         if (kodlu_oku(lp, lsda_kod & 0x0F, ham) && ham) {
@@ -138,8 +123,6 @@ bool fde_oku(const uint8_t* fde, Cerceve& c)
     c.fde_prog = veri_son;
     return true;
 }
-
-// .eh_frame_hdr: bağlayıcının sıraladığı {başlangıç, fde} ikilileri, ikili arama.
 bool fde_bul(uint64_t pc, Cerceve& c)
 {
     const uint8_t* h = __eh_frame_hdr_bas;
@@ -148,7 +131,6 @@ bool fde_bul(uint64_t pc, Cerceve& c)
     const uint8_t* p = h + 4;
     uint64_t eh, adet;
     if (!kodlu_oku(p, h[1], eh) || !kodlu_oku(p, h[2], adet, taban)) return false;
-
     struct Girdi {
         int32_t bas, fde;
     };
@@ -166,17 +148,13 @@ bool fde_bul(uint64_t pc, Cerceve& c)
 }
 
 enum class Kural : uint8_t { Ayni, Yok, Bellek, Deger, Yazmac };
-
 struct Kurallar {
     uint64_t cfa_yazmac;
     int64_t cfa_ofs;
     Kural tur[YAZMAC_ADET];
     int64_t deger[YAZMAC_ADET];
 };
-
 constexpr int AZAMI_HATIRA = 8;
-
-// Hedef pc'ye gelene dek CFI komutlarını yürütür. DW_CFA_*: DWARF 4, 6.4.2.
 bool yurut(const Cerceve& c, const uint8_t* p, const uint8_t* son, uint64_t pc, uint64_t& konum, Kurallar& k, const Kurallar* ilk, Kurallar* hatira, int& hatira_n)
 {
     const auto gecerli = [](uint64_t r) { return r < YAZMAC_ADET; };
@@ -240,7 +218,6 @@ bool yurut(const Cerceve& c, const uint8_t* p, const uint8_t* son, uint64_t pc, 
             break;
         case 0x0B: {
             if (!hatira_n) return false;
-            // CFA da geri gelir; DWARF böyle der, derleyiciler buna güvenir.
             k = hatira[--hatira_n];
             break;
         }
@@ -273,33 +250,27 @@ bool yurut(const Cerceve& c, const uint8_t* p, const uint8_t* son, uint64_t pc, 
             k.tur[r] = Kural::Deger;
             k.deger[r] = sleb(p) * c.veri_hiza;
             break;
-        case 0x2E: uleb(p); break;      // DW_CFA_GNU_args_size: rsp'yi landing pad düzeltir
-        default: return false;          // ifadeler (0x0F, 0x10, 0x16): statik kodda üretilmiyor
+        case 0x2E: uleb(p); break;
+        default: return false;
         }
     }
     return true;
 }
-
-// Bir çerçeve geri: b, çağıranın durumuna döner. Dönüş adresi yoksa yığın bitti.
 bool adim(Baglam& b, const Cerceve& c)
 {
     Kurallar k{};
     k.cfa_yazmac = RSP;
-    // Kural::Ayni sıfırdır; kod başındaki rip kuralını CIE yazar.
     Kurallar hatira[AZAMI_HATIRA];
     int hatira_n = 0;
     uint64_t konum = c.islev_bas;
     const uint64_t pc = b.y[RIP] - 1;
-
-    const uint64_t yok = ~0ull;     // CIE'de konum ilerlemez, hepsi yürür
+    const uint64_t yok = ~0ull;
     if (!yurut(c, c.cie_prog, c.cie_son, yok, konum, k, nullptr, hatira, hatira_n)) return false;
     const Kurallar ilk = k;
     konum = c.islev_bas;
     if (!yurut(c, c.fde_prog, c.fde_son, pc, konum, k, &ilk, hatira, hatira_n)) return false;
-
     if (k.cfa_yazmac >= YAZMAC_ADET || k.tur[RIP] == Kural::Yok) return false;
     const uint64_t cfa = b.y[k.cfa_yazmac] + static_cast<uint64_t>(k.cfa_ofs);
-
     uint64_t yeni[YAZMAC_ADET];
     for (int r = 0; r < YAZMAC_ADET; r++) {
         switch (k.tur[r]) {
@@ -315,9 +286,6 @@ bool adim(Baglam& b, const Cerceve& c)
     for (int r = 0; r < YAZMAC_ADET; r++) b.y[r] = yeni[r];
     return true;
 }
-
-// pc, çağrının dönüş adresi: çağrının kendisi bir önceki komuttur; işlevin son
-// komutu call ise dönüş adresi bir sonraki işleve düşer.
 bool cerceve_al(Baglam& b, Cerceve& c)
 {
     if (!fde_bul(b.y[RIP] - 1, c)) return false;
@@ -325,7 +293,6 @@ bool cerceve_al(Baglam& b, Cerceve& c)
     b.lsda = c.lsda;
     return true;
 }
-
 Kod temizlik_asamasi(IstisnaBasligi* i, Baglam b)
 {
     for (;;) {
@@ -341,11 +308,10 @@ Kod temizlik_asamasi(IstisnaBasligi* i, Baglam b)
     }
 }
 
-} // namespace
+}
 
 extern "C" Kod cozucu_firlat(IstisnaBasligi* i, const Baglam* giris)
 {
-    // Arama: hiçbir şeyi değiştirmeden yürü; yakalayıcı yoksa yıkıcılar çalışmaz.
     Baglam b = *giris;
     for (;;) {
         Cerceve c;
@@ -362,8 +328,6 @@ extern "C" Kod cozucu_firlat(IstisnaBasligi* i, const Baglam* giris)
     }
     return temizlik_asamasi(i, *giris);
 }
-
-// Temizlik landing pad'i bitti: aynı çerçeveden yürümeye devam. Dönerse çözüm bozuldu.
 extern "C" void cozucu_surdur(IstisnaBasligi* i, const Baglam* giris)
 {
     temizlik_asamasi(i, *giris);

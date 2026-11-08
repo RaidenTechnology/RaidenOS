@@ -1,7 +1,5 @@
-// std::cout, std::cin ve std::ifstream: sistem çağrılarının üstü.
 #include <fstream>
 #include <iostream>
-
 #include "../rt/raiden.hpp"
 
 namespace std {
@@ -9,30 +7,24 @@ namespace std {
 __konsol_cikisi cout;
 __konsol_cikisi cerr;
 istream cin;
-
-// baslangic.S ana() dönünce çağırır: satır sonu beklemeyen son çıktı kaybolmasın.
 extern "C" void __raiden_cikis_kancasi()
 {
     cout.flush();
     cerr.flush();
 }
-
 void __konsol_cikisi::__yaz(const char* s, size_t n)
 {
     for (size_t i = 0; i < n; i++) {
-        // Çok baytlı harfin başı son boşluğa düşmesin: çekirdek çağrı başına tam dizi ister.
         if (n_ + 4 >= sizeof t_ && (static_cast<unsigned char>(s[i]) & 0xC0) != 0x80) flush();
         t_[n_++] = s[i];
         if (s[i] == '\n') flush();
     }
 }
-
 void __konsol_cikisi::flush()
 {
     if (n_) raiden::yaz(t_, n_);
     n_ = 0;
 }
-
 ifstream::ifstream(const filesystem::path& yol, ios_base::openmode)
 {
     string tam = yol.string();
@@ -48,11 +40,9 @@ ifstream::ifstream(const filesystem::path& yol, ios_base::openmode)
     t_.n = v_.size();
     var_ = true;
 }
-
-// Çekirdek satır satır verir. Uzun satır parçalar halinde gelir, sonu '\n' olana dek eklenir.
 istream& getline(istream& g, string& s)
 {
-    cout.flush();   // istem görünmeden okumaya geçme
+    cout.flush();
     s.clear();
     char t[512];
     for (;;) {
@@ -68,11 +58,10 @@ istream& getline(istream& g, string& s)
         s.append(t, static_cast<size_t>(n));
     }
 }
-
 ostream& ostream::operator<<(__okuma_tamponu* t)
 {
     __yaz(t->b, t->n);
     return *this;
 }
 
-} // namespace std
+}

@@ -12,7 +12,6 @@ namespace ag {
 
 namespace {
 
-// Öz sınamalar kur()'dan önce bu adresle koşar; kur() siler, gerçek adres DHCP'den gelir.
 constexpr uint32_t SINAMA_IP = ip_adresi(10, 0, 2, 15);
 Ayar ag_ayari{SINAMA_IP, ip_adresi(255, 255, 255, 0), ip_adresi(10, 0, 2, 2), 0};
 
@@ -21,51 +20,39 @@ constexpr uint32_t ICMP_BASLIK = 8, PING_YUK = 56;
 constexpr uint16_t ETH_ARP = 0x0806, ETH_IP = 0x0800;
 constexpr uint8_t PROTO_ICMP = 1, PROTO_TCP = 6, PROTO_UDP = 17;
 constexpr uint8_t ICMP_CEVAP = 0, ICMP_ISTEK = 8;
-constexpr uint16_t PING_KIMLIK = 0x5241;    // "RA"
-
+constexpr uint16_t PING_KIMLIK = 0x5241;
 constexpr uint8_t YAYIN[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-
 uint8_t bizim_mac[6];
 bool kuruldu = false;
-
-// Testte gerçek kart yerine yakalayıcı konur.
 using Gonderici = bool (*)(const void*, uint32_t);
 Gonderici gonderici = virtio_ag::gonder;
-
 uint16_t al16(const uint8_t* p) { return static_cast<uint16_t>(p[0] << 8 | p[1]); }
-
 uint32_t al32(const uint8_t* p)
 {
     return static_cast<uint32_t>(p[0]) << 24 | static_cast<uint32_t>(p[1]) << 16 | static_cast<uint32_t>(p[2]) << 8 | p[3];
 }
-
 void koy16(uint8_t* p, uint16_t v)
 {
     p[0] = static_cast<uint8_t>(v >> 8);
     p[1] = static_cast<uint8_t>(v);
 }
-
 void koy32(uint8_t* p, uint32_t v)
 {
     koy16(p, static_cast<uint16_t>(v >> 16));
     koy16(p + 2, static_cast<uint16_t>(v));
 }
-
 void kopyala(void* h, const void* k, uint32_t n)
 {
     auto* a = static_cast<uint8_t*>(h);
     const auto* b = static_cast<const uint8_t*>(k);
     for (uint32_t i = 0; i < n; i++) a[i] = b[i];
 }
-
 bool esit(const uint8_t* a, const uint8_t* b, uint32_t n)
 {
     for (uint32_t i = 0; i < n; i++)
         if (a[i] != b[i]) return false;
     return true;
 }
-
-// İnternet sağlama toplamı (RFC 1071). Doğru bir başlık üzerinde 0 verir.
 uint16_t saglama_devam(uint32_t t, const uint8_t* p, uint32_t n)
 {
     for (; n > 1; n -= 2, p += 2) t += al16(p);
@@ -73,22 +60,17 @@ uint16_t saglama_devam(uint32_t t, const uint8_t* p, uint32_t n)
     while (t >> 16) t = (t & 0xFFFF) + (t >> 16);
     return static_cast<uint16_t>(~t);
 }
-
 uint16_t saglama(const uint8_t* p, uint32_t n) { return saglama_devam(0, p, n); }
-
-// ---- ARP ------------------------------------------------------------------
 
 struct ArpGirdisi {
     uint32_t ip;
     uint8_t mac[6];
     bool dolu;
 };
-
 constexpr uint32_t ARP_GIRDI = 16;
 ArpGirdisi arp_tablosu[ARP_GIRDI];
 uint32_t arp_sonraki = 0;
-volatile uint32_t arp_bekleyen = 0;         // cevabı beklenen adres; 0 yok
-
+volatile uint32_t arp_bekleyen = 0;
 void arp_ogren(uint32_t ip, const uint8_t* mac)
 {
     cpu::KesmesizBolge bolge;
@@ -102,7 +84,6 @@ void arp_ogren(uint32_t ip, const uint8_t* mac)
     kopyala(g.mac, mac, 6);
     g.dolu = true;
 }
-
 bool arp_bul(uint32_t ip, uint8_t* mac)
 {
     cpu::KesmesizBolge bolge;
@@ -113,7 +94,6 @@ bool arp_bul(uint32_t ip, uint8_t* mac)
         }
     return false;
 }
-
 void arp_gonder(uint16_t islem, const uint8_t* hedef_mac, const uint8_t* eth_hedef, uint32_t hedef_ip)
 {
     uint8_t c[ETH_BASLIK + ARP_BOY];
@@ -132,13 +112,12 @@ void arp_gonder(uint16_t islem, const uint8_t* hedef_mac, const uint8_t* eth_hed
     koy32(a + 24, hedef_ip);
     gonderici(c, sizeof c);
 }
-
 void arp_al(const uint8_t* a, uint32_t n)
 {
     if (n < ARP_BOY || al16(a) != 1 || al16(a + 2) != ETH_IP || a[4] != 6 || a[5] != 4) return;
     const uint8_t* gon_mac = a + 8;
     const uint32_t gon_ip = al32(a + 14), hedef_ip = al32(a + 24);
-    if (gon_mac[0] & 1) return;             // kaynak yayın/çoklu yayın olamaz
+    if (gon_mac[0] & 1) return;
     if (!ag_ayari.ip || hedef_ip != ag_ayari.ip || gon_ip == ag_ayari.ip) return;
     const uint16_t islem = al16(a + 6);
     if (islem == 1) {
@@ -148,11 +127,7 @@ void arp_al(const uint8_t* a, uint32_t n)
         arp_ogren(gon_ip, gon_mac);
     }
 }
-
-// Hedefe giden ilk sıçramanın MAC'i. Bulana dek görevi uyutur: alım görevi
-// cevabı işleyebilsin (alım görevinin kendisinden çağrılmaz).
 uint32_t sonraki_sicrama(uint32_t hedef) { return yerel_mi(hedef) ? hedef : ag_ayari.gecit; }
-
 bool mac_coz(uint32_t hedef, uint8_t* mac)
 {
     const uint32_t atlama = sonraki_sicrama(hedef);
@@ -171,11 +146,7 @@ bool mac_coz(uint32_t hedef, uint8_t* mac)
     return bulundu;
 }
 
-// ---- IPv4 ve ICMP ---------------------------------------------------------
-
 uint16_t ip_sayaci = 1;
-
-// Başlığı yazar, yükten sonra çerçeve toplam boyunu döner. c yeterince büyük.
 uint32_t ip_baslik_yaz(uint8_t* c, const uint8_t* hedef_mac, uint32_t hedef_ip, uint8_t proto, uint32_t yuk)
 {
     kopyala(c, hedef_mac, 6);
@@ -186,7 +157,7 @@ uint32_t ip_baslik_yaz(uint8_t* c, const uint8_t* hedef_mac, uint32_t hedef_ip, 
     p[0] = 0x45;
     koy16(p + 2, static_cast<uint16_t>(IP_BASLIK + yuk));
     koy16(p + 4, ip_sayaci++);
-    p[6] = 0x40;                            // parçalama yok
+    p[6] = 0x40;
     p[8] = 64;
     p[9] = proto;
     koy32(p + 12, ag_ayari.ip);
@@ -202,12 +173,10 @@ struct YankiBekleyen {
     uint8_t ttl = 0;
     uint32_t kaynak = 0;
 } yanki;
-
 void icmp_al(const uint8_t* eth, const uint8_t* ip, const uint8_t* m, uint32_t n)
 {
     if (n < ICMP_BASLIK || saglama(m, n)) return;
     if (m[0] == ICMP_ISTEK) {
-        // Yayına değil, yalnızca bize gelen istek cevaplanır (ip_al denetler).
         uint8_t c[CERCEVE_AZAMI];
         if (ETH_BASLIK + IP_BASLIK + n > sizeof c) return;
         const uint32_t boy = ip_baslik_yaz(c, eth + 6, al32(ip + 12), PROTO_ICMP, n);
@@ -219,14 +188,12 @@ void icmp_al(const uint8_t* eth, const uint8_t* ip, const uint8_t* m, uint32_t n
         gonderici(c, boy);
     } else if (m[0] == ICMP_CEVAP && yanki.bekliyor && al16(m + 4) == PING_KIMLIK && al16(m + 6) == yanki.sira &&
                al32(ip + 12) == yanki.kaynak) {
-        // Kesme anı; ama çerçeve kesmesiz fark edildiyse kesme gönderimden eskidir.
         yanki.tsc = virtio_ag::son_kesme_tsc();
         if (yanki.tsc < yanki.gonderim) yanki.tsc = cpu::tsc();
         yanki.ttl = ip[8];
         yanki.geldi = true;
     }
 }
-
 void ip_al(const uint8_t* eth, const uint8_t* p, uint32_t n)
 {
     if (n < IP_BASLIK || p[0] >> 4 != 4) return;
@@ -234,8 +201,7 @@ void ip_al(const uint8_t* eth, const uint8_t* p, uint32_t n)
     if (ihl < IP_BASLIK || ihl > n || saglama(p, ihl)) return;
     const uint32_t toplam = al16(p + 2);
     if (toplam < ihl || toplam > n) return;
-    if (al16(p + 6) & 0x3FFF) return;       // parça (MF ya da ofset): şimdilik yok
-    // DHCP cevabı adresimiz olmadan gelir ve yayınla gelebilir; kimliğini kendisi denetler.
+    if (al16(p + 6) & 0x3FFF) return;
     if (p[9] == PROTO_UDP && toplam - ihl >= 4 && al16(p + ihl) == 67 && al16(p + ihl + 2) == 68) {
         dhcp::gelen(al32(p + 12), al32(p + 16), p + ihl, toplam - ihl);
         return;
@@ -245,18 +211,15 @@ void ip_al(const uint8_t* eth, const uint8_t* p, uint32_t n)
     else if (p[9] == PROTO_TCP) tcp::al(al32(p + 12), p + ihl, toplam - ihl);
     else if (p[9] == PROTO_UDP) udp::gelen_kesim(al32(p + 12), p + ihl, toplam - ihl);
 }
-
-// Alım görevinden (ve öz sınamadan) çağrılır.
 void cerceve_al(const uint8_t* c, uint32_t n)
 {
     if (n < ETH_BASLIK || n > CERCEVE_AZAMI) return;
     if (!esit(c, bizim_mac, 6) && !esit(c, YAYIN, 6)) return;
-    if (c[6] & 1) return;                   // kaynak MAC yayın olamaz
+    if (c[6] & 1) return;
     const uint16_t tur = al16(c + 12);
     if (tur == ETH_ARP) arp_al(c + ETH_BASLIK, n - ETH_BASLIK);
     else if (tur == ETH_IP) ip_al(c, c + ETH_BASLIK, n - ETH_BASLIK);
 }
-
 void mac_yaz(const uint8_t* m)
 {
     static constexpr char H[] = "0123456789ABCDEF";
@@ -267,7 +230,7 @@ void mac_yaz(const uint8_t* m)
     }
 }
 
-} // namespace
+}
 
 void kur()
 {
@@ -279,9 +242,7 @@ void kur()
     seri::yaz("Ag        : kart hazir, DHCP ile adres isteniyor\n");
     dhcp::kur();
 }
-
 bool hazir() { return kuruldu; }
-
 void ayar_koy(const Ayar& a)
 {
     cpu::KesmesizBolge bolge;
@@ -289,17 +250,13 @@ void ayar_koy(const Ayar& a)
         for (auto& g : arp_tablosu) g.dolu = false;
     ag_ayari = a;
 }
-
 Ayar ayar()
 {
     cpu::KesmesizBolge bolge;
     return ag_ayari;
 }
-
 uint32_t bizim_ip() { return ag_ayari.ip; }
-
 const uint8_t* mac() { return bizim_mac; }
-
 uint32_t onek_boyu(uint32_t maske)
 {
     uint32_t n = 0;
@@ -309,26 +266,22 @@ uint32_t onek_boyu(uint32_t maske)
     }
     return n;
 }
-
 bool yerel_mi(uint32_t ip)
 {
     const Ayar a = ayar();
     return a.ip && (ip & a.maske) == (a.ip & a.maske);
 }
-
 bool tarama_izinli(uint32_t ip)
 {
     constexpr uint32_t EN_GENIS = 0xFFFF0000;
     const Ayar a = ayar();
     return yerel_mi(ip) && (ip & EN_GENIS) == (a.ip & EN_GENIS);
 }
-
 bool adres_coz(uint32_t hedef)
 {
     uint8_t mac[6];
     return kuruldu && mac_coz(hedef, mac);
 }
-
 bool ip_gonder(uint32_t hedef, uint8_t proto, const void* yuk, uint32_t boy)
 {
     uint8_t c[CERCEVE_AZAMI];
@@ -338,7 +291,6 @@ bool ip_gonder(uint32_t hedef, uint8_t proto, const void* yuk, uint32_t boy)
     kopyala(c + ETH_BASLIK + IP_BASLIK, yuk, boy);
     return gonderici(c, toplam);
 }
-
 bool yayin_gonder(uint8_t proto, const void* yuk, uint32_t boy)
 {
     uint8_t c[CERCEVE_AZAMI];
@@ -347,13 +299,11 @@ bool yayin_gonder(uint8_t proto, const void* yuk, uint32_t boy)
     kopyala(c + ETH_BASLIK + IP_BASLIK, yuk, boy);
     return gonderici(c, toplam);
 }
-
 uint16_t saglama_sozde(uint32_t kaynak, uint32_t hedef, uint8_t proto, const uint8_t* p, uint32_t n)
 {
     const uint32_t t = (kaynak >> 16) + (kaynak & 0xFFFF) + (hedef >> 16) + (hedef & 0xFFFF) + proto + n;
     return saglama_devam(t, p, n);
 }
-
 Ping ping(uint32_t hedef, uint16_t sira, uint32_t zaman_asimi_ms)
 {
     Ping s{PingSonucu::AgYok, 0, 0};
@@ -363,7 +313,6 @@ Ping ping(uint32_t hedef, uint16_t sira, uint32_t zaman_asimi_ms)
         s.sonuc = PingSonucu::AdresYok;
         return s;
     }
-
     uint8_t c[ETH_BASLIK + IP_BASLIK + ICMP_BASLIK + PING_YUK];
     const uint32_t boy = ip_baslik_yaz(c, mac, hedef, PROTO_ICMP, ICMP_BASLIK + PING_YUK);
     uint8_t* m = c + ETH_BASLIK + IP_BASLIK;
@@ -374,7 +323,6 @@ Ping ping(uint32_t hedef, uint16_t sira, uint32_t zaman_asimi_ms)
     koy16(m + 6, sira);
     for (uint32_t i = 0; i < PING_YUK; i++) m[ICMP_BASLIK + i] = static_cast<uint8_t>(i);
     koy16(m + 2, saglama(m, ICMP_BASLIK + PING_YUK));
-
     yanki.geldi = false;
     yanki.sira = sira;
     yanki.kaynak = hedef;
@@ -392,7 +340,6 @@ Ping ping(uint32_t hedef, uint16_t sira, uint32_t zaman_asimi_ms)
     }
     return s;
 }
-
 bool ip_coz(const char* s, uint32_t& ip)
 {
     uint32_t sonuc = 0;
@@ -411,7 +358,6 @@ bool ip_coz(const char* s, uint32_t& ip)
     ip = sonuc;
     return true;
 }
-
 void ip_yaz(uint32_t ip)
 {
     for (int i = 24; i >= 0; i -= 8) {
@@ -419,7 +365,6 @@ void ip_yaz(uint32_t ip)
         if (i) seri::yaz('.');
     }
 }
-
 void durum_yaz()
 {
     if (!kuruldu) {
@@ -467,13 +412,10 @@ void durum_yaz()
     seri::yaz(" dustu\n");
 }
 
-// ---- Öz sınama ------------------------------------------------------------
-
 namespace {
 
 uint8_t yakalanan[CERCEVE_AZAMI];
 uint32_t yakalanan_boy = 0;
-
 bool yakala(const void* c, uint32_t n)
 {
     kopyala(yakalanan, c, n);
@@ -483,7 +425,6 @@ bool yakala(const void* c, uint32_t n)
 
 constexpr uint8_t TEST_BIZ[6] = {0x02, 0, 0, 0, 0, 0x01}, TEST_O[6] = {0x02, 0, 0, 0, 0, 0x02};
 constexpr uint32_t TEST_O_IP = ip_adresi(10, 0, 2, 77);
-
 uint32_t test_arp(uint8_t* c, uint16_t islem, uint32_t hedef_ip)
 {
     kopyala(c, YAYIN, 6);
@@ -501,8 +442,6 @@ uint32_t test_arp(uint8_t* c, uint16_t islem, uint32_t hedef_ip)
     koy32(a + 24, hedef_ip);
     return ETH_BASLIK + ARP_BOY;
 }
-
-// Bize gelen, sağlaması doğru yankı isteği; yük boyu tek de olabilir.
 uint32_t test_yanki(uint8_t* c, uint32_t yuk)
 {
     kopyala(c, TEST_BIZ, 6);
@@ -527,13 +466,12 @@ uint32_t test_yanki(uint8_t* c, uint32_t yuk)
     koy16(m + 2, saglama(m, ICMP_BASLIK + yuk));
     return ETH_BASLIK + IP_BASLIK + ICMP_BASLIK + yuk;
 }
-
 void sina(bool kosul, const char* neden)
 {
     if (!kosul) cokme::panik(neden);
 }
 
-} // namespace
+}
 
 void oz_sinama()
 {
@@ -542,8 +480,6 @@ void oz_sinama()
     gonderici = yakala;
     uint32_t durum = 0;
     uint8_t m[6];
-
-    // ARP: bize soru cevaplanır ve soran öğrenilir.
     yakalanan_boy = 0;
     cerceve_al(c, test_arp(c, 1, SINAMA_IP));
     sina(yakalanan_boy == ETH_BASLIK + ARP_BOY, "ag: ARP sorusu cevaplanmadi");
@@ -553,15 +489,11 @@ void oz_sinama()
          "ag: ARP cevabi yanlis");
     sina(arp_bul(TEST_O_IP, m) && esit(m, TEST_O, 6), "ag: soran ogrenilmedi");
     durum++;
-
-    // Başkasına soru: cevap yok, öğrenme yok.
     for (auto& g : arp_tablosu) g.dolu = false;
     yakalanan_boy = 0;
     cerceve_al(c, test_arp(c, 1, ip_adresi(10, 0, 2, 99)));
     sina(!yakalanan_boy && !arp_bul(TEST_O_IP, m), "ag: baskasina ARP sorusu islendi");
     durum++;
-
-    // İstenmemiş cevap tabloya girmez; sorduğumuzun cevabı girer.
     cerceve_al(c, test_arp(c, 2, SINAMA_IP));
     sina(!arp_bul(TEST_O_IP, m), "ag: istenmemis ARP cevabi ogrenildi");
     durum++;
@@ -570,8 +502,6 @@ void oz_sinama()
     arp_bekleyen = 0;
     sina(arp_bul(TEST_O_IP, m) && esit(m, TEST_O, 6), "ag: beklenen ARP cevabi ogrenilmedi");
     durum++;
-
-    // Yankı: çift ve tek yüklü, sağlamaları sıfır, adresler ters, yük aynı.
     for (uint32_t yuk = 56; yuk <= 57; yuk++) {
         yakalanan_boy = 0;
         cerceve_al(c, test_yanki(c, yuk));
@@ -586,8 +516,6 @@ void oz_sinama()
             sina(y[ICMP_BASLIK + i] == static_cast<uint8_t>(0xA0 + i), "ag: yanki yuku bozuk");
         durum++;
     }
-
-    // Reddedilmesi gerekenler: hiçbiri cevap üretmemeli.
     auto red = [&durum](uint32_t n, const char* neden) {
         yakalanan_boy = 0;
         cerceve_al(c, n);
@@ -608,7 +536,7 @@ void oz_sinama()
     koy16(c + ETH_BASLIK + 10, saglama(c + ETH_BASLIK, IP_BASLIK));
     red(n, "ag: baskasinin IP'si cevaplandi");
     n = test_yanki(c, 56);
-    koy16(c + ETH_BASLIK + 6, 0x2000);      // MF: parça
+    koy16(c + ETH_BASLIK + 6, 0x2000);
     koy16(c + ETH_BASLIK + 10, 0);
     koy16(c + ETH_BASLIK + 10, saglama(c + ETH_BASLIK, IP_BASLIK));
     red(n, "ag: parca kabul edildi");
@@ -617,14 +545,12 @@ void oz_sinama()
     c[5] = 0x99;
     red(n, "ag: baska MAC'e gelen cerceve islendi");
     n = test_yanki(c, 56);
-    c[6] = 0x01;                            // kaynak çoklu yayın
+    c[6] = 0x01;
     red(n, "ag: yayin kaynakli cerceve islendi");
     n = test_yanki(c, 56);
-    c[ETH_BASLIK] = 0x44;                   // ihl 16 < 20
+    c[ETH_BASLIK] = 0x44;
     red(n, "ag: kisa ihl kabul edildi");
     red(5, "ag: kisa cerceve islendi");
-
-    // Tarama sınırı: geniş maske tarayıcıyı /16'nın dışına çıkarmaz, adres yokken yerel yok.
     const Ayar eski = ag_ayari;
     ag_ayari = Ayar{ip_adresi(10, 1, 2, 3), ip_adresi(255, 0, 0, 0), 0, 0};
     sina(yerel_mi(ip_adresi(10, 200, 0, 1)) && !yerel_mi(ip_adresi(11, 0, 0, 1)), "ag: /8 alt agi yanlis");
@@ -636,8 +562,6 @@ void oz_sinama()
     sina(!mac_coz(ip_adresi(10, 0, 2, 2), m), "ag: adres yokken ARP soruldu");
     ag_ayari = eski;
     durum++;
-
-    // Adres değişince eski ağın ARP kayıtları kalmaz; aynı adresle yenileme silmez.
     arp_ogren(TEST_O_IP, TEST_O);
     ayar_koy(eski);
     sina(arp_bul(TEST_O_IP, m), "ag: yenilemede ARP silindi");
@@ -645,8 +569,6 @@ void oz_sinama()
     sina(!arp_bul(TEST_O_IP, m), "ag: adres degisti, ARP kaldi");
     ag_ayari = eski;
     durum++;
-
-    // Yayın: kaynak bizim adres ya da 0.0.0.0, hedef herkes.
     static constexpr uint8_t Y[2] = {0xAB, 0xCD};
     ag_ayari = Ayar{0, 0, 0, 0};
     sina(yayin_gonder(PROTO_UDP, Y, 2) && esit(yakalanan, YAYIN, 6) && al32(yakalanan + ETH_BASLIK + 12) == 0 &&
@@ -655,15 +577,13 @@ void oz_sinama()
          "ag: yayin cercevesi yanlis");
     ag_ayari = eski;
     durum++;
-
     gonderici = virtio_ag::gonder;
     for (auto& g : arp_tablosu) g.dolu = false;
     arp_sonraki = 0;
     for (auto& b : bizim_mac) b = 0;
-
     seri::yaz("ag yigini oz sinama: ");
     seri::yaz_sayi(durum);
     seri::yaz(" durum dogru (ARP, yanki, bozuk ve yabanci cerceveler reddedildi).\n");
 }
 
-} // namespace ag
+}

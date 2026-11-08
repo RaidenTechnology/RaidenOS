@@ -17,7 +17,6 @@
 #include "../surucu/seri.hpp"
 #include "../zaman.hpp"
 
-// programlar.S: her program konumdan bağımsız; ilk baytı giriş noktası.
 #define PROGRAMLAR(X)                                                                          \
     X(merhaba) X(sayac) X(dongu) X(ayni_adres) X(cagri_sinama)                                 \
     X(null_oku) X(cekirdek_oku) X(hhdm_yaz) X(cekirdek_calistir) X(kod_yaz) X(yigin_calistir)  \
@@ -25,16 +24,13 @@
     X(cli_dene) X(hlt_dene) X(port_dene) X(cr3_dene) X(sysret_dene) X(int_dene) X(int3_dene)   \
     X(fpu_sakla) X(fpu_temiz) X(sse_istisna) X(x87_istisna) X(gecersiz_komut) X(sifira_bol)   \
     X(gs_oku)
-
 #define BILDIR(ad) extern "C" const char prog_##ad[], prog_##ad##_son[];
 PROGRAMLAR(BILDIR)
 #undef BILDIR
+extern "C" [[noreturn]] void kullaniciya_gir(uint64_t rip, uint64_t rsp);
+extern "C" char syscall_giris[];
+extern "C" [[noreturn]] void gorev_bitti();
 
-extern "C" [[noreturn]] void kullaniciya_gir(uint64_t rip, uint64_t rsp);   // syscall.S
-extern "C" char syscall_giris[];                                            // syscall.S
-extern "C" [[noreturn]] void gorev_bitti();                                 // gorev.cpp
-
-// build.ps1 üretir: user/programlar/*.cpp'den ELF'ler. Son girdi {0, 0, 0}.
 struct GomuluElf {
     const char* ad;
     const uint8_t* bas;
@@ -59,75 +55,59 @@ const Program PROGRAM_TABLOSU[] = {PROGRAMLAR(GIRDI)};
 constexpr uint64_t SAYFA = pmm::SAYFA;
 constexpr uint64_t KOD_TABAN = 0x400000;
 constexpr uint64_t YIGIN_UST = 0x00007FFFFFF00000;
-constexpr uint64_t YIGIN_SAYFA = 8;         // altı eşlenmemiş: taşan #PF ile ölür
-constexpr int AZAMI_ARG = 9;     // program adı, araç yolu ve kabuğun sekiz sözcüğünün kalanı
-
-constexpr uint64_t RFLAGS_MASKE = 0x47700;  // syscall'da temizlenen: IF, DF, TF, AC, NT, IOPL
-
+constexpr uint64_t YIGIN_SAYFA = 8;
+constexpr int AZAMI_ARG = 9;
+constexpr uint64_t RFLAGS_MASKE = 0x47700;
 constexpr uint64_t hata(abi::Hata h) { return static_cast<uint64_t>(h); }
 constexpr uint64_t HATA_ADRES = hata(abi::HATA_ADRES), HATA_DEGER = hata(abi::HATA_DEGER), HATA_CAGRI = hata(abi::HATA_CAGRI);
 constexpr uint64_t HATA_IZIN = hata(abi::HATA_IZIN), HATA_TANITICI = hata(abi::HATA_TANITICI), HATA_BELLEK = hata(abi::HATA_BELLEK);
 constexpr uint64_t YAZ_AZAMI = abi::GIRIS_CIKIS_AZAMI, UYU_AZAMI_MS = 3600000;
-constexpr uint32_t AG_PARCA = 512;          // kullanıcı belleğinden kopyanın çekirdek yığınındaki parçası
-constexpr uint32_t AG_KONTROL_MS = 50;      // bloklayan okumada öldürülme denetimi
-constexpr uint64_t OBEK_AZAMI = 256 * 1024 * 1024;              // süreç başına
-constexpr uint64_t OBEK_YEDEK_SAYFA = 32 * 1024 * 1024 / SAYFA; // çekirdeğe kalmalı: tek süreç sistemi aç bırakamaz
-
-// Ölüm sebebi: istisna vektörü ya da bunlardan biri.
+constexpr uint32_t AG_PARCA = 512;
+constexpr uint32_t AG_KONTROL_MS = 50;
+constexpr uint64_t OBEK_AZAMI = 256 * 1024 * 1024;
+constexpr uint64_t OBEK_YEDEK_SAYFA = 32 * 1024 * 1024 / SAYFA;
 constexpr uint64_t OLUM_YOK = 0xFFFF, OLUM_OLDURME = 0xFFFE;
-
 enum class Durum : uint8_t { Bos, Calisiyor, Bitti };
-
 struct AcikDosya {
-    uint16_t dugum_art;         // düğüm + 1; 0: boş
+    uint16_t dugum_art;
     uint8_t kip;
     uint64_t konum;
 };
-
 struct Surec {
     Durum durum;
-    bool sessiz;                // öz sınama ve SYS_SINA hedefi: yazısı, ölümü ve reddi seriye ve kayda gitmez
-    bool sinanan;               // SYS_SINA hedefi: girdisi ve çıktısı sinama_tampon'da
-    bool toplanacak;            // bitse de yuvası verilmez: bekleyen sonucunu okumadı
+    bool sessiz;
+    bool sinanan;
+    bool toplanacak;
     volatile bool oldur;
     const char* ad;
-    uint64_t kimlik;            // görev kimliği
-    uint64_t kok;               // PML4
+    uint64_t kimlik;
+    uint64_t kok;
     uint64_t giris, ilk_rsp;
-    uint32_t yetenek;           // abi::Yetenek; başlarken verilir, değişmez
-    uint32_t tcp_maske;         // sahip olduğu tcp tanıtıcıları
-    uint32_t udp_maske;         // sahip olduğu udp tanıtıcıları
+    uint32_t yetenek;
+    uint32_t tcp_maske;
+    uint32_t udp_maske;
     AcikDosya dosyalar[abi::DOSYA_TANITICI_AZAMI];
-    uint64_t obek_son;          // abi::OBEK_TABAN'dan buraya eşli
+    uint64_t obek_son;
     uint64_t cikis_kodu;
     uint64_t olum, hata_kodu, adres, rip;
     uint32_t girdi_boy, girdi_konum;
     uint64_t cikti_toplam;
     alignas(16) uint8_t fpu[512];
 };
-
 constexpr int TABLO = 16;
 Surec tablo[TABLO];
-
-// SYS_SINA hedefinin girdisi (başlarken bir kez yazılır) ve çıktısının son baytları (halka).
 struct SinamaTamponu {
     char girdi[abi::GIRIS_CIKIS_AZAMI];
     char cikti[abi::SINAMA_CIKTI];
 };
 SinamaTamponu sinama_tampon[TABLO];
-
 SinamaTamponu& tampon(const Surec& s) { return sinama_tampon[&s - tablo]; }
 
-// Hedefin girdisi çağıranın belleğinden yuvaya, süreç başlamadan kopyalanır.
 struct SinamaGirdisi {
     uint64_t kok, adres;
     uint32_t boy;
 };
-
-// Yeni sürecin FPU durumu: varsayılan denetim yazmaçları, sıfır yazmaçlar. Firmware'in
-// ya da önceki sürecin izi kalmasın.
 alignas(16) uint8_t fpu_ilk[512];
-
 bool ayni(const char* a, const char* b)
 {
     while (*a && *a == *b) {
@@ -136,39 +116,31 @@ bool ayni(const char* a, const char* b)
     }
     return *a == *b;
 }
-
 const Program* program_bul(const char* ad)
 {
     for (const auto& p : PROGRAM_TABLOSU)
         if (ayni(p.ad, ad)) return &p;
     return nullptr;
 }
-
 const GomuluElf* elf_bul(const char* ad)
 {
     for (const GomuluElf* e = gomulu_elf_tablosu; e->ad; e++)
         if (ayni(e->ad, ad)) return e;
     return nullptr;
 }
-
 Surec* kimlikle_bul(uint64_t kimlik)
 {
     for (auto& s : tablo)
         if (s.durum != Durum::Bos && s.kimlik == kimlik) return &s;
     return nullptr;
 }
-
 Surec& simdiki()
 {
     Surec* s = kimlikle_bul(gorev::simdiki_kimlik());
     if (!s || s->durum != Durum::Calisiyor) cokme::panik("surec: surec olmayan gorevden sistem cagrisi");
     return *s;
 }
-
-// Bitmiş yuva yeni sürece verilebilir mi: SYS_SINA'nın bekleyeni sonucu okuyana dek hayır.
 bool verilebilir(const Surec& s) { return s.durum == Durum::Bitti && !s.toplanacak; }
-
-// Boş yuva ya da en eski bitmiş süreç. Kesmeler kapalı çağrılır.
 Surec* yuva_al()
 {
     Surec* secilen = nullptr;
@@ -178,7 +150,6 @@ Surec* yuva_al()
     }
     return secilen;
 }
-
 [[noreturn]] void bitir(Surec& s)
 {
     __asm__ volatile("cli" ::: "memory");
@@ -194,7 +165,6 @@ Surec* yuva_al()
         d.dugum_art = 0;
     }
     yakala::kapat(s.kimlik);
-    // Kendi tablolarını yıkmadan önce onlardan in; çekirdek yığını üst yarıda, durur.
     gorev::fpu_kur(nullptr);
     gorev::alan_kur(vmm::cekirdek_koku());
     vmm::alan_yok_et(s.kok);
@@ -202,7 +172,6 @@ Surec* yuva_al()
     s.durum = Durum::Bitti;
     gorev_bitti();
 }
-
 void surec_gorevi(void* arg)
 {
     auto* s = static_cast<Surec*>(arg);
@@ -214,7 +183,6 @@ void surec_gorevi(void* arg)
     gorev::fpu_kur(s->fpu);
     kullaniciya_gir(s->giris, s->ilk_rsp);
 }
-
 bool yigin_esle(uint64_t kok)
 {
     for (uint64_t i = 1; i <= YIGIN_SAYFA; i++) {
@@ -223,9 +191,6 @@ bool yigin_esle(uint64_t kok)
     }
     return true;
 }
-
-// Yığının üstüne, _start'ın beklediği düzende: argc, argv[], NULL, metinler.
-// Sürecin kendi sayfası: HHDM'den yazılır, hepsi tek sayfaya sığmalı.
 bool argumanlari_diz(uint64_t kok, const char* ad, int adet, const char* const* arg, uint64_t& rsp)
 {
     uint64_t f, b;
@@ -233,7 +198,6 @@ bool argumanlari_diz(uint64_t kok, const char* ad, int adet, const char* const* 
     auto* sayfa = vmm::fiz<uint8_t>(f);
     uint64_t ust = SAYFA;
     uint64_t adres[AZAMI_ARG];
-
     const auto metin_koy = [&](const char* m) {
         uint64_t n = 0;
         while (m[n]) n++;
@@ -248,7 +212,6 @@ bool argumanlari_diz(uint64_t kok, const char* ad, int adet, const char* const* 
         if (!metin_koy(arg[i])) return false;
         adres[i + 1] = YIGIN_UST - SAYFA + ust;
     }
-
     const uint64_t argc = static_cast<uint64_t>(adet) + 1;
     ust &= ~15ull;
     ust -= (argc + 2) * 8;
@@ -260,8 +223,6 @@ bool argumanlari_diz(uint64_t kok, const char* ad, int adet, const char* const* 
     rsp = YIGIN_UST - SAYFA + ust;
     return true;
 }
-
-// Adres alanını kurar: kod salt okunur + çalıştırılır, yığın yazılır + NX.
 bool alan_doldur(uint64_t kok, const Program& p)
 {
     const uint64_t boy = static_cast<uint64_t>(p.son - p.bas);
@@ -273,9 +234,7 @@ bool alan_doldur(uint64_t kok, const Program& p)
     }
     return yigin_esle(kok);
 }
-
 void kullanicidan_al(uint64_t kok, uint64_t adres, uint8_t* hedef, uint64_t boy);
-
 uint64_t baslat_ic(const char* program, bool sessiz, uint32_t yetenek = 0, int arg_adet = 0, const char* const* arg = nullptr, const SinamaGirdisi* sg = nullptr)
 {
     const Program* p = program_bul(program);
@@ -283,8 +242,6 @@ uint64_t baslat_ic(const char* program, bool sessiz, uint32_t yetenek = 0, int a
     if (!p && !e) return 0;
     const uint64_t kok = vmm::alan_olustur();
     if (!kok) return 0;
-
-    // Ham programlar argüman almaz; yığın sınamaları rsp'nin tepede başlamasına güvenir.
     uint64_t giris = KOD_TABAN, rsp = YIGIN_UST;
     bool oldu;
     if (p) {
@@ -305,8 +262,6 @@ uint64_t baslat_ic(const char* program, bool sessiz, uint32_t yetenek = 0, int a
         vmm::alan_yok_et(kok);
         return 0;
     }
-
-    // Yuva doldurulmadan görev çalışmaya başlamasın.
     cpu::KesmesizBolge bolge;
     Surec* s = yuva_al();
     if (!s) {
@@ -337,9 +292,6 @@ uint64_t baslat_ic(const char* program, bool sessiz, uint32_t yetenek = 0, int a
     }
     return s->kimlik;
 }
-
-// [adres, adres+boy) sürecin eşli sayfaları mı, gereken izinlerle? Çekirdek bu
-// belleğe HHDM'den erişir, sayfa izni orada işlemez: yazacaksa burası denetler.
 bool kullanici_erisir(uint64_t kok, uint64_t adres, uint64_t boy, uint64_t gereken)
 {
     if (adres >= vmm::KULLANICI_UST || boy > vmm::KULLANICI_UST - adres) return false;
@@ -351,12 +303,8 @@ bool kullanici_erisir(uint64_t kok, uint64_t adres, uint64_t boy, uint64_t gerek
         if (s == son) return true;
     }
 }
-
 bool kullanici_okunur(uint64_t kok, uint64_t adres, uint64_t boy) { return kullanici_erisir(kok, adres, boy, vmm::KULLANICI); }
-
 bool kullanici_yazilir(uint64_t kok, uint64_t adres, uint64_t boy) { return kullanici_erisir(kok, adres, boy, vmm::KULLANICI | vmm::YAZILIR); }
-
-// Aralık önceden denetlenmiş olmalı.
 void kullanicidan_al(uint64_t kok, uint64_t adres, uint8_t* hedef, uint64_t boy)
 {
     for (uint64_t i = 0; i < boy; i++) {
@@ -364,7 +312,6 @@ void kullanicidan_al(uint64_t kok, uint64_t adres, uint8_t* hedef, uint64_t boy)
         hedef[i] = vmm::alan_cevir(kok, adres + i, f, b) ? *vmm::fiz<const uint8_t>(f) : 0;
     }
 }
-
 void kullaniciya_ver(uint64_t kok, uint64_t adres, const uint8_t* kaynak, uint64_t boy)
 {
     for (uint64_t i = 0; i < boy; i++) {
@@ -372,10 +319,6 @@ void kullaniciya_ver(uint64_t kok, uint64_t adres, const uint8_t* kaynak, uint64
         if (vmm::alan_cevir(kok, adres + i, f, b)) *vmm::fiz<uint8_t>(f) = kaynak[i];
     }
 }
-
-// Geçerli UTF-8 dizisinin boyu; değilse 0. Fazla uzun kodlama, vekil çift ve U+10FFFF
-// üstü reddedilir. C1 denetim kodları da (C2 80..9F): U+009B, UTF-8 terminalde ESC [ demek.
-// Dizi çağrı içinde bitmeli: kullanıcı tarafı harfi bölmez (bkz. __konsol_cikisi).
 int utf8_boyu(const uint8_t* d, uint64_t kalan)
 {
     const uint8_t k = d[0];
@@ -400,13 +343,11 @@ int utf8_boyu(const uint8_t* d, uint64_t kalan)
         if (d[i] < 0x80 || d[i] > 0xBF) return 0;
     return boy;
 }
-
 uint64_t yaz_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
 {
     if (boy > YAZ_AZAMI) return HATA_DEGER;
     if (!kullanici_okunur(s.kok, adres, boy)) return HATA_ADRES;
     if (s.sinanan) {
-        // Terminale gitmez; çağıran yalnız son SINAMA_CIKTI baytı görür.
         SinamaTamponu& t = tampon(s);
         for (uint64_t i = 0; i < boy; i += AG_PARCA) {
             uint8_t parca[AG_PARCA];
@@ -421,7 +362,6 @@ uint64_t yaz_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
     uint8_t parca[AG_PARCA];
     uint64_t i = 0;
     while (i < boy) {
-        // Dizi parça sınırında bölünmesin: son üç baytı bir sonraki parçaya bırak.
         const uint64_t kac = boy - i < AG_PARCA ? boy - i : AG_PARCA;
         kullanicidan_al(s.kok, adres + i, parca, kac);
         const uint64_t sinir = i + kac == boy ? kac : kac - 3;
@@ -437,7 +377,6 @@ uint64_t yaz_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
                 for (int m = 0; m < n; m++) seri::yaz(static_cast<char>(parca[j + m]));
                 j += static_cast<uint64_t>(n);
             } else {
-                // Süreç de kaçış dizisiyle terminali bozamasın.
                 seri::yaz('.');
                 j++;
             }
@@ -447,21 +386,17 @@ uint64_t yaz_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
     return boy;
 }
 
-// Ön plan sürecinin girdisi: Enter'la biten satırların halkası, süreç okuyana dek burada.
 constexpr uint32_t GIRDI_BOY = abi::GIRIS_CIKIS_AZAMI;
 constexpr uint64_t GIRDI_KONTROL_MS = 10;
 uint64_t on_plan;
 char girdi[GIRDI_BOY];
 uint32_t girdi_bas, girdi_adet;
 volatile bool girdi_bitti;
-
-// Yalnızca ön plan okur: arka plandaki süreç terminalin girdisini çalamasın.
 uint64_t satir_oku_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
 {
     if (!boy || boy > YAZ_AZAMI) return HATA_DEGER;
     if (!kullanici_yazilir(s.kok, adres, boy)) return HATA_ADRES;
     if (s.sinanan) {
-        // Girdi satır satır verilir; sonu satır sonsuz da olabilir. Bitince 0: hedef beklemez.
         const SinamaTamponu& t = tampon(s);
         uint32_t n = 0;
         while (s.girdi_konum + n < s.girdi_boy && n < boy && t.girdi[s.girdi_konum + n++] != '\n') {}
@@ -495,7 +430,6 @@ uint64_t satir_oku_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
         gorev::uyu(cpu::tsc() + GIRDI_KONTROL_MS * (zaman::tsc_hz() / 1000));
     }
 }
-
 uint64_t uyu_cagrisi(Surec& s, uint64_t ms)
 {
     if (ms > UYU_AZAMI_MS) return HATA_DEGER;
@@ -503,7 +437,6 @@ uint64_t uyu_cagrisi(Surec& s, uint64_t ms)
     while (cpu::tsc() < hedef && !s.oldur) gorev::uyu(hedef);
     return 0;
 }
-
 uint64_t tcp_hatasi(tcp::Sonuc r)
 {
     switch (r) {
@@ -518,10 +451,7 @@ uint64_t tcp_hatasi(tcp::Sonuc r)
     }
     return HATA_DEGER;
 }
-
-// Tanıtıcılar çekirdekte global sayılar: süreç yalnızca kendi açtığını kullanır.
 bool tcp_sahibi(const Surec& s, uint64_t t) { return t < 32 && (s.tcp_maske >> t & 1); }
-
 uint64_t tcp_bagla_cagrisi(Surec& s, uint64_t ip, uint64_t port)
 {
     if (ip > 0xFFFFFFFF || !port || port > 65535) return HATA_DEGER;
@@ -531,7 +461,6 @@ uint64_t tcp_bagla_cagrisi(Surec& s, uint64_t ip, uint64_t port)
     s.tcp_maske |= 1u << t;
     return static_cast<uint64_t>(t);
 }
-
 uint64_t tcp_gonder_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy)
 {
     if (!tcp_sahibi(s, t)) return HATA_TANITICI;
@@ -548,7 +477,6 @@ uint64_t tcp_gonder_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy)
     }
     return boy;
 }
-
 uint64_t tcp_oku_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy, uint64_t ms)
 {
     if (!tcp_sahibi(s, t)) return HATA_TANITICI;
@@ -559,7 +487,6 @@ uint64_t tcp_oku_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy, uin
     const uint32_t kac = static_cast<uint32_t>(boy < AG_PARCA ? boy : AG_PARCA);
     const uint64_t bitis = zaman::ms() + ms;
     for (;;) {
-        // Parça parça bekle: uzun okumadaki süreç öldürülebilsin.
         const uint64_t simdi = zaman::ms();
         const uint64_t kalan = bitis > simdi ? bitis - simdi : 0;
         const int32_t n = tcp::oku(static_cast<int>(t), parca, kac, static_cast<uint32_t>(kalan < AG_KONTROL_MS ? kalan : AG_KONTROL_MS));
@@ -572,9 +499,7 @@ uint64_t tcp_oku_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy, uin
         if (!kalan) return hata(abi::HATA_ZAMAN_ASIMI);
     }
 }
-
 bool udp_sahibi(const Surec& s, uint64_t t) { return t < udp::YUVA_AZAMI && (s.udp_maske >> t & 1); }
-
 uint64_t udp_ac_cagrisi(Surec& s, uint64_t ip, uint64_t port)
 {
     if (ip > 0xFFFFFFFF || !port || port > 65535) return HATA_DEGER;
@@ -583,7 +508,6 @@ uint64_t udp_ac_cagrisi(Surec& s, uint64_t ip, uint64_t port)
     s.udp_maske |= 1u << t;
     return static_cast<uint64_t>(t);
 }
-
 uint64_t udp_gonder_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy)
 {
     if (!udp_sahibi(s, t)) return HATA_TANITICI;
@@ -599,8 +523,6 @@ uint64_t udp_gonder_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy)
     }
     return HATA_TANITICI;
 }
-
-// Dönen boy paketin boyudur, tampondan büyükse fazlası atılmıştır.
 uint64_t udp_oku_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy, uint64_t ms)
 {
     if (!udp_sahibi(s, t)) return HATA_TANITICI;
@@ -617,7 +539,6 @@ uint64_t udp_oku_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy, uin
     kullaniciya_ver(s.kok, adres, veri, boy < gelen ? boy : gelen);
     return gelen;
 }
-
 uint64_t rastgele_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
 {
     if (boy > YAZ_AZAMI) return HATA_DEGER;
@@ -631,7 +552,6 @@ uint64_t rastgele_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
     }
     return boy;
 }
-
 uint64_t udp_kapat_cagrisi(Surec& s, uint64_t t)
 {
     if (!udp_sahibi(s, t)) return HATA_TANITICI;
@@ -639,7 +559,6 @@ uint64_t udp_kapat_cagrisi(Surec& s, uint64_t t)
     udp::kapat(static_cast<int>(t));
     return 0;
 }
-
 uint64_t ag_bilgi_cagrisi(Surec& s, uint64_t adres)
 {
     if (!kullanici_yazilir(s.kok, adres, sizeof(abi::AgBilgi))) return HATA_ADRES;
@@ -648,7 +567,6 @@ uint64_t ag_bilgi_cagrisi(Surec& s, uint64_t adres)
     kullaniciya_ver(s.kok, adres, reinterpret_cast<const uint8_t*>(&b), sizeof b);
     return 0;
 }
-
 uint64_t yakala_oku_cagrisi(Surec& s, uint64_t baslik, uint64_t adres, uint64_t boy, uint64_t ms)
 {
     if (!yakala::sahip_mi(s.kimlik)) return HATA_TANITICI;
@@ -673,7 +591,6 @@ uint64_t yakala_oku_cagrisi(Surec& s, uint64_t baslik, uint64_t adres, uint64_t 
     kullaniciya_ver(s.kok, adres, c.veri, boy < c.boy ? boy : c.boy);
     return c.boy;
 }
-
 uint64_t tcp_kapat_cagrisi(Surec& s, uint64_t t)
 {
     if (!tcp_sahibi(s, t)) return HATA_TANITICI;
@@ -687,7 +604,6 @@ struct TaramaHedefi {
     uint16_t bas;
     uint64_t adet;
 };
-
 void tarama_bildir(void* baglam, uint16_t port, tcp::PortDurumu d)
 {
     auto* h = static_cast<TaramaHedefi*>(baglam);
@@ -695,9 +611,6 @@ void tarama_bildir(void* baglam, uint16_t port, tcp::PortDurumu d)
     kullaniciya_ver(h->kok, h->adres + (port - h->bas), &deger, 1);
     h->adet++;
 }
-
-// Yetki çekirdekte: aktif tarama yalnızca kendi laboratuvar ağımıza. Kullanıcı ağı
-// QEMU üzerinden internete de çıkar; program ne isterse istesin oraya SYN yağmaz.
 uint64_t tara_cagrisi(Surec& s, uint64_t ip, uint64_t bas, uint64_t son, uint64_t adres)
 {
     if (ip > 0xFFFFFFFF) return HATA_DEGER;
@@ -709,8 +622,6 @@ uint64_t tara_cagrisi(Surec& s, uint64_t ip, uint64_t bas, uint64_t son, uint64_
     const tcp::Sonuc r = tcp::tara(static_cast<uint32_t>(ip), static_cast<uint16_t>(bas), static_cast<uint16_t>(son), tarama_bildir, &h, o, &s.oldur);
     return r == tcp::Sonuc::Tamam ? h.adet : tcp_hatasi(r);
 }
-
-// Yol denetimle kullanım arasında değişemesin: çekirdek kopyası üzerinde çalışılır.
 uint64_t yol_al(const Surec& s, uint64_t adres, uint64_t boy, char* hedef)
 {
     if (!boy || boy > abi::YOL_AZAMI) return HATA_DEGER;
@@ -718,12 +629,10 @@ uint64_t yol_al(const Surec& s, uint64_t adres, uint64_t boy, char* hedef)
     kullanicidan_al(s.kok, adres, reinterpret_cast<uint8_t*>(hedef), boy);
     return 0;
 }
-
 AcikDosya* dosya_tanitici(Surec& s, uint64_t t)
 {
     return t < abi::DOSYA_TANITICI_AZAMI && s.dosyalar[t].dugum_art ? &s.dosyalar[t] : nullptr;
 }
-
 uint64_t dosya_ac_cagrisi(Surec& s, uint64_t adres, uint64_t boy, uint64_t kip)
 {
     if (kip > abi::KIP_EKLE) return HATA_DEGER;
@@ -737,7 +646,6 @@ uint64_t dosya_ac_cagrisi(Surec& s, uint64_t adres, uint64_t boy, uint64_t kip)
     s.dosyalar[t] = AcikDosya{static_cast<uint16_t>(d + 1), static_cast<uint8_t>(kip), 0};
     return t;
 }
-
 uint64_t dosya_oku_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy)
 {
     AcikDosya* a = dosya_tanitici(s, t);
@@ -750,7 +658,7 @@ uint64_t dosya_oku_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy)
     while (okunan < boy) {
         const uint64_t kac = boy - okunan < AG_PARCA ? boy - okunan : AG_PARCA;
         const long n = dosya::oku(a->dugum_art - 1, a->konum, parca, kac);
-        if (n < 0) return okunan ? okunan : static_cast<uint64_t>(n);     // sessizce dosya sonu sayılmasın
+        if (n < 0) return okunan ? okunan : static_cast<uint64_t>(n);
         if (!n) break;
         kullaniciya_ver(s.kok, adres + okunan, parca, static_cast<uint64_t>(n));
         a->konum += static_cast<uint64_t>(n);
@@ -758,7 +666,6 @@ uint64_t dosya_oku_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy)
     }
     return okunan;
 }
-
 uint64_t dosya_yaz_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy)
 {
     AcikDosya* a = dosya_tanitici(s, t);
@@ -774,12 +681,10 @@ uint64_t dosya_yaz_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy)
         const long r = dosya::yaz(a->dugum_art - 1, parca, kac);
         if (r < 0) return yazilan ? yazilan : static_cast<uint64_t>(r);
         yazilan += static_cast<uint64_t>(r);
-        if (static_cast<uint64_t>(r) < kac) break;      // disk doldu: kısa yazma
+        if (static_cast<uint64_t>(r) < kac) break;
     }
     return yazilan;
 }
-
-// Yazan kipler hep sona ekler: konumu oynatmak yanıltırdı.
 uint64_t dosya_konum_cagrisi(Surec& s, uint64_t t, uint64_t konum)
 {
     AcikDosya* a = dosya_tanitici(s, t);
@@ -788,7 +693,6 @@ uint64_t dosya_konum_cagrisi(Surec& s, uint64_t t, uint64_t konum)
     a->konum = konum;
     return 0;
 }
-
 uint64_t dosya_kapat_cagrisi(Surec& s, uint64_t t)
 {
     AcikDosya* a = dosya_tanitici(s, t);
@@ -797,28 +701,24 @@ uint64_t dosya_kapat_cagrisi(Surec& s, uint64_t t)
     a->dugum_art = 0;
     return 0;
 }
-
 uint64_t dosya_sil_cagrisi(const Surec& s, uint64_t adres, uint64_t boy)
 {
     char yol[abi::YOL_AZAMI];
     if (const uint64_t h = yol_al(s, adres, boy, yol)) return h;
     return static_cast<uint64_t>(dosya::sil(yol, boy));
 }
-
 uint64_t dizin_olustur_cagrisi(const Surec& s, uint64_t adres, uint64_t boy)
 {
     char yol[abi::YOL_AZAMI];
     if (const uint64_t h = yol_al(s, adres, boy, yol)) return h;
     return static_cast<uint64_t>(dosya::dizin_olustur(yol, boy));
 }
-
 uint64_t girdi_ver(const Surec& s, uint64_t cikti, const abi::DizinGirdisi& g)
 {
     if (!kullanici_yazilir(s.kok, cikti, sizeof g)) return HATA_ADRES;
     kullaniciya_ver(s.kok, cikti, reinterpret_cast<const uint8_t*>(&g), sizeof g);
     return 0;
 }
-
 uint64_t dizin_oku_cagrisi(const Surec& s, uint64_t adres, uint64_t boy, uint64_t sira, uint64_t cikti)
 {
     char yol[abi::YOL_AZAMI];
@@ -829,7 +729,6 @@ uint64_t dizin_oku_cagrisi(const Surec& s, uint64_t adres, uint64_t boy, uint64_
     if (const uint64_t h = girdi_ver(s, cikti, g)) return h;
     return 1;
 }
-
 uint64_t dosya_bilgi_cagrisi(const Surec& s, uint64_t adres, uint64_t boy, uint64_t cikti)
 {
     char yol[abi::YOL_AZAMI];
@@ -839,9 +738,6 @@ uint64_t dosya_bilgi_cagrisi(const Surec& s, uint64_t adres, uint64_t boy, uint6
     if (r < 0) return static_cast<uint64_t>(r);
     return girdi_ver(s, cikti, g);
 }
-
-// Yarıda biterse (bellek o an bitti, süreç öldürülüyor) eşlenen kısım süreçte kalır;
-// son ona göre ilerler, süreç bitince hepsi geri döner.
 uint64_t obek_buyut_cagrisi(Surec& s, uint64_t bayt)
 {
     const uint64_t eski = s.obek_son;
@@ -858,9 +754,6 @@ uint64_t obek_buyut_cagrisi(Surec& s, uint64_t bayt)
     }
     return eski;
 }
-
-// Yol alan çağrının reddinde yol da kayda girer: Midas "bu yola ne denendi" diye sorar. Yol
-// okunamazsa (kötü adres) olay yine kaydedilir, yalnız yolsuz.
 void izin_reddini_kaydet(const Surec& s, uint64_t no, uint64_t a1, uint64_t a2)
 {
     if (no == abi::SYS_DOSYA_AC || no == abi::SYS_DOSYA_SIL || no == abi::SYS_DIZIN_OLUSTUR) {
@@ -871,16 +764,12 @@ void izin_reddini_kaydet(const Surec& s, uint64_t no, uint64_t a1, uint64_t a2)
     }
     denetim::kaydet(denetim::Olay::CagriReddi, s.kimlik, s.ad, no);
 }
-
 bool sonu(const char* s, uint64_t boy, const char* son)
 {
     uint64_t n = 0;
     while (son[n]) n++;
     return boy >= n && ayni(s + boy - n, son);
 }
-
-// Hedef `/prog/<ad>` ise gömülü program, `.rai` ise rs; ötekiler çalıştırılamaz. /prog salt
-// okunur, alt dizini yok ve açılışta gömülülerden dolar: yol ile koşan program aynıdır.
 const char* hedef_program(const char* yol, uint64_t boy)
 {
     constexpr char ON[] = "/prog/";
@@ -892,10 +781,6 @@ const char* hedef_program(const char* yol, uint64_t boy)
     }
     return sonu(yol, boy, ".rai") ? "rs" : nullptr;
 }
-
-// Hedef izinsiz, sessiz, terminalsiz bir alt süreçtir; yetkisi yoktur, o da SYS_SINA
-// çağıramaz. Çağıran bitene dek bekler; süre dolarsa hedef öldürülür. Yuva sonuç okunana
-// dek tutulur (toplanacak): bu arada başka sürece verilip sonuç karışmasın.
 uint64_t sina_cagrisi(Surec& s, uint64_t istek_adres, uint64_t sonuc_adres)
 {
     abi::SinamaIstegi istek;
@@ -904,18 +789,14 @@ uint64_t sina_cagrisi(Surec& s, uint64_t istek_adres, uint64_t sonuc_adres)
     if (!istek.sure_ms || istek.sure_ms > abi::SINAMA_SURE_AZAMI || istek.girdi_boy > abi::GIRIS_CIKIS_AZAMI || istek.arg_boy > abi::SINAMA_ARG_AZAMI) return HATA_DEGER;
     const auto girdi = reinterpret_cast<uint64_t>(istek.girdi), arg_adres = reinterpret_cast<uint64_t>(istek.arg);
     if (!kullanici_okunur(s.kok, girdi, istek.girdi_boy) || !kullanici_okunur(s.kok, arg_adres, istek.arg_boy)) return HATA_ADRES;
-
     char yol[abi::YOL_AZAMI + 1];
     if (const uint64_t r = yol_al(s, reinterpret_cast<uint64_t>(istek.yol), istek.yol_boy, yol)) return r;
-    // Yoldaki sıfır bayt ve denetim karakterini dosya katmanı reddeder (HATA_DEGER).
     yol[istek.yol_boy] = 0;
     abi::DizinGirdisi g;
     if (const long r = dosya::bilgi(yol, istek.yol_boy, g); r < 0) return static_cast<uint64_t>(r);
     if (g.dizin) return hata(abi::HATA_DIZIN);
     const char* program = hedef_program(yol, istek.yol_boy);
     if (!program) return HATA_DEGER;
-
-    // Her argüman sıfırla biter; sıfırla bitmeyen blok yarım argüman taşır.
     char arg_tampon[abi::SINAMA_ARG_AZAMI];
     kullanicidan_al(s.kok, arg_adres, reinterpret_cast<uint8_t*>(arg_tampon), istek.arg_boy);
     if (istek.arg_boy && arg_tampon[istek.arg_boy - 1]) return HATA_DEGER;
@@ -928,14 +809,11 @@ uint64_t sina_cagrisi(Surec& s, uint64_t istek_adres, uint64_t sonuc_adres)
         arg[adet++] = arg_tampon + i;
         while (arg_tampon[i]) i++;
     }
-
     const SinamaGirdisi sg{s.kok, girdi, static_cast<uint32_t>(istek.girdi_boy)};
     const uint64_t bas = zaman::ms();
     const uint64_t k = baslat_ic(program, true, 0, adet, arg, &sg);
     if (!k) return hata(abi::HATA_MESGUL);
     denetim::kaydet(denetim::Olay::Sinama, s.kimlik, s.ad, 0, 0, yol, static_cast<uint32_t>(istek.yol_boy));
-
-    // Bekleyen öldürülürse hedefi de götürür; dönüşte kendisi ölür, sonucu kimse okumaz.
     bool asim = false, kesildi = false;
     for (;;) {
         {
@@ -952,7 +830,6 @@ uint64_t sina_cagrisi(Surec& s, uint64_t istek_adres, uint64_t sonuc_adres)
         }
         zaman::bekle_ms(1);
     }
-
     static abi::SinamaSonucu r[TABLO];
     abi::SinamaSonucu& c = r[&s - tablo];
     c = abi::SinamaSonucu{};
@@ -982,14 +859,12 @@ uint64_t sina_cagrisi(Surec& s, uint64_t istek_adres, uint64_t sonuc_adres)
     return 0;
 }
 
-} // namespace
+}
 
-// syscall.S buraya kesmeler açık, sürecin çekirdek yığınında gelir.
 extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4)
 {
     Surec& s = simdiki();
     uint64_t sonuc = HATA_CAGRI;
-    // İzin her şeyden önce: yetkisiz süreç argümanlarının geçerliliğini de öğrenemez.
     const bool ag_izni = s.yetenek & abi::YET_AG, tara_izni = s.yetenek & abi::YET_TARA, yaz_izni = s.yetenek & abi::YET_YAZ, yakala_izni = s.yetenek & abi::YET_YAKALA;
     const bool sina_izni = s.yetenek & abi::YET_SINA;
     switch (no) {
@@ -1041,27 +916,21 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     donus_denetimi();
     return sonuc;
 }
-
 void kur()
 {
     using namespace cpu;
     msr_yaz(MSR_EFER, msr_oku(MSR_EFER) | EFER_SCE);
-    // sysret'te CS = taban+16, SS = taban+8: gdt.hpp'deki sıra bunun için.
     msr_yaz(MSR_STAR, static_cast<uint64_t>(gdt::CEKIRDEK_VERI) << 48 | static_cast<uint64_t>(gdt::CEKIRDEK_KOD) << 32);
     msr_yaz(MSR_LSTAR, reinterpret_cast<uint64_t>(syscall_giris));
     msr_yaz(MSR_FMASK, RFLAGS_MASKE);
-
-    // Çekirdek FPU kullanmıyor (-mgeneral-regs-only). Süreç için temiz bir durum
-    // hazırla; çekirdek görevlerinde TS açık kalır, kazara kullanım panik olur.
     uint64_t cr4_yeni = cr4() | CR4_OSFXSR | CR4_OSXMMEXCPT;
     cr4_yaz(cr4_yeni);
     cr0_yaz((cr0() | CR0_MP | CR0_NE) & ~(CR0_EM | CR0_TS));
     __asm__ volatile("fninit");
     fxsave(fpu_ilk);
-    for (unsigned i = 32; i < 416; i++) fpu_ilk[i] = 0;     // ST0-7 ve XMM0-15
-    *reinterpret_cast<uint32_t*>(fpu_ilk + 24) = 0x1F80;    // MXCSR: hepsi maskeli
+    for (unsigned i = 32; i < 416; i++) fpu_ilk[i] = 0;
+    *reinterpret_cast<uint32_t*>(fpu_ilk + 24) = 0x1F80;
     cr0_yaz(cr0() | CR0_TS);
-
     bool smep = false, smap = false, umip = false;
     if (cpuid(0).eax >= 7) {
         const CpuidSonucu y = cpuid(7);
@@ -1070,10 +939,9 @@ void kur()
         umip = y.ecx & (1u << 2);
     }
     if (smep) cr4_yeni |= CR4_SMEP;
-    if (smap) cr4_yeni |= CR4_SMAP;         // çekirdek süreç belleğine HHDM'den erişir
+    if (smap) cr4_yeni |= CR4_SMAP;
     if (umip) cr4_yeni |= CR4_UMIP;
     cr4_yaz(cr4_yeni);
-
     seri::yaz("Surecler  : syscall acik, FPU/SSE surec basina; SMEP ");
     seri::yaz(smep ? "acik" : "yok");
     seri::yaz(", SMAP ");
@@ -1082,9 +950,7 @@ void kur()
     seri::yaz(umip ? "acik" : "yok");
     seri::yaz('\n');
 }
-
 uint64_t baslat(const char* program, uint32_t yetenek, int arg_adet, const char* const* arg) { return baslat_ic(program, false, yetenek, arg_adet, arg); }
-
 uint64_t baslat_on_plan(const char* program, uint32_t yetenek, int arg_adet, const char* const* arg)
 {
     if (on_plan) return 0;
@@ -1096,18 +962,14 @@ uint64_t baslat_on_plan(const char* program, uint32_t yetenek, int arg_adet, con
     on_plan = baslat_ic(program, false, yetenek, arg_adet, arg);
     return on_plan;
 }
-
 uint64_t on_plan_kimlik() { return on_plan; }
-
 bool on_plan_yasiyor()
 {
     cpu::KesmesizBolge bolge;
     const Surec* s = kimlikle_bul(on_plan);
     return s && s->durum == Durum::Calisiyor;
 }
-
 void on_plan_birak() { on_plan = 0; }
-
 bool on_plan_satir(const char* metin, uint32_t boy)
 {
     cpu::KesmesizBolge bolge;
@@ -1116,9 +978,7 @@ bool on_plan_satir(const char* metin, uint32_t boy)
     girdi[(girdi_bas + girdi_adet++) % GIRDI_BOY] = '\n';
     return true;
 }
-
 void on_plan_girdi_bitti() { girdi_bitti = true; }
-
 bool oldur(uint64_t kimlik)
 {
     cpu::KesmesizBolge bolge;
@@ -1128,7 +988,6 @@ bool oldur(uint64_t kimlik)
     gorev::durt(kimlik);
     return true;
 }
-
 uint64_t ada_gore_bul(const char* ad)
 {
     cpu::KesmesizBolge bolge;
@@ -1138,7 +997,6 @@ uint64_t ada_gore_bul(const char* ad)
     }
     return 0;
 }
-
 bool bitmesini_bekle(uint64_t kimlik, uint32_t zaman_asimi_ms)
 {
     const uint64_t bitis = zaman::ms() + zaman_asimi_ms;
@@ -1149,7 +1007,6 @@ bool bitmesini_bekle(uint64_t kimlik, uint32_t zaman_asimi_ms)
         zaman::bekle_ms(1);
     }
 }
-
 void programlari_yaz()
 {
     int sutun = 0;
@@ -1166,7 +1023,6 @@ void programlari_yaz()
     }
     seri::yaz('\n');
 }
-
 void listele()
 {
     seri::yaz("  KIMLIK  DURUM\n");
@@ -1197,7 +1053,6 @@ void listele()
         }
     }
 }
-
 void istisna(const KesmeBilgisi& b)
 {
     Surec& s = simdiki();
@@ -1223,7 +1078,6 @@ void istisna(const KesmeBilgisi& b)
     }
     bitir(s);
 }
-
 void donus_denetimi()
 {
     Surec* s = kimlikle_bul(gorev::simdiki_kimlik());
@@ -1240,24 +1094,18 @@ void donus_denetimi()
     }
 }
 
-// ---- Öz sınama ------------------------------------------------------------
-
 namespace {
 
 constexpr uint64_t HERHANGI = ~0ull;
-// Sayfa hatası kodu: P=1 (izin), W=2, U=4, I=16 (komut okuma).
 constexpr uint64_t PF_U = 4, PF_P = 1, PF_W = 2, PF_I = 16;
-
 struct Beklenti {
     const char* program;
-    uint64_t olum;      // OLUM_YOK: normal çıkış, kod 0
+    uint64_t olum;
     uint64_t hata;
 };
-
 constexpr Beklenti BEKLENTILER[] = {
     {"merhaba", OLUM_YOK, 0},
     {"cagri_sinama", OLUM_YOK, 0},
-    // Bellek: çekirdek görünmez, kod yazılmaz, yığın çalışmaz, taşan yığın ölür.
     {"null_oku", 14, PF_U},
     {"cekirdek_oku", 14, PF_U | PF_P},
     {"hhdm_yaz", 14, PF_U | PF_P | PF_W},
@@ -1265,9 +1113,7 @@ constexpr Beklenti BEKLENTILER[] = {
     {"kod_yaz", 14, PF_U | PF_P | PF_W},
     {"yigin_calistir", 14, PF_U | PF_P | PF_I},
     {"yigin_tasma", 14, PF_U | PF_W},
-    // Kötü rsp ile syscall: çekirdek kendi yığınına geçer, süreç dönünce ölür.
     {"kotu_rsp", 14, PF_U | PF_P | PF_W},
-    // Ayrıcalıklı komutlar ve çekirdek kapıları.
     {"cli_dene", 13, HERHANGI},
     {"hlt_dene", 13, HERHANGI},
     {"port_dene", 13, HERHANGI},
@@ -1278,13 +1124,10 @@ constexpr Beklenti BEKLENTILER[] = {
     {"x87_istisna", 16, HERHANGI},
     {"gecersiz_komut", 6, HERHANGI},
     {"sifira_bol", 0, HERHANGI},
-    // ELF: argümansız C++ programı, segment izinleri sayfaya geçmiş olmalı.
     {"cpp_sinama", OLUM_YOK, 0},
     {"rodata_yaz", 14, PF_U | PF_P | PF_W},
-    // Öbek: büyür, yazılır, kod olarak çalışmaz (son satır sınıyor), kötü boy reddedilir.
     {"obek_sinama", 14, PF_U | PF_P | PF_I},
 };
-
 void yanlis(const char* program, const char* neden)
 {
     seri::yaz("surec oz sinama: ");
@@ -1294,7 +1137,6 @@ void yanlis(const char* program, const char* neden)
     seri::yaz('\n');
     cokme::panik("surec oz sinama basarisiz");
 }
-
 Surec& bitene_dek(const char* program, uint64_t kimlik)
 {
     if (!kimlik) yanlis(program, "baslatilamadi");
@@ -1304,13 +1146,12 @@ Surec& bitene_dek(const char* program, uint64_t kimlik)
     return *s;
 }
 
-} // namespace
+}
 
 void oz_sinama()
 {
     const uint64_t alan_once = vmm::alan_sayfa_sayisi();
     uint32_t adet = 0;
-
     for (const auto& b : BEKLENTILER) {
         Surec& s = bitene_dek(b.program, baslat_ic(b.program, true));
         if (s.olum != b.olum) {
@@ -1325,8 +1166,6 @@ void oz_sinama()
         if (b.olum != OLUM_YOK && b.hata != HERHANGI && s.hata_kodu != b.hata) yanlis(b.program, "hata kodu beklenen degil");
         adet++;
     }
-
-    // swapgs: sürecin GS tabanı syscall ve halka 3'teki kesmelerden sonra da 0.
     {
         Surec& s = bitene_dek("gs_oku", baslat_ic("gs_oku", true));
         if (s.olum != 14 || s.hata_kodu != PF_U) yanlis("gs_oku", "beklenen sebeple bitmedi");
@@ -1338,21 +1177,16 @@ void oz_sinama()
         }
         adet++;
     }
-
-    // Kanonik olmayan rsp: işlemciye göre #SS ya da #GP; ikisi de sürecin ölümü.
     {
         Surec& s = bitene_dek("kanonik_olmayan_rsp", baslat_ic("kanonik_olmayan_rsp", true));
         if (s.olum != 12 && s.olum != 13) yanlis("kanonik_olmayan_rsp", "beklenen sebeple bitmedi");
         adet++;
     }
-
-    // Argümanlar: yığından doğru okunmalı; fazlası ve dev metin reddedilmeli.
     {
         const char* const iki[] = {"bir", "iki"};
         const Surec& s = bitene_dek("cpp_sinama", baslat_ic("cpp_sinama", true, 0, 2, iki));
         if (s.olum != OLUM_YOK || s.cikis_kodu) yanlis("cpp_sinama", "argumanlar yanlis");
         adet++;
-
         const char* const cok[AZAMI_ARG] = {"1", "2", "3", "4", "5", "6", "7", "8"};
         if (baslat_ic("cpp_sinama", true, 0, AZAMI_ARG, cok)) yanlis("cpp_sinama", "fazla arguman kabul edildi");
         static char dev[SAYFA + 1];
@@ -1360,8 +1194,6 @@ void oz_sinama()
         const char* const buyuk[] = {dev};
         if (baslat_ic("cpp_sinama", true, 0, 1, buyuk)) yanlis("cpp_sinama", "dev arguman kabul edildi");
     }
-
-    // C++ çalışma zamanı: istisna, RTTI, kaçak; yakalanmayan istisna süreci bitirir.
     {
         const Surec& s = bitene_dek("istisna_sinama", baslat_ic("istisna_sinama", true));
         if (s.olum != OLUM_YOK || s.cikis_kodu) {
@@ -1398,9 +1230,6 @@ void oz_sinama()
         if (y.olum != 14 || y.hata_kodu != (PF_U | PF_W)) yanlis("istisna_sinama", "yigin korumasi calismadi");
         adet++;
     }
-
-    // Yetenekler: her bileşimde izinli çağrı açık, izinsiz olan kapalı olmalı.
-    // Ağ kartı henüz kurulmadı, yani izinli çağrı "ağ yok"a kadar iner.
     {
         const struct {
             const char* kip;
@@ -1420,17 +1249,11 @@ void oz_sinama()
             adet++;
         }
     }
-
-    // Maskesiz SSE hatası gerçek işlemcide #XM ile öldürür; QEMU'nun yazılım
-    // emülasyonu (TCG) #XM üretmez, program sürer. İkisinde de çekirdek ayakta kalmalı.
     {
         Surec& s = bitene_dek("sse_istisna", baslat_ic("sse_istisna", true));
         if (s.olum != 19 && !(s.olum == OLUM_YOK && s.cikis_kodu == 99)) yanlis("sse_istisna", "beklenen sebeple bitmedi");
         adet++;
     }
-
-    // Aynı anda: iki süreç aynı sanal adreste farklı değer tutar, biri çökerken
-    // öteki etkilenmez, sonsuz döngü işlemciyi alamaz.
     const uint64_t a = baslat_ic("ayni_adres", true), b = baslat_ic("ayni_adres", true);
     const uint64_t coken = baslat_ic("null_oku", true), inatci = baslat_ic("dongu", true);
     const uint64_t f1 = baslat_ic("fpu_sakla", true), f2 = baslat_ic("fpu_sakla", true);
@@ -1458,20 +1281,15 @@ void oz_sinama()
         if (s2.olum != OLUM_YOK || s2.cikis_kodu) yanlis("fpu_sakla", "yazmaclar karisti");
     }
     adet += 5;
-
-    // Öteki süreçlerin değerleri yazmaçlardayken başlayan süreç sıfır görmeli.
     {
         const Surec& t = bitene_dek("fpu_temiz", baslat_ic("fpu_temiz", true));
         if (t.olum != OLUM_YOK || t.cikis_kodu) yanlis("fpu_temiz", "onceki surecin izi kaldi");
         adet++;
     }
-
-    zaman::bekle_ms(20);                    // buraya dönebildik: döngü önlendi
+    zaman::bekle_ms(20);
     if (!oldur(inatci)) yanlis("dongu", "kendiliginden bitti");
     if (bitene_dek("dongu", inatci).olum != OLUM_OLDURME) yanlis("dongu", "oldurulemedi");
     adet++;
-
-    // SYS_SINA hedefinin yuvası, bekleyen sonucu okuyana dek başka sürece verilmez.
     {
         const SinamaGirdisi sg{vmm::cekirdek_koku(), 0, 0};
         Surec& s = bitene_dek("merhaba", baslat_ic("merhaba", true, 0, 0, nullptr, &sg));
@@ -1480,18 +1298,14 @@ void oz_sinama()
         if (!verilebilir(s)) yanlis("sinama", "sonucu okunan yuva verilmiyor");
         adet++;
     }
-
     if (vmm::alan_sayfa_sayisi() != alan_once) yanlis("bellek", "surec sayfalari geri donmedi");
-
-    // Öz sınama izi kalmasın: `ps` boş başlasın.
     {
         cpu::KesmesizBolge bolge;
         for (auto& s : tablo) s = Surec{};
     }
-
     seri::yaz("surec oz sinama: ");
     seri::yaz_sayi(adet);
     seri::yaz(" program dogru bitti (cekirdek okuma, ayricalikli komut, W^X, kotu isaretci, kotu yigin, FPU ayrimi); bellek geri dondu.\n");
 }
 
-} // namespace surec
+}

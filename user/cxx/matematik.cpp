@@ -1,26 +1,16 @@
-// Matematik: x87 komutlarıyla. 64 bit mantis çift duyarlıklıya inerken yuvarlanır,
-// sonuç neredeyse her zaman en yakın double olur (kesin yuvarlama garantisi yok).
-// Üç terimli pi/2 dışında işlemciye güvenilmez: fsin'in içindeki pi yalnızca 66 bit,
-// sin(pi) o yüzden gerçek işlemcide 12. hanede yanlış çıkar.
 #include <stdint.h>
 
 namespace {
 
 constexpr double SONSUZ = __builtin_inf(), NAN_D = __builtin_nan("");
-
-// pi/2'nin parçaları: P1 33 bit, 2^31'in altındaki q ile çarpımı tam; P1 + P2 + P3 ~157 bit.
 constexpr long double P1 = 0x1.921FB544p0L;
 constexpr long double P2 = 0x0.0000000042D18469898CC517p0L;
 constexpr long double P3 = 0x0.00000000000000000000000001B839A252049C11p0L;
-
 long double yuvarla_tam(long double x)
 {
     __asm__ volatile("frndint" : "+t"(x));
     return x;
 }
-
-// x = q * pi/2 + r, |r| <= pi/4. |x| >= 2^30'da doğruluk düşer (Payne-Hanek yok):
-// fprem1'in pi'si 66 bit, sonuç yalnızca kaba.
 long double indirge(long double x, int& q)
 {
     if (__builtin_fabsl(x) >= 1073741824.0L) {
@@ -45,27 +35,21 @@ long double indirge(long double x, int& q)
     q = static_cast<int>(static_cast<int64_t>(n) & 3);
     return x - n * P1 - n * P2 - n * P3;
 }
-
 long double x87_sin(long double r)
 {
     __asm__ volatile("fsin" : "+t"(r));
     return r;
 }
-
 long double x87_cos(long double r)
 {
     __asm__ volatile("fcos" : "+t"(r));
     return r;
 }
-
 long double x87_tan(long double r)
 {
-    // fptan sonucu st(1)'e yazar, st(0)'a 1 iter.
     __asm__ volatile("fptan\n\tfstp %%st(0)" : "+t"(r) : : "cc");
     return r;
 }
-
-// 2^x, x herhangi: f2xm1 |x| <= 1 ister, tam kısmı fscale ekler.
 long double iki_uzeri(long double x)
 {
     long double sonuc;
@@ -84,15 +68,12 @@ long double iki_uzeri(long double x)
         : "cc");
     return sonuc;
 }
-
-// log2(x) * y
 long double y_log2(long double x, long double y)
 {
     long double sonuc;
     __asm__ volatile("fyl2x" : "=t"(sonuc) : "0"(x), "u"(y) : "st(1)", "cc");
     return sonuc;
 }
-
 bool tam_mi(double y, bool& tek)
 {
     if (__builtin_fabs(y) >= 9007199254740992.0) {
@@ -104,17 +85,15 @@ bool tam_mi(double y, bool& tek)
     return static_cast<double>(t) == y;
 }
 
-} // namespace
+}
 
 extern "C" double fabs(double x) { return __builtin_fabs(x); }
-
 extern "C" double sqrt(double x)
 {
     double s;
     __asm__ volatile("sqrtsd %1, %0" : "=x"(s) : "x"(x));
     return s;
 }
-
 extern "C" double floor(double x)
 {
     if (!(__builtin_fabs(x) < 4503599627370496.0)) return x;
@@ -122,7 +101,6 @@ extern "C" double floor(double x)
     const double s = t > x ? t - 1 : t;
     return s == 0 && __builtin_signbit(x) ? -0.0 : s;
 }
-
 extern "C" double ceil(double x)
 {
     if (!(__builtin_fabs(x) < 4503599627370496.0)) return x;
@@ -130,7 +108,6 @@ extern "C" double ceil(double x)
     const double s = t < x ? t + 1 : t;
     return s == 0 && __builtin_signbit(x) ? -0.0 : s;
 }
-
 extern "C" double fmod(double x, double y)
 {
     if (__builtin_isnan(x) || __builtin_isnan(y) || __builtin_isinf(x) || y == 0) return NAN_D;
@@ -147,17 +124,15 @@ extern "C" double fmod(double x, double y)
         : "ax", "cc");
     return static_cast<double>(s);
 }
-
 extern "C" double sin(double x)
 {
     if (__builtin_isnan(x) || __builtin_isinf(x)) return NAN_D;
-    if (x == 0) return x;   // -0 korunur; indirge'nin çıkarması onu +0 yapardı
+    if (x == 0) return x;
     int q;
     const long double r = indirge(x, q);
     const long double s = q & 1 ? x87_cos(r) : x87_sin(r);
     return static_cast<double>(q & 2 ? -s : s);
 }
-
 extern "C" double cos(double x)
 {
     if (__builtin_isnan(x) || __builtin_isinf(x)) return NAN_D;
@@ -166,7 +141,6 @@ extern "C" double cos(double x)
     const long double s = q & 1 ? x87_sin(r) : x87_cos(r);
     return static_cast<double>((q + 1) & 2 ? -s : s);
 }
-
 extern "C" double tan(double x)
 {
     if (__builtin_isnan(x) || __builtin_isinf(x)) return NAN_D;
@@ -176,7 +150,6 @@ extern "C" double tan(double x)
     const long double s = x87_tan(r);
     return static_cast<double>(q & 1 ? -1 / s : s);
 }
-
 extern "C" double atan(double x)
 {
     if (__builtin_isnan(x)) return x;
@@ -184,14 +157,12 @@ extern "C" double atan(double x)
     __asm__ volatile("fld1\n\tfpatan" : "+t"(s) : : "cc");
     return static_cast<double>(s);
 }
-
 extern "C" double atan2(double y, double x)
 {
     long double s;
     __asm__ volatile("fpatan" : "=t"(s) : "0"(static_cast<long double>(x)), "u"(static_cast<long double>(y)) : "st(1)", "cc");
     return static_cast<double>(s);
 }
-
 extern "C" double exp(double x)
 {
     if (__builtin_isnan(x)) return x;
@@ -201,7 +172,6 @@ extern "C" double exp(double x)
     __asm__ volatile("fldl2e" : "=t"(log2_e));
     return static_cast<double>(iki_uzeri(static_cast<long double>(x) * log2_e));
 }
-
 extern "C" double log(double x)
 {
     if (__builtin_isnan(x)) return x;
@@ -212,10 +182,8 @@ extern "C" double log(double x)
     __asm__ volatile("fldln2" : "=t"(ln2));
     return static_cast<double>(y_log2(x, ln2));
 }
-
 extern "C" double pow(double x, double y)
 {
-    // Özel durumlar: C99 F.9.4.4.
     if (y == 0 || x == 1) return 1;
     if (__builtin_isnan(x) || __builtin_isnan(y)) return NAN_D;
     bool tek = false;
@@ -236,8 +204,6 @@ extern "C" double pow(double x, double y)
         return negatif ? -0.0 : 0.0;
     }
     if (x < 0 && !tam) return NAN_D;
-
-    // Küçük tam üs: ardışık kareleme, 64 bit mantisle kaybı en aza indirir (10^15 tam çıkar).
     if (tam && __builtin_fabs(y) <= 1024) {
         auto e = static_cast<int64_t>(__builtin_fabs(y));
         long double taban = x, sonuc = 1;

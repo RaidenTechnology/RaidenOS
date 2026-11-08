@@ -1,16 +1,12 @@
-# ls [yol]: dizin içeriği ve boylar. Köprü liste taşımaz: adlar satır satır gelir.
 include fs
 include sys
-
 yol = "/"
 if sys.argc() > 0:
     yol = sys.arg(0)
-
 fn kenar(s):
     while s.len() < 10:
         s = " " + s
     return s
-
 fn satir(tam, ad):
     if fs.dizin_mi(tam) == 1:
         print(kenar("") + "  " + ad)

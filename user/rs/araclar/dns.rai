@@ -1,11 +1,6 @@
-# dns <ad> [sunucu] [port]: A kaydını sorar, UDP. Varsayılan sunucu DHCP'nin verdiği.
-# Cevap düşmanca olabilir: kimliği ya da sorusu tutmayan yok sayılır, sıkıştırma döngüsü ve
-# tablo dışı konum aracı düşürmez. Kimlik çekirdeğin üretecinden gelir ama 16 bit: DNSSEC
-# yok, güvenilmeyen ağda sonuç doğrulanmış sayılmaz.
 include ag
 include kripto
 include sys
-
 fn kullanim():
     print("kullanim: +ag dns <ad> [sunucu] [port]")
     sys.cik(2)
@@ -26,20 +21,14 @@ while sayac < Y.len():
     ASCII[Y[sayac]] = sayac + 32
     sayac = sayac + 1
 HARFLER = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
-
 fn ikil(d):
     return D[d // 16] + D[d % 16]
-
 fn bayt(h, k):
     return H[h[k * 2]] * 16 + H[h[k * 2 + 1]]
-
 fn on6(h, k):
     return bayt(h, k) * 256 + bayt(h, k + 1)
-
 fn on32(h, k):
     return on6(h, k) * 65536 + on6(h, k + 2)
-
-# Soru bölümü: ad + tür A + sınıf IN. Ad kuralları tutmazsa boş metin.
 fn soru_yap(ad):
     if ad.len() > 253:
         return ""
@@ -53,9 +42,6 @@ fn soru_yap(ad):
                 return ""
             s = s + ikil(ASCII[c])
     return s + "00" + "0001" + "0001"
-
-# Sıkıştırılmış adı okur: [ad, sonraki konum]. Sıçrama sınırı döngüyü keser, ad sınırı
-# uzatılmış zinciri; tablo dışı konum dizin hatası verir, coz yakalar.
 fn ad_oku(h, k):
     ad = ""
     sonraki = -1
@@ -91,7 +77,6 @@ fn ad_oku(h, k):
     if ad == "":
         return [".", sonraki]
     return [ad[0..ad.len() - 1], sonraki]
-
 fn kayit_yaz(h, k, adet):
     bulunan = 0
     n = 0
@@ -117,8 +102,6 @@ fn kayit_yaz(h, k, adet):
         k = k + rd
         n = n + 1
     return bulunan
-
-# Cevabın bize ait olup olmadığı: kimlik, cevap biti, aynen geri gelen soru.
 fn bizim_mi(h, kimlik_hex, soru):
     if h.len() < 24 + soru.len():
         return false
@@ -145,9 +128,7 @@ if soru == "":
 if kripto.rastgele_kaynak() == "zayif":
     print("dikkat: rastgele kaynak zayif, sorgu kimligi tahmin edilebilir")
 kimlik_hex = kripto.rastgele(2)
-# RD biti: yinelemeli sor; tek soru.
 sorgu = kimlik_hex + "0100" + "0001" + "0000" + "0000" + "0000" + soru
-
 t = 0
 try:
     if sunucu == "":
@@ -160,7 +141,6 @@ catch e:
     print("dns: " + e.message)
     sys.cik(1)
 
-# Paket kaybolabilir: üç kez dener. Yabancı cevap süreyi uzatmaz.
 cevap = ""
 yabanci = 0
 deneme = 0
@@ -184,7 +164,6 @@ while deneme < 3 and cevap == "":
                 yabanci = yabanci + 1
     deneme = deneme + 1
 ag.udp_kapat(t)
-
 if yabanci > 0:
     print(f"dikkat: {yabanci} yabanci cevap yok sayildi")
 if cevap == "":
@@ -201,7 +180,6 @@ try:
     if kod != 0:
         print(f"dns: sunucu hatasi {kod}")
         sys.cik(1)
-    # Başlık 12 bayt; soru aynen bizimki olduğu için boyu biliniyor.
     bulunan = kayit_yaz(cevap, 12 + soru.len() // 2, on6(cevap, 6))
     print(f"{bulunan} adres")
 catch e:

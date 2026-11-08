@@ -15,7 +15,6 @@
 #include "gorev.hpp"
 #include "surucu/seri.hpp"
 #include "zaman.hpp"
-
 #include <stddef.h>
 
 extern "C" void* memset(void*, int, size_t);
@@ -31,66 +30,48 @@ static_assert(yerel::AZAMI == acpi::CEKIRDEK_AZAMI, "cekirdek basina blok sayisi
 namespace {
 
 constexpr uint64_t SAYFA = pmm::SAYFA;
-constexpr int TRAM_SAYFA = 4;                   // kod, PML4, PDPT, PD
-constexpr uint64_t ALT_SINIR = 0x1000;          // sıfır sayfası hiç kullanılmaz
-constexpr uint64_t UST_SINIR = 0xA0000;         // VGA penceresi ve BIOS bölgesi öncesi
+constexpr int TRAM_SAYFA = 4;
+constexpr uint64_t ALT_SINIR = 0x1000;
+constexpr uint64_t UST_SINIR = 0xA0000;
 constexpr uint32_t EFI_CONVENTIONAL = 7;
-constexpr uint64_t EFER_LMA = 1ULL << 10;       // salt okunur: uzun kip etkin
-
-// trambolin.S'teki trambolin_param düzeni.
+constexpr uint64_t EFER_LMA = 1ULL << 10;
 struct TramParam {
     uint64_t pml4;
     uint64_t yigin;
     uint64_t giris;
     uint64_t no;
 };
-
-// BSP'nin AP'lere kopyalattığı yazmaçlar.
 struct Yazmaclar {
     uint64_t cr0, cr4, efer, pat;
 };
-
-// Her çekirdeğin kendi doldurduğu kayıt. ayakta bayrağı yayın (release) ile
-// açılır: BSP onu gördüğünde öteki alanlar da görünür.
 struct Cekirdek {
-    uint8_t madt_kimlik;        // MADT'nin söylediği yerel APIC kimliği
+    uint8_t madt_kimlik;
     bool bsp;
     bool ayakta;
-    uint32_t sira;              // yerel::Veri sırası: BSP 0, AP'ler 1…
-    uint16_t tr;                // AP'nin yüklediği görev yazmacı (TSS seçicisi)
-    uint64_t gs;                // AP'nin GS_BASE'i
-    uint32_t apic;              // AP'nin kendi okuduğu kimlik
+    uint32_t sira;
+    uint16_t tr;
+    uint64_t gs;
+    uint32_t apic;
     uint64_t apic_taban;
-    Yazmaclar y;                // AP'nin yükledikten SONRA okudukları
+    Yazmaclar y;
     uint64_t cr3;
 };
-
 Cekirdek cekirdekler[acpi::CEKIRDEK_AZAMI];
-int kayitli = 0;                // MADT'den kaydedilen (en çok CEKIRDEK_AZAMI)
-int uyanan = 0;                 // BSP dahil
+int kayitli = 0;
+int uyanan = 0;
 Yazmaclar bsp_yaz;
 uint64_t trambolin = 0;
-
 Yazmaclar oku()
 {
     return {cpu::cr0(), cpu::cr4(), cpu::msr_oku(cpu::MSR_EFER) & ~EFER_LMA, cpu::msr_oku(cpu::MSR_PAT)};
 }
-
 void bekle_us(uint64_t us)
 {
     const uint64_t son = cpu::tsc() + zaman::tsc_hz() / 1000000 * us;
     while (cpu::tsc() < son) __asm__ volatile("pause");
 }
-
 bool ayakta_mi(int i) { return __atomic_load_n(&cekirdekler[i].ayakta, __ATOMIC_ACQUIRE); }
-
-// Başka bir çekirdek çöktü (cokme.cpp): döküm bölünmesin, burada dur.
 void dur_kesmesi(kesme::Cerceve&) { io::durdur(); }
-
-// 1 MiB altında, bellek haritasında boş (conventional) TRAM_SAYFA bitişik sayfa.
-// pmm ilk 1 MiB'ı hiç dağıtmaz (fiziksel.cpp), yani burası yalnızca bizim.
-// Boot services belleği de boş sayılırdı ama firmware'in AP park döngüsü
-// ExitBootServices'ta oradan taşınmış olsa da güvenilmez; yalnızca conventional.
 uint64_t yer_bul(const BootInfo& bi)
 {
     const auto* bayt = vmm::fiz<const uint8_t>(bi.bellek_haritasi);
@@ -105,7 +86,6 @@ uint64_t yer_bul(const BootInfo& bi)
     }
     return 0;
 }
-
 void trambolini_kur()
 {
     const uint64_t t = trambolin;
@@ -113,8 +93,6 @@ void trambolini_kur()
     if (boy > SAYFA) cokme::panik("smp: trambolin bir sayfaya sigmiyor");
     memset(vmm::fiz<void>(t), 0, TRAM_SAYFA * SAYFA);
     memcpy(vmm::fiz<void>(t), trambolin_basi, boy);
-
-    // [0] → PDPT → PD → ilk 2 MiB kimlik (çalıştırılabilir), [256–511] çekirdek.
     uint64_t* pml4 = vmm::fiz<uint64_t>(t + SAYFA);
     uint64_t* pdpt = vmm::fiz<uint64_t>(t + 2 * SAYFA);
     uint64_t* pd = vmm::fiz<uint64_t>(t + 3 * SAYFA);
@@ -123,23 +101,18 @@ void trambolini_kur()
     for (int i = 256; i < 512; i++) pml4[i] = kok[i];
     pdpt[0] = (t + 3 * SAYFA) | vmm::VAR | vmm::YAZILIR;
     pd[0] = 0 | vmm::VAR | vmm::YAZILIR | vmm::BUYUK;
-
     auto* p = vmm::fiz<TramParam>(t + static_cast<uint64_t>(trambolin_param - trambolin_basi));
     p->pml4 = t + SAYFA;
     p->giris = reinterpret_cast<uint64_t>(&smp_ap_giris);
 }
-
-// Intel SDM Cilt 3, 8.4.4.1: INIT, 10 ms, SIPI, 200 µs, gerekirse ikinci SIPI.
-// AP'ler tek tek uyandırılır: trambolinin yığın ve sıra alanı ortak.
 bool uyandir(int i)
 {
     const yigin::Yigin y = yigin::ayir();
     if (!y.ust) cokme::panik("smp: AP yigini icin bellek yok");
     auto* p = vmm::fiz<TramParam>(trambolin + static_cast<uint64_t>(trambolin_param - trambolin_basi));
     p->yigin = y.ust;
-    p->no = static_cast<uint64_t>(i);   // AP, sırasını cekirdekler[i].sira'dan okur
+    p->no = static_cast<uint64_t>(i);
     __atomic_thread_fence(__ATOMIC_SEQ_CST);
-
     const uint8_t hedef = cekirdekler[i].madt_kimlik;
     const uint8_t vektor = static_cast<uint8_t>(trambolin / SAYFA);
     apic::init_gonder(hedef);
@@ -147,15 +120,10 @@ bool uyandir(int i)
     apic::sipi_gonder(hedef, vektor);
     bekle_us(200);
     if (!ayakta_mi(i)) apic::sipi_gonder(hedef, vektor);
-
-    // QEMU'da (TCG) ilk komutlar ev sahibi iş parçacığı uyanınca çalışır: bol pay.
     const uint64_t son = zaman::ms() + 500;
     while (!ayakta_mi(i) && zaman::ms() < son) bekle_us(50);
-    // Uyanmadıysa yığın geri verilmez: geç uyanırsa başkasına verilmiş bir
-    // yığını ezerdi. Aynı sebeple sırası (ve bloğu) da başkasına verilmez.
     return ayakta_mi(i);
 }
-
 void sina(const char* ne, int i, bool kosul)
 {
     if (kosul) return;
@@ -167,7 +135,7 @@ void sina(const char* ne, int i, bool kosul)
     cokme::panik("smp sinama basarisiz");
 }
 
-} // namespace
+}
 
 void kur(const BootInfo& bi)
 {
@@ -186,20 +154,17 @@ void kur(const BootInfo& bi)
     yerel::bu().apic = bsp;
     yerel::bu().ayakta = true;
     uyanan = 1;
-
     if (kayitli == 1) {
         seri::yaz("SMP       : tek cekirdek\n");
         return;
     }
-
     trambolin = yer_bul(bi);
     if (!trambolin) cokme::panik("smp: 1 MiB altinda trambolin icin bos sayfa yok");
     if (vmm::cekirdek_koku() >= 0x100000000) cokme::panik("smp: cekirdek koku 4 GiB ustunde");
     bsp_yaz = oku();
     trambolini_kur();
-    tlb::kur();     // AP ayakta der demez vuruş hedefi olur
+    tlb::kur();
     kesme::isleyici_kaydet(kesme::VEKTOR_DUR, dur_kesmesi);
-
     int uyanmayan = 0;
     for (int i = 0; i < kayitli; i++) {
         if (cekirdekler[i].bsp) {
@@ -215,8 +180,6 @@ void kur(const BootInfo& bi)
             seri::yaz(" uyanmadi\n");
         }
     }
-    // Trambolin kayıtları yerinde kalabilir: pmm o sayfaları hiç dağıtmaz.
-
     seri::yaz("SMP       : ");
     seri::yaz_sayi(static_cast<uint64_t>(m.cekirdek_sayisi));
     seri::yaz(" cekirdek, BSP apic ");
@@ -238,54 +201,36 @@ void kur(const BootInfo& bi)
     seri::yaz_hex(trambolin);
     seri::yaz("\n");
 }
-
 int ayakta() { return uyanan; }
 
 namespace {
 
-// ---- Kilit sınaması: bütün çekirdekler aynı anda --------------------------
-// AP'nin iş yuvası (smp_ap_giris'teki boşta döngüsü her tikte bakar). Görev
-// dağıtımı (adım 5) gelene kadar çekirdekler arası tek iş yolu bu.
 using Is = void (*)(uint32_t sira);
 Is isler[acpi::CEKIRDEK_AZAMI];
-
-// Toplam iş sabit, çekirdeklere bölünür: QEMU'da (tek iş parçacıklı TCG) bekleyen
-// çekirdek dilimini dönerek harcar, iş çekirdek başına sabit olsa 8 çekirdekte
-// sınama açılışı dakikalarca uzatırdı.
 constexpr uint64_t ARTIRMA_TOPLAM = 20000;
 constexpr uint64_t PMM_TOPLAM = 8000;
-uint64_t ARTIRMA = 0, PMM_TUR = 0;     // çekirdek başına; kilit_sinama hesaplar
+uint64_t ARTIRMA = 0, PMM_TUR = 0;
 constexpr uint64_t IMZA_SOZCUK = 64;
-
 kilit::Kilit sinama_kilidi{"smp sinama"};
-volatile uint64_t paylasilan = 0;       // kasıtlı olarak atomik değil: oku, artır, yaz
+volatile uint64_t paylasilan = 0;
 volatile uint64_t pmm_cakisma = 0;
 volatile uint64_t biten = 0;
-volatile uint64_t hazir = 0;            // başlangıç engeli: herkes gelince birlikte başlanır
+volatile uint64_t hazir = 0;
 uint64_t katilan = 0;
-
-// AP'ler işi kendi tiklerinde (≤ 1 ms gecikmeyle) görür; engel olmasa BSP işini
-// bitirmiş olur ve döngüler hiç çakışmaz: kilitsiz sürüm de "geçerdi".
 void engel(volatile uint64_t& sayac)
 {
     __atomic_fetch_add(&sayac, 1, __ATOMIC_ACQ_REL);
     while (__atomic_load_n(&sayac, __ATOMIC_ACQUIRE) < katilan) __asm__ volatile("pause");
 }
-
 void sayac_yuku(uint32_t)
 {
     for (uint64_t k = 0; k < ARTIRMA; k++) {
         kilit::KilitliBolge bolge(sinama_kilidi);
-        // Oku-bekle-yaz: pencere bilerek geniş. QEMU (TCG) bir çeviri bloğunu
-        // bölmeden çalıştırır; tek blokluk oku-artır-yaz kilitsiz de "atomik"
-        // görünür ve kilitsiz sürüm sınamadan geçerdi. pause döngüsü bloğu böler.
         const uint64_t x = paylasilan;
         for (int i = 0; i < 16; i++) __asm__ volatile("pause");
         paylasilan = x + 1;
     }
 }
-
-// Aynı sayfa iki çekirdeğe birden verilirse imzalardan biri ötekini ezer.
 void pmm_yuku(uint32_t sira)
 {
     for (uint64_t k = 0; k < PMM_TUR; k++) {
@@ -304,7 +249,6 @@ void pmm_yuku(uint32_t sira)
 }
 
 volatile uint64_t hazir2 = 0;
-
 void yuk(uint32_t sira)
 {
     engel(hazir);
@@ -313,7 +257,6 @@ void yuk(uint32_t sira)
     pmm_yuku(sira);
     __atomic_fetch_add(&biten, 1, __ATOMIC_RELEASE);
 }
-
 void kilit_sinama(int ap)
 {
     const uint64_t bos_once = pmm::bos_sayfa();
@@ -330,7 +273,6 @@ void kilit_sinama(int ap)
     yuk(0);
     const uint64_t son = zaman::ms() + 20000;
     while (__atomic_load_n(&biten, __ATOMIC_ACQUIRE) < static_cast<uint64_t>(ap + 1) && zaman::ms() < son) zaman::bekle_ms(5);
-
     sina("butun cekirdekler isini bitirmeli", 0, biten == static_cast<uint64_t>(ap + 1));
     if (paylasilan != ARTIRMA * (ap + 1)) {
         seri::yaz("smp sinama: kilitli sayac ");
@@ -342,7 +284,6 @@ void kilit_sinama(int ap)
     }
     sina("pmm ayni sayfayi iki cekirdege vermemeli", 0, pmm_cakisma == 0);
     sina("pmm bos sayfa sayisi geri donmeli", 0, pmm::bos_sayfa() == bos_once);
-
     seri::yaz("kilit oz sinama: ");
     seri::yaz_sayi(static_cast<uint64_t>(ap + 1));
     seri::yaz(" cekirdek ayni anda: ");
@@ -356,60 +297,45 @@ void kilit_sinama(int ap)
     seri::yaz(" ms)\n");
 }
 
-// ---- TLB vurusu sınaması ----------------------------------------------------
-// Bir AP sınama adresini okur (TLB'si eşlemeyi önbelleğe alır). BSP adresi başka
-// bir fiziksel sayfaya taşır; AP yeniden okur. Vuruş olmasa AP eski sayfayı
-// görmeyi sürdürürdü (QEMU da gerçek işlemci gibi tablo yazımını izlemez).
-constexpr uint64_t SINAMA_ADRESI = 0xFFFFE00100000000;   // yığın bölgesinin ötesi, boş
+constexpr uint64_t SINAMA_ADRESI = 0xFFFFE00100000000;
 constexpr uint64_t ESKI = 0x1111111111111111, YENI = 0x2222222222222222;
 volatile uint64_t tlb_asama = 0;
 volatile uint64_t tlb_okunan[2];
-
 void tlb_isi(uint32_t)
 {
     tlb_okunan[0] = *reinterpret_cast<volatile uint64_t*>(SINAMA_ADRESI);
     __atomic_store_n(&tlb_asama, 1, __ATOMIC_RELEASE);
-    // Kesmeler açık: vuruş IPI'si burada gelir.
     while (__atomic_load_n(&tlb_asama, __ATOMIC_ACQUIRE) != 2) __asm__ volatile("pause");
     tlb_okunan[1] = *reinterpret_cast<volatile uint64_t*>(SINAMA_ADRESI);
     __atomic_store_n(&tlb_asama, 3, __ATOMIC_RELEASE);
 }
-
-// Kilitlenme tuzağı: BSP bir kilit tutarken vurur, AP aynı kilidi kesmesi
-// kapalı bekliyor. AP IPI'yi alamaz; vuruşu kilit beklerken posta kutusundan
-// görmeli (kilit.hpp), yoksa ikisi de sonsuza dek bekler.
 void tlb_kilit_isi(uint32_t)
 {
     while (__atomic_load_n(&tlb_asama, __ATOMIC_ACQUIRE) != 4) __asm__ volatile("pause");
     kilit::KilitliBolge bolge(sinama_kilidi);
     __atomic_store_n(&tlb_asama, 5, __ATOMIC_RELEASE);
 }
-
 bool asama_bekle(uint64_t n)
 {
     const uint64_t son = zaman::ms() + 5000;
     while (__atomic_load_n(&tlb_asama, __ATOMIC_ACQUIRE) != n && zaman::ms() < son) zaman::bekle_ms(1);
     return tlb_asama == n;
 }
-
 void tlb_sinama()
 {
     int ap = -1;
     for (int i = 0; i < kayitli && ap < 0; i++)
         if (!cekirdekler[i].bsp && ayakta_mi(i)) ap = i;
     if (ap < 0) return;
-
     const uint64_t eski = pmm::ayir(), yeni = pmm::ayir();
     if (!eski || !yeni) cokme::panik("smp: tlb sinamasi icin bellek yok");
     *vmm::fiz<volatile uint64_t>(eski) = ESKI;
     *vmm::fiz<volatile uint64_t>(yeni) = YENI;
     vmm::esle(SINAMA_ADRESI, eski, SAYFA, vmm::YAZILIR | vmm::CALISTIRILAMAZ);
-
     const uint64_t vurus_once = tlb::vurus_sayisi();
     tlb_asama = 0;
     __atomic_store_n(&isler[ap], &tlb_isi, __ATOMIC_RELEASE);
     sina("AP sinama adresini okumali", ap, asama_bekle(1) && tlb_okunan[0] == ESKI);
-
     if (vmm::kaldir(SINAMA_ADRESI) != eski) cokme::panik("smp: tlb sinama eslemesi kaldirilamadi");
     vmm::esle(SINAMA_ADRESI, yeni, SAYFA, vmm::YAZILIR | vmm::CALISTIRILAMAZ);
     __atomic_store_n(&tlb_asama, 2, __ATOMIC_RELEASE);
@@ -421,19 +347,16 @@ void tlb_sinama()
         sina("vurustan sonra AP yeni sayfayi gormeli (bayat TLB)", ap, false);
     }
     sina("kaldir bir vurus yapmali", ap, tlb::vurus_sayisi() == vurus_once + 1);
-
     vmm::kaldir(SINAMA_ADRESI);
-
     vmm::esle(SINAMA_ADRESI, eski, SAYFA, vmm::YAZILIR | vmm::CALISTIRILAMAZ);
     __atomic_store_n(&isler[ap], &tlb_kilit_isi, __ATOMIC_RELEASE);
     {
         kilit::KilitliBolge bolge(sinama_kilidi);
         __atomic_store_n(&tlb_asama, 4, __ATOMIC_RELEASE);
-        bekle_us(20000);                    // AP işi görüp kilidi beklemeye başlasın
-        vmm::kaldir(SINAMA_ADRESI);         // AP kesmesi kapalı dönüyor: posta kutusu
+        bekle_us(20000);
+        vmm::kaldir(SINAMA_ADRESI);
     }
     sina("kilit bekleyen AP vurusu yanitlamali", ap, asama_bekle(5));
-
     pmm::birak(eski);
     pmm::birak(yeni);
     seri::yaz("tlb oz sinama: AP eslemeyi onbellege aldi, BSP adresi tasidi; vurustan sonra AP yeni sayfayi gordu; kilit bekleyen AP de yanitladi (");
@@ -441,16 +364,11 @@ void tlb_sinama()
     seri::yaz(" vurus)\n");
 }
 
-// ---- Görev dağıtımı sınaması (SMP adım 5b) -----------------------------------
 struct Sayan {
     volatile uint64_t n = 0;
     volatile uint32_t cekirdek = 0xFFFFFFFF;
 };
 volatile bool sayanlar_dursun = false;
-
-// Hiç vazgeçmez. Aynı AP'de üçü birden ilerliyorsa o AP'nin tiki halkasını
-// işliyor ve önlüyor; BSP bu sırada uyurken ilerliyorlarsa gerçekten başka
-// çekirdekteler.
 void sayan(void* arg)
 {
     auto* s = static_cast<Sayan*>(arg);
@@ -460,14 +378,11 @@ void sayan(void* arg)
 
 constexpr int AP_UYKU_TUR = 10;
 constexpr uint64_t AP_UYKU_MS = 5;
-
 struct ApUykucu {
     volatile uint64_t uyanis = 0;
     volatile bool erken = false;
     volatile uint32_t cekirdek = 0xFFFFFFFF;
 };
-
-// Uykudan yalnızca AP'nin kendi tiki uyandırır (uyandir, kendi halkası).
 void ap_uykucu(void* arg)
 {
     auto* u = static_cast<ApUykucu*>(arg);
@@ -480,36 +395,29 @@ void ap_uykucu(void* arg)
     }
 }
 
-// Dürtme: AP'nin tiki kapalıyken hlt'i yalnızca bir IPI bitirebilir.
 volatile uint64_t durt_asama = 0;
 volatile uint32_t durt_cekirdek = 0xFFFFFFFF;
-
 void tik_kapat(uint32_t)
 {
     apic::zamanlayici_maskele(true);
     __atomic_store_n(&durt_asama, 1, __ATOMIC_RELEASE);
 }
-
 void durtulen(void*)
 {
     durt_cekirdek = yerel::bu().sira;
     __atomic_store_n(&durt_asama, 2, __ATOMIC_RELEASE);
-    gorev::uyu(~0ULL);              // vakti hiç gelmez: yalnızca durt uyandırır
+    gorev::uyu(~0ULL);
     __atomic_store_n(&durt_asama, 3, __ATOMIC_RELEASE);
     apic::zamanlayici_maskele(false);
 }
 
-// Kilit baskısı: AP'nin halkası sürekli dönerken BSP ona görev koyar.
 volatile uint64_t kisa_biten = 0;
 constexpr int KISA_ADET = 200;
-
 void vazgecen(void*)
 {
     while (!sayanlar_dursun) gorev::vazgec();
 }
-
 void kisa(void*) { __atomic_fetch_add(&kisa_biten, 1, __ATOMIC_RELAXED); }
-
 bool olmelerini_bekle(const uint64_t* kimlik, int adet, uint64_t ms)
 {
     const uint64_t son = zaman::ms() + ms;
@@ -521,14 +429,12 @@ bool olmelerini_bekle(const uint64_t* kimlik, int adet, uint64_t ms)
         zaman::bekle_ms(1);
     }
 }
-
 bool durt_asama_bekle(uint64_t n, uint64_t ms)
 {
     const uint64_t son = zaman::ms() + ms;
     while (__atomic_load_n(&durt_asama, __ATOMIC_ACQUIRE) < n && zaman::ms() < son) zaman::bekle_ms(1);
     return durt_asama >= n;
 }
-
 void gorev_sinama()
 {
     int ilk = -1;
@@ -538,11 +444,8 @@ void gorev_sinama()
     const uint32_t ilk_sira = cekirdekler[ilk].sira;
     const uint64_t yigin_once = yigin::verilen();
     const uint64_t bas = zaman::ms();
-
     Sayan bos;
     sina("olmayan cekirdege gorev konamamali", 0, gorev::olustur_cekirdekte("sayan", sayan, &bos, yerel::AZAMI) == 0);
-
-    // 1. Her AP'ye bir sayan, ilk AP'ye iki fazladan.
     constexpr int SAYAN_AZAMI = acpi::CEKIRDEK_AZAMI + 2;
     Sayan sayanlar[SAYAN_AZAMI];
     uint64_t kimlik[SAYAN_AZAMI];
@@ -563,9 +466,6 @@ void gorev_sinama()
         sina("AP'ye gorev konabilmeli", ilk, kimlik[adet] != 0);
         adet++;
     }
-    // Sabit bir pencere yetmez: QEMU'nun tek iş parçacıklı TCG'si dönen bir
-    // çekirdeği 100 ms'ye kadar bırakmayabiliyor (50 ms'de bir AP'nin görevi
-    // hiç başlamamıştı). Hepsi ilerleyene kadar, sınırla bekle.
     uint64_t sayilan[SAYAN_AZAMI];
     const uint64_t sayan_son = zaman::ms() + 2000;
     for (;;) {
@@ -585,28 +485,22 @@ void gorev_sinama()
                          : "ayni AP'deki inatci gorevler onlenmeli (AP tiki halkayi islemeli)",
              ilk, sayilan[k] > 0);
     }
-
-    // 2. AP'de uyku: uyandıran AP'nin kendi tiki.
     ApUykucu u;
     kimlik[0] = gorev::olustur_cekirdekte("uykucu", ap_uykucu, &u, ilk_sira);
     sina("AP'ye gorev konabilmeli", ilk, kimlik[0] != 0);
     sina("AP'deki uykucu bitmeli (AP tiki uyandirmali)", ilk, olmelerini_bekle(kimlik, 1, 2000));
     sina("AP'deki uykucu her uykudan uyanmali", ilk, u.uyanis == AP_UYKU_TUR && u.cekirdek == ilk_sira);
     sina("AP'deki uykucu erken uyanmamali", ilk, !u.erken);
-
-    // 3. Dürtme: AP'nin tiki kapalı, hlt'i yalnızca IPI bitirir. Yeni görev
-    //    dürtmesiz hiç başlamaz; uyuyan görev de durt()'un IPI'si olmadan uyanmaz.
     durt_asama = 0;
     durt_cekirdek = 0xFFFFFFFF;
     __atomic_store_n(&isler[ilk], &tik_kapat, __ATOMIC_RELEASE);
     sina("AP tikini kapatmali", ilk, durt_asama_bekle(1, 1000));
     const uint64_t tik_kapali = yerel::al(ilk_sira).tik;
-    zaman::bekle_ms(5);                 // AP hlt'e girsin
+    zaman::bekle_ms(5);
     kimlik[0] = gorev::olustur_cekirdekte("durtulen", durtulen, nullptr, ilk_sira);
     sina("AP'ye gorev konabilmeli", ilk, kimlik[0] != 0);
     sina("hlt'teki AP yeni gorevi durtmeyle baslatmali", ilk, durt_asama_bekle(2, 1000));
     sina("durtme sinamasinda AP tiki kapali kalmali", ilk, yerel::al(ilk_sira).tik == tik_kapali);
-    // Görev uyumadan önceki dürtme boşa gider: uyanana kadar her ms dürt.
     const uint64_t son = zaman::ms() + 1000;
     while (__atomic_load_n(&durt_asama, __ATOMIC_ACQUIRE) < 3 && zaman::ms() < son) {
         gorev::durt(kimlik[0]);
@@ -617,9 +511,6 @@ void gorev_sinama()
     const uint64_t tik_acik = yerel::al(ilk_sira).tik;
     zaman::bekle_ms(10);
     sina("AP tiki yeniden akmali", ilk, yerel::al(ilk_sira).tik > tik_acik);
-
-    // 4. Kilit baskısı: AP'de iki görev durmadan vazgeçerken (halka her an
-    //    değişiyor) BSP aynı halkaya kısa görevler koyar.
     kisa_biten = 0;
     sayanlar_dursun = false;
     for (int k = 0; k < 2; k++) {
@@ -640,12 +531,9 @@ void gorev_sinama()
         seri::yaz("\n");
         sina("donen halkaya konan her gorev calismali", ilk, false);
     }
-
-    // 5. Biten görevlerin yığınlarını kendi çekirdekleri gömer: biraz sürebilir.
     const uint64_t yigin_son = zaman::ms() + 1000;
     while (yigin::verilen() != yigin_once && zaman::ms() < yigin_son) zaman::bekle_ms(1);
     sina("AP'de biten gorevlerin yiginlari geri donmeli", ilk, yigin::verilen() == yigin_once);
-
     seri::yaz("gorev dagitimi oz sinama: ");
     seri::yaz_sayi(static_cast<uint64_t>(ap_adet));
     seri::yaz(" AP'de gorev kendi cekirdeginde calisti, BSP uyurken ilerledi; ilk AP'de 3 inatci gorev onlendi; AP'de ");
@@ -659,7 +547,7 @@ void gorev_sinama()
     seri::yaz(" ms)\n");
 }
 
-} // namespace
+}
 
 void oz_sinama()
 {
@@ -685,8 +573,6 @@ void oz_sinama()
     }
     sina("ayakta sayisi tutmali", ap, ap + 1 == uyanan);
     sina("BSP sirasi 0 olmali", 0, yerel::bu().sira == 0 && yerel::gs_tabani() == reinterpret_cast<uint64_t>(&yerel::bu()));
-
-    // Her AP kendi APIC zamanlayıcısıyla kesme alıyor mu? 30 ms'de ~30 tik.
     uint64_t once[acpi::CEKIRDEK_AZAMI];
     for (int i = 0; i < kayitli; i++) once[i] = yerel::al(cekirdekler[i].sira).tik;
     zaman::bekle_ms(30);
@@ -712,11 +598,8 @@ void oz_sinama()
     gorev_sinama();
 }
 
-} // namespace smp
+}
 
-// trambolin.S buraya trambolin PML4'üyle gelir; kimlik eşlemesi yalnızca orada.
-// Sırası rdi'de. Seri porta yazmaz (yazım kilidi görev düzeyinde, çekirdekler
-// arası değil) ve panik etmez: bulduğunu kaydına yazar, BSP sınar.
 extern "C" [[noreturn]] void smp_ap_giris(uint64_t no)
 {
     using namespace smp;
@@ -725,13 +608,11 @@ extern "C" [[noreturn]] void smp_ap_giris(uint64_t no)
     yerel::kur(c.sira);
     gdt::kur();
     kesme::yukle();
-
     cpu::msr_yaz(cpu::MSR_PAT, bsp_yaz.pat);
     cpu::msr_yaz(cpu::MSR_EFER, cpu::msr_oku(cpu::MSR_EFER) | bsp_yaz.efer);
     cpu::cr4_yaz(bsp_yaz.cr4);
     cpu::cr0_yaz(bsp_yaz.cr0);
     apic::ap_kur();
-
     c.apic = apic::kimlik();
     yerel::bu().apic = c.apic;
     __asm__ volatile("str %0" : "=r"(c.tr));
@@ -741,14 +622,9 @@ extern "C" [[noreturn]] void smp_ap_giris(uint64_t no)
     c.y = oku();
     __atomic_store_n(&yerel::bu().ayakta, true, __ATOMIC_RELEASE);
     __atomic_store_n(&c.ayakta, true, __ATOMIC_RELEASE);
-
-    // Açılış akışı bu çekirdeğin kök görevi ("bosta") olur: halkasına görev
-    // konabilir. Zamanlayıcı ondan sonra: tik halkayı işler.
     gorev::ap_kur();
     zaman::ap_kur();
     __asm__ volatile("sti" ::: "memory");
-    // Boşta döngüsü: hazır görev varsa ona geçer, yoksa tik ya da dürtme IPI'si
-    // gelene kadar hlt. Her uyanışta sınamaların iş yuvasına da bakar.
     for (;;) {
         if (Is is = __atomic_load_n(&isler[no], __ATOMIC_ACQUIRE)) {
             __atomic_store_n(&isler[no], nullptr, __ATOMIC_RELAXED);

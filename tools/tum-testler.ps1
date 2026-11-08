@@ -560,7 +560,7 @@ $senaryolar = @(
                '[YUKSEK] SQ-F01 /prog/sina_kenar | deneme 44: #PF RIP X; girdi "?\n"',
                '[ORTA] SQ-F02 /prog/sina_kenar | deneme 1: 2000 ms; girdi ""') "ozet: 1 dosya, 0 atlandi; 1 yuksek, 1 orta, 0 dusuk, 0 bilgi"
            # En cok 8 hedef; kalanlar sinanmadi diye raporlanir. Katman 1 bulgulari (SQ-R01) da yerinde.
-           $bin = @("[DUSUK] SQ-R01 /bin/duzenle.rai | satir 111", "[DUSUK] SQ-R01 /bin/mkdir.rai | satir 9", "[DUSUK] SQ-R01 /bin/rm.rai | satir 9", "[DUSUK] SQ-R01 /bin/yaz.rai | satir 14")
+           $bin = @("[DUSUK] SQ-R01 /bin/duzenle.rai | satir 99", "[DUSUK] SQ-R01 /bin/mkdir.rai | satir 7", "[DUSUK] SQ-R01 /bin/rm.rai | satir 7", "[DUSUK] SQ-R01 /bin/yaz.rai | satir 12")
            foreach ($a in @("ls", "mkdir", "paket", "rm", "scarletquartz", "sha256", "strings", "tara", "yaz")) { $bin += "[BILGI] SQ-K05 /bin/$a.rai | " }
            & $karsilastir "/bin" (& $bolum "+sina scarletquartz --sina /bin 1") $bin "ozet: 17 dosya, 0 atlandi; 0 yuksek, 0 orta, 4 dusuk, 9 bilgi`nkapsam: okuma, bilinen kaliplar ve 8 ornek girdi;"
            # Sinama oturumu denetim kaydinda tek satir; hedeflerin cokmesi kayda girmez.

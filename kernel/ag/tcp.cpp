@@ -13,14 +13,11 @@ namespace {
 constexpr uint8_t PROTO_TCP = 6;
 constexpr uint8_t F_FIN = 1, F_SYN = 2, F_RST = 4, F_PSH = 8, F_ACK = 16;
 constexpr uint32_t BASLIK = 20, MSS = 1460, MSS_VARSAYILAN = 536, ALIM_BOY = 4096;
-
 constexpr int BAGLANTI_ADET = 4, YOKLAMA_ADET = 32;
 constexpr uint32_t SYN_RTO_MS = 1000, VERI_RTO_MS = 500;
 constexpr int SYN_DENEME = 3, VERI_DENEME = 5, FIN_DENEME = 3;
 constexpr uint32_t PENCERE_BEKLE_MS = 5000, KARSI_FIN_BEKLE_MS = 2000;
-
 enum class Durum : uint8_t { Bos, SynGitti, Kurulu, FinGitti, KarsiKapatti, SonAck, Bitti, Reddedildi, Koptu };
-
 struct Baglanti {
     volatile Durum durum;
     uint32_t uzak_ip;
@@ -34,9 +31,7 @@ struct Baglanti {
     volatile uint32_t alim_dolu;
     uint8_t alim[ALIM_BOY];
 };
-
 Baglanti baglantilar[BAGLANTI_ADET];
-
 struct Yoklama {
     bool dolu;
     volatile bool bitti;
@@ -46,41 +41,29 @@ struct Yoklama {
     int deneme;
     PortDurumu sonuc;
 };
-
 Yoklama yoklamalar[YOKLAMA_ADET];
 uint32_t tarama_hedefi = 0;
 bool tarama_acik = false;
-
-// Testte gerçek gönderim yerine yakalayıcı konur.
 using Gonderici = bool (*)(uint32_t, uint8_t, const void*, uint32_t);
 Gonderici gonderici = ag::ip_gonder;
-
 uint16_t al16(const uint8_t* p) { return static_cast<uint16_t>(p[0] << 8 | p[1]); }
-
 uint32_t al32(const uint8_t* p)
 {
     return static_cast<uint32_t>(p[0]) << 24 | static_cast<uint32_t>(p[1]) << 16 | static_cast<uint32_t>(p[2]) << 8 | p[3];
 }
-
 void koy16(uint8_t* p, uint32_t v)
 {
     p[0] = static_cast<uint8_t>(v >> 8);
     p[1] = static_cast<uint8_t>(v);
 }
-
 void koy32(uint8_t* p, uint32_t v)
 {
     koy16(p, v >> 16);
     koy16(p + 2, v);
 }
-
-// Sıra numaraları 32 bitte döner: karşılaştırma farkın işaretine bakar.
 bool once(uint32_t a, uint32_t b) { return static_cast<int32_t>(a - b) < 0; }
-
 uint32_t en_az(uint32_t a, uint32_t b) { return a < b ? a : b; }
-
 uint32_t isn_uret() { return rastgele::u32(); }
-
 uint16_t kaynak_port_al()
 {
     for (;;) {
@@ -93,7 +76,6 @@ uint16_t kaynak_port_al()
         if (bos) return p;
     }
 }
-
 bool kesim_gonder(uint32_t uzak_ip, uint16_t yerel, uint16_t uzak, uint32_t seq, uint32_t ack, uint8_t bayrak, uint32_t pencere, const uint8_t* veri, uint32_t n)
 {
     uint8_t s[BASLIK + 4 + MSS];
@@ -117,20 +99,15 @@ bool kesim_gonder(uint32_t uzak_ip, uint16_t yerel, uint16_t uzak, uint32_t seq,
     koy16(s + 16, ag::saglama_sozde(ag::bizim_ip(), uzak_ip, PROTO_TCP, s, baslik + n));
     return gonderici(uzak_ip, PROTO_TCP, s, baslik + n);
 }
-
 uint32_t alim_bos(const Baglanti& c) { return ALIM_BOY - c.alim_dolu; }
-
 void ack_gonder(const Baglanti& c)
 {
     kesim_gonder(c.uzak_ip, c.yerel_port, c.uzak_port, c.snd_nxt, c.rcv_nxt, F_ACK, alim_bos(c), nullptr, 0);
 }
-
 void rst_gonder(const Baglanti& c)
 {
     kesim_gonder(c.uzak_ip, c.yerel_port, c.uzak_port, c.snd_nxt, c.rcv_nxt, F_RST | F_ACK, 0, nullptr, 0);
 }
-
-// SYN'in seçeneklerinden MSS. Seçenek alanı karşıdan gelir: her uzunluk denetlenir.
 uint32_t mss_oku(const uint8_t* s, uint32_t baslik)
 {
     for (uint32_t i = BASLIK; i < baslik;) {
@@ -161,7 +138,6 @@ struct Kesim {
     const uint8_t* veri;
     uint32_t veri_boy;
 };
-
 void baglanti_al(Baglanti& c, const Kesim& g)
 {
     if (c.durum == Durum::SynGitti) {
@@ -180,13 +156,9 @@ void baglanti_al(Baglanti& c, const Kesim& g)
         return;
     }
     if (c.durum == Durum::Bitti || c.durum == Durum::Reddedildi || c.durum == Durum::Koptu) {
-        // Son ACK'imiz kaybolduysa karşı FIN'i yeniden yollar.
         if (c.durum == Durum::Bitti && (g.bayrak & F_FIN)) ack_gonder(c);
         return;
     }
-
-    // RST yalnızca tam beklenen sıra numarasıyla geçerlidir: körlemesine
-    // uydurulmuş bir RST bağlantıyı düşüremesin (RFC 5961).
     if (g.bayrak & F_RST) {
         if (g.seq == c.rcv_nxt) c.durum = Durum::Koptu;
         return;
@@ -196,29 +168,26 @@ void baglanti_al(Baglanti& c, const Kesim& g)
         return;
     }
     if (!(g.bayrak & F_ACK)) return;
-
     const uint8_t* veri = g.veri;
     uint32_t boy = g.veri_boy;
     const bool fin = g.bayrak & F_FIN;
-    if (once(c.rcv_nxt, g.seq)) {           // ileriden geldi: saklamıyoruz
+    if (once(c.rcv_nxt, g.seq)) {
         ack_gonder(c);
         return;
     }
     const uint32_t eski = c.rcv_nxt - g.seq;
     if (eski > boy || (eski == boy && eski && !fin)) {
-        ack_gonder(c);                      // tamamı tekrar
+        ack_gonder(c);
         return;
     }
     veri += eski;
     boy -= eski;
-
-    if (once(c.snd_nxt, g.ack)) {           // henüz göndermediğimizi onaylıyor
+    if (once(c.snd_nxt, g.ack)) {
         ack_gonder(c);
         return;
     }
     if (once(c.snd_una, g.ack)) c.snd_una = g.ack;
     c.snd_wnd = g.pencere;
-
     const uint32_t kac = en_az(boy, alim_bos(c));
     uint32_t yaz = (c.alim_bas + c.alim_dolu) % ALIM_BOY;
     for (uint32_t i = 0; i < kac; i++) {
@@ -227,7 +196,6 @@ void baglanti_al(Baglanti& c, const Kesim& g)
     }
     c.alim_dolu = c.alim_dolu + kac;
     c.rcv_nxt += kac;
-
     if (fin && kac == boy && !c.karsi_fin) {
         c.rcv_nxt++;
         c.karsi_fin = true;
@@ -237,7 +205,6 @@ void baglanti_al(Baglanti& c, const Kesim& g)
     if (hepsi_onayli && (c.durum == Durum::SonAck || (c.durum == Durum::FinGitti && c.karsi_fin))) c.durum = Durum::Bitti;
     if (boy || fin) ack_gonder(c);
 }
-
 bool yoklama_al(uint32_t kaynak, const Kesim& g)
 {
     if (!tarama_acik || kaynak != tarama_hedefi) return false;
@@ -256,15 +223,12 @@ bool yoklama_al(uint32_t kaynak, const Kesim& g)
     }
     return false;
 }
-
 Baglanti* baglanti_bul(uint32_t ip, uint16_t uzak, uint16_t yerel)
 {
     for (auto& c : baglantilar)
         if (c.durum != Durum::Bos && c.uzak_ip == ip && c.uzak_port == uzak && c.yerel_port == yerel) return &c;
     return nullptr;
 }
-
-// Boş yuva alır, SYN gönderir. Bloklamaz.
 Baglanti* baslat(uint32_t ip, uint16_t port)
 {
     cpu::KesmesizBolge bolge;
@@ -288,13 +252,11 @@ Baglanti* baslat(uint32_t ip, uint16_t port)
     }
     return nullptr;
 }
-
 Baglanti* tanitici(int t)
 {
     if (t < 0 || t >= BAGLANTI_ADET || baglantilar[t].durum == Durum::Bos) return nullptr;
     return &baglantilar[t];
 }
-
 int32_t oku_hemen(Baglanti& c, uint8_t* hedef, uint32_t boy)
 {
     cpu::KesmesizBolge bolge;
@@ -305,12 +267,11 @@ int32_t oku_hemen(Baglanti& c, uint8_t* hedef, uint32_t boy)
         c.alim_bas = (c.alim_bas + 1) % ALIM_BOY;
     }
     c.alim_dolu = c.alim_dolu - kac;
-    // Pencereyi kapatmıştık: yer açıldığını söylemezsek karşı sonsuza dek bekler.
     if (kac && onceki_bos < MSS && alim_bos(c) >= MSS && !c.karsi_fin) ack_gonder(c);
     return static_cast<int32_t>(kac);
 }
 
-} // namespace
+}
 
 Sonuc bagla(uint32_t ip, uint16_t port, int& t)
 {
@@ -318,7 +279,6 @@ Sonuc bagla(uint32_t ip, uint16_t port, int& t)
     if (!ag::adres_coz(ip)) return Sonuc::AdresYok;
     Baglanti* c = baslat(ip, port);
     if (!c) return Sonuc::Dolu;
-
     uint32_t rto = SYN_RTO_MS;
     for (int deneme = 0; deneme < SYN_DENEME && c->durum == Durum::SynGitti; deneme++) {
         if (deneme) kesim_gonder(ip, c->yerel_port, port, c->snd_una, 0, F_SYN, ALIM_BOY, nullptr, 0);
@@ -334,7 +294,6 @@ Sonuc bagla(uint32_t ip, uint16_t port, int& t)
     c->durum = Durum::Bos;
     return red ? Sonuc::Reddedildi : Sonuc::ZamanAsimi;
 }
-
 Sonuc gonder(int t, const void* veri, uint32_t boy)
 {
     Baglanti* c = tanitici(t);
@@ -346,7 +305,6 @@ Sonuc gonder(int t, const void* veri, uint32_t boy)
         while (!c->snd_wnd && zaman::ms() < pencere_bitis) zaman::bekle_ms(5);
         const uint32_t kac = en_az(en_az(boy, c->mss), c->snd_wnd);
         if (!kac) return Sonuc::ZamanAsimi;
-
         const uint32_t seq = c->snd_nxt;
         {
             cpu::KesmesizBolge bolge;
@@ -354,7 +312,6 @@ Sonuc gonder(int t, const void* veri, uint32_t boy)
         }
         uint32_t rto = VERI_RTO_MS;
         for (int deneme = 0; deneme < VERI_DENEME && c->snd_una != c->snd_nxt && (c->durum == Durum::Kurulu || c->durum == Durum::KarsiKapatti); deneme++) {
-            // Kısmi onaydan sonra yalnızca onaylanmayan kısım yeniden gider.
             const uint32_t onayli = c->snd_una - seq;
             kesim_gonder(c->uzak_ip, c->yerel_port, c->uzak_port, c->snd_una, c->rcv_nxt, F_ACK | F_PSH, alim_bos(*c), p + onayli, kac - onayli);
             const uint64_t bitis = zaman::ms() + rto;
@@ -372,7 +329,6 @@ Sonuc gonder(int t, const void* veri, uint32_t boy)
     }
     return Sonuc::Tamam;
 }
-
 int32_t oku(int t, void* hedef, uint32_t boy, uint32_t zaman_asimi_ms)
 {
     Baglanti* c = tanitici(t);
@@ -387,7 +343,6 @@ int32_t oku(int t, void* hedef, uint32_t boy, uint32_t zaman_asimi_ms)
         zaman::bekle_ms(1);
     }
 }
-
 void kapat(int t)
 {
     Baglanti* c = tanitici(t);
@@ -406,7 +361,6 @@ void kapat(int t)
             while (c->snd_una != c->snd_nxt && c->durum != Durum::Koptu && zaman::ms() < bitis) zaman::bekle_ms(1);
             rto *= 2;
         }
-        // FIN onaylandı; karşının FIN'ine süre tanı.
         const uint64_t bitis = zaman::ms() + KARSI_FIN_BEKLE_MS;
         while (c->durum == Durum::FinGitti && c->snd_una == c->snd_nxt && zaman::ms() < bitis) zaman::bekle_ms(1);
         if (c->durum != Durum::Bitti && c->durum != Durum::Koptu) rst_gonder(*c);
@@ -414,7 +368,6 @@ void kapat(int t)
     cpu::KesmesizBolge bolge;
     c->durum = Durum::Bos;
 }
-
 void birak(int t)
 {
     Baglanti* c = tanitici(t);
@@ -423,13 +376,11 @@ void birak(int t)
     if (c->durum != Durum::Bitti && c->durum != Durum::Reddedildi && c->durum != Durum::Koptu) rst_gonder(*c);
     c->durum = Durum::Bos;
 }
-
 Sonuc tara(uint32_t hedef, uint16_t bas, uint16_t son, TaramaBildirimi bildirim, void* baglam, TaramaOzeti& ozet, const volatile bool* iptal)
 {
     ozet = {0, 0, 0};
     if (!ag::hazir()) return Sonuc::AgYok;
     if (!ag::adres_coz(hedef)) return Sonuc::AdresYok;
-
     {
         cpu::KesmesizBolge bolge;
         if (tarama_acik) return Sonuc::Dolu;
@@ -484,21 +435,18 @@ Sonuc tara(uint32_t hedef, uint16_t bas, uint16_t son, TaramaBildirimi bildirim,
         }
         zaman::bekle_ms(2);
     }
-    // Yarıda kaldıysa geç gelen SYN-ACK kapalı porta gelmiş gibi RST alır: yarı açık kalmaz.
     cpu::KesmesizBolge bolge;
     for (auto& y : yoklamalar) y.dolu = false;
     tarama_acik = false;
     return kesildi ? Sonuc::Iptal : Sonuc::Tamam;
 }
-
 void al(uint32_t kaynak, const uint8_t* s, uint32_t n)
 {
     if (n < BASLIK) return;
     const uint32_t baslik = (s[12] >> 4) * 4u;
     if (baslik < BASLIK || baslik > n) return;
-    if (kaynak == ag::bizim_ip()) return;   // kendimizden gelmiş gibi: sahte (land)
+    if (kaynak == ag::bizim_ip()) return;
     if (ag::saglama_sozde(kaynak, ag::bizim_ip(), PROTO_TCP, s, n)) return;
-
     const Kesim g{al16(s), al16(s + 2), al32(s + 4), al32(s + 8), al16(s + 14), s[13], s, baslik, s + baslik, n - baslik};
     cpu::KesmesizBolge bolge;
     if (Baglanti* c = baglanti_bul(kaynak, g.kaynak_port, g.hedef_port)) {
@@ -507,7 +455,6 @@ void al(uint32_t kaynak, const uint8_t* s, uint32_t n)
     }
     if (yoklama_al(kaynak, g)) return;
     if (g.bayrak & F_RST) return;
-    // Bu port kapalı (RFC 793: kapalı porta gelene RST).
     if (g.bayrak & F_ACK) {
         kesim_gonder(kaynak, g.hedef_port, g.kaynak_port, g.ack, 0, F_RST, 0, nullptr, 0);
     } else {
@@ -516,16 +463,12 @@ void al(uint32_t kaynak, const uint8_t* s, uint32_t n)
     }
 }
 
-// ---- Öz sınama ------------------------------------------------------------
-
 namespace {
 
 constexpr uint32_t T_IP = ag::ip_adresi(10, 0, 2, 77);
 constexpr uint32_t T_ISN = 1000;
-
 uint8_t yakalanan[BASLIK + 4 + MSS];
 uint32_t yakalanan_boy = 0;
-
 bool yakala(uint32_t, uint8_t, const void* p, uint32_t n)
 {
     const auto* k = static_cast<const uint8_t*>(p);
@@ -535,8 +478,6 @@ bool yakala(uint32_t, uint8_t, const void* p, uint32_t n)
 }
 
 uint8_t t_kesim[BASLIK + MSS + 64];
-
-// Karşıdan gelmiş gibi, sağlaması doğru bir kesim kurar.
 uint32_t kesim_kur(uint16_t kaynak, uint16_t hedef, uint32_t seq, uint32_t ack, uint8_t bayrak, const char* veri = nullptr, uint32_t n = 0, uint32_t pencere = 4096)
 {
     uint8_t* s = t_kesim;
@@ -553,22 +494,18 @@ uint32_t kesim_kur(uint16_t kaynak, uint16_t hedef, uint32_t seq, uint32_t ack, 
     koy16(s + 16, ag::saglama_sozde(T_IP, ag::bizim_ip(), PROTO_TCP, s, BASLIK + n));
     return BASLIK + n;
 }
-
 void sina(bool kosul, const char* neden)
 {
     if (!kosul) cokme::panik(neden);
 }
-
 void ver(uint32_t n)
 {
     yakalanan_boy = 0;
     al(T_IP, t_kesim, n);
 }
-
 uint8_t y_bayrak() { return yakalanan[13]; }
 uint32_t y_seq() { return al32(yakalanan + 4); }
 uint32_t y_ack() { return al32(yakalanan + 8); }
-
 bool oku_esit(Baglanti& c, const char* beklenen, uint32_t n)
 {
     uint8_t b[32];
@@ -578,14 +515,12 @@ bool oku_esit(Baglanti& c, const char* beklenen, uint32_t n)
     return true;
 }
 
-} // namespace
+}
 
 void oz_sinama()
 {
     gonderici = yakala;
     uint32_t durum = 0;
-
-    // MSS seçeneği karşıdan gelir: kesik ve bozuk olanlar taşma yapmamalı.
     {
         uint8_t h[28] = {};
         h[20] = 1; h[21] = 2; h[22] = 4; h[23] = 0x02; h[24] = 0x18;
@@ -599,8 +534,6 @@ void oz_sinama()
         sina(mss_oku(h, 28) == MSS_VARSAYILAN, "tcp: tasan secenek okundu");
         durum++;
     }
-
-    // SYN: bayrak, MSS seçeneği, sağlama.
     yakalanan_boy = 0;
     Baglanti* cp = baslat(T_IP, 80);
     sina(cp && yakalanan_boy == BASLIK + 4 && y_bayrak() == F_SYN && yakalanan[20] == 2 && al16(yakalanan + 22) == MSS, "tcp: SYN yanlis");
@@ -609,8 +542,6 @@ void oz_sinama()
     const uint16_t yerel = c.yerel_port;
     const uint32_t isn = y_seq();
     durum++;
-
-    // El sıkışma: yanlış onaylı SYN-ACK ve RST kabul edilmez.
     ver(kesim_kur(80, yerel, T_ISN, isn + 5, F_SYN | F_ACK));
     sina(c.durum == Durum::SynGitti && !yakalanan_boy, "tcp: yanlis onayli SYN-ACK kabul edildi");
     ver(kesim_kur(80, yerel, T_ISN, isn + 5, F_RST | F_ACK));
@@ -621,18 +552,13 @@ void oz_sinama()
     ver(kesim_kur(80, yerel, T_ISN, isn + 1, F_SYN | F_ACK));
     sina(c.durum == Durum::Kurulu && y_bayrak() == F_ACK && y_ack() == T_ISN + 1 && y_seq() == isn + 1, "tcp: el sikisma bitmedi");
     durum++;
-
     uint32_t sira = T_ISN + 1;
     const uint32_t onay = isn + 1;
-
-    // Sıralı veri okunur, onaylanır.
     ver(kesim_kur(80, yerel, sira, onay, F_ACK | F_PSH, "abc", 3));
     sina(yakalanan_boy == BASLIK && y_ack() == sira + 3, "tcp: veri onaylanmadi");
     sina(oku_esit(c, "abc", 3), "tcp: veri okunmadi");
     sira += 3;
     durum++;
-
-    // Bozuk sağlama ve başlık boyu: sessizce atılır.
     uint32_t n = kesim_kur(80, yerel, sira, onay, F_ACK, "xx", 2);
     t_kesim[16] ^= 1;
     ver(n);
@@ -648,26 +574,18 @@ void oz_sinama()
     ver(10);
     sina(!yakalanan_boy, "tcp: kesik kesim kabul edildi");
     durum++;
-
-    // İleriden gelen saklanmaz; tekrar ACK ile geri döner.
     ver(kesim_kur(80, yerel, sira + 100, onay, F_ACK, "zz", 2));
     sina(yakalanan_boy == BASLIK && y_ack() == sira && !c.alim_dolu, "tcp: ileriden gelen kabul edildi");
     durum++;
-
-    // Tekrar gelen veri ikinci kez verilmez, örtüşenin yalnız yenisi alınır.
     ver(kesim_kur(80, yerel, sira - 3, onay, F_ACK, "abc", 3));
     sina(y_ack() == sira && !c.alim_dolu, "tcp: tekrar veri alindi");
     ver(kesim_kur(80, yerel, sira - 1, onay, F_ACK, "cde", 3));
     sina(y_ack() == sira + 2 && oku_esit(c, "de", 2), "tcp: ortusen veri yanlis");
     sira += 2;
     durum++;
-
-    // Sırası tutmayan RST bağlantıyı düşürmez.
     ver(kesim_kur(80, yerel, sira + 1, onay, F_RST));
     sina(c.durum == Durum::Kurulu, "tcp: sirasi yanlis RST kabul edildi");
     durum++;
-
-    // Göndermediğimiz baytın onayı kabul edilmez; kısmi onay ilerler.
     c.snd_nxt = onay + 10;
     ver(kesim_kur(80, yerel, sira, onay + 11, F_ACK));
     sina(c.snd_una == onay && yakalanan_boy, "tcp: gelecegin onayi kabul edildi");
@@ -677,8 +595,6 @@ void oz_sinama()
     sina(c.snd_una == onay + 4, "tcp: onay geri gitti");
     ver(kesim_kur(80, yerel, sira, onay + 10, F_ACK));
     durum++;
-
-    // Tampon dolunca fazlası alınmaz, onaylanmaz; sığmayan kesimin FIN'i de işlenmez.
     const uint32_t yeni_onay = onay + 10;
     for (uint32_t i = 0; i < 3; i++) {
         ver(kesim_kur(80, yerel, sira, yeni_onay, F_ACK, nullptr, MSS));
@@ -693,20 +609,14 @@ void oz_sinama()
     sina(oku_hemen(c, bosalt, sizeof bosalt) == static_cast<int32_t>(ALIM_BOY), "tcp: tampon bosalmadi");
     for (uint32_t i = 0; i < ALIM_BOY; i++) sina(bosalt[i] == static_cast<uint8_t>(i % MSS), "tcp: halka bozuldu");
     durum++;
-
-    // FIN: durum değişir, onaylanır; okuyan veri bitti görür.
     ver(kesim_kur(80, yerel, sira, yeni_onay, F_ACK | F_FIN, "son", 3));
     sina(c.durum == Durum::KarsiKapatti && c.karsi_fin && y_ack() == sira + 4, "tcp: FIN islenmedi");
     sina(oku_esit(c, "son", 3), "tcp: FIN verisi okunmadi");
     durum++;
-
-    // Doğru sıralı RST düşürür.
     ver(kesim_kur(80, yerel, sira + 4, yeni_onay, F_RST));
     sina(c.durum == Durum::Koptu, "tcp: gecerli RST islenmedi");
     c.durum = Durum::Bos;
     durum++;
-
-    // Kapalı port: SYN'e RST-ACK, ACK'e RST, RST'ye sessizlik; sahte kaynak yok.
     ver(kesim_kur(80, 1234, 500, 0, F_SYN));
     sina(y_bayrak() == (F_RST | F_ACK) && y_ack() == 501, "tcp: kapali porta SYN cevabi yanlis");
     ver(kesim_kur(80, 1234, 500, 900, F_ACK));
@@ -717,8 +627,6 @@ void oz_sinama()
     al(ag::bizim_ip(), t_kesim, kesim_kur(80, 1234, 500, 0, F_SYN));
     sina(!yakalanan_boy, "tcp: kendi adresimizden gelen islendi");
     durum++;
-
-    // Yoklama: yanlış onay yok sayılır; SYN-ACK açık (RST ile bırakılır), RST kapalı.
     tarama_hedefi = T_IP;
     tarama_acik = true;
     Yoklama& y = yoklamalar[0];
@@ -737,9 +645,7 @@ void oz_sinama()
     y = {};
     tarama_acik = false;
     durum++;
-
     gonderici = ag::ip_gonder;
-    // Yabancı bir uç kesim uyduramasın: ilk sıra ve kaynak port tahmin edilmesin.
     {
         uint32_t ayni_isn = 0, sirali_port = 0;
         for (int i = 0; i < 8; i++) {
@@ -750,10 +656,9 @@ void oz_sinama()
         sina(ayni_isn < 8, "tcp: ilk sira sabit");
         sina(sirali_port < 8, "tcp: kaynak port tahmin edilebilir");
     }
-
     seri::yaz("tcp oz sinama: ");
     seri::yaz_sayi(durum);
     seri::yaz(" durum dogru (el sikisma, sira, RST, FIN, tampon, yoklama).\n");
 }
 
-} // namespace tcp
+}

@@ -1,18 +1,7 @@
-// RaidenScript yorumlayıcısının RaidenOS girişi. user/rs/src upstream'in değiştirilmemiş
-// kopyası (bkz. user/rs/UPSTREAM.md); yalnızca bu dosya bize ait.
-//   rs                  etkileşimli
-//   rs --satir <satır>  etkileşimli; ilk satır budur (kabuğa doğrudan yazılan betik satırı)
-//   rs <dosya.rai> [arg]  dosyadan çalıştırır; göreli yol /betik altındadır
-//   rs --version        sürüm
-//
-// Betikte `include sys`, `include fs`, `include ag` ve `include kripto` çekirdeğe açılan kapıdır. Yetki kararı burada
-// verilmez: izinsiz çağrıyı çekirdek reddeder, biz reddi betiğin yakalayacağı hataya
-// çeviririz.
 #include <iostream>
 #include <memory>
 #include <string>
 #include <vector>
-
 #include "src/diag.hpp"
 #include "src/interp.hpp"
 #include "src/lexer.hpp"
@@ -29,14 +18,12 @@ namespace {
 #ifndef YERLI_SINAMA
 using Arg = rs::Interpreter::HostArg;
 using Sonuc = rs::Interpreter::HostSonuc;
-
 Sonuc sayi_sonuc(double d)
 {
     Sonuc s;
     s.sayi = d;
     return s;
 }
-
 Sonuc dize_sonuc(std::string d)
 {
     Sonuc s;
@@ -44,7 +31,6 @@ Sonuc dize_sonuc(std::string d)
     s.dize = std::move(d);
     return s;
 }
-
 Sonuc hata_sonuc(const std::string& fn, const std::string& neden)
 {
     Sonuc s;
@@ -52,15 +38,12 @@ Sonuc hata_sonuc(const std::string& fn, const std::string& neden)
     s.hata = fn + ": " + neden;
     return s;
 }
-
-// Sayılar betikten double gelir: kesirli, NaN ya da aralık dışı olan çekirdeğe ulaşmaz.
 bool tam(const Arg& a, uint64_t azami, uint64_t& d)
 {
     if (a.dize || !(a.sayi >= 0) || a.sayi > static_cast<double>(azami)) return false;
     d = static_cast<uint64_t>(a.sayi);
     return static_cast<double>(d) == a.sayi;
 }
-
 std::string onaltilik(uint64_t d)
 {
     static const char R[] = "0123456789abcdef";
@@ -72,9 +55,6 @@ std::string onaltilik(uint64_t d)
     t[2 + n] = 0;
     return t;
 }
-
-// sys.sina(yol, girdi, ms[, argumanlar]): argümanlar satır sonuyla ayrılır. Dönen metnin ilk
-// satırı "durum cikis istisna rip adres ms toplam", ardından hedefin çıktısının son baytları.
 Sonuc sina_cagrisi(const std::vector<Arg>& a)
 {
     uint64_t ms = 0;
@@ -105,10 +85,8 @@ Sonuc sina_cagrisi(const std::vector<Arg>& a)
     return dize_sonuc(s);
 }
 
-// Betiğin kendi argümanları: sys.arg ile okunur.
 long betik_argc;
 char** betik_argv;
-
 Sonuc sys_cagrisi(const std::string& fn, const std::vector<Arg>& a)
 {
     const std::string ad = "sys." + fn;
@@ -124,7 +102,6 @@ Sonuc sys_cagrisi(const std::string& fn, const std::vector<Arg>& a)
         return sayi_sonuc(0);
     }
     if (fn == "satir") {
-        // Satır sonuyla döner; boş metin girdinin bittiğidir (arka plan sürecinde hemen).
         std::cout.flush();
         std::string s;
         if (!std::getline(std::cin, s)) return dize_sonuc("");
@@ -155,13 +132,10 @@ Sonuc sys_cagrisi(const std::string& fn, const std::vector<Arg>& a)
     raiden::uyu(ms);
     return sayi_sonuc(0);
 }
-
 bool ip_al(const Arg& a, uint32_t& ip)
 {
     return a.dize && raiden::ip_coz(a.dize->c_str(), ip);
 }
-
-// Köprü liste taşıyamaz: açık portlar virgüllü metin olarak döner.
 Sonuc tara_cagrisi(const std::vector<Arg>& a)
 {
     constexpr uint64_t PARCA = 32;
@@ -190,15 +164,12 @@ Sonuc tara_cagrisi(const std::vector<Arg>& a)
     }
     return dize_sonuc(acik);
 }
-
 int onaltilik_deger(char c)
 {
     if (c >= '0' && c <= '9') return c - '0';
     if (c >= 'a' && c <= 'f') return c - 'a' + 10;
     return -1;
 }
-
-// Köprü yapı taşımaz: "zaman,yön,boy,atılan,onaltılık"; zaman aşımında boş metin.
 Sonuc yakala_cagrisi(const std::string& fn, const std::vector<Arg>& a)
 {
     const std::string ad = "ag." + fn;
@@ -216,7 +187,6 @@ Sonuc yakala_cagrisi(const std::string& fn, const std::vector<Arg>& a)
     const long n = raiden::yakala_oku(&b, cerceve, sizeof cerceve, ms);
     if (n < 0) return ret(n);
     if (!n && !b.kayip) return dize_sonuc("");
-    // Boyu sıfır kayıt: çerçeve yok, yalnızca atılanların bildirimi.
     std::string s = std::to_string(b.zaman_ms) + "," + std::to_string(b.giden) + "," + std::to_string(n) + "," + std::to_string(b.kayip) + ",";
     for (long i = 0; i < n; i++) {
         s += "0123456789abcdef"[cerceve[i] >> 4];
@@ -224,8 +194,6 @@ Sonuc yakala_cagrisi(const std::string& fn, const std::vector<Arg>& a)
     }
     return dize_sonuc(std::move(s));
 }
-
-// UDP bayt taşır: köprüde metne gömülmesin diye iki yönde de onaltılık.
 std::string onaltilik_metin(const unsigned char* veri, long n)
 {
     std::string s;
@@ -235,7 +203,6 @@ std::string onaltilik_metin(const unsigned char* veri, long n)
     }
     return s;
 }
-
 Sonuc udp_cagrisi(const std::string& fn, const std::vector<Arg>& a)
 {
     const std::string ad = "ag." + fn;
@@ -273,7 +240,6 @@ Sonuc udp_cagrisi(const std::string& fn, const std::vector<Arg>& a)
     if (n < 0) return ret(n);
     return dize_sonuc(onaltilik_metin(paket, n));
 }
-
 Sonuc ag_cagrisi(const std::string& fn, const std::vector<Arg>& a)
 {
     const std::string ad = "ag." + fn;
@@ -317,7 +283,6 @@ Sonuc ag_cagrisi(const std::string& fn, const std::vector<Arg>& a)
         }
         return sayi_sonuc(static_cast<double>(veri.size()));
     }
-    // Karşı taraf kapattıysa boş metin; zaman aşımı yakalanabilir hata.
     uint64_t ms = 1000;
     if (a.size() > 2 || (a.size() == 2 && !tam(a[1], 3600000, ms))) return hata_sonuc(ad, "kullanim: ag.oku(t, ms)");
     static char tampon[1024];
@@ -325,8 +290,6 @@ Sonuc ag_cagrisi(const std::string& fn, const std::vector<Arg>& a)
     if (k < 0) return ret(k);
     return dize_sonuc(std::string(tampon, static_cast<size_t>(k)));
 }
-
-// Bir dosyanın tamamı; okunamazsa negatif abi::Hata.
 long dosya_oku(const std::string& yol, std::string& cikti)
 {
     const long t = raiden::dosya_ac(yol.data(), yol.size(), raiden::KIP_OKU);
@@ -337,8 +300,6 @@ long dosya_oku(const std::string& yol, std::string& cikti)
     raiden::dosya_kapat(t);
     return n;
 }
-
-// Yazılabilir diziler: ASCII, sekme ve geçerli çok baytlı UTF-8 harf; her dizi bir satır.
 std::string dizgeler(const std::string& v, uint64_t enaz)
 {
     std::string sonuc, parca;
@@ -369,7 +330,6 @@ std::string dizgeler(const std::string& v, uint64_t enaz)
     bitir();
     return sonuc;
 }
-
 bool onaltilik_coz(const std::string& metin, std::string& cikti)
 {
     if (metin.size() % 2) return false;
@@ -386,7 +346,6 @@ bool onaltilik_coz(const std::string& metin, std::string& cikti)
     }
     return true;
 }
-
 Sonuc fs_cagrisi(const std::string& fn, const std::vector<Arg>& a)
 {
     constexpr uint64_t KONUM_AZAMI = 1ull << 40;
@@ -405,7 +364,6 @@ Sonuc fs_cagrisi(const std::string& fn, const std::vector<Arg>& a)
     }
     if (fn == "yaz" || fn == "ekle" || fn == "yaz_ikili") {
         if (a.size() != 2 || !a[1].dize) return hata_sonuc(ad, "kullanim: fs." + fn + "(yol, metin)");
-        // Metin 0x80 ustu tek bayt tasiyamaz (UTF-8 kodlanir): ham bayt onaltilik gelir.
         std::string ikili;
         if (fn == "yaz_ikili" && !onaltilik_coz(*a[1].dize, ikili)) return hata_sonuc(ad, "kullanim: fs.yaz_ikili(yol, cift haneli onaltilik)");
         const std::string& veri = fn == "yaz_ikili" ? ikili : *a[1].dize;
@@ -454,8 +412,6 @@ Sonuc fs_cagrisi(const std::string& fn, const std::vector<Arg>& a)
         raiden::dosya_kapat(t);
         return n < 0 ? ret(n) : dize_sonuc(std::move(s));
     }
-    // Dosyanın içindeki sıfırla biten metin (ELF ad tabloları). Yazdırılamayan bayt nokta olur:
-    // ikili dosyadan gelen ad betikte de geçerli, düz metin kalsın.
     if (fn == "cdizge") {
         uint64_t konum = 0;
         if (a.size() != 2 || !tam(a[1], KONUM_AZAMI, konum)) return hata_sonuc(ad, "kullanim: fs.cdizge(yol, konum)");
@@ -483,7 +439,6 @@ Sonuc fs_cagrisi(const std::string& fn, const std::vector<Arg>& a)
         return r < 0 ? ret(r) : dize_sonuc(dizgeler(s, enaz));
     }
     if (fn == "frekans") {
-        // Köprü liste taşımaz: 256 sayı, virgüllü.
         const long t = raiden::dosya_ac(yol.data(), yol.size(), raiden::KIP_OKU);
         if (t < 0) return ret(t);
         static unsigned char parca[4096];
@@ -501,14 +456,12 @@ Sonuc fs_cagrisi(const std::string& fn, const std::vector<Arg>& a)
         }
         return dize_sonuc(std::move(s));
     }
-    // boy, mevcut, dizin_mi: köprü bool taşımaz, 1 ya da 0.
     raiden::DizinGirdisi g;
     const long r = raiden::dosya_bilgi(yol.data(), yol.size(), &g);
     if (fn == "mevcut") return r == raiden::HATA_YOK ? sayi_sonuc(0) : r < 0 ? ret(r) : sayi_sonuc(1);
     if (r < 0) return ret(r);
     return sayi_sonuc(fn == "boy" ? static_cast<double>(g.boy) : g.dizin);
 }
-
 Sonuc kripto_cagrisi(const std::string& fn, const std::vector<Arg>& a)
 {
     const std::string ad = "kripto." + fn;
@@ -541,7 +494,6 @@ Sonuc kripto_cagrisi(const std::string& fn, const std::vector<Arg>& a)
     if (n < 0) return hata_sonuc(ad, yol + ": " + raiden::hata_metni(n));
     return dize_sonuc(ozet.onaltilik());
 }
-
 void kopru_kur(rs::Interpreter& y)
 {
     std::vector<std::pair<std::string, std::string>> kayit;
@@ -549,9 +501,6 @@ void kopru_kur(rs::Interpreter& y)
     for (const char* f : {"oku", "yaz", "yaz_ikili", "ekle", "sil", "dizin", "listele", "onaltilik", "cdizge", "dizgeler", "frekans", "boy", "mevcut", "dizin_mi"}) kayit.emplace_back("fs", f);
     for (const char* f : {"sha256", "sha256_dosya", "rastgele", "rastgele_kaynak"}) kayit.emplace_back("kripto", f);
     for (const char* f : {"bagla", "gonder", "oku", "kapat", "tara", "yakala_ac", "yakala_oku", "yakala_kapat", "udp_ac", "udp_gonder", "udp_oku", "udp_kapat", "bilgi"}) kayit.emplace_back("ag", f);
-    // Köprünün hata kanalı metne gömme yapan içindir, betik yazarına "host kendi istisnasını
-    // yakalamalı" der. Hata betiğin kendi Error'ı olarak atılır: burada yıkıcılar çalışır,
-    // yorumlayıcının sayaçları istisnayla geri alınır (derin.rai sınar).
     y.setHostBridge(std::move(kayit), [&y](const std::string& modul, const std::string& fn, const std::vector<Arg>& a) {
         Sonuc s = modul == "sys" ? sys_cagrisi(fn, a) : modul == "fs" ? fs_cagrisi(fn, a) : modul == "kripto" ? kripto_cagrisi(fn, a) : ag_cagrisi(fn, a);
         if (s.hataMi) {
@@ -566,7 +515,6 @@ void kopru_kur(rs::Interpreter& y)
 void kopru_kur(rs::Interpreter&) {}
 #endif
 
-// Upstream'in main.cpp'sindeki komutRun: aynı sıra, aynı çıkış kodları.
 int calistir(const std::string& yol)
 {
     auto kaynak = rs::Source::fromFile(yol);
@@ -574,18 +522,15 @@ int calistir(const std::string& yol)
         std::cerr << "hata: dosya okunamadı: " << yol << '\n';
         return 1;
     }
-
     rs::Diagnostics tani(*kaynak);
     rs::Lexer lexer(*kaynak, tani);
     rs::Parser parser(*kaynak, lexer.tokenize(), tani);
     const rs::Program prog = parser.parseProgram();
-
     if (tani.hasErrors()) {
         tani.print(std::cerr);
         tani.printSummary(std::cerr);
         return 1;
     }
-
     rs::Diagnostics cozTani(*kaynak);
     rs::Resolver resolver(*kaynak, cozTani);
     resolver.resolve(prog);
@@ -594,7 +539,6 @@ int calistir(const std::string& yol)
         cozTani.printSummary(std::cerr);
         return 1;
     }
-
     rs::Interpreter yorumlayici(*kaynak, tani);
     kopru_kur(yorumlayici);
     if (!yorumlayici.run(prog)) {
@@ -605,8 +549,6 @@ int calistir(const std::string& yol)
     return 0;
 }
 
-// Upstream'in Repl sınıfının karşılığı: o yorumlayıcısını dışarı vermiyor, köprü ona
-// bağlanamazdı. Her turun nesneleri yaşamaya devam etmeli: işlevler AST'ye işaretçi tutar.
 class Etkilesim {
 public:
     Etkilesim()
@@ -616,7 +558,6 @@ public:
         yorumlayici_ = std::make_unique<rs::Interpreter>(*oturum_kaynak_, *oturum_tani_);
         kopru_kur(*yorumlayici_);
     }
-
     int dongu(const char* ilk = nullptr)
     {
         std::cout << "RaidenScript 0.0.1-faz1\nCikis: .cik ya da Ctrl+D, kesmek: Ctrl+C\n\n";
@@ -635,7 +576,6 @@ public:
             }
             tampon += satir;
             tampon += '\n';
-            // Blok içindeysek boş satır görene dek oku.
             const bool blokta = blok_aciyor(satir) || tampon.find('\n') != tampon.rfind('\n');
             if (blokta && !satir.empty()) continue;
             degerlendir(tampon);
@@ -644,7 +584,6 @@ public:
         std::cout << "\ngorusuruz\n";
         return 0;
     }
-
 private:
     static bool blok_aciyor(const std::string& satir)
     {
@@ -655,14 +594,12 @@ private:
         }
         return false;
     }
-
     void degerlendir(const std::string& metin)
     {
         kaynaklar_.push_back(std::make_unique<rs::Source>("<repl>", metin));
         rs::Source& kaynak = *kaynaklar_.back();
         tanilar_.push_back(std::make_unique<rs::Diagnostics>(kaynak));
         rs::Diagnostics& tani = *tanilar_.back();
-
         rs::Lexer lexer(kaynak, tani);
         rs::Parser parser(kaynak, lexer.tokenize(), tani);
         programlar_.push_back(std::make_unique<rs::Program>(parser.parseProgram()));
@@ -671,8 +608,6 @@ private:
             tani.print(std::cout);
             return;
         }
-
-        // Çözümleyici uyarısız: tek satırda "kullanılmadı" uyarısı gürültü olur.
         rs::Diagnostics coz_tani(kaynak);
         rs::Resolver resolver(kaynak, coz_tani);
         resolver.resolve(prog);
@@ -680,19 +615,16 @@ private:
             coz_tani.print(std::cout);
             return;
         }
-
         yorumlayici_->setDiagnostics(tani);
         if (!yorumlayici_->run(prog)) {
             tani.print(std::cout);
             return;
         }
-        // Girdi tek ifadeyse değerini yaz.
         if (prog.stmts.size() == 1 && dynamic_cast<const rs::ExprStmt*>(prog.stmts[0].get())) {
             const rs::Value v = yorumlayici_->lastValue();
             if (!std::holds_alternative<rs::Nil>(v)) std::cout << rs::toRepr(v) << '\n';
         }
     }
-
     std::vector<std::unique_ptr<rs::Source>> kaynaklar_;
     std::vector<std::unique_ptr<rs::Diagnostics>> tanilar_;
     std::vector<std::unique_ptr<rs::Program>> programlar_;
@@ -701,7 +633,7 @@ private:
     std::unique_ptr<rs::Interpreter> yorumlayici_;
 };
 
-} // namespace
+}
 
 #ifdef YERLI_SINAMA
 int main(int argc, char** argv)

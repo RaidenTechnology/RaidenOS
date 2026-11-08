@@ -1,9 +1,3 @@
-// Derleyicinin kendiliğinden çağırabildiği dört işlev. Freestanding'de libc
-// yok; yapı kopyaları ve sıfırlamalar bunlara düşer.
-//
-// -ffreestanding clang'a "no-builtins" der: bu döngüleri kendi memset
-// çağrısına geri çevirmez, sonsuz özyineleme olmaz.
-
 #include <stddef.h>
 #include <stdint.h>
 
@@ -15,7 +9,6 @@ void* memset(void* hedef, int deger, size_t n)
     while (n--) *p++ = static_cast<uint8_t>(deger);
     return hedef;
 }
-
 void* memcpy(void* __restrict hedef, const void* __restrict kaynak, size_t n)
 {
     auto* p = static_cast<uint8_t*>(hedef);
@@ -23,7 +16,6 @@ void* memcpy(void* __restrict hedef, const void* __restrict kaynak, size_t n)
     while (n--) *p++ = *q++;
     return hedef;
 }
-
 void* memmove(void* hedef, const void* kaynak, size_t n)
 {
     auto* p = static_cast<uint8_t*>(hedef);
@@ -37,7 +29,6 @@ void* memmove(void* hedef, const void* kaynak, size_t n)
     }
     return hedef;
 }
-
 int memcmp(const void* a, const void* b, size_t n)
 {
     const auto* x = static_cast<const uint8_t*>(a);
@@ -47,4 +38,4 @@ int memcmp(const void* a, const void* b, size_t n)
     return 0;
 }
 
-} // extern "C"
+}

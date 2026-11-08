@@ -1,8 +1,3 @@
-// BİLEREK AÇIKLI: ScarletQuartz katman 2'nin sınama hedefi. Girdi satırlarını okur; "uzun:"
-// ile başlayan satırın kalanını boy denetimsiz 32 baytlık yığın tamponuna kopyalar (taşma
-// dönüş adresini bozar, süreç çöker), "bekle" satırında sonsuza dek döner. Başka bir işe
-// yaramaz; yalnız `+sina scarletquartz --sina /prog/zayif_hedef` ile koşturulur ve bulunan
-// açığın yerini sınar. Sistem hiçbir yerde bunu çalıştırmaz.
 #include "../rt/raiden.hpp"
 
 using namespace raiden;
@@ -16,8 +11,6 @@ bool basliyor(const char* s, long n, const char* on)
         if (i >= n || s[i] != on[i]) return false;
     return true;
 }
-
-// Taşma bilerek: kopya kaynağın boyuna bakar, hedefin boyuna bakmaz.
 [[gnu::noinline]] long isle(const char* kaynak, long n)
 {
     volatile char tampon[32];
@@ -26,14 +19,11 @@ bool basliyor(const char* s, long n, const char* on)
 }
 
 char satir[1024];
-
-// Komut sözcükleri veride kalsın (derleyici karşılaştırmaya gömmesin): sınayıcı sözlüğünü
-// programın dizgelerinden kurar.
 const char* const volatile UZUN = "uzun:";
 const char* const volatile BEKLE = "bekle";
 const char* const volatile MERHABA = "merhaba";
 
-} // namespace
+}
 
 extern "C" long ana(long, char**)
 {

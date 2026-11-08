@@ -1,11 +1,6 @@
-# scarletquartz [yol]: dosya yolunu okuyarak açık arar, yerini ve nedenini raporlar. Katman 1:
-# hiçbir şey çalıştırmaz, yazma izni almaz. Dosyalar düşmanca olabilir: içerikten terminale tek
-# bayt gitmez, gizli değerler yazılmaz, her konum ve boy kullanılmadan denetlenir.
 import std.math
 include fs
 include sys
-
-# Dilde atama dış kapsamda da arar: küreseller BÜYÜK harfle, işlev içi adlarla çakışmaz.
 METIN_AZAMI = 262144
 IKILI_AZAMI = 8388608
 DERIN_AZAMI = 32
@@ -14,7 +9,6 @@ SEGMENT_AZAMI = 64
 IFADE_AZAMI = 512
 ENTROPI_ESIK = 7.5
 ENTROPI_ENAZ = 256
-
 KURALLAR = {
     "SQ-G01": ["YUKSEK", "gomulu ozel anahtar", "anahtari okuyan sahibi gibi davranabilir", "anahtari iptal edip yenileyin, dosyayi kaldirin"],
     "SQ-G02": ["YUKSEK", "gomulu erisim anahtari (AKIA)", "bulut hesabi bu anahtarla kullanilabilir", "anahtari iptal edin, ortam degiskenine tasiyin"],
@@ -40,8 +34,6 @@ KURALLAR = {
     "SQ-K05": ["BILGI", "dosya sinanmadi", "katman 2 en cok 8 dosya sinar, bu dosya disarida kaldi", "dosyayi ayrica secin"]
 }
 DERECELER = ["YUKSEK", "ORTA", "DUSUK", "BILGI"]
-
-# Kendi kaynağı kendini ele vermesin: kalıplar parçalı yazılır.
 PEM_BAS = "-----BEG" + "IN "
 PEM_SON = "PRIVATE KE" + "Y-----"
 AKIA_ON = "AK" + "IA"
@@ -54,14 +46,10 @@ BIDI = ["\u{202A}", "\u{202B}", "\u{202C}", "\u{202D}", "\u{202E}", "\u{2066}", 
 BUYUK_RAKAM = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 SINIR = " \t()[]{},.+-*/%=<>!:\"'"
 ONALTI = "0123456789abcdef"
-
 KAYITLAR = []
 TOPLAMLAR = {"YUKSEK": 0, "ORTA": 0, "DUSUK": 0, "BILGI": 0}
 TARANAN = 0
 ATLANAN = 0
-
-# Katman 2: seçilen programlar izinsiz alt süreçte örnek girdilerle koşar (SYS_SINA). Tohum
-# sabittir: aynı yol aynı girdileri dener, rapordaki deneme numarası yeniden üretilebilir.
 SINA_ACIK = false
 SINA_DENEME = 60
 SINA_DENEME_AZAMI = 1000
@@ -81,17 +69,10 @@ GENEL_SOZLUK = ["0", "1", "-1", "255", "65536", "4294967296", "99999999999999999
 KARAKTERLER = "aZ09 !\"#%&'()*+,-./:;<=>?@[\\]^_`{|}~\u{0}\u{1B}\u{7F}\u{FF}\u{202E}"
 YAZILIR = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
 ISTISNALAR = {"0": "#DE", "1": "#DB", "3": "#BP", "6": "#UD", "13": "#GP", "14": "#PF", "16": "#MF", "17": "#AC", "19": "#XM"}
-
-# Yol rapora yazılmadan temizlenir. Denetim baytı buraya gelemez: satır düzenleyici 0x20 altını
-# almaz, çekirdek denetim karakterli dosya adını reddeder (senaryo sınar), sürecin yazdığı
-# kaçış baytı da terminalde nokta olur. Yön karakterleri ise geçerli UTF-8: onları araç siler.
 fn temiz(metin):
     for yon in BIDI:
         metin = metin.replace(yon, ".")
     return metin
-
-# Dosya ve kural başına tek kayıt; yerlerin ilk birkaçı yazılır, gerisi sayılır. Dosyalar sırayla
-# tarandığından aynı dosyanın kayıtları sondadır: arama listenin tamamını dolaşmaz.
 fn kayit_bul(kod, yol):
     sira = KAYITLAR.len() - 1
     while sira >= 0 and KAYITLAR[sira]["yol"] == yol:
@@ -99,7 +80,6 @@ fn kayit_bul(kod, yol):
             return KAYITLAR[sira]
         sira = sira - 1
     return nil
-
 fn bulgu(kod, yol, yer):
     kayit = kayit_bul(kod, yol)
     if kayit == nil:
@@ -110,12 +90,8 @@ fn bulgu(kod, yol, yer):
     TOPLAMLAR[derece] = TOPLAMLAR[derece] + 1
     if yer != "" and kayit["yerler"].len() < ORNEK_AZAMI:
         kayit["yerler"].push(yer)
-
-# Anahtar adından sonra atama ve boş olmayan düz metin gelmeli. Ad başka adın parçasıysa
-# (parola_boy) ya da değer hesaplanıyorsa (f"...", değişken) gizli değer yazılı değildir.
 fn deger_mi(sonrasi):
     kalan = sonrasi.trim()
-    # JSON'da önce adı kapatan tırnak gelir, atama ondan sonradır.
     if kalan.startsWith("\"") or kalan.startsWith("'"):
         kalan = kalan[1..kalan.len()].trim()
     atandi = false
@@ -134,7 +110,6 @@ fn deger_mi(sonrasi):
         return false
     icerik = kalan[1..kalan.len()]
     return icerik.contains(tirnak) and not icerik.startsWith(tirnak) and not icerik.startsWith(" ")
-
 fn atama_var(kucuk, ad):
     parcalar = kucuk.split(ad)
     sira = 1
@@ -143,7 +118,6 @@ fn atama_var(kucuk, ad):
             return true
         sira = sira + 1
     return false
-
 fn akia_var(satir):
     parcalar = satir.split(AKIA_ON)
     sira = 1
@@ -157,7 +131,6 @@ fn akia_var(satir):
                 return true
         sira = sira + 1
     return false
-
 fn gizli_ara(satir, yol, yer):
     if satir.contains(PEM_BAS) and satir.contains(PEM_SON):
         bulgu("SQ-G01", yol, yer)
@@ -168,7 +141,6 @@ fn gizli_ara(satir, yol, yer):
         if kucuk.contains(ad) and atama_var(kucuk, ad):
             bulgu("SQ-G03", yol, yer)
             return nil
-
 fn gizli_olabilir(metin):
     if metin.contains(PEM_BAS) or metin.contains(AKIA_ON):
         return true
@@ -177,9 +149,6 @@ fn gizli_olabilir(metin):
         if kucuk.contains(ad):
             return true
     return false
-
-# Yazma çağrısının ilk argümanı. Düz metin içeriği atılır, f-string içeriği kalır: yol burada
-# oluşur. Tek satır, sınırlı boy: düşman satır dizge dizinini karesel yoramaz.
 fn ilk_arguman(kalan):
     if kalan.len() > IFADE_AZAMI:
         kalan = kalan[0..IFADE_AZAMI]
@@ -216,7 +185,6 @@ fn ilk_arguman(kalan):
             ifade = ifade + harf
         onceki = harf
     return ifade
-
 fn sozcuk_var(metin, ad):
     parcalar = metin.split(ad)
     sira = 1
@@ -229,7 +197,6 @@ fn sozcuk_var(metin, ad):
             return true
         sira = sira + 1
     return false
-
 fn girdi_iceriyor(ifade, kirli):
     if ifade.contains("sys.arg(") or ifade.contains("sys.satir("):
         return true
@@ -237,8 +204,6 @@ fn girdi_iceriyor(ifade, kirli):
         if sozcuk_var(ifade, ad):
             return true
     return false
-
-# Tek geçişli ve tek adımlı izleme: x = sys.arg(0), sonra fs.sil(x). Yorum satırı sayılmaz.
 fn betik_tara(satirlar, yol):
     kirli = {}
     no = 0
@@ -256,7 +221,6 @@ fn betik_tara(satirlar, yol):
                 ad = satir.split("=")[0].trim()
                 if ad.len() > 0 and ad.len() < 64 and not ad.contains(" ") and not ad.contains("("):
                     kirli[ad] = 1
-
 fn metin_tara(yol, metin):
     gizli_var = gizli_olabilir(metin)
     kacis_var = metin.contains(ESC)
@@ -284,7 +248,6 @@ fn metin_tara(yol, metin):
                     bulgu("SQ-M02", yol, yer)
     if betik:
         betik_tara(satirlar, yol)
-
 fn kucuk_uclu(hx, konum, boy):
     d = 0
     sira = boy - 1
@@ -292,11 +255,8 @@ fn kucuk_uclu(hx, konum, boy):
         d = d * 256 + ONALTI.indexOf(hx[(konum + sira) * 2]) * 16 + ONALTI.indexOf(hx[(konum + sira) * 2 + 1])
         sira = sira - 1
     return d
-
-# Toplama taşabilir: önce parçalar tek tek sınanır.
 fn dosyada(konum, boy, dosya_boy):
     return konum >= 0 and boy >= 0 and konum <= dosya_boy and boy <= dosya_boy and konum + boy <= dosya_boy
-
 fn elf_tara(yol, bas, dosya_boy):
     if dosya_boy < 64:
         bulgu("SQ-E07", yol, "baslik kisa")
@@ -332,7 +292,6 @@ fn elf_tara(yol, bas, dosya_boy):
             bboy = kucuk_uclu(m, k + 40, 8)
             if yazilir and calisir:
                 bulgu("SQ-E01", yol, f"segment {sira}")
-            # dosyada() dboy >= 0 der; eksi bboy da dboy > bboy ile yakalanır.
             if not dosyada(konum, dboy, dosya_boy) or dboy > bboy:
                 bulgu("SQ-E04", yol, f"segment {sira}")
             if calisir and giris >= sanal and giris - sanal < bboy:
@@ -342,7 +301,6 @@ fn elf_tara(yol, bas, dosya_boy):
         sira = sira + 1
     if not giris_iyi:
         bulgu("SQ-E03", yol, "")
-
 fn ikili_tara(yol, elf):
     dizgeler = fs.dizgeler(yol, 4)
     if gizli_olabilir(dizgeler):
@@ -353,7 +311,6 @@ fn ikili_tara(yol, elf):
         for ad in TEHLIKELI_ADLAR:
             if ara.contains("\n" + ad + "\n"):
                 bulgu("SQ-E06", yol, ad)
-
 fn entropi(sayimlar):
     toplam = 0
     for s in sayimlar:
@@ -365,7 +322,6 @@ fn entropi(sayimlar):
             p = n / toplam
             h = h - p * math.log(p) / math.log(2.0)
     return h
-
 fn dosya_tara(yol):
     TARANAN = TARANAN + 1
     boy = int(fs.boy(yol))
@@ -373,7 +329,6 @@ fn dosya_tara(yol):
         return nil
     bas = fs.onaltilik(yol, 64)
     elf = bas.startsWith("7f454c46")
-    # Katman 2 yalnız çalıştırılabileni koşturur: betik ve /prog'daki gömülü program.
     if SINA_ACIK and (yol.endsWith(".rai") or (elf and yol.startsWith("/prog/"))):
         HEDEFLER.push(yol)
     if elf:
@@ -385,7 +340,6 @@ fn dosya_tara(yol):
     sayimlar = fs.frekans(yol).split(",")
     if elf or int(sayimlar[0]) > 0:
         ikili_tara(yol, elf)
-        # Paketlenmiş ELF de sayılır: dizgeleri gizli, yukarıdaki kurallar içini göremez.
         if boy >= ENTROPI_ENAZ and entropi(sayimlar) >= ENTROPI_ESIK:
             bulgu("SQ-B01", yol, "")
         return nil
@@ -394,7 +348,6 @@ fn dosya_tara(yol):
         ATLANAN = ATLANAN + 1
         return nil
     metin_tara(yol, fs.oku(yol))
-
 fn gez(yol, derin):
     try:
         if fs.dizin_mi(yol) != 1:
@@ -415,7 +368,6 @@ fn gez(yol, derin):
     catch e:
         bulgu("SQ-K04", yol, "")
         ATLANAN = ATLANAN + 1
-
 fn raporla():
     for derece in DERECELER:
         for kayit in KAYITLAR:
@@ -431,21 +383,14 @@ fn raporla():
                 print("  sorun: " + kural[1])
                 print("  neden: " + kural[2])
                 print("  oneri: " + kural[3])
-
-# ---- Katman 2 ----------------------------------------------------------------------------
-
-# Sabit tohumlu doğrusal eşlik üreteci; üst bitler kullanılır (alt bitleri zayıf).
 fn zar(n):
     TOHUM = (TOHUM * 1103515245 + 12345) % 2147483648
     return (TOHUM // 65536) % n
-
 fn listede(liste, x):
     for o in liste:
         if o == x:
             return true
     return false
-
-# Rapora giden girdi: yazdırılabilir ASCII kalır, gerisi '?', satır sonu \n olarak görünür.
 fn onizleme(metin):
     s = ""
     n = 0
@@ -460,8 +405,6 @@ fn onizleme(metin):
             s = s + "?"
         n = n + 1
     return s
-
-# Dalları seçen sözcükler programın kendisindedir: betiğin dize sabitleri, ELF'in dizgeleri.
 fn sozluk_kur(yol):
     sozluk = []
     adaylar = []
@@ -481,7 +424,6 @@ fn sozluk_kur(yol):
         if not listede(sozluk, genel):
             sozluk.push(genel)
     return sozluk
-
 fn buyut(s, kat):
     if s.len() == 0:
         s = "A"
@@ -490,8 +432,6 @@ fn buyut(s, kat):
         t = t + s
         kat = kat - 1
     return t
-
-# Bir ile üç arası adım: satır ekle, değiştir, uzat, büyüt, karakter boz, sil, kes, argüman.
 fn mutasyon(giris, sozluk):
     satirlar = giris["girdi"].copy()
     argler = giris["arg"].copy()
@@ -540,7 +480,6 @@ fn mutasyon(giris, sozluk):
     if satirlar.len() > SINA_SATIR_ADET:
         satirlar = satirlar[0..SINA_SATIR_ADET]
     return {"girdi": satirlar, "arg": argler}
-
 fn girdi_metni(giris):
     girdi = ""
     for s in giris["girdi"]:
@@ -548,36 +487,28 @@ fn girdi_metni(giris):
     if girdi.len() > SINA_GIRDI_AZAMI:
         girdi = girdi[0..SINA_GIRDI_AZAMI]
     return girdi
-
 fn arg_metni(giris):
     a = giris["arg"].join("\n")
     if a.len() > SINA_ARG_AZAMI:
         a = a[0..SINA_ARG_AZAMI]
     return a
-
-# Çekirdek reddederse (yer yok, girdi çok baytlı karakterle sınırı aştı) deneme boşa gider.
 fn sina_bir(yol, giris):
     DENENEN = DENENEN + 1
     try:
         return sys.sina(yol, girdi_metni(giris), SINA_SURE, arg_metni(giris))
     catch e:
         return ""
-
 fn yer_metni(deneme, ne, giris):
     yer = "deneme " + str(deneme) + ": " + ne + "; girdi \"" + onizleme(girdi_metni(giris)) + "\""
     if giris["arg"].len() > 0:
         yer = yer + ", arg \"" + onizleme(arg_metni(giris)) + "\""
     return yer
-
-# rs yakalanmamış hatada 1 ile çıkar ve tanının sonuna "N hata" yazar.
 fn betik_hatasi(cikti):
     satirlar = cikti.trim().split("\n")
     son = satirlar[satirlar.len() - 1].trim()
     if son.len() == 0:
         return false
     return son.endsWith(" hata") and "0123456789".contains(son[0])
-
-# Sonucun imzası: aynı imzalı ikinci sonuç yeni bulgu ya da yeni havuz girdisi değildir.
 fn degerlendir(yol, sonuc, deneme, giris, imzalar):
     bas = sonuc.split("\n")[0]
     p = bas.split(" ")
@@ -598,9 +529,6 @@ fn degerlendir(yol, sonuc, deneme, giris, imzalar):
             bulgu("SQ-F03", yol, yer_metni(deneme, "cikis 1", giris))
         return "betik hatasi"
     return p[0] + " " + p[1]
-
-# Önce boş girdi ve sözlüğün her sözcüğü tek başına (dalı seçen sözcük), sonra yeni sonuç
-# veren her girdinin büyütülmüşü (taşma), kalan denemeler havuzdan mutasyon.
 fn hedef_sina(yol):
     SINANAN = SINANAN + 1
     sozluk = sozluk_kur(yol)
@@ -632,13 +560,10 @@ fn hedef_sina(yol):
         sonuc = sina_bir(yol, giris)
         if sonuc != "":
             imza = degerlendir(yol, sonuc, deneme, giris, imzalar)
-            # Çöken ve kilitleyen girdi havuza girmez: üstüne mutasyon aynı bulguyu yineler,
-            # kilitleyen her deneme de süreyi boşa harcar.
             if not listede(imzalar, imza):
                 imzalar.push(imza)
                 if imza != "zaman" and not imza.startsWith("coktu"):
                     havuz.push(giris)
-
 fn katman2():
     sira = 0
     for yol in HEDEFLER:

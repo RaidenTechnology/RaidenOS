@@ -1,13 +1,3 @@
-// Kalıcı diski kullanıcı tarafından sınar; imajı tools/fat32.ps1 hazırlar ve sonra denetler.
-//   disk_sinama            izinsiz: okur, her yazma reddedilir
-//   +yaz disk_sinama yaz   birinci açılış: dizin, Türkçe ad, ekleme, kilit, silme
-//   disk_sinama oku        ikinci açılış: yazılanlar yeniden açılışı atlatmış olmalı
-//   +yaz disk_sinama tut   dosyayı tutar, öldürülmeyi bekler
-//   +yaz disk_sinama sonra ölen sürecin kilidi bırakılmış olmalı
-//   +yaz disk_sinama bozuk bozuk diskte: her çağrı dönmeli, sistem düşmemeli
-//   +yaz disk_sinama ro    salt okunur disk: yetki olsa da yazılamaz, okunur
-//   +yaz disk_sinama paralel <harf>  aynı anda çalışan iki süreç birbirinin dosyasını bozmamalı
-//   +yaz disk_sinama dolu  dolu disk: kısa yazma, sonra yer yok; yazılan kadarı kalır
 #include "../rt/raiden.hpp"
 
 using namespace raiden;
@@ -15,7 +5,6 @@ using namespace raiden;
 namespace {
 
 int adim;
-
 void gerekli(bool iyi)
 {
     adim++;
@@ -25,11 +14,9 @@ void gerekli(bool iyi)
     yaz(" yanlis\n");
     cikis(adim);
 }
-
 long ac(const char* y, uint64_t kip) { return dosya_ac(y, uzunluk(y), kip); }
 long sil(const char* y) { return dosya_sil(y, uzunluk(y)); }
 long dizin(const char* y) { return dizin_olustur(y, uzunluk(y)); }
-
 bool bulundu(const char* dizin_yolu, const char* ad)
 {
     DizinGirdisi g;
@@ -37,13 +24,11 @@ bool bulundu(const char* dizin_yolu, const char* ad)
         if (ayni(g.ad, ad)) return true;
     return false;
 }
-
 uint8_t desen(uint64_t i) { return static_cast<uint8_t>(i * 31 + (i >> 9) + 0x5A); }
 
 constexpr uint64_t DOSYA_BOY = 100000;
 const char* const TURKCE = "/disk/rapor/Türkçe Günlük Dosyası.txt";
 uint8_t tampon[4096];
-
 bool icerik_dogru(long t, uint64_t beklenen)
 {
     uint64_t okunan = 0;
@@ -57,8 +42,6 @@ bool icerik_dogru(long t, uint64_t beklenen)
     }
     return okunan == beklenen;
 }
-
-// Ev sahibinin biçimlendirip koyduğu dosya: bizim sürücümüzün yazmadığı bir disk düzeni.
 void ev_dosyasi()
 {
     const long t = ac("/disk/Ev Sahibi Dosyası ğüş.txt", KIP_OKU);
@@ -71,7 +54,6 @@ void ev_dosyasi()
     gerekli(dosya_kapat(t) == 0);
     gerekli(bulundu("/disk", "Ev Sahibi Dosyası ğüş.txt"));
 }
-
 void izinsiz()
 {
     ev_dosyasi();
@@ -82,7 +64,6 @@ void izinsiz()
     gerekli(bulundu("/", "disk"));
     yaz("disk_sinama: izinsiz tamam\n");
 }
-
 void yazma()
 {
     long t_on;
@@ -95,11 +76,9 @@ void yazma()
     gerekli(ac("/disk/../veri/x", KIP_YAZ) == HATA_DEGER && ac("/disk//a", KIP_YAZ) == HATA_DEGER);
     gerekli(ac("/disk/yok/a", KIP_YAZ) == HATA_YOK);
     gerekli(ac("/diskler", KIP_OKU) == HATA_YOK);
-    // "/disk" öneki yalnızca tam bileşende geçerli: bu RAM kökündeki dosya.
     t_on = ac("/diskler", KIP_YAZ);
     gerekli(t_on >= 0 && dosya_kapat(t_on) == 0);
     gerekli(bulundu("/", "diskler") && !bulundu("/disk", "ler") && sil("/diskler") == 0);
-
     long t = ac(TURKCE, KIP_YAZ);
     gerekli(t >= 0);
     gerekli(ac(TURKCE, KIP_OKU) == HATA_MESGUL);
@@ -108,7 +87,6 @@ void yazma()
     for (uint64_t i = 0; i < sizeof tampon; i++) tampon[i] = desen(i);
     gerekli(dosya_yaz(t, tampon, sizeof tampon) == sizeof tampon);
     gerekli(dosya_kapat(t) == 0);
-
     t = ac(TURKCE, KIP_EKLE);
     gerekli(t >= 0);
     for (uint64_t k = sizeof tampon; k < DOSYA_BOY; k += sizeof tampon) {
@@ -117,33 +95,27 @@ void yazma()
         gerekli(dosya_yaz(t, tampon, n) == static_cast<long>(n));
     }
     gerekli(dosya_kapat(t) == 0);
-
     const long o1 = ac(TURKCE, KIP_OKU), o2 = ac(TURKCE, KIP_OKU);
     gerekli(o1 >= 0 && o2 >= 0);
     gerekli(ac(TURKCE, KIP_EKLE) == HATA_MESGUL);
     gerekli(icerik_dogru(o1, DOSYA_BOY));
     gerekli(dosya_kapat(o1) == 0 && dosya_kapat(o2) == 0);
-
     DizinGirdisi g;
     gerekli(dosya_bilgi(TURKCE, uzunluk(TURKCE), &g) == 0 && g.boy == DOSYA_BOY && !g.dizin);
     gerekli(bulundu("/disk/rapor", "Türkçe Günlük Dosyası.txt"));
     gerekli(sil("/disk/rapor") == HATA_DOLU);
-
-    // Silinen dosya ve kırpma: fsck kayıp küme bulmamalı.
     gerekli(dizin("/disk/gecici") == 0);
     t = ac("/disk/gecici/uzun bir dosya adi ile silinecek.bin", KIP_YAZ);
     gerekli(t >= 0 && dosya_yaz(t, tampon, sizeof tampon) == sizeof tampon && dosya_kapat(t) == 0);
     gerekli(sil("/disk/gecici/uzun bir dosya adi ile silinecek.bin") == 0);
     gerekli(sil("/disk/gecici") == 0);
     gerekli(!bulundu("/disk", "gecici"));
-
     t = ac("/disk/kirpilan", KIP_YAZ);
     gerekli(t >= 0 && dosya_yaz(t, tampon, sizeof tampon) == sizeof tampon && dosya_kapat(t) == 0);
     t = ac("/disk/kirpilan", KIP_YAZ);
     gerekli(t >= 0 && dosya_yaz(t, "kisa", 4) == 4 && dosya_kapat(t) == 0);
     yaz("disk_sinama: yazma tamam\n");
 }
-
 void okuma()
 {
     ev_dosyasi();
@@ -157,7 +129,6 @@ void okuma()
     gerekli(!bulundu("/disk", "gecici"));
     yaz("disk_sinama: okuma tamam\n");
 }
-
 void salt_okunur()
 {
     ev_dosyasi();
@@ -171,7 +142,6 @@ void salt_okunur()
     gerekli(dosya_bilgi(y, uzunluk(y), &g) == 0 && g.salt_okunur);
     yaz("disk_sinama: salt okunur tamam\n");
 }
-
 void paralel(const char* harf)
 {
     char yol[] = "/disk/par-x";
@@ -215,7 +185,6 @@ void paralel(const char* harf)
     yaz(harf);
     yaz("\n");
 }
-
 void dolu()
 {
     long t = ac("/disk/dolu.bin", KIP_YAZ);
@@ -237,13 +206,10 @@ void dolu()
     while ((n = dosya_oku(t, tampon, sizeof tampon)) > 0) okunan += static_cast<uint64_t>(n);
     gerekli(n == 0 && okunan == toplam);
     gerekli(dosya_kapat(t) == 0 && sil("/disk/dolu.bin") == 0);
-    // Silince yer geri gelir.
     t = ac("/disk/dolu2.bin", KIP_YAZ);
     gerekli(t >= 0 && dosya_yaz(t, tampon, 512) == 512 && dosya_kapat(t) == 0);
     yaz("disk_sinama: dolu tamam\n");
 }
-
-// Bozuk disk: dönüş değerleri önemsiz, her çağrı dönmeli.
 void bozuk()
 {
     DizinGirdisi g;
@@ -258,10 +224,9 @@ void bozuk()
             dosya_kapat(t);
         }
     }
-    // Zinciri bozuk dosya: okuma hatası dosya sonu gibi görünmemeli.
     const long b = ac("/disk/Ev Sahibi.txt", KIP_OKU);
     gerekli(b >= 0);
-    gerekli(dosya_oku(b, tampon, sizeof tampon) == 512);    // ilk küme okunur, zincir sonra bozuk
+    gerekli(dosya_oku(b, tampon, sizeof tampon) == 512);
     gerekli(dosya_oku(b, tampon, sizeof tampon) == HATA_GC);
     gerekli(dosya_kapat(b) == 0);
     const long t = ac("/disk/bozuk-diskte-yeni.txt", KIP_YAZ);
@@ -274,7 +239,7 @@ void bozuk()
     yaz("disk_sinama: bozuk disk dondu\n");
 }
 
-} // namespace
+}
 
 extern "C" long ana(long argc, char** argv)
 {

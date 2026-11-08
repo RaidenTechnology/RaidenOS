@@ -1,6 +1,3 @@
-// TCP istemcisi: calistir +ag baglan <ip> <port> [metin]
-// Önce karşının selamını bekler, metni sonra yollar, geleni yazar. Kaçış dizilerini
-// çekirdek ayıklar: karşıdan ne gelirse gelsin terminali bozamaz.
 #include "../rt/raiden.hpp"
 
 using namespace raiden;
@@ -8,11 +5,10 @@ using namespace raiden;
 namespace {
 
 constexpr uint64_t AZAMI_BAYT = 4096, BEKLE_MS = 2000;
-
 char tampon[512];
-char giden[130];        // kabuk satırı 128 baytı geçmez: sözcük + CRLF sığar
+char giden[130];
 
-} // namespace
+}
 
 extern "C" long ana(long argc, char** argv)
 {
@@ -25,7 +21,6 @@ extern "C" long ana(long argc, char** argv)
         yaz("baglan: izin yok; calistir +ag baglan <ip> <port> ile baslatin\n");
         return 3;
     }
-
     const long t = tcp_bagla(ip, port);
     if (t < 0) {
         yaz("baglan: ");
@@ -38,7 +33,6 @@ extern "C" long ana(long argc, char** argv)
     yaz(":");
     yaz_sayi(port);
     yaz("\n");
-
     uint64_t toplam = 0;
     bool yollandi = argc < 4;
     for (;;) {
@@ -57,7 +51,6 @@ extern "C" long ana(long argc, char** argv)
             yaz("[baglanti koptu]\n");
             break;
         }
-
         if (!yollandi) {
             uint64_t boy = uzunluk(argv[3]);
             if (boy > sizeof giden - 2) boy = sizeof giden - 2;

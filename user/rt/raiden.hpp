@@ -1,42 +1,34 @@
 #pragma once
-
 #include <stdint.h>
 #include "abi.hpp"
 
-// Kullanıcı programlarının çekirdekle konuştuğu tek yer.
 namespace raiden {
 
 using namespace abi;
-
 inline long cagri(long no, uint64_t a = 0, uint64_t b = 0, uint64_t c = 0, uint64_t d = 0)
 {
-    // Çekirdek rdi, rsi, rdx, r8-r10'u sıfırlar; rcx ve r11'i işlemci bozar.
     long sonuc = no;
     register uint64_t r10 __asm__("r10") = d;
     __asm__ volatile("syscall" : "+a"(sonuc), "+D"(a), "+S"(b), "+d"(c), "+r"(r10) : : "rcx", "r11", "r8", "r9", "memory");
     return sonuc;
 }
-
 [[noreturn]] inline void cikis(long kod)
 {
     cagri(SYS_CIKIS, static_cast<uint64_t>(kod));
     __builtin_unreachable();
 }
-
 inline long yaz(const void* veri, uint64_t boy) { return cagri(SYS_YAZ, reinterpret_cast<uint64_t>(veri), boy); }
 inline long satir_oku(void* tampon, uint64_t boy) { return cagri(SYS_SATIR_OKU, reinterpret_cast<uint64_t>(tampon), boy); }
 inline long uyu(uint64_t ms) { return cagri(SYS_UYU, ms); }
 inline uint64_t saat_ms() { return static_cast<uint64_t>(cagri(SYS_SAAT)); }
 inline uint64_t kimlik() { return static_cast<uint64_t>(cagri(SYS_KIMLIK)); }
 inline long yetenekler() { return cagri(SYS_YETENEK); }
-
 inline long tcp_bagla(uint64_t ip, uint64_t port) { return cagri(SYS_TCP_BAGLA, ip, port); }
 inline long tcp_gonder(long t, const void* veri, uint64_t boy) { return cagri(SYS_TCP_GONDER, static_cast<uint64_t>(t), reinterpret_cast<uint64_t>(veri), boy); }
 inline long tcp_oku(long t, void* hedef, uint64_t boy, uint64_t ms) { return cagri(SYS_TCP_OKU, static_cast<uint64_t>(t), reinterpret_cast<uint64_t>(hedef), boy, ms); }
 inline long tcp_kapat(long t) { return cagri(SYS_TCP_KAPAT, static_cast<uint64_t>(t)); }
 inline long tara(uint64_t ip, uint64_t bas, uint64_t son, void* durum) { return cagri(SYS_TARA, ip, bas, son, reinterpret_cast<uint64_t>(durum)); }
 inline long obek_buyut(uint64_t bayt) { return cagri(SYS_OBEK_BUYUT, bayt); }
-
 inline long dosya_ac(const char* yol, uint64_t boy, uint64_t kip) { return cagri(SYS_DOSYA_AC, reinterpret_cast<uint64_t>(yol), boy, kip); }
 inline long dosya_oku(long t, void* hedef, uint64_t boy) { return cagri(SYS_DOSYA_OKU, static_cast<uint64_t>(t), reinterpret_cast<uint64_t>(hedef), boy); }
 inline long dosya_yaz(long t, const void* veri, uint64_t boy) { return cagri(SYS_DOSYA_YAZ, static_cast<uint64_t>(t), reinterpret_cast<uint64_t>(veri), boy); }
@@ -46,7 +38,6 @@ inline long dosya_sil(const char* yol, uint64_t boy) { return cagri(SYS_DOSYA_SI
 inline long dizin_olustur(const char* yol, uint64_t boy) { return cagri(SYS_DIZIN_OLUSTUR, reinterpret_cast<uint64_t>(yol), boy); }
 inline long dizin_oku(const char* yol, uint64_t boy, uint64_t sira, DizinGirdisi* g) { return cagri(SYS_DIZIN_OKU, reinterpret_cast<uint64_t>(yol), boy, sira, reinterpret_cast<uint64_t>(g)); }
 inline long dosya_bilgi(const char* yol, uint64_t boy, DizinGirdisi* g) { return cagri(SYS_DOSYA_BILGI, reinterpret_cast<uint64_t>(yol), boy, reinterpret_cast<uint64_t>(g)); }
-
 inline long yakala_ac() { return cagri(SYS_YAKALA_AC); }
 inline long yakala_oku(PaketBaslik* b, void* hedef, uint64_t boy, uint64_t ms) { return cagri(SYS_YAKALA_OKU, reinterpret_cast<uint64_t>(b), reinterpret_cast<uint64_t>(hedef), boy, ms); }
 inline long yakala_kapat() { return cagri(SYS_YAKALA_KAPAT); }
@@ -54,19 +45,16 @@ inline long udp_ac(uint64_t ip, uint64_t port) { return cagri(SYS_UDP_AC, ip, po
 inline long udp_gonder(long t, const void* veri, uint64_t boy) { return cagri(SYS_UDP_GONDER, static_cast<uint64_t>(t), reinterpret_cast<uint64_t>(veri), boy); }
 inline long udp_oku(long t, void* hedef, uint64_t boy, uint64_t ms) { return cagri(SYS_UDP_OKU, static_cast<uint64_t>(t), reinterpret_cast<uint64_t>(hedef), boy, ms); }
 inline long udp_kapat(long t) { return cagri(SYS_UDP_KAPAT, static_cast<uint64_t>(t)); }
-
 inline long rastgele(void* hedef, uint64_t boy) { return cagri(SYS_RASTGELE, reinterpret_cast<uint64_t>(hedef), boy); }
 inline long rastgele_kaynak() { return cagri(SYS_RASTGELE_KAYNAK); }
 inline long ag_bilgi(AgBilgi* b) { return cagri(SYS_AG_BILGI, reinterpret_cast<uint64_t>(b)); }
 inline long sina(const SinamaIstegi* i, SinamaSonucu* s) { return cagri(SYS_SINA, reinterpret_cast<uint64_t>(i), reinterpret_cast<uint64_t>(s)); }
-
 inline uint64_t uzunluk(const char* s)
 {
     uint64_t n = 0;
     while (s[n]) n++;
     return n;
 }
-
 inline bool ayni(const char* a, const char* b)
 {
     while (*a && *a == *b) {
@@ -75,9 +63,7 @@ inline bool ayni(const char* a, const char* b)
     }
     return *a == *b;
 }
-
 inline void yaz(const char* s) { yaz(s, uzunluk(s)); }
-
 inline void yaz_sayi(uint64_t d)
 {
     char b[20];
@@ -90,8 +76,6 @@ inline void yaz_sayi(uint64_t d)
     for (int i = 0; i < n; i++) t[i] = b[n - 1 - i];
     yaz(t, static_cast<uint64_t>(n));
 }
-
-// Yalnızca rakamlar; taşan ya da boş metin reddedilir.
 inline bool sayi_coz(const char* s, uint32_t& d)
 {
     if (!*s) return false;
@@ -104,8 +88,6 @@ inline bool sayi_coz(const char* s, uint32_t& d)
     d = static_cast<uint32_t>(v);
     return true;
 }
-
-// "10.0.2.2"
 inline bool ip_coz(const char* s, uint32_t& ip)
 {
     uint32_t sonuc = 0;
@@ -120,7 +102,6 @@ inline bool ip_coz(const char* s, uint32_t& ip)
     ip = sonuc;
     return !*s;
 }
-
 inline const char* hata_metni(long h)
 {
     switch (h) {
@@ -149,4 +130,4 @@ inline const char* hata_metni(long h)
     }
 }
 
-} // namespace raiden
+}
