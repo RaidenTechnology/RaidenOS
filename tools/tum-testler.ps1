@@ -477,13 +477,13 @@ $senaryolar = @(
                "[BILGI] SQ-B01 /veri/zayif/sirali256.bin | ",
                "[BILGI] SQ-B01 /veri/zayif/e_paket | ",
                "[YUKSEK] SQ-G02 /veri/zayif/bulut.txt | satir 1",
-               "[YUKSEK] SQ-G03 /veri/zayif/buyukharf.txt | satir 1",
+               "[YUKSEK] SQ-G03 /veri/zayif/buyukharf.txt | satir 1, satir 2",
                "[YUKSEK] SQ-G03 /veri/zayif/derin/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/gorunur.txt | satir 1",
                "[BILGI] SQ-K03 /veri/zayif/derin/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/alt | ")
            $gercek = @(& $bul $tum)
            foreach ($s in $beklenen) { if ($gercek -cnotcontains $s) { "eksik bulgu: $s" } }
            foreach ($s in $gercek) { if ($beklenen -cnotcontains $s) { "fazla bulgu: $s" } }
-           if ($tum -cnotmatch "ozet: 48 dosya, 2 atlandi; 30 yuksek, 12 orta, 5 dusuk, 6 bilgi") { "ozet tutmuyor" }
+           if ($tum -cnotmatch "ozet: 48 dosya, 2 atlandi; 31 yuksek, 12 orta, 5 dusuk, 6 bilgi") { "ozet tutmuyor" }
            if ($tum -cnotmatch "kapsam: yalniz okuma") { "kapsam yazilmadi" }
            if ($tum.Contains([string][char]27) -or $tum.Contains([string][char]0x202E)) { "denetim karakteri terminale gitti" }
            foreach ($g in @("gizli1", "abc'", "qzdene", "qzx1", "qzb1", "QZXWVU")) { if ($tum.Contains($g)) { "gizli deger yazildi: $g" } }
@@ -561,8 +561,8 @@ $senaryolar = @(
                '[ORTA] SQ-F02 /prog/sina_kenar | deneme 1: 2000 ms; girdi ""') "ozet: 1 dosya, 0 atlandi; 1 yuksek, 1 orta, 0 dusuk, 0 bilgi"
            # En cok 8 hedef; kalanlar sinanmadi diye raporlanir. Katman 1 bulgulari (SQ-R01) da yerinde.
            $bin = @("[DUSUK] SQ-R01 /bin/duzenle.rai | satir 99", "[DUSUK] SQ-R01 /bin/mkdir.rai | satir 7", "[DUSUK] SQ-R01 /bin/rm.rai | satir 7", "[DUSUK] SQ-R01 /bin/yaz.rai | satir 12")
-           foreach ($a in @("ls", "mkdir", "paket", "rm", "scarletquartz", "sha256", "strings", "tara", "yaz")) { $bin += "[BILGI] SQ-K05 /bin/$a.rai | " }
-           & $karsilastir "/bin" (& $bolum "+sina scarletquartz --sina /bin 1") $bin "ozet: 17 dosya, 0 atlandi; 0 yuksek, 0 orta, 4 dusuk, 9 bilgi`nkapsam: okuma, bilinen kaliplar ve 8 ornek girdi;"
+           foreach ($a in @("ls", "midas", "mkdir", "paket", "rm", "scarletquartz", "sha256", "strings", "tara", "yaz")) { $bin += "[BILGI] SQ-K05 /bin/$a.rai | " }
+           & $karsilastir "/bin" (& $bolum "+sina scarletquartz --sina /bin 1") $bin "ozet: 18 dosya, 0 atlandi; 0 yuksek, 0 orta, 4 dusuk, 10 bilgi`nkapsam: okuma, bilinen kaliplar ve 8 ornek girdi;"
            # Sinama oturumu denetim kaydinda tek satir; hedeflerin cokmesi kayda girmez.
            if ($seri -cnotmatch "sinama surec \d+ \(rs\) yol /prog/zayif_hedef x80, son") { "denetimde zayif_hedef x80 yok" }
            if ($seri -cnotmatch "sinama surec \d+ \(rs\) yol /betik/sinahedef.rai x60, son") { "denetimde sinahedef x60 yok" }
@@ -722,7 +722,7 @@ $senaryolar = @(
     @{ Ad = "fatro";     Test = "";          Bellek = "512M"; Sure = 90
        Hazirla = { $i = Join-Path $kok "build\test\fatro.img"; Fat32-Bicimle $i 64 1; Fat32-DosyaKoy $i "Ev Sahibi Dosyas$([char]0x131) $([char]0x11F)$([char]0xFC)$([char]0x15F).txt" ([Text.Encoding]::ASCII.GetBytes("ev sahibi yazdi: RaidenOS okudu")) ; $script:fatro_ozet = (Get-FileHash $i).Hash }
        QemuEk = @("-drive", "if=none,id=d0,format=raw,readonly=on,file=build/test/fatro.img", "-device", "virtio-blk-pci,drive=d0")
-       Bekle = @("Disk      : FAT32, /disk baglandi (salt okunur)", "disk_sinama: salt okunur tamam", "seri satiri: bitti", "NOT:disk_sinama: adim")
+       Bekle = @("Disk      : FAT32, /disk baglandi (salt okunur)", "Denetim   : kalici kayit yok", "disk_sinama: salt okunur tamam", "seri satiri: bitti", "NOT:disk_sinama: adim")
        SeriGirdi = "calistir +yaz disk_sinama ro`rbekle 6000`rbitti`r"
        BekleSonra = { if ((Get-FileHash (Join-Path $kok "build\test\fatro.img")).Hash -ne $script:fatro_ozet) { "salt okunur imaj degisti" } } }
     # Dolu disk: FAT'ta birkac kume disinda hepsi kotu isaretli (33 MiB yazmadan dolar).
@@ -736,6 +736,164 @@ $senaryolar = @(
        Bekle = @("Disk      : FAT32, /disk baglandi", "disk_sinama: dolu tamam", "seri satiri: bitti", "NOT:disk_sinama: adim", "NOT:Sayfa hatasi")
        SeriGirdi = "calistir +yaz disk_sinama dolu`rbekle 8000`rbitti`r"
        BekleSonra = { Fat32-Denetle (Join-Path $kok "build\test\fatdolu.img") } }
+    # Kalici denetim kaydi ve Midas: ayni imajla art arda acilislar; bozma adimlari host tarafinda.
+    @{ Ad = "mid";       Test = "";          Bellek = "512M"; Sure = 240; GirisYok = $true
+       Hazirla = { Fat32-Bicimle (Join-Path $kok "build\test\mid.img") 64 1 }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/mid.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("Denetim   : /disk/denetim.kayit, acilis 1", "midas: root ister: once root yazin", "midas: kaydi okumak icin +denetim gerekli", "disk_sinama: denetim korumasi tamam", "disk_sinama: denetim okuma tamam", "kullanim: +denetim midas <yol>", "seri satiri: bitti", "NOT:disk_sinama: adim", "NOT:Panik", "NOT:terminate:")
+       SeriGirdi = (("midas /disk/hedef", "root`rkotu1", "root`rkotu2", "root`rkotu3", "root`rraiden", "midas /disk/hedef",
+                     "calistir +yaz disk_sinama denetim", "bekle 1500", "calistir +yaz +denetim disk_sinama denetim_oku", "bekle 1500",
+                     "yaz /disk/hedef x", "yaz /disk/hedef x", "yaz /disk/hedef x", "yaz /disk/hedef x", "yaz /disk/hedef x", "yaz /disk/a|b x", "yaz /disk/a%b x", "yaz /disk/uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu x", "calistir null_oku", "bekle 500", "+sina scarletquartz --sina /prog/zayif_hedef 1", "bekle 2500",
+                     "+denetim midas /disk/hedef", "+denetim midas /disk/", "+denetim midas /disk/a|b", "+denetim midas /disk/bos", "+denetim midas /disk/a%b", "+denetim midas /disk/uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu", "+denetim midas /prog/null_oku", "+denetim midas /prog/zayif_hedef", "+denetim midas /disk/$([char]0x202E)x", "+denetim midas") -join "`r$([char]1)") + "`r$([char]1)bitti`r"
+       BekleSonra = {
+           $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log")) -replace "`r", ""
+           $bolum = { param($komut)
+               $i = $seri.IndexOf("raiden# $komut`n")
+               if ($i -lt 0) { return $null }
+               $j = $seri.IndexOf("raiden", $i + 8)
+               if ($j -lt 0) { return $null }
+               $seri.Substring($i, $j - $i)
+           }
+           $b = & $bolum "+denetim midas /disk/hedef"
+           foreach ($m in "[YUKSEK] MD-S02 acilis 1", "[YUKSEK] MD-Y04 disk_sinama", "[ORTA] MD-Y02 rs x5", "kapsam: yalniz bu kayitlar") { if (-not $b -or -not $b.Contains($m)) { "hedef raporunda yok: $m" } }
+           if ($b -and $b -cmatch "MD-Z0") { "saglam zincir kirik goruldu" }
+           $b = & $bolum "+denetim midas /disk/"
+           if (-not $b -or -not $b.Contains("MD-Y02 rs x8")) { "dizin oneki eslesmedi" }
+           $b = & $bolum "+denetim midas /disk/a|b"
+           if (-not $b -or -not $b.Contains("MD-Y01 rs x1") -or $b.Contains("MD-Y02 rs")) { "boru karakterli yol yanlis" }
+           $b = & $bolum "+denetim midas /disk/bos"
+           if (-not $b -or -not $b.Contains(" 0 eslesen;") -or $b -cmatch "MD-Y0[123]") { "ilgisiz yol eslesti" }
+           $b = & $bolum "+denetim midas /disk/a%b"
+           if (-not $b -or -not $b.Contains("MD-Y01 rs x1")) { "yuzdeli yol eslesmedi" }
+           $b = & $bolum "+denetim midas /disk/uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu"
+           if (-not $b -or -not $b.Contains("MD-Y01 rs x1")) { "kesik yol eslesmedi" }
+           $b = & $bolum "+denetim midas /prog/null_oku"
+           if (-not $b -or -not $b.Contains("[DUSUK] MD-S03 null_oku")) { "cokme izi yok" }
+           $b = & $bolum "+denetim midas /prog/zayif_hedef"
+           if (-not $b -or -not $b.Contains("[BILGI] MD-Y03 rs")) { "sinama izi yok" }
+           if (-not $seri.Contains("Midas: /disk/.x icin")) { "yon karakteri temizlenmedi" }
+           $b = & $bolum "+denetim midas /disk/hedef"
+           if ($b -and $b -cnotmatch "MD-Y04 disk_sinama\n  yer: satir \d+, satir \d+, satir \d+, satir \d+, satir \d+, satir \d+\n") { "denetim kaydina girisimlerin hepsi gorunmedi" }
+           Denetim-Denetle (Join-Path $kok "build\test\mid.img")
+           Fat32-Denetle (Join-Path $kok "build\test\mid.img") } }
+    @{ Ad = "midikinci"; Test = "";          Bellek = "512M"; Sure = 120; GirisYok = $true
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/mid.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("Denetim   : /disk/denetim.kayit, acilis 2", "[ORTA] MD-Y02 rs x5", "2 acilis", "seri satiri: bitti", "NOT:MD-Z0", "NOT:Sayfa hatasi", "NOT:terminate:")
+       SeriGirdi = (("root`rraiden", "bekle 1500", "+denetim midas /disk/hedef") -join "`r$([char]1)") + "`r$([char]1)bitti`r"
+       BekleSonra = { Denetim-Denetle (Join-Path $kok "build\test\mid.img"); Fat32-Denetle (Join-Path $kok "build\test\mid.img") } }
+    @{ Ad = "midbozuk";  Test = "";          Bellek = "512M"; Sure = 120; GirisYok = $true
+       Hazirla = {
+           $i = Join-Path $kok "build\test\mid.img"
+           $d = Fat32-DosyaOku $i "denetim.kayit"
+           $o = 0; for ($n = 0; $n -lt 2; $n++) { $o = [Array]::IndexOf($d, [byte]10, $o) + 1 }
+           for ($n = 0; $n -lt 3; $n++) { $o = [Array]::IndexOf($d, [byte]124, $o) + 1 }
+           $d[$o] = [byte][char]'X'
+           Fat32-DosyaDegistir $i "denetim.kayit" $d }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/mid.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("Denetim   : /disk/denetim.kayit, acilis 3", "[YUKSEK] MD-Z01 /disk/denetim.kayit", "yer: satir 3", "seri satiri: bitti", "NOT:MD-Z02", "NOT:MD-Z04", "NOT:Sayfa hatasi", "NOT:terminate:")
+       SeriGirdi = (("root`rraiden", "bekle 1500", "+denetim midas /disk/hedef") -join "`r$([char]1)") + "`r$([char]1)bitti`r"
+       BekleSonra = { $h = @(Denetim-Denetle (Join-Path $kok "build\test\mid.img")); if ($h.Count -ne 1 -or $h[0] -cne "satir 3: ozet") { "host denetimi uyusmadi: $h" } } }
+    @{ Ad = "midsil";    Test = "";          Bellek = "512M"; Sure = 120; GirisYok = $true
+       Hazirla = {
+           $i = Join-Path $kok "build\test\mid.img"
+           $d = Fat32-DosyaOku $i "denetim.kayit"
+           $a = [Array]::IndexOf($d, [byte]10, 0) + 1
+           $b = [Array]::IndexOf($d, [byte]10, $a) + 1
+           $y = New-Object byte[] $d.Length
+           for ($n = 0; $n -lt $y.Length; $n++) { $y[$n] = 10 }
+           [Array]::Copy($d, 0, $y, 0, $a)
+           [Array]::Copy($d, $b, $y, $a, $d.Length - $b)
+           Fat32-DosyaDegistir $i "denetim.kayit" $y }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/mid.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("onceki zincir kopuk", "MD-Z01 /disk/denetim.kayit", "MD-Z02 /disk/denetim.kayit", "MD-Z04 /disk/denetim.kayit", "seri satiri: bitti", "NOT:Sayfa hatasi", "NOT:terminate:")
+       SeriGirdi = (("root`rraiden", "bekle 1500", "+denetim midas /disk/hedef") -join "`r$([char]1)") + "`r$([char]1)bitti`r"
+       BekleSonra = { Fat32-Denetle (Join-Path $kok "build\test\mid.img") } }
+    @{ Ad = "midtemiz";  Test = "";          Bellek = "512M"; Sure = 120; GirisYok = $true
+       Hazirla = { Fat32-Bicimle (Join-Path $kok "build\test\midt.img") 64 1 }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/midt.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("bu kayitlarda iz yok", "1 acilis, 0 eslesen; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi", "rs +denetim: bitti, cikis 0", "seri satiri: bitti", "NOT:MD-", "NOT:Sayfa hatasi", "NOT:terminate:")
+       SeriGirdi = (("root`rraiden", "bekle 1500", "+denetim midas /disk/x", "ps") -join "`r$([char]1)") + "`r$([char]1)bitti`r"
+       BekleSonra = { Denetim-Denetle (Join-Path $kok "build\test\midt.img") } }
+    @{ Ad = "midkopuk";  Test = "";          Bellek = "512M"; Sure = 120; GirisYok = $true
+       Hazirla = {
+           $i = Join-Path $kok "build\test\midt.img"
+           $d = Fat32-DosyaOku $i "denetim.kayit"
+           $d[$d.Length - 1] = [byte][char]'x'
+           Fat32-DosyaDegistir $i "denetim.kayit" $d }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/midt.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("onceki zincir kopuk", "MD-Z04 /disk/denetim.kayit", "seri satiri: bitti", "NOT:MD-Z01", "NOT:MD-Z02", "NOT:Sayfa hatasi", "NOT:terminate:")
+       SeriGirdi = (("root`rraiden", "bekle 1500", "+denetim midas /disk/x") -join "`r$([char]1)") + "`r$([char]1)bitti`r"
+       BekleSonra = {
+           $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log")) -replace "`r", ""
+           if ($seri -cnotmatch "MD-Z03 /disk/denetim.kayit\n  yer: satir 2\n") { "yarim satir yalniz kopan satir olmali" } } }
+    @{ Ad = "midyer";    Test = "";          Bellek = "512M"; Sure = 180; GirisYok = $true
+       Hazirla = {
+           $i = Join-Path $kok "build\test\midy.img"; Fat32-Bicimle $i 64 1
+           Fat32-DosyaKoy $i "yer.bin" (New-Object byte[] 1024)
+           Fat32-DosyaKoy $i "yer2.bin" (New-Object byte[] 32768)
+           $d = [IO.File]::ReadAllBytes($i); $v = Fat32-Ac $i; $k = [BitConverter]::GetBytes([uint32]0x0FFFFFF7)
+           for ($n = 0; $n -lt 2; $n++) { $f = $v.Fat + $n * $v.FatBoy * 512; for ($e = 72; $e -lt $v.KumeSay + 2; $e++) { [Buffer]::BlockCopy($k, 0, $d, $f + 4 * $e, 4) } }
+           [IO.File]::WriteAllBytes($i, $d) }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/midy.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("Denetim   : /disk/denetim.kayit, acilis 1", "disk_sinama: sel tamam", "MD-Z03 /disk/denetim.kayit", "seri satiri: bitti", "NOT:MD-Z01", "NOT:MD-Z02", "NOT:Sayfa hatasi", "NOT:Panik", "NOT:terminate:")
+       SeriGirdi = (("root`rraiden", "bekle 1500", "calistir disk_sinama sel", "bekle 3000", "+yaz rm /disk/yer.bin", "bekle 2500", "+yaz rm /disk/yer2.bin", "bekle 2500", "yaz /disk/sonra x", "bekle 2500", "+denetim midas /disk/x") -join "`r$([char]1)") + "`r$([char]1)bitti`r"
+       BekleSonra = {
+           $i = Join-Path $kok "build\test\midy.img"
+           $h = @(Denetim-Denetle $i | Where-Object { $_ -cnotmatch ": bicim$" })
+           if ($h.Count) { "dolu diskten sonra zincir bozuk: $h" }
+           $m = [Text.Encoding]::UTF8.GetString((Fat32-DosyaOku $i "denetim.kayit"))
+           if (-not $m.Contains("|/disk/sonra|")) { "yer acildiktan sonra kayit surmedi" }
+           $kay = 0; $kac = 0; $sel = @{}
+           foreach ($s in $m.Split("`n")) {
+               $a = $s.Split("|")
+               if ($a.Count -ne 14 -or $a[13].Length -ne 64) { continue }
+               if ($a[3] -ceq "kayip") { $kay += [int]$a[9]; $kac++ }
+               if ($a[12] -cmatch "^/disk/sel-\d+$") { if ($sel.ContainsKey($a[12])) { "ayni olay iki kez: $($a[12])" }; $sel[$a[12]] = 1 } }
+           if ($kac -lt 1) { "kayip satiri yok" }
+           if ($kay + $sel.Count -ne 400) { "kayip $kay + yazilan $($sel.Count) 400 etmiyor" }
+           Fat32-Denetle $i } }
+    @{ Ad = "midsentez"; Test = "";          Bellek = "512M"; Sure = 120; GirisYok = $true
+       Hazirla = {
+           $i = Join-Path $kok "build\test\midz.img"; Fat32-Bicimle $i 64 1
+           $u = New-Object Text.UTF8Encoding($false); $sha = [Security.Cryptography.SHA256]::Create()
+           $on = "0" * 64; $n = 0; $m = New-Object Text.StringBuilder
+           $ac = "|acilis|0|0|1|0|cekirdek|0|0|0|"; $yan = "|1|1|{0}|0|kabuk|0|0|0|seri"
+           foreach ($g in @("1$ac", ("1|root-yanlis" + ($yan -f 2)), "2$ac", ("2|root-yanlis" + ($yan -f 2)), "2|root-giris|2|2|1|0|kabuk|0|0|0|seri",
+                            "3$ac", ("3|root-yanlis" + ($yan -f 3)), "4$ac",
+                            "4|dosya-reddi|1|1|3|9|p|13|0|0|/disk/hedef", "4|dosya-reddi|2|2|2|9|p|17|0|0|/disk/hedef", "4|dosya-reddi|1|1|1|9|q|13|0|0|/disk/hedefler",
+                            "4|dosya-reddi|1|1|1|9|r|13|0|0|/disk/he", "4|dosya-reddi|1|1|1|9|s|13|0|0|/DISK/DENETIM.KAYIT", "4|dosya-reddi|1|1|1|9|t|13|0|0|/disk/a%7Cb%7Cc")) {
+               $n++; $gv = "R1|$n|$g"
+               $on = ($sha.ComputeHash($u.GetBytes("$on|$gv")) | ForEach-Object { $_.ToString("x2") }) -join ""
+               [void]$m.Append("$gv|$on`n") }
+           Fat32-DosyaKoy $i "denetim.kayit" $u.GetBytes($m.ToString()) }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/midz.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("Denetim   : /disk/denetim.kayit, acilis 5", "[ORTA] MD-S01 acilis 3", "[ORTA] MD-Y02 p x5", "[YUKSEK] MD-Y04 s", "ozet: 16 satir, 5 acilis, 2 eslesen; 1 yuksek, 2 orta, 0 dusuk, 0 bilgi", "rs +denetim: bitti, cikis 1", "[DUSUK] MD-Y01 t x1", "Midas: /disk/..x icin", "fs.mevcut: /disk/..y: gecersiz deger", "seri satiri: bitti",
+                 "NOT:MD-S02", "NOT:MD-Y01 q", "NOT:MD-Y01 r", "NOT:MD-Z", "NOT:MD-S01 acilis 1", "NOT:MD-S01 acilis 2", "NOT:Sayfa hatasi", "NOT:terminate:")
+       SeriGirdi = (("root`rraiden", "bekle 1500", "+denetim midas /disk/hedef", "+denetim midas /disk/a|b|c", "+denetim midas /disk/$([char]0x202E)$([char]0x202E)x", "scarletquartz /disk/$([char]0x202E)$([char]0x202E)y", "ps") -join "`r$([char]1)") + "`r$([char]1)bitti`r"
+       BekleSonra = { Denetim-Denetle (Join-Path $kok "build\test\midz.img") } }
+    @{ Ad = "midsinir";  Test = "";          Bellek = "512M"; Sure = 120; GirisYok = $true
+       Hazirla = {
+           $i = Join-Path $kok "build\test\midl.img"; Fat32-Bicimle $i 64 1
+           $son = [Text.Encoding]::ASCII.GetBytes("`nR1|5|1|acilis|0|0|1|0|cekirdek|0|0|0||" + ("a" * 64) + "`n")
+           $d = New-Object byte[] (16MB)
+           [Buffer]::BlockCopy($son, 0, $d, $d.Length - $son.Length, $son.Length)
+           Fat32-DosyaKoy $i "denetim.kayit" $d }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/midl.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("Denetim   : /disk/denetim.kayit, acilis 2", "seri satiri: bitti", "NOT:Sayfa hatasi", "NOT:terminate:")
+       SeriGirdi = (("root`rraiden", "bekle 2500", "yaz /disk/z x", "bekle 2500") -join "`r$([char]1)") + "`r$([char]1)bitti`r"
+       BekleSonra = {
+           $b = Fat32-DosyaOku (Join-Path $kok "build\test\midl.img") "denetim.kayit"
+           $k = [Math]::Max(0, $b.Length - 2048)
+           $m = [Text.Encoding]::ASCII.GetString($b, $k, $b.Length - $k)
+           if ([regex]::Matches($m, "\|sinir\|").Count -ne 1) { "sinir satiri bir kez olmali" }
+           if ($m.Contains("/disk/z")) { "sinirdan sonra kayit surdu" }
+           if ($b.Length -gt 16MB + 1024) { "kayit siniri asti" } } }
+    @{ Ad = "midsel";    Test = "";          Bellek = "512M"; Sure = 120; GirisYok = $true
+       Hazirla = { Fat32-Bicimle (Join-Path $kok "build\test\mids.img") 64 1 }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/mids.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("disk_sinama: sel tamam", "[ORTA] MD-Z05 /disk/denetim.kayit", "seri satiri: bitti", "NOT:MD-Z01", "NOT:MD-Z02", "NOT:Sayfa hatasi", "NOT:terminate:")
+       SeriGirdi = (("root`rraiden", "calistir disk_sinama sel", "bekle 3000", "+denetim midas /disk/x") -join "`r$([char]1)") + "`r$([char]1)bitti`r"
+       BekleSonra = { Denetim-Denetle (Join-Path $kok "build\test\mids.img") } }
     # Bozuk FAT: kok kumesi kendine donuyor, metaveride cop. Hicbir cagri takilmamali, sistem dusmemeli.
     @{ Ad = "fatbozuk";  Test = "";          Bellek = "512M"; Sure = 120
        Hazirla = {

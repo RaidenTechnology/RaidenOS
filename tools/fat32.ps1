@@ -220,6 +220,46 @@ function Fat32-DosyaOku([string]$yol, [string]$dosya) {
     ,$c
 }
 
+function Fat32-DosyaDegistir([string]$yol, [string]$dosya, [byte[]]$veri) {
+    $v = Fat32-Ac $yol
+    $h = @()
+    $e = (Fat32-Dizin $v $v.Kok ([ref]$h)) | Where-Object { $_.Ad -ceq $dosya } | Select-Object -First 1
+    if (-not $e -or $e.Boy -ne $veri.Length) { throw "ayni boyda dosya yok: $dosya" }
+    $k = 0
+    foreach ($kume in (Fat32-Zincir $v $e.Ilk)) {
+        $n = [Math]::Min($v.KumeBayt, $e.Boy - $k)
+        [Array]::Copy($veri, $k, $v.D, (Fat32-Lba $v $kume), $n)
+        $k += $n
+    }
+    [IO.File]::WriteAllBytes($yol, $v.D)
+}
+
+function Denetim-Denetle([string]$yol) {
+    $b = Fat32-DosyaOku $yol "denetim.kayit"
+    if ($null -eq $b) { return @("denetim.kayit yok") }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $u = New-Object Text.UTF8Encoding($false)
+    $sifir = "0" * 64
+    $onceki = $sifir
+    $son = 0
+    $n = 0
+    $h = @()
+    foreach ($s in $u.GetString($b).Split("`n")) {
+        $n++
+        if (-not $s) { continue }
+        $a = $s.Split("|")
+        if ($a.Count -ne 14 -or $a[0] -cne "R1" -or $a[13].Length -ne 64) { $h += "satir ${n}: bicim"; continue }
+        if ($a[3] -ceq "zincir-kopuk") { $onceki = $sifir; $son = 0 }
+        $g = $a[0..12] -join "|"
+        $o = ($sha.ComputeHash($u.GetBytes("$onceki|$g")) | ForEach-Object { $_.ToString("x2") }) -join ""
+        if ($o -cne $a[13]) { $h += "satir ${n}: ozet" }
+        if ([int64]$a[1] -ne $son + 1) { $h += "satir ${n}: sira" }
+        $son = [int64]$a[1]
+        $onceki = $a[13]
+    }
+    $h
+}
+
 # Köke uzun adla dosya koyar (bitişik kümeler). Yalnızca biçimlenmiş yeni imaj içindir.
 function Fat32-DosyaKoy([string]$yol, [string]$ad, [byte[]]$veri) {
     $v = Fat32-Ac $yol

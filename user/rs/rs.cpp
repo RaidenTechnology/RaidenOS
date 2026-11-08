@@ -124,6 +124,7 @@ Sonuc sys_cagrisi(const std::string& fn, const std::vector<Arg>& a)
         if (y & raiden::YET_YAZ) s += s.empty() ? "yaz" : ",yaz";
         if (y & raiden::YET_YAKALA) s += s.empty() ? "yakala" : ",yakala";
         if (y & raiden::YET_SINA) s += s.empty() ? "sina" : ",sina";
+        if (y & raiden::YET_DENETIM) s += s.empty() ? "denetim" : ",denetim";
         return dize_sonuc(s);
     }
     if (fn == "sina") return sina_cagrisi(a);

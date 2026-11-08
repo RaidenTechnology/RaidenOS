@@ -15,6 +15,7 @@ enum class Olay : uint8_t {
 };
 void kaydet(Olay olay, uint64_t surec, const char* ad, uint64_t deger = 0, uint64_t deger2 = 0, const char* ek = nullptr, uint32_t ek_boy = 0);
 void listele();
+void disk_baslat();
 void oz_sinama();
 
 }

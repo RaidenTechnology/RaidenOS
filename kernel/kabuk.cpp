@@ -30,6 +30,7 @@ bool yetenek_coz(const char* s, uint32_t& yetenek)
     else if (ayni(s, "+yaz")) yetenek |= abi::YET_YAZ;
     else if (ayni(s, "+yakala")) yetenek |= abi::YET_YAKALA;
     else if (ayni(s, "+sina")) yetenek |= abi::YET_SINA;
+    else if (ayni(s, "+denetim")) yetenek |= abi::YET_DENETIM;
     else return false;
     return true;
 }
@@ -37,7 +38,7 @@ bool izin_verilebilir(uint32_t yetenek)
 {
     if (!yetenek || yetki::root_mu()) return true;
     seri::yaz("izin vermek root ister: once root yazin\n");
-    char ek[32];
+    char ek[48];
     uint32_t b = 0;
     const auto ekle = [&](uint32_t bit, const char* ad) {
         if (!(yetenek & bit)) return;
@@ -88,11 +89,12 @@ void yardim()
     seri::yaz("  ag                  adres, ARP tablosu, sayaclar\n");
     seri::yaz("  ping <ip> [adet]    yanki istegi (1-100, varsayilan 4)\n");
     seri::yaz("  programlar          gomulu kullanici programlari\n");
-    seri::yaz("  calistir [+ag] [+tara] [+yaz] [+yakala] [+sina] <program> [arg]  halka 3'te surec; izinler + ile verilir\n");
+    seri::yaz("  calistir [+ag] [+tara] [+yaz] [+yakala] [+sina] [+denetim] <program> [arg]  halka 3'te surec; izinler + ile verilir\n");
     seri::yaz("  rs [+ag] [+tara] [+yaz] [+yakala] [+sina] [dosya.rai]  RaidenScript: dosya yoksa etkilesimli; terminal ona gecer\n");
     seri::yaz("  ls cat hexdump mkdir rm yaz duzenle  /bin'deki RaidenScript araclari; yazan: +yaz rm /veri/a\n");
     seri::yaz("  sha256 strings entropi elf  dosya inceleme; programlar /prog altinda\n");
     seri::yaz("  scarletquartz [yol]         root: yolu okuyarak acik arar, yerini raporlar\n");
+    seri::yaz("  +denetim midas <yol>        root: kalici denetim kaydinda bu yolun izlerini raporlar\n");
     seri::yaz("  +sina scarletquartz --sina <yol> [deneme]  root: calistirilabilenleri ornek girdiyle sinar\n");
     seri::yaz("  +tara tara <ip> [bas-son]   yerel agda port tarar\n");
     seri::yaz("  +ag baglan <ip> <port> [metin]  TCP; +ag http <ip> <port> [yol]  GET\n");
@@ -172,7 +174,7 @@ void calistir_komutu(int n, char* const* s)
     bool iyi = true;
     for (; i < n && s[i][0] == '+'; i++) iyi = yetenek_coz(s[i], yetenek) && iyi;
     if (!iyi || i >= n) {
-        seri::yaz("kullanim: calistir [+ag] [+tara] [+yaz] [+yakala] [+sina] <program> [argumanlar]; liste icin: programlar\n");
+        seri::yaz("kullanim: calistir [+ag] [+tara] [+yaz] [+yakala] [+sina] [+denetim] <program> [argumanlar]; liste icin: programlar\n");
         return;
     }
     if (!izin_verilebilir(yetenek)) return;
@@ -201,7 +203,7 @@ void rs_komutu(int n, char* const* s)
     if (!surec::baslat_on_plan("rs", yetenek, n - i, s + i)) seri::yaz("rs: baslatilamadi, yer kalmadi\n");
 }
 
-constexpr const char* ROOT_ARACLARI[] = {"scarletquartz"};
+constexpr const char* ROOT_ARACLARI[] = {"scarletquartz", "midas"};
 bool arac_komutu(int n, char* const* s)
 {
     int i = 0;

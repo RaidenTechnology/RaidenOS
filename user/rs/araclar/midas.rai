@@ -1,0 +1,197 @@
+include fs
+include kripto
+include sys
+KAYIT_YOLU = "/disk/denetim.kayit"
+BIDI = ["\u{202A}", "\u{202B}", "\u{202C}", "\u{202D}", "\u{202E}", "\u{2066}", "\u{2067}", "\u{2068}", "\u{2069}", "\u{200E}", "\u{200F}"]
+SIFIR = "0000000000000000000000000000000000000000000000000000000000000000"
+ALAN = 14
+YER_AZAMI = 8
+ZORLAMA_ESIK = 5
+PAROLA_ESIK = 3
+DERECELER = ["YUKSEK", "ORTA", "DUSUK", "BILGI"]
+KURALLAR = {
+    "MD-Z01": ["YUKSEK", "ozet zinciri kirik", "satir yazildiktan sonra degistirilmis ya da araya satir sokulmus", "disk yedegiyle karsilastirin, bu satirlara guvenmeyin"],
+    "MD-Z02": ["YUKSEK", "sira numarasi atliyor", "aradan ya da bastan satir silinmis olabilir", "disk yedegiyle karsilastirin"],
+    "MD-Z03": ["ORTA", "cozulemeyen satir", "yarim yazma ya da elle degistirme", "cevresindeki satirlara dikkatle bakin"],
+    "MD-Z04": ["ORTA", "zincir bir acilista yeniden baslamis", "onceki son satir okunamadi: kesinti ya da kirpma", "kesintiyi dogrulayin"],
+    "MD-Z05": ["ORTA", "kayit kaybi", "olaylar diske yazilamadan ezildi ya da dosya sinira ulasti", "bu aralikta iz aranamaz"],
+    "MD-Y01": ["DUSUK", "bu yola reddedilen erisim", "surec izni olmadan erismeyi denedi", "surecin neden eristigine bakin"],
+    "MD-Y02": ["ORTA", "bu yola yinelenen erisim denemesi", "ayni surec adi esigin ustunde reddedildi", "programi inceleyin, izinlerini gozden gecirin"],
+    "MD-Y03": ["BILGI", "bu yol sinandi", "root yetkisiyle ScarletQuartz katman 2 calisti", "beklenmiyorsa kimin calistirdigina bakin"],
+    "MD-Y04": ["YUKSEK", "denetim kaydina mudahale girisimi", "bir surec kaydi yazmaya, silmeye ya da izinsiz okumaya calisti", "sureci hemen inceleyin"],
+    "MD-S01": ["ORTA", "yinelenen yanlis root parolasi", "ayni acilista esigin ustunde yanlis deneme", "parolayi degistirin"],
+    "MD-S02": ["YUKSEK", "yanlis denemelerden sonra root girisi", "parola tahmin edilmis olabilir", "parolayi degistirin, oturumda yapilanlara bakin"],
+    "MD-S03": ["DUSUK", "bu program coktu", "bellek hatasi bir saldirinin izi olabilir", "cokme adresini ve girdiyi inceleyin"]
+}
+BULGULAR = []
+ADAYLAR = []
+ONCEKI = SIFIR
+SON_SIRA = 0
+SATIR_SAYISI = 0
+ACILIS_SAYISI = 0
+ESLESEN = 0
+YANLIS = 0
+YANLIS_ACILIS = -1
+YANLIS_YER = ""
+fn temiz(metin):
+    for yon in BIDI:
+        metin = metin.replaceAll(yon, ".")
+    return metin
+fn sayi(alan_metni):
+    try:
+        return int(alan_metni)
+    catch hata:
+        return -1
+fn bulgu(kod, konu, yer):
+    for kayit in BULGULAR:
+        if kayit["kod"] == kod and kayit["konu"] == konu:
+            kayit["toplam"] = kayit["toplam"] + 1
+            if kayit["yerler"].len() < YER_AZAMI:
+                kayit["yerler"].push(yer)
+            return nil
+    BULGULAR.push({"kod": kod, "konu": konu, "yerler": [yer], "toplam": 1})
+fn on_ek_mi(metin, on):
+    return metin.len() >= on.len() and metin[0..on.len()] == on
+fn kodla(metin):
+    return metin.replaceAll("%", "%25").replaceAll("|", "%7C")
+fn eslesir(ek, kesik):
+    if ek == "":
+        return false
+    if HEDEF_KOD == "/" or ek == HEDEF_KOD or on_ek_mi(ek, HEDEF_KOD + "/"):
+        return true
+    return kesik == "1" and on_ek_mi(HEDEF_KOD, ek)
+fn taban_ad(yol):
+    parcalar = yol.split("/")
+    return parcalar[parcalar.len() - 1]
+fn aday_ekle(ad, adet, yer):
+    for aday in ADAYLAR:
+        if aday["ad"] == ad:
+            aday["adet"] = aday["adet"] + adet
+            if aday["yerler"].len() < YER_AZAMI:
+                aday["yerler"].push(yer)
+            return nil
+    ADAYLAR.push({"ad": ad, "adet": adet, "yerler": [yer]})
+fn parola_kapat():
+    if YANLIS >= PAROLA_ESIK:
+        bulgu("MD-S01", "acilis " + str(YANLIS_ACILIS), YANLIS_YER)
+    YANLIS = 0
+fn olay_isle(alan, yer):
+    olay = alan[3]
+    tekrar = sayi(alan[6])
+    ad = alan[8]
+    ek = alan[12]
+    if olay == "acilis":
+        ACILIS_SAYISI = ACILIS_SAYISI + 1
+    if olay == "kayip" or olay == "sinir":
+        bulgu("MD-Z05", KAYIT_YOLU, yer)
+    if alan[2] != YANLIS_ACILIS:
+        parola_kapat()
+        YANLIS_ACILIS = alan[2]
+    if olay == "root-yanlis":
+        YANLIS = YANLIS + tekrar
+        YANLIS_YER = yer
+    if olay == "root-giris":
+        if YANLIS >= PAROLA_ESIK:
+            bulgu("MD-S02", "acilis " + alan[2], yer)
+        parola_kapat()
+    if olay == "dosya-reddi":
+        if ek.replaceAll("I", "i").lower() == KAYIT_YOLU:
+            bulgu("MD-Y04", temiz(ad), yer)
+        if eslesir(ek, alan[11]):
+            ESLESEN = ESLESEN + 1
+            aday_ekle(ad, tekrar, yer)
+    if olay == "sinama" and eslesir(ek, alan[11]):
+        ESLESEN = ESLESEN + 1
+        bulgu("MD-Y03", temiz(ad), yer)
+    if olay == "cokme" and ad != "" and ad == HEDEF_TABAN:
+        ESLESEN = ESLESEN + 1
+        bulgu("MD-S03", temiz(ad), yer)
+fn satir_isle(alan, n):
+    yer = "satir " + str(n)
+    if alan[3] == "zincir-kopuk":
+        ONCEKI = SIFIR
+        SON_SIRA = 0
+        bulgu("MD-Z04", KAYIT_YOLU, yer)
+    govde = alan.copy()
+    govde.pop()
+    if kripto.sha256(ONCEKI + "|" + govde.join("|")) != alan[13]:
+        bulgu("MD-Z01", KAYIT_YOLU, yer)
+    ONCEKI = alan[13]
+    sira = sayi(alan[1])
+    if sira != SON_SIRA + 1:
+        bulgu("MD-Z02", KAYIT_YOLU, yer)
+    SON_SIRA = sira
+    olay_isle(alan, yer)
+fn incele(metin):
+    n = 0
+    for satir in metin.split("\n"):
+        n = n + 1
+        if satir != "":
+            SATIR_SAYISI = SATIR_SAYISI + 1
+            alan = satir.split("|")
+            if alan.len() == ALAN and alan[0] == "R1" and alan[13].len() == SIFIR.len():
+                satir_isle(alan, n)
+            else:
+                bulgu("MD-Z03", KAYIT_YOLU, "satir " + str(n))
+    parola_kapat()
+    for aday in ADAYLAR:
+        kod = "MD-Y01"
+        if aday["adet"] >= ZORLAMA_ESIK:
+            kod = "MD-Y02"
+        for yer in aday["yerler"]:
+            bulgu(kod, temiz(aday["ad"]) + " x" + str(aday["adet"]), yer)
+fn kayit_oku():
+    deneme = 0
+    son_hata = ""
+    while deneme < 30:
+        try:
+            return fs.oku(KAYIT_YOLU)
+        catch hata:
+            son_hata = hata.message
+            if son_hata.contains("dosya yok"):
+                print("midas: kalici denetim kaydi yok; kayit tutulmayan donemde iz aranamaz")
+                sys.cik(2)
+        sys.uyu(100)
+        deneme = deneme + 1
+    print("midas: " + temiz(son_hata))
+    sys.cik(2)
+fn raporla():
+    for derece in DERECELER:
+        for kayit in BULGULAR:
+            kural = KURALLAR[kayit["kod"]]
+            if kural[0] == derece:
+                print(f"[{derece}] {kayit["kod"]} {kayit["konu"]}")
+                yerler = kayit["yerler"].join(", ")
+                fazla = kayit["toplam"] - kayit["yerler"].len()
+                if fazla > 0:
+                    yerler = yerler + f" (+{fazla} benzer)"
+                print("  yer: " + yerler)
+                print("  sorun: " + kural[1])
+                print("  neden: " + kural[2])
+                print("  oneri: " + kural[3])
+fn say(derece):
+    adet = 0
+    for kayit in BULGULAR:
+        if KURALLAR[kayit["kod"]][0] == derece:
+            adet = adet + 1
+    return adet
+if sys.argc() != 1:
+    print("kullanim: +denetim midas <yol>")
+    sys.cik(2)
+if not sys.yetenek().contains("denetim"):
+    print("midas: kaydi okumak icin +denetim gerekli: +denetim midas <yol>")
+    sys.cik(2)
+HEDEF = sys.arg(0)
+if HEDEF.len() > 1 and HEDEF[HEDEF.len() - 1] == "/":
+    HEDEF = HEDEF[0..HEDEF.len() - 1]
+HEDEF_KOD = kodla(HEDEF)
+HEDEF_TABAN = taban_ad(HEDEF)
+print("Midas: " + temiz(HEDEF) + " icin " + KAYIT_YOLU + " okunuyor, dosyalar degistirilmez")
+incele(kayit_oku())
+raporla()
+if BULGULAR.len() == 0:
+    print("bu kayitlarda iz yok")
+print(f"ozet: {SATIR_SAYISI} satir, {ACILIS_SAYISI} acilis, {ESLESEN} eslesen; {say("YUKSEK")} yuksek, {say("ORTA")} orta, {say("DUSUK")} dusuk, {say("BILGI")} bilgi")
+print("kapsam: yalniz bu kayitlar; kayit tutulmayan donem, dosyanin sonundan silinen satirlar ve zinciri bastan hesaplayan disk erisimi gorunmez; iz olmamasi saldiri olmadigini kanitlamaz")
+if say("YUKSEK") + say("ORTA") + say("DUSUK") > 0:
+    sys.cik(1)

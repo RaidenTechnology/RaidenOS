@@ -186,6 +186,8 @@ bool disk_yolu(const char* yol, uint64_t boy, const char*& alt, uint64_t& alt_bo
     return true;
 }
 bool ayni_girdi(const fat32::Girdi& a, const fat32::Girdi& b) { return a.lba == b.lba && a.ofs == b.ofs; }
+fat32::Girdi korunan;
+bool korunan_var;
 int fat_acik_bul(const fat32::Girdi& g)
 {
     for (int i = 0; i < FAT_DUGUM_AZAMI; i++)
@@ -497,6 +499,25 @@ void disk_bagla()
     }
     birim = b;
     seri::yaz(birim_aygit.salt ? "Disk      : FAT32, /disk baglandi (salt okunur)\n" : "Disk      : FAT32, /disk baglandi\n");
+}
+bool denetim_koru(const char* yol, uint64_t boy)
+{
+    const char* alt;
+    uint64_t n;
+    if (!disk_yolu(yol, boy, alt, n)) return false;
+    BirimSira sira;
+    if (fat32::fat32_bul(birim, alt, n, &korunan) != 0) return false;
+    korunan_var = true;
+    return true;
+}
+bool denetim_kaydi_mi(const char* yol, uint64_t boy)
+{
+    const char* alt;
+    uint64_t n;
+    if (!korunan_var || !disk_yolu(yol, boy, alt, n)) return false;
+    BirimSira sira;
+    fat32::Girdi g;
+    return fat32::fat32_bul(birim, alt, n, &g) == 0 && ayni_girdi(g, korunan);
 }
 void oz_sinama()
 {

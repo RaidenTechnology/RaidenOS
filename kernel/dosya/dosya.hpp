@@ -17,5 +17,7 @@ long dizin_oku(const char* yol, uint64_t boy, uint64_t sira, abi::DizinGirdisi& 
 void kur();
 void oz_sinama();
 void disk_bagla();
+bool denetim_koru(const char* yol, uint64_t boy);
+bool denetim_kaydi_mi(const char* yol, uint64_t boy);
 
 }

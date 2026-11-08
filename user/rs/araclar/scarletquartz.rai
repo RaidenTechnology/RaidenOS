@@ -71,7 +71,7 @@ YAZILIR = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`ab
 ISTISNALAR = {"0": "#DE", "1": "#DB", "3": "#BP", "6": "#UD", "13": "#GP", "14": "#PF", "16": "#MF", "17": "#AC", "19": "#XM"}
 fn temiz(metin):
     for yon in BIDI:
-        metin = metin.replace(yon, ".")
+        metin = metin.replaceAll(yon, ".")
     return metin
 fn kayit_bul(kod, yol):
     sira = KAYITLAR.len() - 1
@@ -136,7 +136,7 @@ fn gizli_ara(satir, yol, yer):
         bulgu("SQ-G01", yol, yer)
     if satir.contains(AKIA_ON) and akia_var(satir):
         bulgu("SQ-G02", yol, yer)
-    kucuk = satir.lower()
+    kucuk = satir.replaceAll("I", "i").lower()
     for ad in GIZLI_ADLAR:
         if kucuk.contains(ad) and atama_var(kucuk, ad):
             bulgu("SQ-G03", yol, yer)
@@ -144,7 +144,7 @@ fn gizli_ara(satir, yol, yer):
 fn gizli_olabilir(metin):
     if metin.contains(PEM_BAS) or metin.contains(AKIA_ON):
         return true
-    kucuk = metin.lower()
+    kucuk = metin.replaceAll("I", "i").lower()
     for ad in GIZLI_ADLAR:
         if kucuk.contains(ad):
             return true

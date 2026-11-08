@@ -44,6 +44,7 @@ enum Yetenek : unsigned {
     YET_YAZ = 1u << 2,
     YET_YAKALA = 1u << 3,
     YET_SINA = 1u << 4,
+    YET_DENETIM = 1u << 5,
 };
 enum Hata : long {
     HATA_IZIN = -1,

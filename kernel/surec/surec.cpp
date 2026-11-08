@@ -638,6 +638,10 @@ uint64_t dosya_ac_cagrisi(Surec& s, uint64_t adres, uint64_t boy, uint64_t kip)
     if (kip > abi::KIP_EKLE) return HATA_DEGER;
     char yol[abi::YOL_AZAMI];
     if (const uint64_t h = yol_al(s, adres, boy, yol)) return h;
+    if (dosya::denetim_kaydi_mi(yol, boy) && (kip != abi::KIP_OKU || !(s.yetenek & abi::YET_DENETIM))) {
+        denetim::kaydet(denetim::Olay::DosyaReddi, s.kimlik, s.ad, abi::SYS_DOSYA_AC, 0, yol, static_cast<uint32_t>(boy));
+        return HATA_IZIN;
+    }
     uint64_t t = 0;
     while (t < abi::DOSYA_TANITICI_AZAMI && s.dosyalar[t].dugum_art) t++;
     if (t == abi::DOSYA_TANITICI_AZAMI) return hata(abi::HATA_MESGUL);
@@ -705,6 +709,10 @@ uint64_t dosya_sil_cagrisi(const Surec& s, uint64_t adres, uint64_t boy)
 {
     char yol[abi::YOL_AZAMI];
     if (const uint64_t h = yol_al(s, adres, boy, yol)) return h;
+    if (dosya::denetim_kaydi_mi(yol, boy)) {
+        denetim::kaydet(denetim::Olay::DosyaReddi, s.kimlik, s.ad, abi::SYS_DOSYA_SIL, 0, yol, static_cast<uint32_t>(boy));
+        return HATA_IZIN;
+    }
     return static_cast<uint64_t>(dosya::sil(yol, boy));
 }
 uint64_t dizin_olustur_cagrisi(const Surec& s, uint64_t adres, uint64_t boy)
@@ -1037,6 +1045,7 @@ void listele()
         if (s.yetenek & abi::YET_YAZ) seri::yaz(" +yaz");
         if (s.yetenek & abi::YET_YAKALA) seri::yaz(" +yakala");
         if (s.yetenek & abi::YET_SINA) seri::yaz(" +sina");
+        if (s.yetenek & abi::YET_DENETIM) seri::yaz(" +denetim");
         if (s.sinanan) seri::yaz(" (sinanan)");
         if (s.durum == Durum::Calisiyor) {
             seri::yaz(s.oldur ? ": oluyor\n" : ": calisiyor\n");

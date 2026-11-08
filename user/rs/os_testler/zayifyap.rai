@@ -67,7 +67,7 @@ fs.yaz(KOK + "girdi.rai", GIRDI)
 
 # Hızlı yol: yalnız AKIA, yalnız büyük harfli ad da taramayı başlatır. Kısa AKIA anahtar değil.
 fs.yaz(KOK + "bulut.txt", "anahtar = \"" + AK + "QZXWVUTSRQPONMLK\"\nkisa = " + AK + "QZXWVU\n")
-fs.yaz(KOK + "buyukharf.txt", "DB_PASS" + "WORD = \"qzb1\"\n")
+fs.yaz(KOK + "buyukharf.txt", "DB_PASS" + "WORD = \"qzb1\"\n" + "API_" + "KEY = \"qzb2\"\n")
 # Betik olmayan dosyada betik kuralları çalışmaz; C'de yan yana iki dizge atama değildir.
 fs.yaz(KOK + "notlar.txt", "puts(\"" + P + "\" \"giriniz\");\nfs.sil(sys.arg(0))\nbkz. " + HT + "ornek.test\n")
 

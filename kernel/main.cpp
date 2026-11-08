@@ -399,6 +399,7 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     fat32::boylari_denetle();
     fat32::oz_sinama();
     dosya::disk_bagla();
+    denetim::disk_baslat();
     virtio_ag::kur();
     virtio_ag::oz_sinama();
     ag::kur();

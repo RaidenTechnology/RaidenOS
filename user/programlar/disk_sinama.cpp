@@ -185,6 +185,38 @@ void paralel(const char* harf)
     yaz(harf);
     yaz("\n");
 }
+void denetim_korumasi()
+{
+    const char* const yollar[] = {"/disk/denetim.kayit", "/disk/DENETIM.KAYIT"};
+    for (const char* y : yollar) {
+        gerekli(ac(y, KIP_YAZ) == HATA_IZIN);
+        gerekli(ac(y, KIP_EKLE) == HATA_IZIN);
+        gerekli(ac(y, KIP_OKU) == HATA_IZIN);
+        gerekli(sil(y) == HATA_IZIN);
+    }
+    yaz("disk_sinama: denetim korumasi tamam\n");
+}
+void sel()
+{
+    char y[] = "/disk/sel-000";
+    for (uint64_t n = 0; n < 400; n++) {
+        y[10] = static_cast<char>('0' + n / 100);
+        y[11] = static_cast<char>('0' + n / 10 % 10);
+        y[12] = static_cast<char>('0' + n % 10);
+        gerekli(ac(y, KIP_YAZ) == HATA_IZIN);
+    }
+    yaz("disk_sinama: sel tamam\n");
+}
+void denetim_okuma()
+{
+    const char* const y = "/disk/denetim.kayit";
+    const long t = ac(y, KIP_OKU);
+    gerekli(t >= 0 && dosya_oku(t, tampon, 3) == 3);
+    gerekli(tampon[0] == 'R' && tampon[1] == '1' && tampon[2] == '|');
+    gerekli(dosya_kapat(t) == 0);
+    gerekli(ac(y, KIP_EKLE) == HATA_IZIN && sil(y) == HATA_IZIN);
+    yaz("disk_sinama: denetim okuma tamam\n");
+}
 void dolu()
 {
     long t = ac("/disk/dolu.bin", KIP_YAZ);
@@ -253,6 +285,12 @@ extern "C" long ana(long argc, char** argv)
         paralel(argv[2]);
     } else if (ayni(argv[1], "dolu")) {
         dolu();
+    } else if (ayni(argv[1], "sel")) {
+        sel();
+    } else if (ayni(argv[1], "denetim")) {
+        denetim_korumasi();
+    } else if (ayni(argv[1], "denetim_oku")) {
+        denetim_okuma();
     } else if (ayni(argv[1], "ro")) {
         salt_okunur();
     } else if (ayni(argv[1], "bozuk")) {

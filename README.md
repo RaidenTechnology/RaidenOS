@@ -425,8 +425,23 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       girdi 4 KiB; çöken girdi küçültülmez; hedefin yalnız son 256 bayt çıktısı görülür; sinanan
       süreçler denetim kaydına tek tek değil oturum olarak girer; ağ, dosya yazma, izinli yollar
       sınanmaz (hedef izinsizdir)
-- [ ] Midas: dosya yolundaki geçmiş saldırı izlerini raporlayan araç, logo `docs/midas/`. Ön koşulu
-      denetim kaydı ve kalıcı disk; rapor "saldırı olmadı" diyemez, kapsamıyla "iz yok" der
+- [x] Kalıcı denetim kaydı: `/disk/denetim.kayit`. Çekirdek görevi saniyede bir halkadaki olayları
+      ekler; her satır `R1|sira|acilis|olay|...|ozet` biçiminde, `ozet = sha256(onceki_ozet + "|" + govde)`.
+      Zincir açılışlar arasında sürer, son satır okunamazsa `zincir-kopuk` yazılıp yeniden başlar.
+      Kısmi yazmada (disk doldu) yalnız inmeyen satırlar yeniden denenir; ezilen olaylar `kayip`,
+      16 MiB sınırı `sinir` satırı olarak görünür. Kayda yazma ve silme hiçbir sürece açık değildir,
+      okuma `+denetim` ister; kimlik yol metniyle değil dizin girdisiyle denetlenir, büyük-küçük harf
+      ve takma ad işe yaramaz. Sınırlar: anahtarsız zincir (diske erişen biri baştan hesaplayabilir),
+      satır sınırında sondan kırpma görünmez, çökmede son ~1 s kaybolur, disk dolu açılırsa kayıt
+      o açılışta kapalı kalır
+- [x] Midas (`user/rs/araclar/midas.rai`, logo `docs/midas/`): root kabuğunda `+denetim midas <yol>`
+      kaydı salt okur, zinciri ve sırayı doğrular, yolla eşleşen izleri raporlar. Kurallar: MD-Z01..Z05
+      kayıt bütünlüğü (kırık zincir, atlayan sıra, çözülemeyen satır, yeniden başlayan zincir, kayıp),
+      MD-Y01..Y04 yola yönelik (reddedilen erişim, yinelenen deneme, sınama, kayda müdahale),
+      MD-S01..S03 oturum ve süreç (yanlış parola, yanlış denemelerden sonra giriş, çökme). Çıkış 0 temiz
+      ya da yalnız bilgi, 1 bulgu, 2 kullanım hatası. Rapor "saldırı olmadı" demez: "bu kayıtlarda iz
+      yok" der ve kapsamı yazar. `mid*` senaryoları gerçek kaydı, bozulmuş kaydı, dolu diski, kuyruk
+      taşmasını ve zinciri elle kurulmuş kaydı sınar; karar dalları mutasyon sınamasıyla doğrulandı
 - [ ] Siber güvenlik: TLS
 - [ ] Yazılım: sistem içi RaidenScript IDE, hata ayıklayıcı
 - [ ] Varsayılan diller: RaidenOS'a başka dil eklense de RaidenScript ön kurulu ve ilk seçenek
@@ -450,7 +465,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
-./tools/tum-testler.ps1  # 61 senaryo: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, araçlar, ScarletQuartz (2 katman), denetim kaydı, sınama çağrısı, her çökme türü; her biri
+./tools/tum-testler.ps1  # tüm senaryolar: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, FAT32, araçlar, ScarletQuartz (2 katman), Midas, denetim kaydı, sınama çağrısı, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv
