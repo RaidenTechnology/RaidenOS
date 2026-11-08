@@ -26,4 +26,7 @@ long dizin_oku(const char* yol, uint64_t boy, uint64_t sira, abi::DizinGirdisi& 
 void kur();
 void oz_sinama();
 
+// Disk FAT32 ise /disk altına bağlar; değilse dokunmaz. Kesmeler açık, disk kurulu olmalı.
+void disk_bagla();
+
 } // namespace dosya

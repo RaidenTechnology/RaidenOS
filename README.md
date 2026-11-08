@@ -309,7 +309,15 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       `sys.satir()` okur. Tam ekran değil: çıktı süzgeci kaçış dizilerini geçirmiyor
 - [x] `/prog/<ad>`: gömülü programlar RAM diskte de görünür (kopya yok); araçlar gerçek ikili
       dosyalarda çalışır
-- [ ] FAT32 (Rust ayrıştırıcı); kalıcı disk
+- [x] Kalıcı disk: virtio-blk üstüne FAT32, `/disk` olarak bağlanır (`kernel/surucu/virtio_disk.cpp`,
+      `kernel/rust/fat32.rs`). Diskten gelen bayt güvenilmez girdi: ayrıştırıcı Rust, her küme
+      numarası denetlenir, zincirlerde döngü bulunur, bozuk disk hata döndürür. Uzun ve Türkçe
+      adlar. Yazma sırası veri → FAT zinciri → dizin girdisi: yazmalar kesilirse en kötü boşta
+      küme kalır. Öz sınama her açılışta RAM'de 53 kesinti noktası ve 400 bozuk disk dener;
+      `tools/fat32.ps1` ev sahibinde bağımsız biçimleyici ve fsck'tir.
+      `./run.ps1` `build/disk.img`'i (256 MiB) yoksa bir kez oluşturur. Sınırlar: tek birim,
+      tek sektör istekler, 4 GiB dosya, açık en çok 32 FAT dosyası, saat yok (tarih 1980),
+      `..` ve yeniden adlandırma yok; boşaltma kapatmada, ölen sürecinki sonraki açmada
 - [ ] Kabuğun kendisi, `ps`, `oldur` hâlâ çekirdekte C++: taşınacak.
       Çalışma dizini yok, yollar mutlak; `..` bilerek desteklenmiyor
 - [ ] Ağ yığınını Rust'a taşı (şimdilik C++: `kernel/ag/`); `netmon`, `net.raw`

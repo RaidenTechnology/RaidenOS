@@ -1,9 +1,13 @@
 #include "dosya.hpp"
+#include "fat32.hpp"
 #include "../arch/x86_64/cpu.hpp"
+#include "../arch/x86_64/kilit.hpp"
 #include "../bellek/fiziksel.hpp"
 #include "../bellek/obek.hpp"
 #include "../cokme.hpp"
+#include "../gorev.hpp"
 #include "../surucu/seri.hpp"
+#include "../surucu/virtio_disk.hpp"
 
 // build.ps1 üretir (bkz. gomulu_dosyalar.S); son girdi {0, 0, 0}.
 struct GomuluDosya {
@@ -136,10 +140,237 @@ void tohum_ekle(const GomuluDosya& g)
     }
 }
 
+// ---- /disk: FAT32 birimi ----------------------------------------------------
+//
+// Disk çağrıları uyur: RAM tarafının kesmesiz bölgeleri burada kullanılamaz. Birim tek
+// görevin elindedir (bayrak + vazgeç); FAT düğüm tablosu ayrıca kesmesiz korunur, çünkü
+// süreç ölürken kapat() kesmeler kapalı çağrılır ve birimi bekleyemez.
+
+constexpr int FAT_TABAN = DUGUM_AZAMI, FAT_DUGUM_AZAMI = 32;
+
+struct FatDugum {
+    bool dolu, yaziliyor;
+    uint16_t okuyan;
+    fat32::Girdi g;
+};
+
+FatDugum fat_tablo[FAT_DUGUM_AZAMI];
+alignas(8) uint8_t birim_alan[fat32::BIRIM_BOY];
+fat32::Birim* birim;            // null: takılı değil
+fat32::Aygit birim_aygit;
+bool kirli;                     // diskin önbelleğinde boşaltılmamış yazma olabilir
+
+kilit::Kilit birim_kilidi{"fat32"};
+bool birim_mesgul = false;
+
+class BirimSira {
+public:
+    BirimSira()
+    {
+        for (;;) {
+            {
+                kilit::KilitliBolge bolge(birim_kilidi);
+                if (!birim_mesgul) {
+                    birim_mesgul = true;
+                    return;
+                }
+            }
+            gorev::vazgec();
+        }
+    }
+    ~BirimSira()
+    {
+        kilit::KilitliBolge bolge(birim_kilidi);
+        birim_mesgul = false;
+    }
+    BirimSira(const BirimSira&) = delete;
+    BirimSira& operator=(const BirimSira&) = delete;
+};
+
+bool disk_oku(void*, uint64_t lba, uint8_t* t) { return virtio_disk::oku(lba, 1, t); }
+bool disk_yaz(void*, uint64_t lba, const uint8_t* k) { return virtio_disk::yaz(lba, 1, k); }
+
+// Birim sırası tutulurken.
+long bosalt_gerekirse()
+{
+    if (!kirli) return 0;
+    kirli = false;
+    return virtio_disk::bosalt() ? 0 : abi::HATA_GC;
+}
+
+// "/disk/..." ise birim köküne göre yolu verir. Sondaki tek "/" atılır; yol "/disk"in
+// kendisiyse alt_boy <= 1'dir ve o düğüm RAM tablosundadır (salt okunur bağlama noktası).
+bool disk_yolu(const char* yol, uint64_t boy, const char*& alt, uint64_t& alt_boy)
+{
+    if (!birim || boy < 5 || boy > abi::YOL_AZAMI) return false;
+    const char kok[] = "/disk";
+    for (int i = 0; i < 5; i++)
+        if (yol[i] != kok[i]) return false;
+    if (boy > 5 && yol[5] != '/') return false;
+    alt = yol + 5;
+    alt_boy = boy - 5;
+    if (alt_boy > 1 && alt[alt_boy - 1] == '/') alt_boy--;
+    return true;
+}
+
+bool ayni_girdi(const fat32::Girdi& a, const fat32::Girdi& b) { return a.lba == b.lba && a.ofs == b.ofs; }
+
+int fat_acik_bul(const fat32::Girdi& g)
+{
+    for (int i = 0; i < FAT_DUGUM_AZAMI; i++)
+        if (fat_tablo[i].dolu && ayni_girdi(fat_tablo[i].g, g)) return i;
+    return -1;
+}
+
+int fat_bos_bul()
+{
+    for (int i = 0; i < FAT_DUGUM_AZAMI; i++)
+        if (!fat_tablo[i].dolu) return i;
+    return -1;
+}
+
+long disk_ac(const char* alt, uint64_t n, uint64_t kip)
+{
+    BirimSira sira;
+    (void)bosalt_gerekirse();           // ölen süreçten kalan olabilir
+    fat32::Girdi g;
+    long r = fat32::fat32_bul(birim, alt, n, &g);
+    if (kip == abi::KIP_OKU) {
+        if (r < 0) return r;
+        if (g.dizin) return abi::HATA_DIZIN;
+        cpu::KesmesizBolge bolge;
+        int i = fat_acik_bul(g);
+        if (i >= 0) {
+            if (fat_tablo[i].yaziliyor) return abi::HATA_MESGUL;
+            fat_tablo[i].okuyan++;
+            return FAT_TABAN + i;
+        }
+        i = fat_bos_bul();
+        if (i < 0) return abi::HATA_YER;
+        fat_tablo[i] = FatDugum{true, false, 1, g};
+        return FAT_TABAN + i;
+    }
+
+    const bool yeni = r == abi::HATA_YOK;
+    if (yeni) {
+        r = fat32::fat32_olustur(birim, alt, n, false, &g);
+        if (r < 0) return r;
+        kirli = true;
+    } else {
+        if (r < 0) return r;
+        if (g.dizin) return abi::HATA_DIZIN;
+        if (g.salt || birim_aygit.salt) return abi::HATA_IZIN;
+    }
+    int i;
+    {
+        cpu::KesmesizBolge bolge;
+        if (fat_acik_bul(g) >= 0) return abi::HATA_MESGUL;
+        i = fat_bos_bul();
+        if (i < 0) return abi::HATA_YER;
+        fat_tablo[i] = FatDugum{true, true, 0, g};
+    }
+    if (kip == abi::KIP_YAZ && !yeni) {
+        r = fat32::fat32_kirp(birim, &fat_tablo[i].g);
+        if (r < 0) {
+            cpu::KesmesizBolge bolge;
+            fat_tablo[i].dolu = false;
+            return r;
+        }
+        kirli = true;
+    }
+    return FAT_TABAN + i;
+}
+
+// Kesmeler kapalıysa (süreç ölüyor) yalnızca tablo: yazılar zaten diske gitti, boşaltma
+// bir sonraki açmaya kalır.
+void disk_kapat(int i, uint64_t kip)
+{
+    {
+        cpu::KesmesizBolge bolge;
+        FatDugum& d = fat_tablo[i];
+        if (kip == abi::KIP_OKU) {
+            if (--d.okuyan) return;
+        } else {
+            d.yaziliyor = false;
+        }
+        d.dolu = false;
+    }
+    if (kip != abi::KIP_OKU && cpu::kesmeler_acik()) {
+        BirimSira sira;
+        (void)bosalt_gerekirse();
+    }
+}
+
+long disk_oku_dugum(int i, uint64_t konum, uint8_t* hedef, uint64_t boy)
+{
+    BirimSira sira;
+    return fat32::fat32_oku(birim, &fat_tablo[i].g, konum, hedef, boy);
+}
+
+long disk_yaz_dugum(int i, const uint8_t* kaynak, uint64_t boy)
+{
+    BirimSira sira;
+    kirli = true;
+    return fat32::fat32_ekle(birim, &fat_tablo[i].g, kaynak, boy);
+}
+
+long disk_sil(const char* alt, uint64_t n)
+{
+    BirimSira sira;
+    fat32::Girdi g;
+    if (const long r = fat32::fat32_bul(birim, alt, n, &g)) return r;
+    {
+        cpu::KesmesizBolge bolge;
+        if (fat_acik_bul(g) >= 0) return abi::HATA_MESGUL;
+    }
+    if (const long r = fat32::fat32_sil(birim, alt, n)) return r;
+    kirli = true;
+    return bosalt_gerekirse();
+}
+
+long disk_dizin_olustur(const char* alt, uint64_t n)
+{
+    BirimSira sira;
+    fat32::Girdi g;
+    if (const long r = fat32::fat32_olustur(birim, alt, n, true, &g)) return r;
+    kirli = true;
+    return bosalt_gerekirse();
+}
+
+void fat_girdi_doldur(const fat32::Girdi& k, abi::DizinGirdisi& g)
+{
+    g = abi::DizinGirdisi{};
+    g.boy = k.boy;
+    g.dizin = k.dizin;
+    g.salt_okunur = k.salt || birim_aygit.salt;
+    for (uint64_t j = 0; j < abi::AD_AZAMI; j++) g.ad[j] = k.ad[j];
+}
+
+long disk_bilgi(const char* alt, uint64_t n, abi::DizinGirdisi& g)
+{
+    BirimSira sira;
+    fat32::Girdi k;
+    if (const long r = fat32::fat32_bul(birim, alt, n, &k)) return r;
+    fat_girdi_doldur(k, g);
+    return 0;
+}
+
+long disk_dizin_oku(const char* alt, uint64_t n, uint64_t s, abi::DizinGirdisi& g)
+{
+    BirimSira sira;
+    fat32::Girdi k;
+    const long r = fat32::fat32_dizin_oku(birim, alt, n, s, &k);
+    if (r == 1) fat_girdi_doldur(k, g);
+    return r;
+}
+
 } // namespace
 
 long ac(const char* yol, uint64_t boy, uint64_t kip)
 {
+    const char* alt;
+    uint64_t alt_boy;
+    if (disk_yolu(yol, boy, alt, alt_boy) && alt_boy > 1) return disk_ac(alt, alt_boy, kip);
     cpu::KesmesizBolge bolge;
     Cozum c;
     if (const long r = coz(yol, boy, c)) return r;
@@ -168,15 +399,21 @@ long ac(const char* yol, uint64_t boy, uint64_t kip)
 
 void kapat(int dugum, uint64_t kip)
 {
+    if (dugum >= FAT_TABAN) return disk_kapat(dugum - FAT_TABAN, kip);
     cpu::KesmesizBolge bolge;
     if (kip == abi::KIP_OKU) tablo[dugum].okuyan--;
     else tablo[dugum].yaziliyor = false;
 }
 
-long uzunluk(int dugum) { return static_cast<long>(tablo[dugum].boy); }
+long uzunluk(int dugum)
+{
+    if (dugum >= FAT_TABAN) return static_cast<long>(fat_tablo[dugum - FAT_TABAN].g.boy);
+    return static_cast<long>(tablo[dugum].boy);
+}
 
 long oku(int dugum, uint64_t konum, uint8_t* hedef, uint64_t boy)
 {
+    if (dugum >= FAT_TABAN) return disk_oku_dugum(dugum - FAT_TABAN, konum, hedef, boy);
     const Dugum& d = tablo[dugum];
     if (konum >= d.boy) return 0;
     const uint64_t kac = d.boy - konum < boy ? d.boy - konum : boy;
@@ -186,6 +423,7 @@ long oku(int dugum, uint64_t konum, uint8_t* hedef, uint64_t boy)
 
 long yaz(int dugum, const uint8_t* kaynak, uint64_t boy)
 {
+    if (dugum >= FAT_TABAN) return disk_yaz_dugum(dugum - FAT_TABAN, kaynak, boy);
     Dugum& d = tablo[dugum];
     if (boy > DOSYA_AZAMI - d.boy) return abi::HATA_YER;
     const uint64_t gereken = d.boy + boy;
@@ -218,6 +456,9 @@ long yaz(int dugum, const uint8_t* kaynak, uint64_t boy)
 
 long sil(const char* yol, uint64_t boy)
 {
+    const char* alt;
+    uint64_t alt_boy;
+    if (disk_yolu(yol, boy, alt, alt_boy) && alt_boy > 1) return disk_sil(alt, alt_boy);
     cpu::KesmesizBolge bolge;
     Cozum c;
     if (const long r = coz(yol, boy, c)) return r;
@@ -237,6 +478,9 @@ long sil(const char* yol, uint64_t boy)
 
 long dizin_olustur(const char* yol, uint64_t boy)
 {
+    const char* alt;
+    uint64_t alt_boy;
+    if (disk_yolu(yol, boy, alt, alt_boy) && alt_boy > 1) return disk_dizin_olustur(alt, alt_boy);
     cpu::KesmesizBolge bolge;
     Cozum c;
     if (const long r = coz(yol, boy, c)) return r;
@@ -247,6 +491,9 @@ long dizin_olustur(const char* yol, uint64_t boy)
 
 long bilgi(const char* yol, uint64_t boy, abi::DizinGirdisi& g)
 {
+    const char* alt;
+    uint64_t alt_boy;
+    if (disk_yolu(yol, boy, alt, alt_boy) && alt_boy > 1) return disk_bilgi(alt, alt_boy, g);
     cpu::KesmesizBolge bolge;
     Cozum c;
     if (const long r = coz(yol, boy, c)) return r;
@@ -257,6 +504,9 @@ long bilgi(const char* yol, uint64_t boy, abi::DizinGirdisi& g)
 
 long dizin_oku(const char* yol, uint64_t boy, uint64_t sira, abi::DizinGirdisi& g)
 {
+    const char* alt;
+    uint64_t alt_boy;
+    if (disk_yolu(yol, boy, alt, alt_boy)) return disk_dizin_oku(alt_boy ? alt : "/", alt_boy ? alt_boy : 1, sira, g);
     cpu::KesmesizBolge bolge;
     Cozum c;
     if (const long r = coz(yol, boy, c)) return r;
@@ -280,6 +530,25 @@ void kur()
     for (const GomuluDosya* g = gomulu_dosya_tablosu; g->yol; g++) tohum_ekle(*g);
     for (const GomuluDosya* g = gomulu_prog_tablosu; g->yol; g++) tohum_ekle(*g);
     if (dizin_olustur("/veri", 5) < 0) cokme::panik("dosya: /veri olusturulamadi");
+}
+
+void disk_bagla()
+{
+    if (!virtio_disk::var_mi()) return;
+    birim_aygit = fat32::Aygit{nullptr, disk_oku, disk_yaz, virtio_disk::sektor_sayisi(), virtio_disk::salt_okunur()};
+    auto* b = reinterpret_cast<fat32::Birim*>(birim_alan);
+    if (fat32::fat32_bagla(b, &birim_aygit) != 0) {
+        seri::yaz("Disk      : FAT32 degil, /disk baglanmadi\n");
+        return;
+    }
+    {
+        cpu::KesmesizBolge bolge;
+        Cozum c;
+        if (coz("/disk", 5, c) < 0 || c.dugum >= 0) cokme::panik("dosya: /disk baglama noktasi kullanimda");
+        if (yeni_dugum(c, true, true) < 0) cokme::panik("dosya: /disk icin dugum yok");
+    }
+    birim = b;
+    seri::yaz(birim_aygit.salt ? "Disk      : FAT32, /disk baglandi (salt okunur)\n" : "Disk      : FAT32, /disk baglandi\n");
 }
 
 void oz_sinama()

@@ -23,6 +23,7 @@ function Gerekli([string]$arac, [string[]]$adaylar, [string]$ipucu) {
 # w64devkit: bin/ PATH'te olmazsa gcc kendi assembler'ını ('as') bulamaz.
 Gerekli "gcc" @("$env:USERPROFILE\tools\w64devkit\bin", "C:\w64devkit\bin") "w64devkit'i kur."
 Gerekli "clang" @("C:\Program Files\LLVM\bin") "winget install LLVM.LLVM"
+Gerekli "rustc" @("$env:USERPROFILE\.cargo\bin") "rustup kur; rustup target add x86_64-unknown-none"
 
 # ---- Yükleyici ------------------------------------------------------------
 
@@ -231,6 +232,15 @@ foreach ($kaynak in Get-ChildItem (Join-Path $kok "kernel") -Recurse -Include *.
     if ($LASTEXITCODE -ne 0) { throw "Derlenemedi: $goreli" }
     $nesneler += $nesne
 }
+
+# Diskten gelen baytlara dokunan kod Rust'ta. Hedefin ABI'si çekirdeğinkiyle aynı (kernel kod
+# modeli, red zone yok, FPU yok); core arşivinden yalnızca kullanılan kadarı bağlanır.
+$rust_arsiv = Join-Path $nesne_klasoru "libfat32.a"
+& rustc --edition=2021 --crate-type=staticlib --crate-name=fat32 --target=x86_64-unknown-none `
+    -C opt-level=2 -C panic=abort -C force-frame-pointers=yes -C relocation-model=static `
+    -D warnings -o $rust_arsiv (Join-Path $kok "kernel\rust\fat32.rs")
+if ($LASTEXITCODE -ne 0) { throw "Derlenemedi: fat32.rs" }
+$nesneler += $rust_arsiv
 
 $cekirdek = Join-Path $cekirdek_klasoru "cekirdek.elf"
 & ld.lld -T (Join-Path $kok "kernel\linker.ld") -nostdlib -static `

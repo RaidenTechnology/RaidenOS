@@ -31,6 +31,7 @@ SECTIONS
 
     .rodata : ALIGN(4096) {
         *(.rodata .rodata.*)
+        *(.got .got.plt)    /* Rust'ın core'u dış çağrıları GOT'tan yapar; bağlantıda dolar, salt okunur */
     } :salt
 
     .init_array : ALIGN(8) {

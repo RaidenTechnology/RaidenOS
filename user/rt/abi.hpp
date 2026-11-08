@@ -57,6 +57,7 @@ enum Yetenek : unsigned {
 enum Hata : long {
     HATA_IZIN = -1,         // yetenek yok ya da hedef izinli değil
     HATA_YOK = -2,          // böyle bir dosya ya da dizin yok
+    HATA_GC = -5,           // disk hatası ya da bozuk dosya sistemi
     HATA_KESILDI = -4,      // süreç öldürülüyor
     HATA_TANITICI = -9,     // bu süreçte böyle bir bağlantı ya da dosya yok
     HATA_BELLEK = -12,      // süreç sınırı doldu ya da sistemin yedeği kaldı

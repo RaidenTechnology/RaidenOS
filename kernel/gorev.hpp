@@ -61,6 +61,11 @@ bool uyu(uint64_t uyanma_tsc);
 // bir çekirdekteyse ve o çekirdek hlt'teyse onu IPI ile dürter.
 void durt(uint64_t kimlik);
 
+// Bu çekirdekteki görevi sıranın başına alır, çalışanın dilimini bitirir: sonraki tikte
+// (~1 ms) çalışır. Kısa aygıt beklemelerinden dönen görevler için; dilimi hemen kullanıp
+// yeniden uyuyacak olanlar dışında kullanılmamalı, yoksa ötekiler aç kalır.
+void durt_oncelikli(uint64_t kimlik);
+
 // Zamanlayıcı kesmesinden, EOI'den sonra çağrılır (kesmeler kapalı); her
 // çekirdek kendi halkası için.
 void tik();

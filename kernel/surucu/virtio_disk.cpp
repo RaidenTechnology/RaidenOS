@@ -83,7 +83,7 @@ public:
 void kesme_isleyici(kesme::Cerceve&)
 {
     kesme_sayaci = kesme_sayaci + 1;
-    if (const uint64_t k = bekleyen) gorev::durt(k);
+    if (const uint64_t k = bekleyen) gorev::durt_oncelikli(k);
     apic::eoi();
 }
 

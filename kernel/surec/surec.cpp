@@ -750,7 +750,8 @@ uint64_t dosya_oku_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy)
     while (okunan < boy) {
         const uint64_t kac = boy - okunan < AG_PARCA ? boy - okunan : AG_PARCA;
         const long n = dosya::oku(a->dugum_art - 1, a->konum, parca, kac);
-        if (n <= 0) break;
+        if (n < 0) return okunan ? okunan : static_cast<uint64_t>(n);     // sessizce dosya sonu sayılmasın
+        if (!n) break;
         kullaniciya_ver(s.kok, adres + okunan, parca, static_cast<uint64_t>(n));
         a->konum += static_cast<uint64_t>(n);
         okunan += static_cast<uint64_t>(n);
@@ -766,14 +767,16 @@ uint64_t dosya_yaz_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy)
     if (boy > YAZ_AZAMI) return HATA_DEGER;
     if (!kullanici_okunur(s.kok, adres, boy)) return HATA_ADRES;
     uint8_t parca[AG_PARCA];
-    for (uint64_t yazilan = 0; yazilan < boy;) {
+    uint64_t yazilan = 0;
+    while (yazilan < boy) {
         const uint64_t kac = boy - yazilan < AG_PARCA ? boy - yazilan : AG_PARCA;
         kullanicidan_al(s.kok, adres + yazilan, parca, kac);
         const long r = dosya::yaz(a->dugum_art - 1, parca, kac);
         if (r < 0) return yazilan ? yazilan : static_cast<uint64_t>(r);
-        yazilan += kac;
+        yazilan += static_cast<uint64_t>(r);
+        if (static_cast<uint64_t>(r) < kac) break;      // disk doldu: kısa yazma
     }
-    return boy;
+    return yazilan;
 }
 
 // Yazan kipler hep sona ekler: konumu oynatmak yanıltırdı.

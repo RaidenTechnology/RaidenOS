@@ -14,6 +14,7 @@ param([string[]]$Yalniz = @(), [int]$Tekrar = 1)
 
 $ErrorActionPreference = "Stop"
 $kok = Split-Path $PSScriptRoot
+. (Join-Path $PSScriptRoot "fat32.ps1")
 
 # RaidenScript farkı: her betik sırayla çalışır, çıktısı aynı kaynağın yerli derlemesinin
 # çıktısıyla bire bir aynı olmalı (user/rs/beklenen, tools/rs-beklenen.ps1 üretir).
@@ -34,7 +35,7 @@ $acilislar_farkli = {
 
 # Ad, -Test değeri, bellek, beklenen metin (hepsi aynı çıktıda geçmeli).
 $senaryolar = @(
-    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "Disk      : virtio-blk yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "elf oz sinama:", "elf oz sinama:", "surec oz sinama:", "udp oz sinama:", "rastgele oz sinama:", "Rastgele  : ChaCha20; kaynak zamanlama (zayif)", "yakala oz sinama:", "SMP       : 4 cekirdek, BSP apic 0; 3 AP uyandi; trambolin @", "tlb oz sinama: AP eslemeyi onbellege aldi, BSP adresi tasidi; vurustan sonra AP yeni sayfayi gordu; kilit bekleyen AP de yanitladi", "kilit oz sinama: 4 cekirdek ayni anda: 20000 kilitli artirma, kayip yok; pmm 4 x 2000 ayir/birak, cakisma yok, bos sayfa geri dondu (", "smp oz sinama: 3 AP ayakta; APIC kimligi, CR0/CR3/CR4, EFER ve PAT BSP ile ayni; her birinin kendi GS blogu ve TSS'i var, 3 AP kendi tikini sayiyor", "gorev dagitimi oz sinama: 3 AP'de gorev kendi cekirdeginde calisti, BSP uyurken ilerledi; ilk AP'de 3 inatci gorev onlendi; AP'de 10 x 5 ms uyku; tik kapaliyken durtme IPI'si yeni gorevi baslatti ve uyuyani uyandirdi; donen halkaya 200 gorev kondu, hepsi calisti; yiginlar geri dondu (", "Cekirdek bekliyor") }
+    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "Disk      : virtio-blk yok", "fat32 oz sinama: agac", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "elf oz sinama:", "elf oz sinama:", "surec oz sinama:", "udp oz sinama:", "rastgele oz sinama:", "Rastgele  : ChaCha20; kaynak zamanlama (zayif)", "yakala oz sinama:", "SMP       : 4 cekirdek, BSP apic 0; 3 AP uyandi; trambolin @", "tlb oz sinama: AP eslemeyi onbellege aldi, BSP adresi tasidi; vurustan sonra AP yeni sayfayi gordu; kilit bekleyen AP de yanitladi", "kilit oz sinama: 4 cekirdek ayni anda: 20000 kilitli artirma, kayip yok; pmm 4 x 2000 ayir/birak, cakisma yok, bos sayfa geri dondu (", "smp oz sinama: 3 AP ayakta; APIC kimligi, CR0/CR3/CR4, EFER ve PAT BSP ile ayni; her birinin kendi GS blogu ve TSS'i var, 3 AP kendi tikini sayiyor", "gorev dagitimi oz sinama: 3 AP'de gorev kendi cekirdeginde calisti, BSP uyurken ilerledi; ilk AP'de 3 inatci gorev onlendi; AP'de 10 x 5 ms uyku; tik kapaliyken durtme IPI'si yeni gorevi baslatti ve uyuyani uyandirdi; donen halkaya 200 gorev kondu, hepsi calisti; yiginlar geri dondu (", "Cekirdek bekliyor") }
     @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "surec oz sinama:", "Cekirdek bekliyor") }
     @{ Ad = "sayfa";     Test = "sayfa";     Bellek = "512M"; Bekle = @("Sayfa hatasi (#PF)", "sayfa yok, yazma, cekirdek") }
     @{ Ad = "ud";        Test = "ud";        Bellek = "512M"; Bekle = @("Gecersiz komut (#UD)") }
@@ -503,7 +504,7 @@ $senaryolar = @(
            $b = & $bolum "scarletquartz /bin"
            if (-not $b -or $b -cnotmatch "ozet: \d+ dosya, 0 atlandi; 0 yuksek, 0 orta") { "/bin oz taramasi temiz degil" }
            $b = & $bolum "scarletquartz /prog"
-           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 15 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
+           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 16 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
            # Cikis kodu: bulgu 1, kullanim ve yol hatasi 2, temiz 0. Tarama sirasi ps listesinde.
            if ($seri -cnotmatch "rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 0\n") { "cikis kodlari yanlis" }
            # Terminalden gelen yol da yon karakterini tasiyamaz.
@@ -697,6 +698,64 @@ $senaryolar = @(
        Hazirla = { $d = New-Object byte[] (1024 * 1024); $m = [Text.Encoding]::ASCII.GetBytes("RAIDEN"); [Array]::Copy($m, $d, $m.Length); [IO.File]::WriteAllBytes((Join-Path $kok "build\test\disk3.img"), $d) }
        QemuEk = @("-drive", "if=none,id=d0,format=raw,readonly=on,file=build/test/disk3.img", "-device", "virtio-blk-pci,drive=d0")
        Bekle = @("Disk      : virtio-blk, 2048 sektor (1 MiB), salt okunur, MSI-X", "disk oz sinama: salt okuma sinamasi gecti", "Cekirdek bekliyor") }
+    # Kalici disk. Imaji ev sahibi bicimler ve icine dosya koyar (surucunun yazmadigi duzen);
+    # calisma sonunda ev sahibi fsck yapar: FAT kopyalari, zincir/boy uyumu, sahipsiz ve cift kume.
+    # fatikinci ayni imajla ikinci acilistir: yazilanlar yeniden baslatmayi atlatmali.
+    @{ Ad = "fat";       Test = "";          Bellek = "512M"; Sure = 180
+       Hazirla = { $i = Join-Path $kok "build\test\fat.img"; Fat32-Bicimle $i 64 1; Fat32-DosyaKoy $i "Ev Sahibi Dosyas$([char]0x131) $([char]0x11F)$([char]0xFC)$([char]0x15F).txt" ([Text.Encoding]::ASCII.GetBytes("ev sahibi yazdi: RaidenOS okudu")) }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/fat.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("Disk      : FAT32, /disk baglandi", "disk_sinama: izinsiz tamam", "disk_sinama: yazma tamam", "disk_sinama: kilit tutuluyor", "(disk_sinama): sonlandirildi", "disk_sinama: kilit birakilmis", "disk_sinama: paralel tamam a", "disk_sinama: paralel tamam b", "seri satiri: bitti", "NOT:disk_sinama: adim", "NOT:Sayfa hatasi")
+       SeriGirdi = "calistir disk_sinama`rbekle 4000`rcalistir +yaz disk_sinama yaz`rbekle 20000`rcalistir +yaz disk_sinama tut`rbekle 2000`roldur disk_sinama`rbekle 500`rcalistir +yaz disk_sinama sonra`rbekle 3000`rcalistir +yaz disk_sinama paralel a`rcalistir +yaz disk_sinama paralel b`rbekle 25000`rbitti`r"
+       BekleSonra = {
+           $i = Join-Path $kok "build\test\fat.img"
+           Fat32-Denetle $i
+           $c = Fat32-DosyaOku $i "/rapor/T$([char]0xFC)rk$([char]0xE7)e G$([char]0xFC)nl$([char]0xFC)k Dosyas$([char]0x131).txt"
+           if ($null -eq $c -or $c.Length -ne 100000) { "ev sahibi rapor dosyasini okuyamadi" }
+           else { foreach ($k in @(0, 1, 511, 512, 4096, 70000, 99999)) { $b = ($k * 31 + ($k -shr 9) + 0x5A) -band 255; if ($c[$k] -ne $b) { "rapor bayti yanlis: $k" } } }
+           $k = Fat32-DosyaOku $i "/kirpilan"
+           if ($null -eq $k -or $k.Length -ne 4) { "kirpilan dosya yanlis" }
+       } }
+    @{ Ad = "fatikinci"; Test = "";          Bellek = "512M"; Sure = 90
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/fat.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("Disk      : FAT32, /disk baglandi", "disk_sinama: okuma tamam", "Ev Sahibi Dosyas$([char]0x131) $([char]0x11F)$([char]0xFC)$([char]0x15F).txt", "rapor/", "seri satiri: bitti", "NOT:disk_sinama: adim", "NOT:Sayfa hatasi")
+       SeriGirdi = "ls /disk`r$([char]1)calistir disk_sinama oku`rbekle 8000`rbitti`r" }
+    @{ Ad = "fatro";     Test = "";          Bellek = "512M"; Sure = 90
+       Hazirla = { $i = Join-Path $kok "build\test\fatro.img"; Fat32-Bicimle $i 64 1; Fat32-DosyaKoy $i "Ev Sahibi Dosyas$([char]0x131) $([char]0x11F)$([char]0xFC)$([char]0x15F).txt" ([Text.Encoding]::ASCII.GetBytes("ev sahibi yazdi: RaidenOS okudu")) ; $script:fatro_ozet = (Get-FileHash $i).Hash }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,readonly=on,file=build/test/fatro.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("Disk      : FAT32, /disk baglandi (salt okunur)", "disk_sinama: salt okunur tamam", "seri satiri: bitti", "NOT:disk_sinama: adim")
+       SeriGirdi = "calistir +yaz disk_sinama ro`rbekle 6000`rbitti`r"
+       BekleSonra = { if ((Get-FileHash (Join-Path $kok "build\test\fatro.img")).Hash -ne $script:fatro_ozet) { "salt okunur imaj degisti" } } }
+    # Dolu disk: FAT'ta birkac kume disinda hepsi kotu isaretli (33 MiB yazmadan dolar).
+    @{ Ad = "fatdolu";   Test = "";          Bellek = "512M"; Sure = 120
+       Hazirla = {
+           $i = Join-Path $kok "build\test\fatdolu.img"; Fat32-Bicimle $i 64 1
+           $d = [IO.File]::ReadAllBytes($i); $v = Fat32-Ac $i; $k = [BitConverter]::GetBytes([uint32]0x0FFFFFF7)
+           for ($n = 0; $n -lt 2; $n++) { $f = $v.Fat + $n * $v.FatBoy * 512; for ($e = 60; $e -lt $v.KumeSay + 2; $e++) { [Buffer]::BlockCopy($k, 0, $d, $f + 4 * $e, 4) } }
+           [IO.File]::WriteAllBytes($i, $d) }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/fatdolu.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("Disk      : FAT32, /disk baglandi", "disk_sinama: dolu tamam", "seri satiri: bitti", "NOT:disk_sinama: adim", "NOT:Sayfa hatasi")
+       SeriGirdi = "calistir +yaz disk_sinama dolu`rbekle 8000`rbitti`r"
+       BekleSonra = { Fat32-Denetle (Join-Path $kok "build\test\fatdolu.img") } }
+    # Bozuk FAT: kok kumesi kendine donuyor, metaveride cop. Hicbir cagri takilmamali, sistem dusmemeli.
+    @{ Ad = "fatbozuk";  Test = "";          Bellek = "512M"; Sure = 120
+       Hazirla = {
+           $i = Join-Path $kok "build\test\fatbozuk.img"; Fat32-Bicimle $i 64 1; Fat32-DosyaKoy $i "Ev Sahibi.txt" (New-Object byte[] 5000)
+           # Kok saglam kalir: OVMF acilista kokte NvVars arar, kokte dongude firmware'in kendisi takilir.
+           $d = [IO.File]::ReadAllBytes($i); $r = New-Object Random 11; $v = Fat32-Ac $i
+           $f = $v.Fat
+           [Array]::Copy([BitConverter]::GetBytes([uint32]3), 0, $d, $f + 3 * 4, 4)          # dosyanin zinciri kendine doner
+           [Array]::Copy([BitConverter]::GetBytes([uint32]5), 0, $d, $f + 4 * 4, 4)          # alt dizin: 4 -> 5 -> 4
+           [Array]::Copy([BitConverter]::GetBytes([uint32]4), 0, $d, $f + 5 * 4, 4)
+           $o = Fat32-Lba $v 2
+           while ($d[$o] -ne 0) { $o += 32 }
+           $e = New-Object byte[] 32; [Array]::Copy([Text.Encoding]::ASCII.GetBytes("DONGU      "), $e, 11); $e[11] = 0x10; $e[26] = 4; [Array]::Copy($e, 0, $d, $o, 32)
+           $y = New-Object byte[] 512; $r.NextBytes($y)
+           [Array]::Copy($y, 0, $d, (Fat32-Lba $v 4), 512)
+           for ($k = 0; $k -lt 16; $k++) { $d[(Fat32-Lba $v 5) + $k * 32] = 0x41; $d[(Fat32-Lba $v 5) + $k * 32 + 11] = 0x20 }
+           [IO.File]::WriteAllBytes($i, $d) }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/fatbozuk.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("Disk      : FAT32, /disk baglandi", "disk_sinama: bozuk disk dondu", "seri satiri: bitti", "NOT:disk_sinama: adim", "NOT:Sayfa hatasi", "NOT:Panik")
+       SeriGirdi = "calistir +yaz disk_sinama bozuk`rbekle 20000`rbitti`r" }
     @{ Ad = "rastgeler"; Test = "";          Bellek = "512M"; QemuEk = @("-cpu", "qemu64,+rdrand")
        Bekle = @("Rastgele  : ChaCha20; kaynak RDRAND", "rastgele farkli: true", "rastgele kaynak: rdrand", "seri satiri: bitti", "NOT:kaynak zamanlama", "NOT:hata: ")
        BekleSonra = $acilislar_farkli

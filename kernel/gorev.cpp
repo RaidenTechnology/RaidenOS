@@ -96,7 +96,8 @@ constexpr uint64_t DILIM_MS = 10;
 // Uyanan görev çalışanı kesmez, sırasını bekler: sık uyanan bir görev
 // başkalarının dilimini bölemesin. Bedeli, meşgul bir çekirdekte uykunun bir
 // dilim (10 ms) kadar uzayabilmesi; gecikmeye duyarlı görev boştaki bir
-// çekirdekte yaratılabilir (olustur_cekirdekte).
+// çekirdekte yaratılabilir (olustur_cekirdekte). İstisna durt_oncelikli: disk
+// isteği başına dilim beklemek yazmayı yüzlerce kat yavaşlatırdı.
 bool onle_mi(const Gorev& g, uint64_t simdi)
 {
     return simdi - g.dilim_basi >= dilim_tsc;
@@ -351,7 +352,9 @@ void bosta_bekle()
     c.kilit.birak();
 }
 
-void durt(uint64_t kimlik)
+namespace {
+
+void durt_ic(uint64_t kimlik, bool oncelikli)
 {
     if (!simdiki_()) return;
     const uint32_t ben = yerel::bu().sira;
@@ -369,6 +372,12 @@ void durt(uint64_t kimlik)
                         g->durum = Durum::HAZIR;
                         // Kendi çekirdeğimiz hlt'teyse zaten bu kesmeyle uyandı.
                         durtulsun = c.bosta && i != ben;
+                        Gorev* const calisan = simdiki_bul(i);
+                        if (oncelikli && i == ben && g != calisan) {
+                            halkadan_cikar(g);
+                            halkaya_ekle(calisan, g);
+                            calisan->dilim_basi = 0;    // sonraki tik onu önler
+                        }
                     }
                     break;
                 }
@@ -379,6 +388,11 @@ void durt(uint64_t kimlik)
         if (bulundu) return;
     }
 }
+
+} // namespace
+
+void durt(uint64_t kimlik) { durt_ic(kimlik, false); }
+void durt_oncelikli(uint64_t kimlik) { durt_ic(kimlik, true); }
 
 void tik()
 {

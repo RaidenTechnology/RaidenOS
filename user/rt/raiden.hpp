@@ -126,6 +126,7 @@ inline const char* hata_metni(long h)
     switch (h) {
     case HATA_IZIN: return "izin yok";
     case HATA_YOK: return "dosya yok";
+    case HATA_GC: return "disk hatasi";
     case HATA_VAR: return "zaten var";
     case HATA_DIZIN: return "bu bir dizin";
     case HATA_DIZIN_DEGIL: return "dizin degil";

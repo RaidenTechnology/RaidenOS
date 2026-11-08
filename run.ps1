@@ -13,6 +13,11 @@ Set-Location $PSScriptRoot
 # Her seferinde derle: bir önceki boot-testi -Test derlemesi kalmış olabilir.
 & "$PSScriptRoot\build.ps1"
 
+# Kalıcı disk: yoksa bir kez biçimlenir, var olana asla dokunulmaz. Sistemde /disk olarak görünür.
+. "$PSScriptRoot\tools\fat32.ps1"
+$disk_imaji = "$PSScriptRoot\build\disk.img"
+if (-not (Test-Path $disk_imaji)) { Fat32-Bicimle $disk_imaji 256 2 }
+
 # Pencere ekrana sığsın ve ekranın oranında açılsın (tools/pencere.ps1).
 # Yükleyici bu kutuya sığan, oranı en yakın GOP modunu seçer (boot/main.c).
 . "$PSScriptRoot\tools\pencere.ps1"
@@ -52,6 +57,7 @@ try {
         # koruyarak ölçeklenir.
         "-display", "gtk,zoom-to-fit=on",
         "-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0",
+        "-drive", "if=none,id=d0,format=raw,file=build/disk.img", "-device", "virtio-blk-pci,drive=d0",
         "-no-reboot"
     )
     . "$PSScriptRoot\tools\zamanlayici-cozunurlugu.ps1"
