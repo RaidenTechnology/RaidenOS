@@ -2,6 +2,7 @@
 #include "fat32.hpp"
 #include "../arch/x86_64/cpu.hpp"
 #include "../arch/x86_64/kilit.hpp"
+#include "../sirali_kilit.hpp"
 #include "../bellek/fiziksel.hpp"
 #include "../bellek/obek.hpp"
 #include "../cokme.hpp"
@@ -140,31 +141,7 @@ alignas(8) uint8_t birim_alan[fat32::BIRIM_BOY];
 fat32::Birim* birim;
 fat32::Aygit birim_aygit;
 bool kirli;
-kilit::Kilit birim_kilidi{"fat32"};
-bool birim_mesgul = false;
-class BirimSira {
-public:
-    BirimSira()
-    {
-        for (;;) {
-            {
-                kilit::KilitliBolge bolge(birim_kilidi);
-                if (!birim_mesgul) {
-                    birim_mesgul = true;
-                    return;
-                }
-            }
-            gorev::vazgec();
-        }
-    }
-    ~BirimSira()
-    {
-        kilit::KilitliBolge bolge(birim_kilidi);
-        birim_mesgul = false;
-    }
-    BirimSira(const BirimSira&) = delete;
-    BirimSira& operator=(const BirimSira&) = delete;
-};
+kilit::Sirali birim_sirasi{"fat32"};
 bool disk_oku(void*, uint64_t lba, uint8_t* t) { return virtio_disk::oku(lba, 1, t); }
 bool disk_yaz(void*, uint64_t lba, const uint8_t* k) { return virtio_disk::yaz(lba, 1, k); }
 long bosalt_gerekirse()
@@ -202,7 +179,7 @@ int fat_bos_bul()
 }
 long disk_ac(const char* alt, uint64_t n, uint64_t kip)
 {
-    BirimSira sira;
+    kilit::SiraliBolge sira(birim_sirasi);
     (void)bosalt_gerekirse();
     fat32::Girdi g;
     long r = fat32::fat32_bul(birim, alt, n, &g);
@@ -263,24 +240,24 @@ void disk_kapat(int i, uint64_t kip)
         d.dolu = false;
     }
     if (kip != abi::KIP_OKU && cpu::kesmeler_acik()) {
-        BirimSira sira;
+        kilit::SiraliBolge sira(birim_sirasi);
         (void)bosalt_gerekirse();
     }
 }
 long disk_oku_dugum(int i, uint64_t konum, uint8_t* hedef, uint64_t boy)
 {
-    BirimSira sira;
+    kilit::SiraliBolge sira(birim_sirasi);
     return fat32::fat32_oku(birim, &fat_tablo[i].g, konum, hedef, boy);
 }
 long disk_yaz_dugum(int i, const uint8_t* kaynak, uint64_t boy)
 {
-    BirimSira sira;
+    kilit::SiraliBolge sira(birim_sirasi);
     kirli = true;
     return fat32::fat32_ekle(birim, &fat_tablo[i].g, kaynak, boy);
 }
 long disk_sil(const char* alt, uint64_t n)
 {
-    BirimSira sira;
+    kilit::SiraliBolge sira(birim_sirasi);
     fat32::Girdi g;
     if (const long r = fat32::fat32_bul(birim, alt, n, &g)) return r;
     {
@@ -293,7 +270,7 @@ long disk_sil(const char* alt, uint64_t n)
 }
 long disk_dizin_olustur(const char* alt, uint64_t n)
 {
-    BirimSira sira;
+    kilit::SiraliBolge sira(birim_sirasi);
     fat32::Girdi g;
     if (const long r = fat32::fat32_olustur(birim, alt, n, true, &g)) return r;
     kirli = true;
@@ -309,7 +286,7 @@ void fat_girdi_doldur(const fat32::Girdi& k, abi::DizinGirdisi& g)
 }
 long disk_bilgi(const char* alt, uint64_t n, abi::DizinGirdisi& g)
 {
-    BirimSira sira;
+    kilit::SiraliBolge sira(birim_sirasi);
     fat32::Girdi k;
     if (const long r = fat32::fat32_bul(birim, alt, n, &k)) return r;
     fat_girdi_doldur(k, g);
@@ -317,7 +294,7 @@ long disk_bilgi(const char* alt, uint64_t n, abi::DizinGirdisi& g)
 }
 long disk_dizin_oku(const char* alt, uint64_t n, uint64_t s, abi::DizinGirdisi& g)
 {
-    BirimSira sira;
+    kilit::SiraliBolge sira(birim_sirasi);
     fat32::Girdi k;
     const long r = fat32::fat32_dizin_oku(birim, alt, n, s, &k);
     if (r == 1) fat_girdi_doldur(k, g);
@@ -505,7 +482,7 @@ bool denetim_koru(const char* yol, uint64_t boy)
     const char* alt;
     uint64_t n;
     if (!disk_yolu(yol, boy, alt, n)) return false;
-    BirimSira sira;
+    kilit::SiraliBolge sira(birim_sirasi);
     if (fat32::fat32_bul(birim, alt, n, &korunan) != 0) return false;
     korunan_var = true;
     return true;
@@ -515,7 +492,7 @@ bool denetim_kaydi_mi(const char* yol, uint64_t boy)
     const char* alt;
     uint64_t n;
     if (!korunan_var || !disk_yolu(yol, boy, alt, n)) return false;
-    BirimSira sira;
+    kilit::SiraliBolge sira(birim_sirasi);
     fat32::Girdi g;
     return fat32::fat32_bul(birim, alt, n, &g) == 0 && ayni_girdi(g, korunan);
 }

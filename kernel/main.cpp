@@ -22,6 +22,7 @@
 #include "gosteri/gosteri.hpp"
 #include "kripto/rastgele.hpp"
 #include "gorev.hpp"
+#include "sirali_kilit.hpp"
 #include "kabuk.hpp"
 #include "smp.hpp"
 #include "surec/elf.hpp"
@@ -372,6 +373,7 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     rastgele::oz_sinama();
     gorev::kur();
     gorev::oz_sinama();
+    kilit::sirali_oz_sinama();
     dosya::kur();
     dosya::oz_sinama();
     surec::kur();

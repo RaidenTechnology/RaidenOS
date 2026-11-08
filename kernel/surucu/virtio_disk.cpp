@@ -3,6 +3,7 @@
 #include "../arch/x86_64/cpu.hpp"
 #include "../arch/x86_64/kesme.hpp"
 #include "../arch/x86_64/kilit.hpp"
+#include "../sirali_kilit.hpp"
 #include "../bellek/fiziksel.hpp"
 #include "../bellek/sanal.hpp"
 #include "../cokme.hpp"
@@ -42,31 +43,7 @@ uint64_t sektorler = 0;
 bool kuruldu = false, salt_okunur_ = false, bosaltma_var = false, bozuk = false;
 volatile uint64_t bekleyen = 0;
 volatile uint64_t kesme_sayaci = 0;
-kilit::Kilit mesgul_kilidi{"disk"};
-bool mesgul = false;
-class Sira {
-public:
-    Sira()
-    {
-        for (;;) {
-            {
-                kilit::KilitliBolge bolge(mesgul_kilidi);
-                if (!mesgul) {
-                    mesgul = true;
-                    return;
-                }
-            }
-            gorev::vazgec();
-        }
-    }
-    ~Sira()
-    {
-        kilit::KilitliBolge bolge(mesgul_kilidi);
-        mesgul = false;
-    }
-    Sira(const Sira&) = delete;
-    Sira& operator=(const Sira&) = delete;
-};
+kilit::Sirali disk_sirasi{"disk"};
 void kesme_isleyici(kesme::Cerceve&)
 {
     kesme_sayaci = kesme_sayaci + 1;
@@ -206,7 +183,7 @@ bool oku(uint64_t lba, uint32_t adet, void* hedef)
 {
     if (!kuruldu || !sinirda(lba, adet)) return false;
     baglam_denetle();
-    Sira sira;
+    kilit::SiraliBolge sira(disk_sirasi);
     auto* h = static_cast<uint8_t*>(hedef);
     while (adet) {
         const uint32_t n = adet < PARCA_SEKTOR ? adet : PARCA_SEKTOR;
@@ -223,7 +200,7 @@ bool yaz(uint64_t lba, uint32_t adet, const void* kaynak)
 {
     if (!kuruldu || salt_okunur_ || !sinirda(lba, adet)) return false;
     baglam_denetle();
-    Sira sira;
+    kilit::SiraliBolge sira(disk_sirasi);
     const auto* k = static_cast<const uint8_t*>(kaynak);
     while (adet) {
         const uint32_t n = adet < PARCA_SEKTOR ? adet : PARCA_SEKTOR;
@@ -241,7 +218,7 @@ bool bosalt()
     if (!kuruldu) return false;
     if (!bosaltma_var) return true;
     baglam_denetle();
-    Sira sira;
+    kilit::SiraliBolge sira(disk_sirasi);
     return istek(ISTEK_BOSALT, 0, 0);
 }
 
@@ -298,7 +275,7 @@ void oz_sinama()
     sina(oku(0, 1, s), "ilk sektor okunamadi");
     sina(kesme_sayaci >= kesme_once + 2, "okuma kesmesi gelmedi");
     {
-        Sira sira;
+        kilit::SiraliBolge sira(disk_sirasi);
         sina(!istek(ISTEK_OKU, sektorler, SEKTOR), "aygitin hata donusu gorulmedi");
     }
     const uint64_t hiz_bas = zaman::ms();
