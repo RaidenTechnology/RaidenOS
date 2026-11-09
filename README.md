@@ -450,6 +450,8 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 ### Faz 5 — Masaüstü
 - [x] PS/2 fare sürücüsü (`kernel/surucu/fare.cpp`): 8042 ikinci port, IRQ12, tekerlek (IntelliMouse) algılama, 
       taşan paketi atma, hizası kayan akışı toparlama; olaylar 64 girişlik halkada, dolunca kayıp sayılır. `fare` komutu özetler.
+- [x] Toplanma animasyonu (`kernel/gosteri/gosteri.cpp`): açılışta 0/1 haneleri ekran kenarlarından gelip karga, çubuk ve 
+      çerçeveleri oluşturur; son kare statik çizimle aynı koddan çıkar ve piksel piksel karşılaştırılır (`fark 0`). Bellek yetmezse doğrudan çizilir.
 - [ ] Pencere yöneticisi, ekranda imleç, süreçlere ekran erişimi (izinle)
 - [ ] Masaüstü: pencereler, görev çubuğu; terminal bir pencere olur
 - [ ] Dosya gezgini (explorer); kalıcı diske dayanır

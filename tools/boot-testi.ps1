@@ -9,7 +9,7 @@
 
 param(
     [string]$Bekle = "",
-    [ValidateSet("", "sayfa", "ud", "bolme", "cift", "panik", "ciftbirak", "ramdisi", "null", "yazkod", "nx", "yigin", "obekcift", "obekuaf", "obektasma", "kesmepanik", "kesmeyok", "isyigini", "gorevpanik", "yazimpanik", "gsbozuk", "kilitiki")]
+    [ValidateSet("", "sayfa", "ud", "bolme", "cift", "panik", "tamponsuz", "ciftbirak", "ramdisi", "null", "yazkod", "nx", "yigin", "obekcift", "obekuaf", "obektasma", "kesmepanik", "kesmeyok", "isyigini", "gorevpanik", "yazimpanik", "gsbozuk", "kilitiki")]
     [string]$Test = "",
     [int]$Sure = 30,
     [string]$Bellek = "512M",
@@ -43,7 +43,9 @@ Set-Location $kok
 if (-not $Bekle) { $Bekle = if ($Test) { "Sistem durduruldu" } else { "Cekirdek bekliyor" } }
 
 if (-not $Derlemeden) { & "$kok\build.ps1" -Test $Test }
-if ($Cozunurluk) { [IO.File]::WriteAllText((Join-Path $kok "build\esp\raiden\ekran.txt"), $Cozunurluk) }
+$ekran_dosyasi = Join-Path $kok "build\esp\raiden\ekran.txt"
+if ($Cozunurluk) { [IO.File]::WriteAllText($ekran_dosyasi, $Cozunurluk) }
+else { Remove-Item $ekran_dosyasi -ErrorAction SilentlyContinue }
 
 $qemu = "C:\Program Files\qemu\qemu-system-x86_64.exe"
 $ovmf = "C:\Program Files\qemu\share\edk2-x86_64-code.fd"

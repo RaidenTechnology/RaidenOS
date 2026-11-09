@@ -63,6 +63,12 @@ $senaryolar = @(
     # AltGr = "alt_r" (E0 38); QEMU'nun "altgr" adı PS/2'de hiç bayt üretmiyor.
     @{ Ad = "klavye";    Test = "";          Bellek = "512M"; Bekle = @("Klavye    : PS/2", "[U+0131 U+0049 U+0069 U+0130 U+015F U+011F U+00FC U+00F6 U+00E7 U+0020 U+0040 U+0027 U+002A U+0130 U+0131]")
        Tuslar = @("i", "shift-i", "apostrophe", "shift-apostrophe", "semicolon", "bracket_left", "bracket_right", "comma", "dot", "spc", "alt_r-q", "shift-2", "minus", "caps_lock", "apostrophe", "shift-i", "caps_lock", "x", "backspace", "ret") }
+    @{ Ad = "toplanma";  Test = "";          Bellek = "512M"; Bekle = @("Toplanma  : ", ", fark 0", "NOT:tampon yok", "seri satiri: bitti"); EkranYazi = $true
+       SeriGirdi = "bitti`r" }
+    @{ Ad = "toplanmag"; Test = "";          Bellek = "512M"; Bekle = @("Toplanma  : ", ", fark 0", "NOT:tampon yok", "seri satiri: bitti"); EkranYazi = $true
+       Cozunurluk = "1920x1080"; QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0"); SeriGirdi = "bitti`r" }
+    @{ Ad = "tamponsuz"; Test = "tamponsuz"; Bellek = "512M"; Bekle = @("Toplanma  : tampon yok", "NOT:, fark ", "seri satiri: bitti"); EkranYazi = $true
+       SeriGirdi = "bitti`r" }
     @{ Ad = "fare";      Test = "";          Bellek = "512M"; Bekle = @("Fare      : PS/2, tekerlekli", "fare oz sinama: 11 paket", ", dx 30, dy 40, tekerlek 1, dugmeler 1, kayip 0", "fare: 0 olay", "seri satiri: bitti", "NOT:Sayfa hatasi")
        Tuslar = @("mon:mouse_move 10 15", "mon:mouse_move 20 25 -1", "mon:mouse_button 1", "mon:mouse_button 0", "mon:mouse_move 0 0")
        SeriGirdi = "bekle 500`rfare`rfare`rbitti`r" }
@@ -1069,6 +1075,29 @@ function Sayi([string]$metin, [string]$desen) {
     if ($m.Success) { [int]$m.Groups[1].Value } else { $null }
 }
 
+function Terminal-Yazisi-Var([string]$png) {
+    if (-not (Test-Path $png)) { return $false }
+    Add-Type -AssemblyName System.Drawing
+    $resim = New-Object System.Drawing.Bitmap $png
+    try {
+        $adet = 0
+        for ($y = 0; $y -lt $resim.Height; $y += 2) {
+            for ($x = 0; $x -lt $resim.Width; $x += 2) {
+                $p = $resim.GetPixel($x, $y)
+                if ($p.R -eq 196 -and $p.G -eq 196 -and $p.B -eq 206) { $adet++ }
+            }
+        }
+        if ($adet -lt 200) { return $false }
+        for ($y = 0; $y -lt [int]($resim.Height / 6); $y++) {
+            for ($x = 0; $x -lt $resim.Width; $x++) {
+                $p = $resim.GetPixel($x, $y)
+                if ($p.R -eq 255 -and $p.G -eq 190 -and $p.B -eq 160) { return $true }
+            }
+        }
+        return $false
+    } finally { $resim.Dispose() }
+}
+
 $turlar = foreach ($s in $senaryolar) {
     $derlendi = $false
     for ($tur = 1; $tur -le $Tekrar; $tur++) {
@@ -1082,6 +1111,7 @@ $turlar = foreach ($s in $senaryolar) {
                   elseif ($s.SeriGirdi) { @{ SeriGirdi = (Root-Girisli $s); Bekle = "seri satiri:" } }
                   else { @{} }
             if ($s.QemuEk) { $ek.QemuEk = $s.QemuEk }
+            if ($s.Cozunurluk) { $ek.Cozunurluk = $s.Cozunurluk }
             if ($s.Hazirla) { & $s.Hazirla }
             if ($s.Sure) { $ek.Sure = $s.Sure }
             if ($s.Cekirdek) { $ek.Cekirdek = $s.Cekirdek }
@@ -1113,6 +1143,7 @@ $turlar = foreach ($s in $senaryolar) {
             if ($_.StartsWith("NOT:")) { $metin -and $metin.Contains($_.Substring(4)) }
             else { -not $metin -or -not $metin.Contains($_) }
         })
+        if ($s.EkranYazi -and $acilis -and -not (Terminal-Yazisi-Var (Join-Path $kok "build\test\ekran.png"))) { $eksik += "ekranda terminal yazisi ya da cubuk imi yok" }
         $gecti = $acilis -and $eksik.Count -eq 0
         $kisa = $eksik | ForEach-Object { if ($_.Length -gt 70) { $_.Substring(0, 70) + "..." } else { $_ } }
         $not = if ($gecti) { "" } elseif (-not $acilis) { "bitis metni gelmedi" } else { "eksik: $($kisa -join ' | ')" }

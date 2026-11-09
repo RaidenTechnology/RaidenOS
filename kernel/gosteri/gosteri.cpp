@@ -1,6 +1,7 @@
 #include "gosteri.hpp"
 #include "../../boot/hane.h"
 #include "../arch/x86_64/cpu.hpp"
+#include "../bellek/obek.hpp"
 #include "../bellek/sanal.hpp"
 #include "../cokme.hpp"
 #include "../gorev.hpp"
@@ -36,21 +37,24 @@ constexpr Rgb ETIKET_RENGI = {112, 112, 124};
 constexpr Rgb SAYI_RENGI = {255, 96, 80};
 const BootFramebuffer* ekran;
 volatile uint32_t* fb;
+volatile bool toplandi = false;
 uint32_t karga_x, karga_y;
 uint32_t piksel(Rgb c)
 {
     if (ekran->bicim == PIKSEL_RGBX) return c.r | c.g << 8 | c.b << 16;
     return c.b | c.g << 8 | c.r << 16;
 }
-void hucre(uint32_t x, uint32_t y, int h, Rgb on)
+void hucre(uint32_t x, uint32_t y, int h, Rgb on, bool saydam = false)
 {
     if (x + hg > ekran->genislik || y + hy > ekran->yukseklik) return;
     const uint32_t o = piksel(on), z = piksel(ZEMIN);
     for (uint32_t gy = 0; gy < hy; gy++) {
         const uint8_t bitler = hane_satiri[gy] >= 0 ? HANE[h][hane_satiri[gy]] : 0;
         volatile uint32_t* p = fb + (y + gy) * ekran->satir_piksel + x;
-        for (uint32_t gx = 0; gx < hg; gx++)
-            p[gx] = hane_sutunu[gx] >= 0 && (bitler >> (5 - hane_sutunu[gx]) & 1) ? o : z;
+        for (uint32_t gx = 0; gx < hg; gx++) {
+            if (hane_sutunu[gx] >= 0 && (bitler >> (5 - hane_sutunu[gx]) & 1)) p[gx] = o;
+            else if (!saydam) p[gx] = z;
+        }
     }
 }
 void bos_hucre(uint32_t x, uint32_t y)
@@ -381,6 +385,7 @@ uint64_t glitch()
 void karga_gorevi(void*)
 {
     constexpr uint64_t KIRPMA_MS = 150;
+    while (!toplandi) zaman::bekle_ms(20);
     uint32_t glitche_kalan = 4;
     for (uint32_t kare = 0;; kare++) {
         const uint32_t evre = kare % 24;
@@ -422,6 +427,7 @@ constexpr uint32_t ADIM_HUCRE = 8;
     }
     return x;
 }
+uint32_t cubuk_uzunlugu() { return (ekran->genislik - sol - cubuk_x) / hg; }
 void cubuk_sutunu(const Cubuk& p, uint32_t s, uint32_t tur, Rgb renk)
 {
     for (uint32_t r = 0; r < CUBUK_SATIR; r++) hucre(cubuk_x + s * hg, p.y + r * hy, (s + r + tur) & 1, renk);
@@ -429,14 +435,20 @@ void cubuk_sutunu(const Cubuk& p, uint32_t s, uint32_t tur, Rgb renk)
 void cubuk_gorevi(void* arg)
 {
     auto* p = static_cast<Cubuk*>(arg);
-    const uint32_t n = (ekran->genislik - sol - cubuk_x) / hg;
+    const uint32_t n = cubuk_uzunlugu();
     uint32_t tur = 0, onceki = ~0u;
     uint64_t x = p->y + 1;
+    while (!toplandi) {
+        x = hesap(x);
+        p->sonuc = x;
+        p->adim = p->adim + 1;
+    }
+    const uint64_t taban = p->adim;
     for (;;) {
         x = hesap(x);
         p->sonuc = x;
         p->adim = p->adim + 1;
-        const uint32_t s = static_cast<uint32_t>(p->adim / ADIM_HUCRE % n);
+        const uint32_t s = static_cast<uint32_t>((p->adim - taban) / ADIM_HUCRE % n);
         if (s == onceki) continue;
         if (s == 0) {
             tur++;
@@ -564,12 +576,16 @@ bool konsol_kur(uint32_t x, uint32_t y, uint32_t alt)
     yazi(x, y - ic - hy / 2, " terminal ", ETIKET_RENGI);
     k.ciz = false;
     seri::ayna_kur(konsol_bayt);
+    return true;
+}
+void konsol_ac()
+{
+    if (!k.sutun) return;
     cpu::KesmesizBolge bolge;
     k.ciz = true;
     for (uint32_t r = 0; r < k.satir; r++)
         for (uint32_t c = 0; c < k.sutun; c++)
             if (k.tampon[r][c] != ' ') konsol_hucresi(c, r);
-    return true;
 }
 
 constexpr uint32_t PANEL_SATIR = 10;
@@ -622,6 +638,7 @@ void panel_basligi()
 void panel_gorevi(void*)
 {
     uint64_t son_gelen = ~0ull, son_giden = ~0ull;
+    while (!toplandi) zaman::bekle_ms(20);
     for (;;) {
         bool degisti = false;
         for (;;) {
@@ -659,6 +676,173 @@ void panel_kur(uint32_t x, uint32_t y, uint32_t sutun)
     yazi(x, y - ic - hy / 2, " paketler ", ETIKET_RENGI);
 }
 
+constexpr uint32_t PARLAMA_MS = 120;
+enum : uint8_t { BEKLIYOR, UCUYOR, PARLIYOR, OTURDU };
+struct Kume { uint16_t bas, yayilma; };
+constexpr Kume KARGA_KUMESI = {0, 600}, CUBUK_KUMESI = {450, 500}, CERCEVE_KUMESI = {850, 300};
+struct Hedef {
+    uint16_t x, y, bx, by, ex, ey, gecikme, sure;
+    uint8_t h, durum;
+};
+uint32_t* sahne = nullptr;
+uint32_t* iz = nullptr;
+Hedef* hedefler = nullptr;
+uint32_t hedef_adet = 0, hedef_sinir = 0;
+void hedef_ekle(uint32_t x, uint32_t y, int h, Kume kume)
+{
+    if (hedef_adet == hedef_sinir || x + hg > ekran->genislik || y + hy > ekran->yukseklik) return;
+    const uint32_t z = rastgele(), g = ekran->genislik - hg, v = ekran->yukseklik - hy;
+    const uint32_t yol = z >> 2;
+    Hedef& t = hedefler[hedef_adet++];
+    t.x = static_cast<uint16_t>(x);
+    t.y = static_cast<uint16_t>(y);
+    t.bx = static_cast<uint16_t>((z & 3) < 2 ? yol % (g + 1) : (z & 3) == 2 ? 0 : g);
+    t.by = static_cast<uint16_t>((z & 3) >= 2 ? yol % (v + 1) : (z & 3) == 0 ? 0 : v);
+    t.ex = t.bx;
+    t.ey = t.by;
+    const uint32_t r = rastgele();
+    t.gecikme = static_cast<uint16_t>(kume.bas + (r & 0xFFFF) % kume.yayilma);
+    t.sure = static_cast<uint16_t>(400 + (r >> 16) % 200);
+    t.h = static_cast<uint8_t>(h);
+    t.durum = BEKLIYOR;
+}
+void cerceve_hedefleri(uint32_t x0, uint32_t y0, uint32_t x1, uint32_t y1)
+{
+    for (uint32_t x = x0; x <= x1; x += hg) {
+        hedef_ekle(x, y0 - hy / 2, hane(x, y0), CERCEVE_KUMESI);
+        hedef_ekle(x, y1 - hy / 2, hane(x, y1), CERCEVE_KUMESI);
+    }
+    for (uint32_t y = y0; y <= y1; y += hy) {
+        hedef_ekle(x0 - hg / 2, y, hane(x0, y), CERCEVE_KUMESI);
+        hedef_ekle(x1 - hg / 2, y, hane(x1, y), CERCEVE_KUMESI);
+    }
+}
+void hedefleri_kur()
+{
+    for (int32_t r = 0; r < KARGA_SATIR; r++)
+        for (int32_t c = 0; c < KARGA_SUTUN; c++) {
+            uint32_t x, y;
+            if (maske(c, r) != '.' && karga_konumu(c, r, x, y))
+                hedef_ekle(x, y, hane(static_cast<uint32_t>(c), static_cast<uint32_t>(r)), KARGA_KUMESI);
+        }
+    for (const Cubuk& p : cubuklar)
+        for (uint32_t s = 0; s < cubuk_uzunlugu(); s++)
+            for (uint32_t r = 0; r < CUBUK_SATIR; r++)
+                hedef_ekle(cubuk_x + s * hg, p.y + r * hy, (s + r + 1) & 1, CUBUK_KUMESI);
+    const uint32_t ic = olcekli(6);
+    if (k.sutun) cerceve_hedefleri(k.x - ic, k.y - ic, k.x + k.sutun * hg + ic, k.y + k.satir * hy + ic);
+    if (panel.sutun) cerceve_hedefleri(panel.x - ic, panel.y - ic, panel.x + panel.sutun * hg + ic, panel.y + PANEL_SATIR * hy + ic);
+}
+void bellekten_yaz(const uint32_t* kaynak, volatile uint32_t* hedef, uint32_t x, uint32_t y)
+{
+    for (uint32_t gy = 0; gy < hy; gy++) {
+        const uint64_t i = static_cast<uint64_t>(y + gy) * ekran->satir_piksel + x;
+        for (uint32_t gx = 0; gx < hg; gx++) hedef[i + gx] = kaynak[i + gx];
+    }
+}
+Rgb karistir(Rgb a, Rgb b, uint32_t f)
+{
+    auto k = [f](uint8_t p, uint8_t q) { return static_cast<uint8_t>(p + (static_cast<int32_t>(q) - p) * static_cast<int32_t>(f) / 256); };
+    return {k(a.r, b.r), k(a.g, b.g), k(a.b, b.b)};
+}
+void hedef_ilerlet(Hedef& t, uint32_t simdi, uint32_t& kalan)
+{
+    if (t.durum == BEKLIYOR) {
+        if (simdi < t.gecikme) return;
+        t.durum = UCUYOR;
+    }
+    const uint32_t gecen = simdi - t.gecikme;
+    if (t.durum == UCUYOR) {
+        if (gecen < t.sure) {
+            const uint32_t f = gecen * 256 / t.sure, g = 256 - f, uzak = g * g * g >> 16;
+            t.ex = static_cast<uint16_t>(t.x + (static_cast<int32_t>(t.bx) - t.x) * static_cast<int32_t>(uzak) / 256);
+            t.ey = static_cast<uint16_t>(t.y + (static_cast<int32_t>(t.by) - t.y) * static_cast<int32_t>(uzak) / 256);
+            hucre(t.ex, t.ey, t.h, karistir(SONUK, AKKOR, f), true);
+            return;
+        }
+        bellekten_yaz(sahne, iz, t.x, t.y);
+        hucre(t.x, t.y, t.h, AKKOR);
+        t.durum = PARLIYOR;
+    }
+    if (t.durum == PARLIYOR && gecen >= t.sure + PARLAMA_MS) {
+        bellekten_yaz(iz, fb, t.x, t.y);
+        t.durum = OTURDU;
+        kalan--;
+    }
+}
+void toplanma_gorevi(void*)
+{
+    const uint64_t bas = zaman::ms();
+    uint32_t kalan = hedef_adet;
+    while (kalan) {
+        const uint32_t simdi = static_cast<uint32_t>(zaman::ms() - bas);
+        for (uint32_t i = 0; i < hedef_adet; i++)
+            if (hedefler[i].durum == UCUYOR) bellekten_yaz(iz, fb, hedefler[i].ex, hedefler[i].ey);
+        for (uint32_t i = 0; i < hedef_adet; i++)
+            if (hedefler[i].durum != OTURDU) hedef_ilerlet(hedefler[i], simdi, kalan);
+        zaman::bekle_ms(16);
+    }
+    uint64_t fark = 0;
+    for (uint32_t y = 0; y < ekran->yukseklik; y++)
+        for (uint32_t x = 0; x < ekran->genislik; x++) {
+            const uint64_t i = static_cast<uint64_t>(y) * ekran->satir_piksel + x;
+            if (fb[i] != sahne[i]) fark++;
+        }
+    const uint32_t adet = hedef_adet;
+    const uint64_t sure = zaman::ms() - bas;
+    obek::birak(sahne);
+    obek::birak(iz);
+    obek::birak(hedefler);
+    sahne = iz = nullptr;
+    hedefler = nullptr;
+    konsol_ac();
+    toplandi = true;
+    seri::yaz("Toplanma  : ");
+    seri::yaz_sayi(adet);
+    seri::yaz(" hane, ");
+    seri::yaz_sayi(sure);
+    seri::yaz(" ms, fark ");
+    seri::yaz_sayi(fark);
+    seri::yaz("\n");
+}
+bool tamponlari_al()
+{
+#if defined(RAIDEN_TEST_TAMPONSUZ)
+    return false;
+#endif
+    const uint64_t bayt = static_cast<uint64_t>(ekran->satir_piksel) * ekran->yukseklik * sizeof(uint32_t);
+    hedef_sinir = KARGA_SUTUN * KARGA_SATIR + 4 * cubuk_uzunlugu() + 4 * (ekran->genislik / hg + ekran->yukseklik / hy + 4);
+    sahne = static_cast<uint32_t*>(obek::ayir(bayt));
+    iz = static_cast<uint32_t*>(obek::ayir(bayt));
+    hedefler = static_cast<Hedef*>(obek::ayir(hedef_sinir * sizeof(Hedef)));
+    if (sahne && iz && hedefler) return true;
+    if (sahne) obek::birak(sahne);
+    if (iz) obek::birak(iz);
+    if (hedefler) obek::birak(hedefler);
+    sahne = iz = nullptr;
+    hedefler = nullptr;
+    return false;
+}
+void zemin_ciz(const BootFramebuffer& e)
+{
+    const uint32_t z = piksel(ZEMIN);
+    for (uint32_t y = 0; y < e.yukseklik; y++)
+        for (uint32_t x = 0; x < e.genislik; x++) fb[y * e.satir_piksel + x] = z;
+    for (uint32_t y = 0; y < olcekli(6); y++)
+        for (uint32_t x = 0; x < e.genislik; x++) {
+            const uint32_t t = x * 255 / e.genislik;
+            fb[y * e.satir_piksel + x] = piksel({static_cast<uint8_t>(90 + t * 165 / 255), static_cast<uint8_t>(t * 110 / 255), 8});
+        }
+    for (int i = 0; i < 2; i++) {
+        yazi(sol, cubuk_y[i], i == 0 ? "üst görev" : "alt görev", ETIKET_RENGI);
+        yazi(sayi(sol, cubuk_y[i] + hy, 0, 4, SAYI_RENGI), cubuk_y[i] + hy, " adım/s", ETIKET_RENGI);
+    }
+    yazi(sol, durum_y, "geçiş/s", ETIKET_RENGI);
+    sayi(sol + 8 * hg, durum_y, 0, 4, SAYI_RENGI);
+    yazi(sol + 14 * hg, durum_y, "açık", ETIKET_RENGI);
+    yazi(sol + 19 * hg, durum_y, "00:00:00", SAYI_RENGI);
+}
+
 }
 
 void paket_ekle(bool giden, const char* ozet)
@@ -677,25 +861,18 @@ void paket_ekle(bool giden, const char* ozet)
 void ekrani_devral(const BootFramebuffer& e, bool paket_paneli)
 {
     ekran = &e;
-    fb = vmm::fiz<volatile uint32_t>(e.taban);
+    volatile uint32_t* const gercek = vmm::fiz<volatile uint32_t>(e.taban);
+    fb = gercek;
     duzen_kur(e);
     for (int i = 0; i < 2; i++) cubuklar[i].y = cubuk_y[i];
-    const uint32_t z = piksel(ZEMIN);
-    for (uint32_t y = 0; y < e.yukseklik; y++)
-        for (uint32_t x = 0; x < e.genislik; x++) fb[y * e.satir_piksel + x] = z;
-    for (uint32_t y = 0; y < olcekli(6); y++)
-        for (uint32_t x = 0; x < e.genislik; x++) {
-            const uint32_t t = x * 255 / e.genislik;
-            fb[y * e.satir_piksel + x] = piksel({static_cast<uint8_t>(90 + t * 165 / 255), static_cast<uint8_t>(t * 110 / 255), 8});
+    const bool tamponlu = tamponlari_al();
+    if (tamponlu) fb = sahne;
+    zemin_ciz(e);
+    if (tamponlu)
+        for (uint64_t i = 0; i < static_cast<uint64_t>(e.satir_piksel) * e.yukseklik; i++) {
+            iz[i] = sahne[i];
+            gercek[i] = sahne[i];
         }
-    for (int i = 0; i < 2; i++) {
-        yazi(sol, cubuk_y[i], i == 0 ? "üst görev" : "alt görev", ETIKET_RENGI);
-        yazi(sayi(sol, cubuk_y[i] + hy, 0, 4, SAYI_RENGI), cubuk_y[i] + hy, " adım/s", ETIKET_RENGI);
-    }
-    yazi(sol, durum_y, "geçiş/s", ETIKET_RENGI);
-    sayi(sol + 8 * hg, durum_y, 0, 4, SAYI_RENGI);
-    yazi(sol + 14 * hg, durum_y, "açık", ETIKET_RENGI);
-    yazi(sol + 19 * hg, durum_y, "00:00:00", SAYI_RENGI);
     const uint32_t kg = KARGA_SUTUN * hg, ky = KARGA_SATIR * hy;
     const uint32_t kx = sol + kg + olcekli(40), ky_ust = ust_alan + olcekli(16);
     const uint32_t alt = e.yukseklik > olcekli(20) ? e.yukseklik - olcekli(20) : 0;
@@ -711,17 +888,29 @@ void ekrani_devral(const BootFramebuffer& e, bool paket_paneli)
     karga_y = ust_alan + (e.yukseklik > ust_alan + ky ? (e.yukseklik - ust_alan - ky) / 2 : 0);
     karga_ciz();
     goz_bul();
+    for (const Cubuk& p : cubuklar)
+        for (uint32_t i = 0; i < cubuk_uzunlugu(); i++) cubuk_sutunu(p, i, 1, SONUK);
+    fb = gercek;
+    if (tamponlu) {
+        hedefleri_kur();
+        return;
+    }
+    konsol_ac();
+    toplandi = true;
+    seri::yaz("Toplanma  : tampon yok, dogrudan cizildi\n");
 }
 void baslat()
 {
     if (!gorev::olustur("cubuk-ust", cubuk_gorevi, &cubuklar[0]) ||
         !gorev::olustur("cubuk-alt", cubuk_gorevi, &cubuklar[1]) ||
         !gorev::olustur("karga", karga_gorevi, nullptr) ||
-        (panel.sutun && !gorev::olustur("panel", panel_gorevi, nullptr)))
+        (panel.sutun && !gorev::olustur("panel", panel_gorevi, nullptr)) ||
+        (sahne && !gorev::olustur("toplanma", toplanma_gorevi, nullptr)))
         cokme::panik("gosteri gorevleri olusturulamadi");
 }
 void kalp_atisi(bool yanik)
 {
+    if (!toplandi) return;
     const uint32_t r = piksel(yanik ? Rgb{255, 60, 40} : ZEMIN);
     for (uint32_t y = olcekli(16); y < olcekli(32); y++)
         for (uint32_t x = ekran->genislik - olcekli(32); x < ekran->genislik - olcekli(16); x++)
@@ -738,6 +927,7 @@ void kalp_atisi(bool yanik)
 uint64_t adim(int i) { return cubuklar[i].adim; }
 void durum(uint64_t gecis, uint64_t simdi_ms)
 {
+    if (!toplandi) return;
     static uint64_t once_ms = 0, once_gecis, once_adim[2];
     const uint64_t dt = simdi_ms - once_ms;
     if (once_ms && dt) {
