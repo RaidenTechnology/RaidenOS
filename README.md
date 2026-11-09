@@ -448,7 +448,9 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       kalır (bugün `rs` imajda, `/bin` araçları `.rai`, istemde doğrudan yazılır)
 
 ### Faz 5 — Masaüstü
-- [ ] Fare sürücüsü, pencere yöneticisi, süreçlere ekran erişimi (izinle)
+- [x] PS/2 fare sürücüsü (`kernel/surucu/fare.cpp`): 8042 ikinci port, IRQ12, tekerlek (IntelliMouse) algılama, 
+      taşan paketi atma, hizası kayan akışı toparlama; olaylar 64 girişlik halkada, dolunca kayıp sayılır. `fare` komutu özetler.
+- [ ] Pencere yöneticisi, ekranda imleç, süreçlere ekran erişimi (izinle)
 - [ ] Masaüstü: pencereler, görev çubuğu; terminal bir pencere olur
 - [ ] Dosya gezgini (explorer); kalıcı diske dayanır
 

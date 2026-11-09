@@ -29,6 +29,7 @@
 #include "dosya/dosya.hpp"
 #include "dosya/fat32.hpp"
 #include "surec/surec.hpp"
+#include "surucu/fare.hpp"
 #include "surucu/klavye.hpp"
 #include "surucu/pci.hpp"
 #include "surucu/seri.hpp"
@@ -384,6 +385,8 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     ioapic::oz_sinama();
     klavye::oz_sinama();
     klavye::kur();
+    fare::oz_sinama();
+    fare::kur();
     seri::alim_ac();
     pci::kur();
     pci::oz_sinama(bi->ekran);

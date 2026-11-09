@@ -4,6 +4,7 @@
 #include "denetim.hpp"
 #include "dosya/dosya.hpp"
 #include "surec/surec.hpp"
+#include "surucu/fare.hpp"
 #include "surucu/seri.hpp"
 #include "yetki.hpp"
 #include "zaman.hpp"
@@ -104,6 +105,7 @@ void yardim()
     seri::yaz("                      izin basa yazilir: +yaz include fs\n");
     seri::yaz("  bekle <ms>          betikte sira icin kabugu bekletir\n");
     seri::yaz("  ps                  surecler\n");
+    seri::yaz("  fare                fare olaylarini ozetler\n");
     seri::yaz("  root                parola sorar; + izinlerini yalnizca root verebilir\n");
     seri::yaz("  cik                 root kabugundan cikar\n");
     seri::yaz("  denetim             root: giris denemeleri, reddedilen izinler, coken surecler\n");
@@ -397,6 +399,7 @@ bool komut_calistir(const uint32_t* satir, int uzunluk)
     else if (ayni(sozcuk[0], "calistir")) calistir_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "rs")) rs_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "ps")) surec::listele();
+    else if (ayni(sozcuk[0], "fare")) fare::durum_yaz();
     else if (ayni(sozcuk[0], "oldur")) oldur_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "bekle")) bekle_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "root")) root_komutu(n);

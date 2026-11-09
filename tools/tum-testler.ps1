@@ -63,6 +63,14 @@ $senaryolar = @(
     # AltGr = "alt_r" (E0 38); QEMU'nun "altgr" adı PS/2'de hiç bayt üretmiyor.
     @{ Ad = "klavye";    Test = "";          Bellek = "512M"; Bekle = @("Klavye    : PS/2", "[U+0131 U+0049 U+0069 U+0130 U+015F U+011F U+00FC U+00F6 U+00E7 U+0020 U+0040 U+0027 U+002A U+0130 U+0131]")
        Tuslar = @("i", "shift-i", "apostrophe", "shift-apostrophe", "semicolon", "bracket_left", "bracket_right", "comma", "dot", "spc", "alt_r-q", "shift-2", "minus", "caps_lock", "apostrophe", "shift-i", "caps_lock", "x", "backspace", "ret") }
+    @{ Ad = "fare";      Test = "";          Bellek = "512M"; Bekle = @("Fare      : PS/2, tekerlekli", "fare oz sinama: 11 paket", ", dx 30, dy 40, tekerlek 1, dugmeler 1, kayip 0", "fare: 0 olay", "seri satiri: bitti", "NOT:Sayfa hatasi")
+       Tuslar = @("mon:mouse_move 10 15", "mon:mouse_move 20 25 -1", "mon:mouse_button 1", "mon:mouse_button 0", "mon:mouse_move 0 0")
+       SeriGirdi = "bekle 500`rfare`rfare`rbitti`r" }
+    @{ Ad = "faretasma"; Test = "";          Bellek = "512M"; Sure = 60; Bekle = @("fare: 63 olay, dx 63, dy 0, tekerlek 0, dugmeler 0, kayip 7", "seri satiri: bitti", "NOT:Sayfa hatasi")
+       Tuslar = @(1..70 | ForEach-Object { "mon:mouse_move 1 0" })
+       SeriGirdi = "bekle 500`rfare`rbitti`r" }
+    @{ Ad = "fareklv";   Test = "";          Bellek = "512M"; Bekle = @(", dx 10, dy 12, tekerlek 0, dugmeler 0, kayip 0", "klavye satiri: x", "NOT:Sayfa hatasi")
+       Tuslar = @("mon:mouse_move 3 4", "f", "mon:mouse_move 3 4", "a", "mon:mouse_move 3 4", "r", "e", "mon:mouse_move 1 0", "bekle", "ret", "bekle", "x", "ret") }
     # Seri terminalden (RaidenTerminal) UTF-8: Türkçe harfler, yutulan ok tuşu
     # kaçış dizisi (ESC [ A), DEL ile geri silme, CR LF tek Enter. Harfler kod
     # noktasından: BOM'suz .ps1'i PowerShell 5.1 ANSI (cp1254) okur.
@@ -1069,7 +1077,8 @@ $turlar = foreach ($s in $senaryolar) {
         $saat = [Diagnostics.Stopwatch]::StartNew()
         try {
             if ($tur -gt 1 -and -not $derlendi) { throw "ilk turda derlenemedi" }
-            $ek = if ($s.Tuslar) { @{ Tuslar = $s.Tuslar; Bekle = "klavye satiri:" } }
+            $ek = if ($s.Tuslar -and $s.SeriGirdi) { @{ Tuslar = $s.Tuslar; SeriGirdi = (Root-Girisli $s); Bekle = "seri satiri:" } }
+                  elseif ($s.Tuslar) { @{ Tuslar = $s.Tuslar; Bekle = "klavye satiri:" } }
                   elseif ($s.SeriGirdi) { @{ SeriGirdi = (Root-Girisli $s); Bekle = "seri satiri:" } }
                   else { @{} }
             if ($s.QemuEk) { $ek.QemuEk = $s.QemuEk }
