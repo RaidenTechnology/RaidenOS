@@ -90,6 +90,7 @@ function Tuslari-Gonder([string[]]$tuslar) {
     $yazici = New-Object System.IO.StreamWriter($istemci.GetStream())
     foreach ($tus in $tuslar) {
         if ($tus -eq "bekle") { Start-Sleep -Seconds 2; continue }
+        if ($tus.StartsWith("dur:")) { Start-Sleep -Milliseconds ([int]$tus.Substring(4)); continue }
         if ($tus.StartsWith("mon:")) { $yazici.Write($tus.Substring(4) + "`n"); $yazici.Flush(); Start-Sleep -Milliseconds 150; continue }
         $yazici.Write("sendkey $tus`n"); $yazici.Flush()
         Start-Sleep -Milliseconds 150

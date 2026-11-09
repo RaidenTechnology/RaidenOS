@@ -15,7 +15,9 @@ struct Olay {
     uint8_t dugmeler;
 };
 bool kur();
+bool var();
 bool oku(Olay& o);
+void birikim(int32_t& dx, int32_t& dy);
 uint64_t kayip();
 void oz_sinama();
 void durum_yaz();

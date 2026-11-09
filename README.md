@@ -452,7 +452,9 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       taşan paketi atma, hizası kayan akışı toparlama; olaylar 64 girişlik halkada, dolunca kayıp sayılır. `fare` komutu özetler.
 - [x] Toplanma animasyonu (`kernel/gosteri/gosteri.cpp`): açılışta 0/1 haneleri ekran kenarlarından gelip karga, çubuk ve 
       çerçeveleri oluşturur; son kare statik çizimle aynı koddan çıkar ve piksel piksel karşılaştırılır (`fark 0`). Bellek yetmezse doğrudan çizilir.
-- [ ] Pencere yöneticisi, ekranda imleç, süreçlere ekran erişimi (izinle)
+- [x] Ekranda fare imleci: en üst katmanda durur, altındaki pikselleri saklar; karga, çubuk ve terminal çizimleri imleçle kesişince 
+      imleç kaldırılıp yeniden konur. Ekran kenarlarında durur, `imlec` komutu konumu yazar.
+- [ ] Pencere yöneticisi, süreçlere ekran erişimi (izinle)
 - [ ] Masaüstü: pencereler, görev çubuğu; terminal bir pencere olur
 - [ ] Dosya gezgini (explorer); kalıcı diske dayanır
 

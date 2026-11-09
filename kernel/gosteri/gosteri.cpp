@@ -1,10 +1,12 @@
 #include "gosteri.hpp"
 #include "../../boot/hane.h"
 #include "../arch/x86_64/cpu.hpp"
+#include "../arch/x86_64/kilit.hpp"
 #include "../bellek/obek.hpp"
 #include "../bellek/sanal.hpp"
 #include "../cokme.hpp"
 #include "../gorev.hpp"
+#include "../surucu/fare.hpp"
 #include "../surucu/seri.hpp"
 #include "../zaman.hpp"
 
@@ -44,9 +46,86 @@ uint32_t piksel(Rgb c)
     if (ekran->bicim == PIKSEL_RGBX) return c.r | c.g << 8 | c.b << 16;
     return c.b | c.g << 8 | c.r << 16;
 }
+constexpr int32_t FARE_G = 11, FARE_Y = 17, FARE_KAT_AZAMI = 6;
+constexpr const char* FARE_SEKLI[FARE_Y] = {
+    "X          ",
+    "XX         ",
+    "X.X        ",
+    "X..X       ",
+    "X...X      ",
+    "X....X     ",
+    "X.....X    ",
+    "X......X   ",
+    "X.......X  ",
+    "X........X ",
+    "X.....XXXXX",
+    "X..X..X    ",
+    "X.X X..X   ",
+    "XX  X..X   ",
+    "X    X..X  ",
+    "     X..X  ",
+    "      XX   ",
+};
+constexpr Rgb FARE_KENAR = {255, 240, 235}, FARE_ICI = {230, 30, 42};
+struct FareImleci {
+    uint32_t x = 0, y = 0, kat = 1;
+    bool acik = false;
+    uint32_t alt[FARE_Y * FARE_KAT_AZAMI][FARE_G * FARE_KAT_AZAMI];
+};
+FareImleci imlec;
+kilit::Kilit ekran_kilidi("ekran");
+uint32_t imlec_eni()
+{
+    const uint32_t en = FARE_G * imlec.kat, kalan = ekran->genislik - imlec.x;
+    return en < kalan ? en : kalan;
+}
+uint32_t imlec_boyu()
+{
+    const uint32_t boy = FARE_Y * imlec.kat, kalan = ekran->yukseklik - imlec.y;
+    return boy < kalan ? boy : kalan;
+}
+bool imlec_kesisir(uint32_t x, uint32_t y, uint32_t g, uint32_t v)
+{
+    return x < imlec.x + imlec_eni() && imlec.x < x + g && y < imlec.y + imlec_boyu() && imlec.y < y + v;
+}
+void imleci_kaldir()
+{
+    for (uint32_t gy = 0; gy < imlec_boyu(); gy++) {
+        volatile uint32_t* p = fb + (imlec.y + gy) * ekran->satir_piksel + imlec.x;
+        for (uint32_t gx = 0; gx < imlec_eni(); gx++) p[gx] = imlec.alt[gy][gx];
+    }
+}
+void imleci_koy()
+{
+    const uint32_t kenar = piksel(FARE_KENAR), ici = piksel(FARE_ICI);
+    for (uint32_t gy = 0; gy < imlec_boyu(); gy++) {
+        volatile uint32_t* p = fb + (imlec.y + gy) * ekran->satir_piksel + imlec.x;
+        const char* satir = FARE_SEKLI[gy / imlec.kat];
+        for (uint32_t gx = 0; gx < imlec_eni(); gx++) {
+            imlec.alt[gy][gx] = p[gx];
+            const char ch = satir[gx / imlec.kat];
+            if (ch != ' ') p[gx] = ch == 'X' ? kenar : ici;
+        }
+    }
+}
+class ImlecKorumasi {
+public:
+    ImlecKorumasi(uint32_t x, uint32_t y, uint32_t g, uint32_t v) : bolge_(ekran_kilidi), gizli_(imlec.acik && imlec_kesisir(x, y, g, v))
+    {
+        if (gizli_) imleci_kaldir();
+    }
+    ~ImlecKorumasi()
+    {
+        if (gizli_) imleci_koy();
+    }
+private:
+    kilit::KilitliBolge bolge_;
+    const bool gizli_;
+};
 void hucre(uint32_t x, uint32_t y, int h, Rgb on, bool saydam = false)
 {
     if (x + hg > ekran->genislik || y + hy > ekran->yukseklik) return;
+    ImlecKorumasi koruma(x, y, hg, hy);
     const uint32_t o = piksel(on), z = piksel(ZEMIN);
     for (uint32_t gy = 0; gy < hy; gy++) {
         const uint8_t bitler = hane_satiri[gy] >= 0 ? HANE[h][hane_satiri[gy]] : 0;
@@ -60,6 +139,7 @@ void hucre(uint32_t x, uint32_t y, int h, Rgb on, bool saydam = false)
 void bos_hucre(uint32_t x, uint32_t y)
 {
     if (x + hg > ekran->genislik || y + hy > ekran->yukseklik) return;
+    ImlecKorumasi koruma(x, y, hg, hy);
     const uint32_t z = piksel(ZEMIN);
     for (uint32_t gy = 0; gy < hy; gy++)
         for (uint32_t gx = 0; gx < hg; gx++) fb[(y + gy) * ekran->satir_piksel + x + gx] = z;
@@ -74,6 +154,7 @@ const uint8_t* glif(uint32_t kod)
 void harf(uint32_t x, uint32_t y, uint32_t kod, Rgb on)
 {
     if (x + hg > ekran->genislik || y + hy > ekran->yukseklik) return;
+    ImlecKorumasi koruma(x, y, hg, hy);
     const uint8_t* g = glif(kod);
     const uint32_t o = piksel(on), z = piksel(ZEMIN);
     for (uint32_t gy = 0; gy < hy; gy++) {
@@ -115,6 +196,7 @@ void duzen_kur(const BootFramebuffer& e)
     if (olcek > HUCRE_AZAMI * 256 / 12) olcek = HUCRE_AZAMI * 256 / 12;
     hg = olcekli(8);
     hy = olcekli(12);
+    imlec.kat = olcek < 256 ? 1 : olcek / 256 > FARE_KAT_AZAMI ? FARE_KAT_AZAMI : olcek / 256;
     for (uint32_t i = 0; i < hg; i++) {
         const uint32_t u = (2 * i + 1) * 8 / (2 * hg);
         hane_sutunu[i] = static_cast<int8_t>(u >= 1 && u <= 6 ? u - 1 : -1);
@@ -823,6 +905,33 @@ bool tamponlari_al()
     hedefler = nullptr;
     return false;
 }
+uint32_t sinirla(int64_t v, uint32_t azami)
+{
+    return v < 0 ? 0 : v > azami ? azami : static_cast<uint32_t>(v);
+}
+void imlec_gorevi(void*)
+{
+    while (!toplandi) zaman::bekle_ms(20);
+    {
+        kilit::KilitliBolge bolge(ekran_kilidi);
+        imlec.x = ekran->genislik / 2;
+        imlec.y = ekran->yukseklik / 2;
+        imleci_koy();
+        imlec.acik = true;
+    }
+    for (;;) {
+        int32_t dx, dy;
+        fare::birikim(dx, dy);
+        if (dx || dy) {
+            kilit::KilitliBolge bolge(ekran_kilidi);
+            imleci_kaldir();
+            imlec.x = sinirla(static_cast<int64_t>(imlec.x) + dx, ekran->genislik - 1);
+            imlec.y = sinirla(static_cast<int64_t>(imlec.y) + dy, ekran->yukseklik - 1);
+            imleci_koy();
+        }
+        zaman::bekle_ms(8);
+    }
+}
 void zemin_ciz(const BootFramebuffer& e)
 {
     const uint32_t z = piksel(ZEMIN);
@@ -905,16 +1014,20 @@ void baslat()
         !gorev::olustur("cubuk-alt", cubuk_gorevi, &cubuklar[1]) ||
         !gorev::olustur("karga", karga_gorevi, nullptr) ||
         (panel.sutun && !gorev::olustur("panel", panel_gorevi, nullptr)) ||
-        (sahne && !gorev::olustur("toplanma", toplanma_gorevi, nullptr)))
+        (sahne && !gorev::olustur("toplanma", toplanma_gorevi, nullptr)) ||
+        (fare::var() && !gorev::olustur("imlec", imlec_gorevi, nullptr)))
         cokme::panik("gosteri gorevleri olusturulamadi");
 }
 void kalp_atisi(bool yanik)
 {
     if (!toplandi) return;
     const uint32_t r = piksel(yanik ? Rgb{255, 60, 40} : ZEMIN);
-    for (uint32_t y = olcekli(16); y < olcekli(32); y++)
-        for (uint32_t x = ekran->genislik - olcekli(32); x < ekran->genislik - olcekli(16); x++)
-            fb[y * ekran->satir_piksel + x] = r;
+    {
+        ImlecKorumasi koruma(ekran->genislik - olcekli(32), olcekli(16), olcekli(16), olcekli(16));
+        for (uint32_t y = olcekli(16); y < olcekli(32); y++)
+            for (uint32_t x = ekran->genislik - olcekli(32); x < ekran->genislik - olcekli(16); x++)
+                fb[y * ekran->satir_piksel + x] = r;
+    }
     if (!k.sutun) return;
     cpu::KesmesizBolge bolge;
     if (yanik && k.c < k.sutun) {
@@ -923,6 +1036,26 @@ void kalp_atisi(bool yanik)
     } else {
         imleci_sondur();
     }
+}
+void imlec_yaz()
+{
+    uint32_t x, y;
+    bool acik;
+    {
+        kilit::KilitliBolge bolge(ekran_kilidi);
+        x = imlec.x;
+        y = imlec.y;
+        acik = imlec.acik;
+    }
+    if (!acik) {
+        seri::yaz("imlec: kapali\n");
+        return;
+    }
+    seri::yaz("imlec: ");
+    seri::yaz_sayi(x);
+    seri::yaz(" ");
+    seri::yaz_sayi(y);
+    seri::yaz("\n");
 }
 uint64_t adim(int i) { return cubuklar[i].adim; }
 void durum(uint64_t gecis, uint64_t simdi_ms)

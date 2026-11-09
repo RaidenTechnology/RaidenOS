@@ -69,6 +69,25 @@ $senaryolar = @(
        Cozunurluk = "1920x1080"; QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0"); SeriGirdi = "bitti`r" }
     @{ Ad = "tamponsuz"; Test = "tamponsuz"; Bellek = "512M"; Bekle = @("Toplanma  : tampon yok", "NOT:, fark ", "seri satiri: bitti"); EkranYazi = $true
        SeriGirdi = "bitti`r" }
+    @{ Ad = "imlec";     Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Bekle = @("imlec: 1256 20", "seri satiri: bitti")
+       EkranPiksel = @(,@(1256, 20, 255, 240, 235)); Tuslar = @("mon:mouse_move 400 -300", "mon:mouse_move 216 -80")
+       SeriGirdi = "bekle 1500`rimlec`rbitti`r" }
+    @{ Ad = "imleckose"; Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Bekle = @("imlec: 0 0", "seri satiri: bitti")
+       Tuslar = @("mon:mouse_move -400 -200", "mon:mouse_move -400 -200", "mon:mouse_move -400 -200"); SeriGirdi = "bekle 2500`rimlec`rbitti`r" }
+    @{ Ad = "imleckos2"; Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Bekle = @("imlec: 1279 799", "seri satiri: bitti")
+       Tuslar = @("mon:mouse_move 400 200", "mon:mouse_move 400 200", "mon:mouse_move 400 200"); SeriGirdi = "bekle 2500`rimlec`rbitti`r" }
+    @{ Ad = "imlecgeri"; Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Bekle = @("imlec: 30 700", "seri satiri: bitti")
+       EkranPiksel = @(@(21, 302, 10, 10, 18), @(30, 700, 255, 240, 235), @(31, 702, 230, 30, 42))
+       Tuslar = @("dur:3000", "mon:mouse_move -400 -100", "mon:mouse_move -220 0", "dur:800", "mon:mouse_move 10 400"); SeriGirdi = "bekle 2000`rimlec`rbitti`r" }
+    @{ Ad = "imleckydr"; Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Bekle = @("imlec: 1000 400", "seri satiri: bitti")
+       EkranPiksel = @(@(1000, 400, 255, 240, 235), @(1005, 415, 255, 240, 235)); Tuslar = @("mon:mouse_move 360 0")
+       SeriGirdi = "bekle 1500`rimlec`ryardim`ryardim`rbekle 500`rbitti`r" }
+    @{ Ad = "imleckrg";  Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 60; Bekle = @("imlec: 266 292", "seri satiri: bitti")
+       EkranPiksel = @(,@(266, 292, 255, 240, 235)); Tuslar = @("mon:mouse_move -374 -108")
+       SeriGirdi = "bekle 9500`rimlec`rbitti`r" }
+    @{ Ad = "imleccbk";  Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 60; Bekle = @("imlec: 400 40", "seri satiri: bitti")
+       EkranPiksel = @(,@(400, 40, 255, 240, 235)); Tuslar = @("mon:mouse_move -240 -360")
+       SeriGirdi = "bekle 1500`rimlec`rbekle 12000`rbitti`r" }
     @{ Ad = "fare";      Test = "";          Bellek = "512M"; Bekle = @("Fare      : PS/2, tekerlekli", "fare oz sinama: 11 paket", ", dx 30, dy 40, tekerlek 1, dugmeler 1, kayip 0", "fare: 0 olay", "seri satiri: bitti", "NOT:Sayfa hatasi")
        Tuslar = @("mon:mouse_move 10 15", "mon:mouse_move 20 25 -1", "mon:mouse_button 1", "mon:mouse_button 0", "mon:mouse_move 0 0")
        SeriGirdi = "bekle 500`rfare`rfare`rbitti`r" }
@@ -1144,6 +1163,16 @@ $turlar = foreach ($s in $senaryolar) {
             else { -not $metin -or -not $metin.Contains($_) }
         })
         if ($s.EkranYazi -and $acilis -and -not (Terminal-Yazisi-Var (Join-Path $kok "build\test\ekran.png"))) { $eksik += "ekranda terminal yazisi ya da cubuk imi yok" }
+        if ($s.EkranPiksel -and $acilis) {
+            Add-Type -AssemblyName System.Drawing
+            $resim = New-Object System.Drawing.Bitmap (Join-Path $kok "build\test\ekran.png")
+            try {
+                foreach ($b in $s.EkranPiksel) {
+                    $p = $resim.GetPixel($b[0], $b[1])
+                    if ($p.R -ne $b[2] -or $p.G -ne $b[3] -or $p.B -ne $b[4]) { $eksik += "piksel ($($b[0]),$($b[1])) $($p.R),$($p.G),$($p.B) oldu" }
+                }
+            } finally { $resim.Dispose() }
+        }
         $gecti = $acilis -and $eksik.Count -eq 0
         $kisa = $eksik | ForEach-Object { if ($_.Length -gt 70) { $_.Substring(0, 70) + "..." } else { $_ } }
         $not = if ($gecti) { "" } elseif (-not $acilis) { "bitis metni gelmedi" } else { "eksik: $($kisa -join ' | ')" }

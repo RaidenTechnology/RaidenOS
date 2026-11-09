@@ -34,6 +34,7 @@ Cozucu cozucu;
 Olay halka[HALKA];
 volatile uint32_t bas = 0, son = 0;
 volatile uint64_t kayip_sayisi = 0;
+int32_t birikim_x = 0, birikim_y = 0;
 bool kurulu = false;
 bool bayt_isle(Cozucu& c, uint8_t bayt, uint64_t simdi, Olay& o)
 {
@@ -70,7 +71,11 @@ void isleyici(kesme::Cerceve&)
     if ((d & CIKIS_DOLU) && (d & IKINCI_PORT)) {
         const uint8_t b = io::inb(VERI);
         Olay o;
-        if (bayt_isle(cozucu, b, zaman::ms(), o)) halkaya_koy(o);
+        if (bayt_isle(cozucu, b, zaman::ms(), o)) {
+            halkaya_koy(o);
+            __atomic_fetch_add(&birikim_x, o.dx, __ATOMIC_RELAXED);
+            __atomic_fetch_add(&birikim_y, o.dy, __ATOMIC_RELAXED);
+        }
     }
     apic::eoi();
 }
@@ -147,6 +152,12 @@ bool oku(Olay& o)
     return true;
 }
 uint64_t kayip() { return kayip_sayisi; }
+bool var() { return kurulu; }
+void birikim(int32_t& dx, int32_t& dy)
+{
+    dx = __atomic_exchange_n(&birikim_x, 0, __ATOMIC_RELAXED);
+    dy = __atomic_exchange_n(&birikim_y, 0, __ATOMIC_RELAXED);
+}
 void durum_yaz()
 {
     if (!kurulu) {
