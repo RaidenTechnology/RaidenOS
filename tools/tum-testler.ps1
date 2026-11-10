@@ -88,6 +88,13 @@ $senaryolar = @(
     @{ Ad = "imleccbk";  Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 60; Bekle = @("imlec: 400 40", "seri satiri: bitti")
        EkranPiksel = @(,@(400, 40, 255, 240, 235)); Tuslar = @("mon:mouse_move -240 -360")
        SeriGirdi = "bekle 1500`rimlec`rbekle 12000`rbitti`r" }
+    @{ Ad = "tab";       Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("tamamlama oz sinama: 24 durum dogru", "raiden# sha256 /prog/zayif_hedef ", "  /prog/zayif_hedef", "  C++:", "raiden# ls /prog/", "tcp_sinama", "  /veri/ab", "C++ ve ELF, halka 3'te calisiyor", "kala`b `b`b `b`b `b`b `bz yaz /veri/c UC", "  /veri/c", "7006652", "seri satiri: bitti", "NOT:Panik")
+       SeriGirdi = (("sha`t/prog/zayif_h`t", "p`t`t`t", "ls /pr`t", "+yaz yaz /veri/a BIR", "+yaz yaz /veri/ab IKI", "sha256 /veri/a`t", "calistir cpp_s`t bir iki",
+                     "+ya`t`t yaz /veri/c UC", "sha256 /veri/c") -join "`r$([char]1)") + "`r$([char]1)rs`r$([char]2)pr`tint(1234 * 5678)`r.cik`r$([char]1)bitti`r" }
+    @{ Ad = "tabgizli";  Test = "";          Bellek = "512M"; GirisYok = $true; Bekle = @("raiden# denetim", "NOT:denetim: root ister", "seri satiri: bitti")
+       SeriGirdi = "root`rr`taiden`r$([char]1)denetim`r$([char]1)bitti`r" }
+    @{ Ad = "tabklv";    Test = "";          Bellek = "512M"; Bekle = @("yardim              bu liste", "klavye satiri: x")
+       Tuslar = @("y", "a", "r", "tab", "ret", "bekle", "x", "ret") }
     @{ Ad = "fare";      Test = "";          Bellek = "512M"; Bekle = @("Fare      : PS/2, tekerlekli", "fare oz sinama: 11 paket", ", dx 30, dy 40, tekerlek 1, dugmeler 1, kayip 0", "fare: 0 olay", "seri satiri: bitti", "NOT:Sayfa hatasi")
        Tuslar = @("mon:mouse_move 10 15", "mon:mouse_move 20 25 -1", "mon:mouse_button 1", "mon:mouse_button 0", "mon:mouse_move 0 0")
        SeriGirdi = "bekle 500`rfare`rfare`rbitti`r" }

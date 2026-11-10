@@ -1015,6 +1015,14 @@ bool bitmesini_bekle(uint64_t kimlik, uint32_t zaman_asimi_ms)
         zaman::bekle_ms(1);
     }
 }
+const char* program_adi(uint32_t sira)
+{
+    for (const GomuluElf* e = gomulu_elf_tablosu; e->ad; e++)
+        if (!sira--) return e->ad;
+    for (const auto& p : PROGRAM_TABLOSU)
+        if (!sira--) return p.ad;
+    return nullptr;
+}
 void programlari_yaz()
 {
     int sutun = 0;

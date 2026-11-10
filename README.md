@@ -454,6 +454,9 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       çerçeveleri oluşturur; son kare statik çizimle aynı koddan çıkar ve piksel piksel karşılaştırılır (`fark 0`). Bellek yetmezse doğrudan çizilir.
 - [x] Ekranda fare imleci: en üst katmanda durur, altındaki pikselleri saklar; karga, çubuk ve terminal çizimleri imleçle kesişince 
       imleç kaldırılıp yeniden konur. Ekran kenarlarında durur, `imlec` komutu konumu yazar.
+- [x] Tab ile tamamlama (`kernel/kabuk.cpp`): komut ve `/bin` araçları, `+izin` adları, `calistir`'dan sonra program adları,
+      gerisinde dosya yolları (baştaki `/` eksikse eklenir, harf büyüklüğü düzeltilir). Tek aday tamamlanır; birden çok aday
+      varsa Tab sırayla gezer. Parola kipinde ve çalışan sürecin girdisinde kapalıdır.
 - [ ] Pencere yöneticisi, süreçlere ekran erişimi (izinle)
 - [ ] Masaüstü: pencereler, görev çubuğu; terminal bir pencere olur
 - [ ] Dosya gezgini (explorer); kalıcı diske dayanır

@@ -265,6 +265,15 @@ void satir_gorevi(void*)
             }
             continue;
         }
+        if (k == '\t') {
+            if (gizli || on_planda || asan) continue;
+            int sabit;
+            const int yeni = kabuk::tamamla(satir, n, AZAMI, sabit);
+            for (int i = sabit; i < n; i++) seri::yaz("\b \b");
+            for (int i = sabit; i < yeni; i++) seri::yaz_utf8(satir[i]);
+            n = yeni;
+            continue;
+        }
         if (k != '\n') {
             if (k < 0x20) continue;
             if (n == AZAMI) {
@@ -377,6 +386,7 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     kilit::sirali_oz_sinama();
     dosya::kur();
     dosya::oz_sinama();
+    kabuk::tamamla_oz_sinama();
     surec::kur();
     elf::oz_sinama();
     surec::oz_sinama();
