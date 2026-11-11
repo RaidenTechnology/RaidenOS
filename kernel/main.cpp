@@ -20,6 +20,7 @@
 #include "bellek/yigin.hpp"
 #include "cokme.hpp"
 #include "gosteri/gosteri.hpp"
+#include "gosteri/pencere.hpp"
 #include "kripto/rastgele.hpp"
 #include "gorev.hpp"
 #include "sirali_kilit.hpp"
@@ -396,6 +397,7 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     klavye::oz_sinama();
     klavye::kur();
     fare::oz_sinama();
+    pencere::oz_sinama();
     fare::kur();
     seri::alim_ac();
     pci::kur();

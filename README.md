@@ -452,12 +452,16 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       taşan paketi atma, hizası kayan akışı toparlama; olaylar 64 girişlik halkada, dolunca kayıp sayılır. `fare` komutu özetler.
 - [x] Toplanma animasyonu (`kernel/gosteri/gosteri.cpp`): açılışta 0/1 haneleri ekran kenarlarından gelip karga, çubuk ve 
       çerçeveleri oluşturur; son kare statik çizimle aynı koddan çıkar ve piksel piksel karşılaştırılır (`fark 0`). Bellek yetmezse doğrudan çizilir.
-- [x] Ekranda fare imleci: en üst katmanda durur, altındaki pikselleri saklar; karga, çubuk ve terminal çizimleri imleçle kesişince 
-      imleç kaldırılıp yeniden konur. Ekran kenarlarında durur, `imlec` komutu konumu yazar.
+- [x] Ekranda fare imleci: birleştiricinin en üst katmanıdır; ekran kenarlarında durur, `imlec` komutu konumu yazar.
+      Ekran tamponu ayrılamazsa (doğrudan çizim) imleç de pencere de yoktur.
 - [x] Tab ile tamamlama (`kernel/kabuk.cpp`): komut ve `/bin` araçları, `+izin` adları, `calistir`'dan sonra program adları,
       gerisinde dosya yolları (baştaki `/` eksikse eklenir, harf büyüklüğü düzeltilir). Tek aday tamamlanır; birden çok aday
       varsa Tab sırayla gezer. Parola kipinde ve çalışan sürecin girdisinde kapalıdır.
-- [ ] Pencere yöneticisi, süreçlere ekran erişimi (izinle)
+- [x] Pencere yöneticisi (`kernel/gosteri/pencere.cpp`): masaüstü bellekteki bir tampona çizilir; her pencerenin kendi tamponu vardır.
+      Tek bir birleştirici görevi 32 piksellik kirli karoları masaüstü, pencereler ve imleç sırasıyla birleştirip ekrana basar.
+      En çok 8 pencere; başlıktan sürüklenir, `x` kapatır, tıklanan öne gelir. `pencere [ac | kapat | tasi | one]` komutu;
+      `pencere ac` canlı bir sistem penceresi açar (açık kalma süresi, boş bellek, çekirdek, geçiş/s).
+- [ ] Süreçlere ekran erişimi (izinle): halka 3'teki program kendi penceresine çizer
 - [ ] Masaüstü: pencereler, görev çubuğu; terminal bir pencere olur
 - [ ] Dosya gezgini (explorer); kalıcı diske dayanır
 

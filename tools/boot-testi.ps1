@@ -115,7 +115,14 @@ function Seriye-Gonder([string]$metin) {
     }
     $gorulen = & $istem
     $hizli = $false
+    $mon = $null
     foreach ($b in [Text.Encoding]::UTF8.GetBytes($metin)) {
+        if ($b -eq 6) {    # iki [char]6 arası QEMU monitör komutudur: seri satırların arasına fare olayı girer
+            if ($null -eq $mon) { $mon = New-Object System.Collections.Generic.List[byte] }
+            else { Monitor ([Text.Encoding]::UTF8.GetString($mon.ToArray())); $mon = $null }
+            continue
+        }
+        if ($null -ne $mon) { $mon.Add($b); continue }
         if ($b -eq 5) {    # yapıştırma: aradaki baytlar beklemesiz gider
             $hizli = -not $hizli
             continue

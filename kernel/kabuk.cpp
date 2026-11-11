@@ -5,7 +5,7 @@
 #include "denetim.hpp"
 #include "dosya/dosya.hpp"
 #include "surec/surec.hpp"
-#include "gosteri/gosteri.hpp"
+#include "gosteri/pencere.hpp"
 #include "surucu/fare.hpp"
 #include "surucu/seri.hpp"
 #include "yetki.hpp"
@@ -113,6 +113,8 @@ void yardim()
     seri::yaz("  ps                  surecler\n");
     seri::yaz("  fare                fare olaylarini ozetler\n");
     seri::yaz("  imlec               fare imlecinin ekran konumunu yazar\n");
+    seri::yaz("  pencere [ac | kapat <no> | tasi <no> <x> <y> | one <no>]  pencereleri listeler, acar, kapatir, tasir\n");
+    seri::yaz("                      fareyle: basliktan suruklenir, x kapatir, tiklanan one gelir\n");
     seri::yaz("  root                parola sorar; + izinlerini yalnizca root verebilir\n");
     seri::yaz("  cik                 root kabugundan cikar\n");
     seri::yaz("  denetim             root: giris denemeleri, reddedilen izinler, coken surecler\n");
@@ -298,6 +300,80 @@ void bekle_komutu(int n, char* const* s)
     }
     zaman::bekle_ms(ms);
 }
+bool tam_coz(const char* s, int32_t& v)
+{
+    const bool eksi = *s == '-';
+    uint32_t u;
+    if (!sayi_coz(s + eksi, u) || u > 100000) return false;
+    v = eksi ? -static_cast<int32_t>(u) : static_cast<int32_t>(u);
+    return true;
+}
+void tam_yaz(int32_t v)
+{
+    if (v < 0) seri::yaz("-");
+    seri::yaz_sayi(static_cast<uint64_t>(v < 0 ? -static_cast<int64_t>(v) : v));
+}
+void pencere_satiri(const pencere::Bilgi& b)
+{
+    seri::yaz("pencere ");
+    seri::yaz_sayi(b.no);
+    seri::yaz(": ");
+    seri::yaz(b.baslik);
+    seri::yaz(" ");
+    tam_yaz(b.x);
+    seri::yaz(",");
+    tam_yaz(b.y);
+    seri::yaz(" ");
+    seri::yaz_sayi(b.g);
+    seri::yaz("x");
+    seri::yaz_sayi(b.v);
+    seri::yaz(b.odakta ? " odak\n" : "\n");
+}
+void pencere_komutu(int n, char* const* s)
+{
+    if (!pencere::etkin()) {
+        seri::yaz("pencere: birlestirici kapali\n");
+        return;
+    }
+    uint32_t no = 0;
+    int32_t x, y;
+    bool var = true;
+    if (n == 2 && ayni(s[1], "ac")) {
+        no = pencere::sistem_ac();
+        if (!no) {
+            seri::yaz("pencere: acilamadi (en cok ");
+            seri::yaz_sayi(pencere::AZAMI);
+            seri::yaz(" pencere)\n");
+            return;
+        }
+    } else if (n == 3 && ayni(s[1], "kapat") && sayi_coz(s[2], no)) {
+        var = pencere::kapat(no);
+        if (var) {
+            seri::yaz("pencere ");
+            seri::yaz_sayi(no);
+            seri::yaz(" kapandi\n");
+            return;
+        }
+    } else if (n == 5 && ayni(s[1], "tasi") && sayi_coz(s[2], no) && tam_coz(s[3], x) && tam_coz(s[4], y)) {
+        var = pencere::tasi(no, x, y);
+    } else if (n == 3 && ayni(s[1], "one") && sayi_coz(s[2], no)) {
+        var = pencere::one_al(no);
+    } else if (n != 1) {
+        seri::yaz("kullanim: pencere [ac | kapat <no> | tasi <no> <x> <y> | one <no>]\n");
+        return;
+    }
+    if (!var) {
+        seri::yaz("pencere: ");
+        seri::yaz_sayi(no);
+        seri::yaz(" yok\n");
+        return;
+    }
+    pencere::Bilgi liste[pencere::AZAMI];
+    const uint32_t adet = pencere::listele(liste, pencere::AZAMI);
+    if (n == 1 && !adet) seri::yaz("pencere: acik pencere yok\n");
+    for (uint32_t i = 0; i < adet; i++)
+        if (n == 1 || liste[i].no == no) pencere_satiri(liste[i]);
+}
 void root_komutu(int n)
 {
     if (n != 1) {
@@ -376,7 +452,7 @@ uint32_t utf8_yaz(uint32_t k, char* h)
 
 namespace {
 
-constexpr const char* KOMUTLAR[] = {"ag", "bekle", "calistir", "cik", "denetim", "fare", "imlec", "oldur", "ping", "programlar", "ps", "root", "rs", "yardim"};
+constexpr const char* KOMUTLAR[] = {"ag", "bekle", "calistir", "cik", "denetim", "fare", "imlec", "oldur", "pencere", "ping", "programlar", "ps", "root", "rs", "yardim"};
 constexpr uint32_t ADAY_AZAMI = 128, DIZIN_TARAMA_AZAMI = 1024;
 struct Aday {
     char ad[abi::AD_AZAMI];
@@ -663,7 +739,8 @@ bool komut_calistir(const uint32_t* satir, int uzunluk)
     else if (ayni(sozcuk[0], "rs")) rs_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "ps")) surec::listele();
     else if (ayni(sozcuk[0], "fare")) fare::durum_yaz();
-    else if (ayni(sozcuk[0], "imlec")) gosteri::imlec_yaz();
+    else if (ayni(sozcuk[0], "imlec")) pencere::imlec_yaz();
+    else if (ayni(sozcuk[0], "pencere")) pencere_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "oldur")) oldur_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "bekle")) bekle_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "root")) root_komutu(n);

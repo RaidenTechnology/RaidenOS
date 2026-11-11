@@ -35,6 +35,7 @@ Olay halka[HALKA];
 volatile uint32_t bas = 0, son = 0;
 volatile uint64_t kayip_sayisi = 0;
 int32_t birikim_x = 0, birikim_y = 0;
+uint8_t dugme_durumu = 0, dugme_basilan = 0;
 bool kurulu = false;
 bool bayt_isle(Cozucu& c, uint8_t bayt, uint64_t simdi, Olay& o)
 {
@@ -64,6 +65,11 @@ void halkaya_koy(const Olay& o)
     halka[s] = o;
     son = (s + 1) % HALKA;
 }
+void dugme_isle(uint8_t yeni)
+{
+    const uint8_t eski = __atomic_exchange_n(&dugme_durumu, yeni, __ATOMIC_RELAXED);
+    __atomic_fetch_or(&dugme_basilan, static_cast<uint8_t>(yeni & ~eski), __ATOMIC_RELAXED);
+}
 void isleyici(kesme::Cerceve&)
 {
     rastgele::olay(cpu::tsc());
@@ -75,6 +81,7 @@ void isleyici(kesme::Cerceve&)
             halkaya_koy(o);
             __atomic_fetch_add(&birikim_x, o.dx, __ATOMIC_RELAXED);
             __atomic_fetch_add(&birikim_y, o.dy, __ATOMIC_RELAXED);
+            dugme_isle(o.dugmeler);
         }
     }
     apic::eoi();
@@ -158,6 +165,11 @@ void birikim(int32_t& dx, int32_t& dy)
     dx = __atomic_exchange_n(&birikim_x, 0, __ATOMIC_RELAXED);
     dy = __atomic_exchange_n(&birikim_y, 0, __ATOMIC_RELAXED);
 }
+uint8_t dugmeler(uint8_t& basilan)
+{
+    basilan = __atomic_exchange_n(&dugme_basilan, 0, __ATOMIC_RELAXED);
+    return __atomic_load_n(&dugme_durumu, __ATOMIC_RELAXED);
+}
 void durum_yaz()
 {
     if (!kurulu) {
@@ -239,6 +251,15 @@ void oz_sinama()
     Olay o{};
     if (bayt_isle(c, 0x08, 1000, o) || bayt_isle(c, 1, 1000 + ARA_MS, o) || !c.kac) cokme::panik("fare oz sinama: sinirdaki ara paketi bozdu");
     if (bayt_isle(c, 0x08, 1001 + 2 * ARA_MS, o) || c.kac != 1) cokme::panik("fare oz sinama: yarim paket zamanasiminda atilmadi");
+    uint8_t basilan;
+    dugme_isle(SOL);
+    if (dugmeler(basilan) != SOL || basilan != SOL || dugmeler(basilan) != SOL || basilan) cokme::panik("fare oz sinama: basma kenari bir kez bildirilmedi");
+    dugme_isle(SOL | SAG);
+    if (dugmeler(basilan) != (SOL | SAG) || basilan != SAG) cokme::panik("fare oz sinama: ikinci dugmenin basma kenari yanlis");
+    dugme_isle(0);
+    dugme_isle(SOL);
+    dugme_isle(0);
+    if (dugmeler(basilan) != 0 || basilan != SOL || dugmeler(basilan) != 0 || basilan) cokme::panik("fare oz sinama: iki okuma arasindaki tiklama kayboldu");
     seri::yaz("fare oz sinama: ");
     seri::yaz_sayi(iyi);
     seri::yaz(" paket dogru cozuldu (isaret, tasma, hiza, tekerlek, zaman asimi).\n");

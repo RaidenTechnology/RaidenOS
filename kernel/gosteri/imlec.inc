@@ -1,0 +1,20 @@
+constexpr int32_t FARE_G = 11, FARE_Y = 17, FARE_KAT_AZAMI = 6;
+constexpr const char* FARE_SEKLI[FARE_Y] = {
+    "X          ",
+    "XX         ",
+    "X.X        ",
+    "X..X       ",
+    "X...X      ",
+    "X....X     ",
+    "X.....X    ",
+    "X......X   ",
+    "X.......X  ",
+    "X........X ",
+    "X.....XXXXX",
+    "X..X..X    ",
+    "X.X X..X   ",
+    "XX  X..X   ",
+    "X    X..X  ",
+    "     X..X  ",
+    "      XX   ",
+};
