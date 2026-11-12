@@ -327,6 +327,7 @@ void pencere_satiri(const pencere::Bilgi& b)
     seri::yaz_sayi(b.g);
     seri::yaz("x");
     seri::yaz_sayi(b.v);
+    if (b.kalici) seri::yaz(" kalici");
     seri::yaz(b.odakta ? " odak\n" : "\n");
 }
 void pencere_komutu(int n, char* const* s)
@@ -362,14 +363,16 @@ void pencere_komutu(int n, char* const* s)
         seri::yaz("kullanim: pencere [ac | kapat <no> | tasi <no> <x> <y> | one <no>]\n");
         return;
     }
-    if (!var) {
-        seri::yaz("pencere: ");
-        seri::yaz_sayi(no);
-        seri::yaz(" yok\n");
-        return;
-    }
     pencere::Bilgi liste[pencere::AZAMI];
     const uint32_t adet = pencere::listele(liste, pencere::AZAMI);
+    if (!var) {
+        bool kalici = false;
+        for (uint32_t i = 0; i < adet; i++) kalici |= liste[i].no == no && liste[i].kalici;
+        seri::yaz("pencere: ");
+        seri::yaz_sayi(no);
+        seri::yaz(kalici ? " kapatilamaz\n" : " yok\n");
+        return;
+    }
     if (n == 1 && !adet) seri::yaz("pencere: acik pencere yok\n");
     for (uint32_t i = 0; i < adet; i++)
         if (n == 1 || liste[i].no == no) pencere_satiri(liste[i]);

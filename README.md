@@ -461,8 +461,11 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       Tek bir birleştirici görevi 32 piksellik kirli karoları masaüstü, pencereler ve imleç sırasıyla birleştirip ekrana basar.
       En çok 8 pencere; başlıktan sürüklenir, `x` kapatır, tıklanan öne gelir. `pencere [ac | kapat | tasi | one]` komutu;
       `pencere ac` canlı bir sistem penceresi açar (açık kalma süresi, boş bellek, çekirdek, geçiş/s).
+- [x] Terminal bir pencere: açılış animasyonu bitince terminal, içeriği eski yerinde kalacak biçimde 1 numaralı
+      pencereye taşınır ve eski çerçevesi silinir. Kalıcıdır: `x` imi yoktur, `pencere kapat 1` "kapatilamaz" der,
+      başlığın her yerinden sürüklenir.
 - [ ] Süreçlere ekran erişimi (izinle): halka 3'teki program kendi penceresine çizer
-- [ ] Masaüstü: pencereler, görev çubuğu; terminal bir pencere olur
+- [ ] Masaüstü: görev çubuğu
 - [ ] Dosya gezgini (explorer); kalıcı diske dayanır
 
 ## Derleme ve çalıştırma

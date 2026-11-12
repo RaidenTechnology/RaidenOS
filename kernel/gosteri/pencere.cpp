@@ -29,6 +29,7 @@ struct Pencere {
     uint32_t* p = nullptr;
     uint32_t sutun = 0, satir = 0;
     uint8_t cerceve = 0;
+    bool kalici = false;
     char baslik[BASLIK_AZAMI] = {};
 };
 struct Sahne {
@@ -157,8 +158,8 @@ void cerceve_ciz(Sahne& s, Pencere& w, bool odakta)
         for (uint32_t x = 0; x < w.g; x++)
             if (y < ust || y >= w.v - s.kenar || x < s.kenar || x >= w.g - s.kenar) w.p[static_cast<uint64_t>(y) * w.g + x] = boya;
     const uint32_t kapat_x = w.g - s.kenar - s.ic - s.hg, yazi_y = s.kenar + 3 * s.kat;
-    gosteri::yuzeye_yaz(w.p, w.g, s.kenar + s.ic, yazi_y, w.baslik, s.baslik_yazisi, boya, kapat_x - s.ic);
-    gosteri::yuzeye_yaz(w.p, w.g, kapat_x, yazi_y, "x", s.baslik_yazisi, boya, kapat_x + s.hg);
+    gosteri::yuzeye_yaz(w.p, w.g, s.kenar + s.ic, yazi_y, w.baslik, s.baslik_yazisi, boya, w.kalici ? w.g - s.kenar - s.ic : kapat_x - s.ic);
+    if (!w.kalici) gosteri::yuzeye_yaz(w.p, w.g, kapat_x, yazi_y, "x", s.baslik_yazisi, boya, kapat_x + s.hg);
     pencereyi_kirlet(s, w);
 }
 void odagi_ciz(Sahne& s)
@@ -241,7 +242,24 @@ Bolge isabet(const Sahne& s, const Pencere& w, int32_t x, int32_t y)
 {
     if (x < w.x || y < w.y || x >= w.x + static_cast<int32_t>(w.g) || y >= w.y + static_cast<int32_t>(w.v)) return DISARI;
     if (y >= w.y + static_cast<int32_t>(s.kenar + s.baslik_y)) return GOVDE;
-    return x >= w.x + static_cast<int32_t>(w.g) - static_cast<int32_t>(s.kenar + 2 * s.ic + s.hg) ? KAPAT : BASLIK;
+    return !w.kalici && x >= w.x + static_cast<int32_t>(w.g) - static_cast<int32_t>(s.kenar + 2 * s.ic + s.hg) ? KAPAT : BASLIK;
+}
+uint32_t* kapat_ic(Sahne& s, uint32_t no)
+{
+    const Pencere* w = bul(s, no);
+    return w && !w->kalici ? cikar(s, no) : nullptr;
+}
+void yerlestir(const Sahne& s, Pencere& t, uint32_t ozellik, int32_t ic_x, int32_t ic_y)
+{
+    t.kalici = ozellik & KALICI;
+    if (ozellik & YERLI) {
+        t.x = ic_x - static_cast<int32_t>(s.kenar + s.ic);
+        t.y = ic_y - static_cast<int32_t>(s.kenar + s.baslik_y + s.ic);
+        return;
+    }
+    const int32_t kayma = static_cast<int32_t>(s.sonraki_no % AZAMI * 2 * s.hy);
+    t.x = static_cast<int32_t>((s.g - t.g) / 2) + kayma;
+    t.y = static_cast<int32_t>((s.v - t.v) / 2) + kayma;
 }
 uint32_t fare_isle(Sahne& s, int32_t dx, int32_t dy, bool basili, bool basildi)
 {
@@ -285,6 +303,16 @@ bool yaz_ic(Sahne& s, uint32_t no, uint32_t sutun, uint32_t satir, const char* m
     const uint32_t y = s.kenar + s.baslik_y + s.ic + satir * s.hy;
     const uint32_t son = gosteri::yuzeye_yaz(w->p, w->g, x, y, metin, renk(s, rgb), s.govde_rengi, ic_x + w->sutun * s.hg);
     kirlet_ic(s, static_cast<int64_t>(w->x) + x, static_cast<int64_t>(w->y) + y, son - x, s.hy);
+    return true;
+}
+bool harf_ic(Sahne& s, uint32_t no, uint32_t sutun, uint32_t satir, uint32_t kod, uint32_t rgb)
+{
+    Pencere* w = bul(s, no);
+    if (!w) return false;
+    if (sutun >= w->sutun || satir >= w->satir) return true;
+    const uint32_t x = s.kenar + s.ic + sutun * s.hg, y = s.kenar + s.baslik_y + s.ic + satir * s.hy;
+    gosteri::yuzeye_harf(w->p, w->g, x, y, kod, renk(s, rgb), s.govde_rengi);
+    kirlet_ic(s, static_cast<int64_t>(w->x) + x, static_cast<int64_t>(w->y) + y, s.hg, s.hy);
     return true;
 }
 void birlestirici_gorevi(void*)
@@ -432,7 +460,7 @@ bool kur(const Kurulum& k)
 }
 bool etkin() { return etkin_mi; }
 void kirlet(uint32_t x, uint32_t y, uint32_t g, uint32_t v) { kirlet_ic(sahne, x, y, g, v); }
-uint32_t ac(const char* baslik, uint32_t sutun, uint32_t satir)
+uint32_t ac(const char* baslik, uint32_t sutun, uint32_t satir, uint32_t ozellik, int32_t ic_x, int32_t ic_y)
 {
     if (!etkin_mi || sutun < 4 || !satir || sutun > 240 || satir > 120) return 0;
     Pencere t;
@@ -449,9 +477,7 @@ uint32_t ac(const char* baslik, uint32_t sutun, uint32_t satir)
     uint32_t no;
     {
         kilit::KilitliBolge bolge(pencere_kilidi);
-        const int32_t kayma = static_cast<int32_t>(sahne.sonraki_no % AZAMI * 2 * sahne.hy);
-        t.x = static_cast<int32_t>((sahne.g - t.g) / 2) + kayma;
-        t.y = static_cast<int32_t>((sahne.v - t.v) / 2) + kayma;
+        yerlestir(sahne, t, ozellik, ic_x, ic_y);
         no = ekle(sahne, t);
     }
     if (!no) obek::birak(t.p);
@@ -471,7 +497,7 @@ bool kapat(uint32_t no)
     uint32_t* p;
     {
         kilit::KilitliBolge bolge(pencere_kilidi);
-        p = cikar(sahne, no);
+        p = kapat_ic(sahne, no);
     }
     if (!p) return false;
     obek::birak(p);
@@ -492,6 +518,11 @@ bool yaz(uint32_t no, uint32_t sutun, uint32_t satir, const char* metin, uint32_
     kilit::KilitliBolge bolge(pencere_kilidi);
     return yaz_ic(sahne, no, sutun, satir, metin, rgb);
 }
+bool harf(uint32_t no, uint32_t sutun, uint32_t satir, uint32_t kod, uint32_t rgb)
+{
+    kilit::KilitliBolge bolge(pencere_kilidi);
+    return harf_ic(sahne, no, sutun, satir, kod, rgb);
+}
 uint32_t listele(Bilgi* b, uint32_t azami)
 {
     kilit::KilitliBolge bolge(pencere_kilidi);
@@ -504,6 +535,7 @@ uint32_t listele(Bilgi* b, uint32_t azami)
         b[n].g = w.g;
         b[n].v = w.v;
         b[n].odakta = n + 1 == sahne.adet;
+        b[n].kalici = w.kalici;
         for (uint32_t i = 0; i < BASLIK_AZAMI; i++) b[n].baslik[i] = w.baslik[i];
     }
     return n;
@@ -680,12 +712,35 @@ void oz_sinama()
     dogrula(s, tampon, "pencereye yazilan yazi");
     sina(yaz_ic(s, d, 0, 1, "x", 0xFFFFFF) && yaz_ic(s, d, 5, 0, "x", 0xFFFFFF) && pd->p[36 * PG + 6] == 0x02000000 + 36 * PG + 6 && !yaz_ic(s, 77, 0, 0, "x", 0xFFFFFF) && say(0, 0, 0, 0) == 0,
          "pencere disina yazilmaz");
+    pd->sutun = 6;
+    sina(harf_ic(s, d, 5, 0, 'a', 0xFFFFFF) && pd->p[24 * PG + 46] != 0x02000000 + 24 * PG + 46 && pd->p[24 * PG + 54] == 0x02000000 + 24 * PG + 54, "pencereye tek harf");
+    dogrula(s, tampon, "tek harf yazilan pencere");
+    sina(harf_ic(s, d, 6, 0, 'a', 0xFFFFFF) && harf_ic(s, d, 0, 1, 'a', 0xFFFFFF) && pd->p[24 * PG + 54] == 0x02000000 + 24 * PG + 54 && pd->p[36 * PG + 6] == 0x02000000 + 36 * PG + 6 && !harf_ic(s, 77, 0, 0, 'a', 0xFFFFFF) && say(0, 0, 0, 0) == 0,
+         "tek harf pencere disina yazilmaz");
     one_al_ic(s, c);
     sina(kose(c) == s.odak_rengi && kose(d) == s.sonuk_rengi, "odak degisince cerceve");
     dogrula(s, tampon, "odagi degisen pencereler");
     cikar(s, c);
     sina(kose(d) == s.odak_rengi, "kapaninca odak alttakine gecer");
     dogrula(s, tampon, "odagi devralan pencere");
+    Pencere taslak;
+    taslak.g = 40;
+    taslak.v = 30;
+    yerlestir(s, taslak, YERLI, 50, 60);
+    sina(taslak.x == 44 && taslak.y == 36 && !taslak.kalici, "yerli pencerenin icerigi istenen yere gelir");
+    yerlestir(s, taslak, KALICI, 50, 60);
+    sina(taslak.x == 30 + static_cast<int32_t>(s.sonraki_no % AZAMI) * 24 && taslak.y == 20 + static_cast<int32_t>(s.sonraki_no % AZAMI) * 24 && taslak.kalici, "yersiz pencere ortadan kayarak acilir");
+    pd->kalici = true;
+    pd->cerceve = 0;
+    odagi_ciz(s);
+    sina(isabet(s, *pd, pd->x + static_cast<int32_t>(PG) - 1, pd->y) == BASLIK && isabet(s, *pd, pd->x + static_cast<int32_t>(PG) - 1, pd->y + 19) == BASLIK, "kalici pencerede kapat kutusu basliktir");
+    imleci_gotur(pd->x + static_cast<int32_t>(PG) - 3, pd->y + 5);
+    sina(fare_isle(s, 0, 0, true, true) == 0 && s.suruklenen == d, "kalici pencere kapat yerinden suruklenir");
+    fare_isle(s, 0, 0, false, false);
+    sina(!kapat_ic(s, d) && s.adet == 1 && !kapat_ic(s, 77), "kalici pencere kapanmaz");
+    pd->kalici = false;
+    sina(kapat_ic(s, d) == govde + govde_boyu && s.adet == 0, "kalici olmayan kapanir");
+    dogrula(s, tampon, "kapanan son pencere");
     obek::birak(bellek);
     seri::yaz("pencere oz sinama: ");
     seri::yaz_sayi(sinanan);

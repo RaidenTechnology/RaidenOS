@@ -5,6 +5,7 @@ namespace pencere {
 
 constexpr uint32_t AZAMI = 8;
 constexpr uint32_t BASLIK_AZAMI = 24;
+constexpr uint32_t KALICI = 1, YERLI = 2;
 struct Kurulum {
     volatile uint32_t* ekran;
     uint32_t* masaustu;
@@ -17,18 +18,19 @@ struct Bilgi {
     uint32_t no;
     int32_t x, y;
     uint32_t g, v;
-    bool odakta;
+    bool odakta, kalici;
     char baslik[BASLIK_AZAMI];
 };
 bool kur(const Kurulum& k);
 bool etkin();
 void kirlet(uint32_t x, uint32_t y, uint32_t g, uint32_t v);
-uint32_t ac(const char* baslik, uint32_t sutun, uint32_t satir);
+uint32_t ac(const char* baslik, uint32_t sutun, uint32_t satir, uint32_t ozellik = 0, int32_t ic_x = 0, int32_t ic_y = 0);
 uint32_t sistem_ac();
 bool kapat(uint32_t no);
 bool tasi(uint32_t no, int32_t x, int32_t y);
 bool one_al(uint32_t no);
 bool yaz(uint32_t no, uint32_t sutun, uint32_t satir, const char* metin, uint32_t rgb);
+bool harf(uint32_t no, uint32_t sutun, uint32_t satir, uint32_t kod, uint32_t rgb);
 uint32_t listele(Bilgi* b, uint32_t azami);
 void imlec_yaz();
 void oz_sinama();

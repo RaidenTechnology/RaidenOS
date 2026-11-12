@@ -497,15 +497,24 @@ struct Konsol {
     uint32_t x, y, sutun = 0, satir = 0;
     uint16_t tampon[KONSOL_AZAMI_SATIR][KONSOL_AZAMI_SUTUN];
     uint32_t c = 0, r = 0;
+    uint32_t pencere = 0;
     bool imlec_yanik = false;
     bool ciz = true;
     uint32_t kod = 0;
     int kalan = 0, kacis = 0;
 };
 Konsol k;
+void konsol_ciz(uint32_t c, uint32_t r, uint32_t kod, Rgb renk)
+{
+    if (!k.pencere) {
+        harf(k.x + c * hg, k.y + r * hy, kod, renk);
+        return;
+    }
+    pencere::harf(k.pencere, c, r, kod, static_cast<uint32_t>(renk.r) << 16 | static_cast<uint32_t>(renk.g) << 8 | renk.b);
+}
 void konsol_hucresi(uint32_t c, uint32_t r)
 {
-    if (k.ciz) harf(k.x + c * hg, k.y + r * hy, k.tampon[r][c], KONSOL_YAZI);
+    if (k.ciz) konsol_ciz(c, r, k.tampon[r][c], KONSOL_YAZI);
 }
 void imleci_sondur()
 {
@@ -605,6 +614,20 @@ bool konsol_kur(uint32_t x, uint32_t y, uint32_t alt)
     k.ciz = false;
     seri::ayna_kur(konsol_bayt);
     return true;
+}
+void konsolu_pencereye_tasi()
+{
+    if (!k.sutun) return;
+    const uint32_t no = pencere::ac("terminal", k.sutun, k.satir, pencere::KALICI | pencere::YERLI, static_cast<int32_t>(k.x), static_cast<int32_t>(k.y));
+    if (!no) return;
+    const uint32_t ic = olcekli(6), x0 = k.x - ic, y0 = k.y - ic - hy / 2;
+    const uint32_t g = k.sutun * hg + 2 * ic + 1, v = k.satir * hy + 2 * ic + hy / 2 + 1, z = piksel(ZEMIN);
+    {
+        CizimKorumasi koruma(x0, y0, g, v);
+        for (uint32_t y = y0; y < y0 + v; y++)
+            for (uint32_t x = x0; x < x0 + g; x++) fb[y * ekran->satir_piksel + x] = z;
+    }
+    k.pencere = no;
 }
 void konsol_ac()
 {
@@ -830,6 +853,7 @@ void toplanma_gorevi(void*)
         obek::birak(sahne);
     }
     sahne = nullptr;
+    if (birlesik) konsolu_pencereye_tasi();
     konsol_ac();
     toplandi = true;
     seri::yaz("Toplanma  : ");
@@ -880,6 +904,10 @@ void zemin_ciz(const BootFramebuffer& e)
 
 }
 
+void yuzeye_harf(uint32_t* hedef, uint32_t adim, uint32_t x, uint32_t y, uint32_t kod, uint32_t on, uint32_t zemin)
+{
+    harf_ciz(hedef, adim, x, y, kod, on, zemin);
+}
 uint32_t yuzeye_yaz(uint32_t* hedef, uint32_t adim, uint32_t x, uint32_t y, const char* metin, uint32_t on, uint32_t zemin, uint32_t sinir)
 {
     while (*metin && x + hg <= sinir) {
@@ -964,7 +992,7 @@ void kalp_atisi(bool yanik)
     if (!k.sutun) return;
     cpu::KesmesizBolge bolge;
     if (yanik && k.c < k.sutun) {
-        harf(k.x + k.c * hg, k.y + k.r * hy, '_', IMLEC);
+        konsol_ciz(k.c, k.r, '_', IMLEC);
         k.imlec_yanik = true;
     } else {
         imleci_sondur();
