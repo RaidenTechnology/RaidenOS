@@ -13,11 +13,12 @@ namespace {
 constexpr uint8_t PROTO_TCP = 6;
 constexpr uint8_t F_FIN = 1, F_SYN = 2, F_RST = 4, F_PSH = 8, F_ACK = 16;
 constexpr uint32_t BASLIK = 20, MSS = 1460, MSS_VARSAYILAN = 536, ALIM_BOY = 4096;
-constexpr int BAGLANTI_ADET = 4, YOKLAMA_ADET = 32;
+constexpr int BAGLANTI_ADET = 12, YOKLAMA_ADET = 32;
+constexpr uint32_t BIRIKIM_AZAMI = 2;
 constexpr uint32_t SYN_RTO_MS = 1000, VERI_RTO_MS = 500;
 constexpr int SYN_DENEME = 3, VERI_DENEME = 5, FIN_DENEME = 3;
 constexpr uint32_t PENCERE_BEKLE_MS = 5000, KARSI_FIN_BEKLE_MS = 2000;
-enum class Durum : uint8_t { Bos, SynGitti, Kurulu, FinGitti, KarsiKapatti, SonAck, Bitti, Reddedildi, Koptu };
+enum class Durum : uint8_t { Bos, SynGitti, SynAlindi, Kurulu, FinGitti, KarsiKapatti, SonAck, Bitti, Reddedildi, Koptu };
 struct Baglanti {
     volatile Durum durum;
     uint32_t uzak_ip;
@@ -27,11 +28,21 @@ struct Baglanti {
     volatile uint32_t snd_wnd;
     uint32_t mss;
     bool karsi_fin;
+    int8_t dinleyici;
+    uint8_t deneme;
+    uint32_t yas;
+    uint64_t syn_ms;
     uint32_t alim_bas;
     volatile uint32_t alim_dolu;
     uint8_t alim[ALIM_BOY];
 };
 Baglanti baglantilar[BAGLANTI_ADET];
+struct Dinleyici {
+    bool dolu;
+    uint16_t port;
+};
+Dinleyici dinleyiciler[DINLEYICI_AZAMI];
+uint32_t yas_sayaci = 0;
 struct Yoklama {
     bool dolu;
     volatile bool bitti;
@@ -73,6 +84,8 @@ uint16_t kaynak_port_al()
             if (c.durum != Durum::Bos && c.yerel_port == p) bos = false;
         for (const auto& y : yoklamalar)
             if (y.dolu && y.kaynak == p) bos = false;
+        for (const auto& d : dinleyiciler)
+            if (d.dolu && d.port == p) bos = false;
         if (bos) return p;
     }
 }
@@ -107,6 +120,10 @@ void ack_gonder(const Baglanti& c)
 void rst_gonder(const Baglanti& c)
 {
     kesim_gonder(c.uzak_ip, c.yerel_port, c.uzak_port, c.snd_nxt, c.rcv_nxt, F_RST | F_ACK, 0, nullptr, 0);
+}
+void synack_gonder(const Baglanti& c)
+{
+    kesim_gonder(c.uzak_ip, c.yerel_port, c.uzak_port, c.snd_una, c.rcv_nxt, F_SYN | F_ACK, alim_bos(c), nullptr, 0);
 }
 uint32_t mss_oku(const uint8_t* s, uint32_t baslik)
 {
@@ -154,6 +171,23 @@ void baglanti_al(Baglanti& c, const Kesim& g)
         c.durum = Durum::Kurulu;
         ack_gonder(c);
         return;
+    }
+    if (c.durum == Durum::SynAlindi) {
+        if (g.bayrak & F_RST) {
+            if (g.seq == c.rcv_nxt) c.durum = Durum::Bos;
+            return;
+        }
+        if (g.bayrak & F_SYN) {
+            if (g.seq + 1 == c.rcv_nxt) synack_gonder(c);
+            return;
+        }
+        if (!(g.bayrak & F_ACK)) return;
+        if (g.ack != c.snd_nxt) {
+            kesim_gonder(c.uzak_ip, c.yerel_port, c.uzak_port, g.ack, 0, F_RST, 0, nullptr, 0);
+            return;
+        }
+        c.snd_una = g.ack;
+        c.durum = Durum::Kurulu;
     }
     if (c.durum == Durum::Bitti || c.durum == Durum::Reddedildi || c.durum == Durum::Koptu) {
         if (c.durum == Durum::Bitti && (g.bayrak & F_FIN)) ack_gonder(c);
@@ -223,6 +257,50 @@ bool yoklama_al(uint32_t kaynak, const Kesim& g)
     }
     return false;
 }
+bool pasif_ac(uint32_t kaynak, const Kesim& g)
+{
+    int d = -1;
+    for (int i = 0; i < DINLEYICI_AZAMI; i++)
+        if (dinleyiciler[i].dolu && dinleyiciler[i].port == g.hedef_port) d = i;
+    if (d < 0 || (g.bayrak & (F_SYN | F_ACK | F_RST | F_FIN)) != F_SYN) return false;
+    Baglanti* bos = nullptr;
+    Baglanti* eski = nullptr;
+    uint32_t birikim = 0;
+    for (auto& c : baglantilar) {
+        if (c.durum == Durum::Bos) {
+            if (!bos) bos = &c;
+            continue;
+        }
+        if (c.dinleyici != d) continue;
+        birikim++;
+        if (c.durum == Durum::SynAlindi && (!eski || c.yas < eski->yas)) eski = &c;
+    }
+    if (birikim >= BIRIKIM_AZAMI || !bos) {
+        if (!eski) return true;
+        eski->durum = Durum::Bos;
+        bos = eski;
+    }
+    Baglanti& c = *bos;
+    const uint32_t isn = isn_uret();
+    c.uzak_ip = kaynak;
+    c.uzak_port = g.kaynak_port;
+    c.yerel_port = g.hedef_port;
+    c.snd_una = isn;
+    c.snd_nxt = isn + 1;
+    c.rcv_nxt = g.seq + 1;
+    c.snd_wnd = g.pencere;
+    c.mss = mss_oku(g.ham, g.baslik);
+    c.karsi_fin = false;
+    c.dinleyici = static_cast<int8_t>(d);
+    c.deneme = 1;
+    c.yas = ++yas_sayaci;
+    c.syn_ms = zaman::ms();
+    c.alim_bas = 0;
+    c.alim_dolu = 0;
+    c.durum = Durum::SynAlindi;
+    synack_gonder(c);
+    return true;
+}
 Baglanti* baglanti_bul(uint32_t ip, uint16_t uzak, uint16_t yerel)
 {
     for (auto& c : baglantilar)
@@ -244,6 +322,7 @@ Baglanti* baslat(uint32_t ip, uint16_t port)
         c.snd_wnd = 0;
         c.mss = MSS_VARSAYILAN;
         c.karsi_fin = false;
+        c.dinleyici = -1;
         c.alim_bas = 0;
         c.alim_dolu = 0;
         c.durum = Durum::SynGitti;
@@ -376,6 +455,67 @@ void birak(int t)
     if (c->durum != Durum::Bitti && c->durum != Durum::Reddedildi && c->durum != Durum::Koptu) rst_gonder(*c);
     c->durum = Durum::Bos;
 }
+
+Sonuc dinle(uint16_t port, int& d)
+{
+    if (!port) return Sonuc::Kapali;
+    cpu::KesmesizBolge bolge;
+    int bos = -1;
+    for (int i = 0; i < DINLEYICI_AZAMI; i++) {
+        if (dinleyiciler[i].dolu && dinleyiciler[i].port == port) return Sonuc::Dolu;
+        if (!dinleyiciler[i].dolu && bos < 0) bos = i;
+    }
+    if (bos < 0) return Sonuc::Dolu;
+    dinleyiciler[bos] = {true, port};
+    d = bos;
+    return Sonuc::Tamam;
+}
+Sonuc kabul(int d, int& t, uint32_t zaman_asimi_ms, Uc* uc)
+{
+    if (d < 0 || d >= DINLEYICI_AZAMI) return Sonuc::Kapali;
+    const uint64_t bitis = zaman::ms() + zaman_asimi_ms;
+    for (;;) {
+        {
+            cpu::KesmesizBolge bolge;
+            if (!dinleyiciler[d].dolu) return Sonuc::Kapali;
+            const uint64_t simdi = zaman::ms();
+            for (auto& c : baglantilar) {
+                if (c.durum == Durum::Bos || c.dinleyici != d) continue;
+                if (c.durum == Durum::Kurulu || c.durum == Durum::KarsiKapatti) {
+                    c.dinleyici = -1;
+                    t = static_cast<int>(&c - baglantilar);
+                    if (uc) *uc = {c.uzak_ip, c.uzak_port};
+                    return Sonuc::Tamam;
+                }
+                if (c.durum != Durum::SynAlindi) {
+                    c.durum = Durum::Bos;
+                    continue;
+                }
+                if (simdi - c.syn_ms < SYN_RTO_MS << (c.deneme - 1)) continue;
+                if (c.deneme >= SYN_DENEME) {
+                    c.durum = Durum::Bos;
+                    continue;
+                }
+                c.deneme++;
+                c.syn_ms = simdi;
+                synack_gonder(c);
+            }
+        }
+        if (zaman::ms() >= bitis) return Sonuc::ZamanAsimi;
+        zaman::bekle_ms(1);
+    }
+}
+void dinlemeyi_kapat(int d)
+{
+    if (d < 0 || d >= DINLEYICI_AZAMI) return;
+    cpu::KesmesizBolge bolge;
+    dinleyiciler[d].dolu = false;
+    for (auto& c : baglantilar) {
+        if (c.durum == Durum::Bos || c.dinleyici != d) continue;
+        if (c.durum != Durum::Koptu) rst_gonder(c);
+        c.durum = Durum::Bos;
+    }
+}
 Sonuc tara(uint32_t hedef, uint16_t bas, uint16_t son, TaramaBildirimi bildirim, void* baglam, TaramaOzeti& ozet, const volatile bool* iptal)
 {
     ozet = {0, 0, 0};
@@ -454,6 +594,7 @@ void al(uint32_t kaynak, const uint8_t* s, uint32_t n)
         return;
     }
     if (yoklama_al(kaynak, g)) return;
+    if (pasif_ac(kaynak, g)) return;
     if (g.bayrak & F_RST) return;
     if (g.bayrak & F_ACK) {
         kesim_gonder(kaynak, g.hedef_port, g.kaynak_port, g.ack, 0, F_RST, 0, nullptr, 0);
@@ -645,6 +786,103 @@ void oz_sinama()
     y = {};
     tarama_acik = false;
     durum++;
+    int d = -1, d2 = -1, t = -1;
+    sina(dinle(0, d) == Sonuc::Kapali, "tcp: sifir port dinlendi");
+    sina(dinle(8080, d) == Sonuc::Tamam && dinle(8080, d2) == Sonuc::Dolu, "tcp: ayni port iki kez dinlendi");
+    sina(kabul(d, t, 0) == Sonuc::ZamanAsimi, "tcp: bos dinleyici baglanti verdi");
+    sina(kabul(-1, t, 0) == Sonuc::Kapali && kabul(DINLEYICI_AZAMI, t, 0) == Sonuc::Kapali && kabul(d + 1, t, 0) == Sonuc::Kapali, "tcp: gecersiz dinleyici kabul etti");
+    Baglanti* gp = baslat(T_IP, 81);
+    sina(gp && gp->dinleyici == -1, "tcp: giden baglanti dinleyiciye bagli");
+    ver(kesim_kur(81, gp->yerel_port, T_ISN, gp->snd_nxt, F_SYN | F_ACK));
+    sina(gp->durum == Durum::Kurulu && kabul(d, t, 0) == Sonuc::ZamanAsimi, "tcp: giden baglanti dinleyiciye verildi");
+    gp->durum = Durum::Bos;
+    durum++;
+    ver(kesim_kur(5000, 8080, 700, 0, F_SYN));
+    sina(yakalanan_boy == BASLIK + 4 && y_bayrak() == (F_SYN | F_ACK) && y_ack() == 701 && yakalanan[20] == 2 && al16(yakalanan + 22) == MSS, "tcp: SYN-ACK yanlis");
+    sina(!ag::saglama_sozde(ag::bizim_ip(), T_IP, PROTO_TCP, yakalanan, yakalanan_boy), "tcp: SYN-ACK saglamasi yanlis");
+    const uint32_t sisn = y_seq();
+    Baglanti* sp = baglanti_bul(T_IP, 5000, 8080);
+    sina(sp && sp->durum == Durum::SynAlindi && sp->dinleyici == d, "tcp: yarim baglanti kurulmadi");
+    sina(kabul(d, t, 0) == Sonuc::ZamanAsimi, "tcp: yarim baglanti verildi");
+    ver(kesim_kur(5000, 8080, 700, 0, F_SYN));
+    sina(y_bayrak() == (F_SYN | F_ACK) && y_seq() == sisn && y_ack() == 701, "tcp: tekrar SYN'e SYN-ACK yinelenmedi");
+    ver(kesim_kur(5000, 8080, 650, 0, F_SYN));
+    sina(!yakalanan_boy && sp->durum == Durum::SynAlindi, "tcp: baska sirali SYN islendi");
+    ver(kesim_kur(5000, 8080, 701, sisn + 9, F_ACK));
+    sina(y_bayrak() == F_RST && y_seq() == sisn + 9 && sp->durum == Durum::SynAlindi, "tcp: yanlis onay kabul edildi");
+    ver(kesim_kur(5000, 8080, 702, 0, F_RST));
+    sina(sp->durum == Durum::SynAlindi, "tcp: sirasi yanlis RST yarim baglantiyi kapatti");
+    ver(kesim_kur(5000, 8080, 701, sisn + 1, F_PSH, "x", 1));
+    sina(!yakalanan_boy && sp->durum == Durum::SynAlindi, "tcp: onaysiz kesim baglanti kurdu");
+    ver(kesim_kur(5000, 8080, 701, sisn + 1, F_ACK | F_PSH, "hi", 2));
+    sina(sp->durum == Durum::Kurulu && y_ack() == 703 && sp->alim_dolu == 2, "tcp: ucuncu adim islenmedi");
+    Uc uc{};
+    sina(kabul(d, t, 0, &uc) == Sonuc::Tamam && &baglantilar[t] == sp && sp->dinleyici == -1 && uc.ip == T_IP && uc.port == 5000, "tcp: kurulan baglanti verilmedi");
+    sina(oku_esit(*sp, "hi", 2), "tcp: ilk veri okunmadi");
+    sina(kabul(d, t, 0) == Sonuc::ZamanAsimi, "tcp: baglanti iki kez verildi");
+    sp->durum = Durum::Bos;
+    durum++;
+    sina(dinle(8081, d2) == Sonuc::Tamam, "tcp: ikinci dinleyici acilmadi");
+    ver(kesim_kur(5001, 8081, 40, 0, F_SYN));
+    Baglanti* ip2 = baglanti_bul(T_IP, 5001, 8081);
+    sina(ip2 && ip2->dinleyici == d2, "tcp: ikinci dinleyiciye baglanti gelmedi");
+    ver(kesim_kur(5001, 8081, 41, ip2->snd_nxt, F_ACK));
+    sina(ip2->durum == Durum::Kurulu && kabul(d, t, 0) == Sonuc::ZamanAsimi, "tcp: baska dinleyicinin baglantisi verildi");
+    dinlemeyi_kapat(d2);
+    sina(ip2->durum == Durum::Bos && y_bayrak() == (F_RST | F_ACK), "tcp: kabul edilmemis baglanti kapanmadi");
+    durum++;
+    ver(kesim_kur(6001, 8080, 100, 0, F_SYN));
+    ver(kesim_kur(6002, 8080, 200, 0, F_SYN));
+    sina(baglanti_bul(T_IP, 6001, 8080) && baglanti_bul(T_IP, 6002, 8080), "tcp: birikim dolmadan SYN reddedildi");
+    ver(kesim_kur(6003, 8080, 300, 0, F_SYN));
+    sina(y_bayrak() == (F_SYN | F_ACK) && !baglanti_bul(T_IP, 6001, 8080) && baglanti_bul(T_IP, 6002, 8080) && baglanti_bul(T_IP, 6003, 8080), "tcp: en eski yarim baglanti atilmadi");
+    Baglanti* b2 = baglanti_bul(T_IP, 6002, 8080);
+    Baglanti* b3 = baglanti_bul(T_IP, 6003, 8080);
+    ver(kesim_kur(6002, 8080, 201, b2->snd_nxt, F_ACK));
+    ver(kesim_kur(6003, 8080, 301, b3->snd_nxt, F_ACK));
+    sina(b2->durum == Durum::Kurulu && b3->durum == Durum::Kurulu, "tcp: birikimdeki el sikismalar bitmedi");
+    ver(kesim_kur(6004, 8080, 400, 0, F_SYN));
+    sina(!yakalanan_boy && !baglanti_bul(T_IP, 6004, 8080), "tcp: dolu birikime SYN alindi");
+    ver(kesim_kur(6002, 8080, 201, 0, F_RST));
+    sina(b2->durum == Durum::Koptu, "tcp: birikimde RST islenmedi");
+    sina(kabul(d, t, 0) == Sonuc::Tamam && &baglantilar[t] == b3, "tcp: birikimdeki baglanti verilmedi");
+    sina(kabul(d, t, 0) == Sonuc::ZamanAsimi && b2->durum == Durum::Bos, "tcp: kopan birikim temizlenmedi");
+    b3->durum = Durum::Bos;
+    durum++;
+    ver(kesim_kur(7001, 8080, 900, 0, F_SYN));
+    Baglanti* yp = baglanti_bul(T_IP, 7001, 8080);
+    const uint32_t yisn = y_seq();
+    yakalanan_boy = 0;
+    sina(kabul(d, t, 0) == Sonuc::ZamanAsimi && !yakalanan_boy, "tcp: SYN-ACK erken yinelendi");
+    yp->syn_ms -= SYN_RTO_MS;
+    sina(kabul(d, t, 0) == Sonuc::ZamanAsimi && y_bayrak() == (F_SYN | F_ACK) && y_seq() == yisn && yp->deneme == 2, "tcp: SYN-ACK yeniden gonderilmedi");
+    yp->syn_ms -= SYN_RTO_MS;
+    yakalanan_boy = 0;
+    sina(kabul(d, t, 0) == Sonuc::ZamanAsimi && !yakalanan_boy && yp->deneme == 2, "tcp: SYN-ACK araligi ikiye katlanmadi");
+    yp->syn_ms -= SYN_RTO_MS;
+    sina(kabul(d, t, 0) == Sonuc::ZamanAsimi && yakalanan_boy && yp->deneme == 3, "tcp: ikinci SYN-ACK yinelemesi yok");
+    yp->syn_ms -= 2 * SYN_RTO_MS;
+    yakalanan_boy = 0;
+    sina(kabul(d, t, 0) == Sonuc::ZamanAsimi && yp->durum == Durum::SynAlindi && !yakalanan_boy, "tcp: yarim baglanti erken atildi");
+    yp->syn_ms -= 2 * SYN_RTO_MS;
+    sina(kabul(d, t, 0) == Sonuc::ZamanAsimi && yp->durum == Durum::Bos && !yakalanan_boy, "tcp: suresi dolan yarim baglanti kaldi");
+    durum++;
+    ver(kesim_kur(7002, 8080, 50, 0, F_SYN | F_FIN));
+    sina(y_bayrak() == (F_RST | F_ACK) && !baglanti_bul(T_IP, 7002, 8080), "tcp: SYN+FIN baglanti acti");
+    ver(kesim_kur(7002, 8080, 50, 1234, F_ACK));
+    sina(y_bayrak() == F_RST && y_seq() == 1234 && !baglanti_bul(T_IP, 7002, 8080), "tcp: dinleyiciye yalniz ACK baglanti acti");
+    ver(kesim_kur(7003, 8080, 60, 0, F_SYN));
+    Baglanti* kp = baglanti_bul(T_IP, 7003, 8080);
+    yakalanan_boy = 0;
+    dinlemeyi_kapat(d);
+    sina(kp && kp->durum == Durum::Bos && (y_bayrak() & F_RST), "tcp: dinleyici kapaninca yarim baglanti kaldi");
+    ver(kesim_kur(7004, 8080, 70, 0, F_SYN));
+    sina(y_bayrak() == (F_RST | F_ACK) && kabul(d, t, 0) == Sonuc::Kapali, "tcp: kapali dinleyici baglanti aldi");
+    int dd[DINLEYICI_AZAMI];
+    for (int i = 0; i < DINLEYICI_AZAMI; i++) sina(dinle(static_cast<uint16_t>(9000 + i), dd[i]) == Sonuc::Tamam, "tcp: dinleyici acilmadi");
+    sina(dinle(9100, d2) == Sonuc::Dolu, "tcp: dinleyici tablosu tasti");
+    for (int i = 0; i < DINLEYICI_AZAMI; i++) dinlemeyi_kapat(dd[i]);
+    durum++;
     gonderici = ag::ip_gonder;
     {
         uint32_t ayni_isn = 0, sirali_port = 0;
@@ -658,7 +896,7 @@ void oz_sinama()
     }
     seri::yaz("tcp oz sinama: ");
     seri::yaz_sayi(durum);
-    seri::yaz(" durum dogru (el sikisma, sira, RST, FIN, tampon, yoklama).\n");
+    seri::yaz(" durum dogru (el sikisma, sira, RST, FIN, tampon, yoklama, dinleme, birikim).\n");
 }
 
 }

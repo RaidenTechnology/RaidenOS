@@ -86,6 +86,7 @@ struct Surec {
     uint64_t giris, ilk_rsp;
     uint32_t yetenek;
     uint32_t tcp_maske;
+    uint32_t dinle_maske;
     uint32_t udp_maske;
     AcikDosya dosyalar[abi::DOSYA_TANITICI_AZAMI];
     uint64_t obek_son;
@@ -157,6 +158,9 @@ Surec* yuva_al()
     for (int t = 0; t < 32; t++)
         if (s.tcp_maske >> t & 1) tcp::birak(t);
     s.tcp_maske = 0;
+    for (int d = 0; d < tcp::DINLEYICI_AZAMI; d++)
+        if (s.dinle_maske >> d & 1) tcp::dinlemeyi_kapat(d);
+    s.dinle_maske = 0;
     for (int t = 0; t < udp::YUVA_AZAMI; t++) {
         if (s.udp_maske >> t & 1) udp::kapat(t);
     }
@@ -633,6 +637,47 @@ uint64_t tcp_kapat_cagrisi(Surec& s, uint64_t t)
     tcp::kapat(static_cast<int>(t));
     return 0;
 }
+bool dinle_sahibi(const Surec& s, uint64_t d) { return d < tcp::DINLEYICI_AZAMI && (s.dinle_maske >> d & 1); }
+uint64_t tcp_dinle_cagrisi(Surec& s, uint64_t port)
+{
+    if (!port || port > 65535) return HATA_DEGER;
+    if (!ag::hazir()) return hata(abi::HATA_AG_YOK);
+    int d;
+    const tcp::Sonuc r = tcp::dinle(static_cast<uint16_t>(port), d);
+    if (r != tcp::Sonuc::Tamam) return tcp_hatasi(r);
+    s.dinle_maske |= 1u << d;
+    return static_cast<uint64_t>(d);
+}
+uint64_t tcp_kabul_cagrisi(Surec& s, uint64_t d, uint64_t ms, uint64_t uc)
+{
+    if (!dinle_sahibi(s, d)) return HATA_TANITICI;
+    if (ms > UYU_AZAMI_MS) return HATA_DEGER;
+    if (uc && !kullanici_yazilir(s.kok, uc, 8)) return HATA_ADRES;
+    const uint64_t bitis = zaman::ms() + ms;
+    for (;;) {
+        const uint64_t simdi = zaman::ms();
+        const uint64_t kalan = bitis > simdi ? bitis - simdi : 0;
+        int t;
+        tcp::Uc u;
+        const tcp::Sonuc r = tcp::kabul(static_cast<int>(d), t, static_cast<uint32_t>(kalan < AG_KONTROL_MS ? kalan : AG_KONTROL_MS), &u);
+        if (r == tcp::Sonuc::Tamam) {
+            s.tcp_maske |= 1u << t;
+            const uint64_t v = static_cast<uint64_t>(u.ip) << 16 | u.port;
+            if (uc) kullaniciya_ver(s.kok, uc, reinterpret_cast<const uint8_t*>(&v), sizeof v);
+            return static_cast<uint64_t>(t);
+        }
+        if (r != tcp::Sonuc::ZamanAsimi) return tcp_hatasi(r);
+        if (s.oldur) return hata(abi::HATA_KESILDI);
+        if (!kalan) return hata(abi::HATA_ZAMAN_ASIMI);
+    }
+}
+uint64_t tcp_dinle_kapat_cagrisi(Surec& s, uint64_t d)
+{
+    if (!dinle_sahibi(s, d)) return HATA_TANITICI;
+    s.dinle_maske &= ~(1u << d);
+    tcp::dinlemeyi_kapat(static_cast<int>(d));
+    return 0;
+}
 
 struct TaramaHedefi {
     uint64_t kok, adres;
@@ -909,7 +954,8 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     Surec& s = simdiki();
     uint64_t sonuc = HATA_CAGRI;
     const bool ag_izni = s.yetenek & abi::YET_AG, tara_izni = s.yetenek & abi::YET_TARA, yaz_izni = s.yetenek & abi::YET_YAZ, yakala_izni = s.yetenek & abi::YET_YAKALA;
-    const bool sina_izni = s.yetenek & abi::YET_SINA, ekran_izni = s.yetenek & abi::YET_EKRAN;
+    const bool sina_izni = s.yetenek & abi::YET_SINA, ekran_izni = s.yetenek & abi::YET_EKRAN, dinle_izni = s.yetenek & abi::YET_DINLE;
+    const bool tcp_izni = ag_izni || dinle_izni;
     switch (no) {
     case abi::SYS_CIKIS:
         s.cikis_kodu = a1;
@@ -920,9 +966,12 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_KIMLIK: sonuc = s.kimlik; break;
     case abi::SYS_YETENEK: sonuc = s.yetenek; break;
     case abi::SYS_TCP_BAGLA: sonuc = ag_izni ? tcp_bagla_cagrisi(s, a1, a2) : HATA_IZIN; break;
-    case abi::SYS_TCP_GONDER: sonuc = ag_izni ? tcp_gonder_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
-    case abi::SYS_TCP_OKU: sonuc = ag_izni ? tcp_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
-    case abi::SYS_TCP_KAPAT: sonuc = ag_izni ? tcp_kapat_cagrisi(s, a1) : HATA_IZIN; break;
+    case abi::SYS_TCP_GONDER: sonuc = tcp_izni ? tcp_gonder_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
+    case abi::SYS_TCP_OKU: sonuc = tcp_izni ? tcp_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
+    case abi::SYS_TCP_KAPAT: sonuc = tcp_izni ? tcp_kapat_cagrisi(s, a1) : HATA_IZIN; break;
+    case abi::SYS_TCP_DINLE: sonuc = dinle_izni ? tcp_dinle_cagrisi(s, a1) : HATA_IZIN; break;
+    case abi::SYS_TCP_KABUL: sonuc = dinle_izni ? tcp_kabul_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
+    case abi::SYS_TCP_DINLE_KAPAT: sonuc = dinle_izni ? tcp_dinle_kapat_cagrisi(s, a1) : HATA_IZIN; break;
     case abi::SYS_UDP_AC: sonuc = ag_izni ? udp_ac_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_UDP_GONDER: sonuc = ag_izni ? udp_gonder_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
     case abi::SYS_UDP_OKU: sonuc = ag_izni ? udp_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
@@ -1093,6 +1142,7 @@ void listele()
         if (s.yetenek & abi::YET_SINA) seri::yaz(" +sina");
         if (s.yetenek & abi::YET_DENETIM) seri::yaz(" +denetim");
         if (s.yetenek & abi::YET_EKRAN) seri::yaz(" +ekran");
+        if (s.yetenek & abi::YET_DINLE) seri::yaz(" +dinle");
         if (s.sinanan) seri::yaz(" (sinanan)");
         if (s.durum == Durum::Calisiyor) {
             seri::yaz(s.oldur ? ": oluyor\n" : ": calisiyor\n");

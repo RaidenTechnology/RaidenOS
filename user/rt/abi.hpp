@@ -39,6 +39,9 @@ enum Cagri : long {
     SYS_PENCERE_AC,
     SYS_PENCERE_CIZ,
     SYS_PENCERE_KAPAT,
+    SYS_TCP_DINLE,
+    SYS_TCP_KABUL,
+    SYS_TCP_DINLE_KAPAT,
 };
 enum RastgeleKaynak : long { RASTGELE_ZAYIF = 0, RASTGELE_RDRAND = 1, RASTGELE_RDSEED = 2 };
 enum Yetenek : unsigned {
@@ -49,6 +52,7 @@ enum Yetenek : unsigned {
     YET_SINA = 1u << 4,
     YET_DENETIM = 1u << 5,
     YET_EKRAN = 1u << 6,
+    YET_DINLE = 1u << 7,
 };
 enum Hata : long {
     HATA_IZIN = -1,

@@ -121,7 +121,15 @@ $senaryolar = @(
                        @(864, 598, 18, 18, 30), @(703, 503, 18, 18, 30), @(704, 502, 18, 18, 30))
        SeriGirdi = "pencere ac`rcalistir ekran_sinama yok`rbekle 1500`rcalistir +ekran ekran_sinama cik`rbekle 2000`rpencere`rps`rcalistir +ekran ekran_sinama kal`rbekle 2000`rpencere`r" +
                    "oldur ekran_sinama`rpencere`rcalistir +ekran ekran_sinama kal`rbekle 2000`rpencere`rps`rbitti`r" }
-    @{ Ad = "tab";       Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("tamamlama oz sinama: 25 durum dogru", "raiden# sha256 /prog/zayif_hedef ", "  /prog/zayif_hedef", "  C++:", "raiden# ls /prog/", "tcp_sinama", "  /veri/ab", "C++ ve ELF, halka 3'te calisiyor", "kala`b `b`b `b`b `b`b `bz yaz /veri/c UC", "  /veri/c", "7006652", "seri satiri: bitti", "NOT:Panik")
+    @{ Ad = "dinle";     Test = "";          Bellek = "512M"; Sure = 120; Istemci = 18090
+       QemuEk = @("-netdev", "user,id=n0,hostfwd=tcp:127.0.0.1:18090-:8080", "-device", "virtio-net-pci,netdev=n0")
+       Bekle = @("tcp oz sinama: 21 durum dogru", "dinle_sinama: izin yok dogru", "dinle_sinama: bitti, cikis 0", "dinle_sinama: 8080 dinleniyor",
+                 "dinle_sinama: baglanti 10.0.2.2:", "dinle_sinama: alindi MERHABA-1`ndinle_sinama: ikinci DOGRU:RAIDEN-SUNUCU:MERHABA-1`n",
+                 "dinle_sinama: alindi MERHABA-2`ndinle_sinama: ikinci DOGRU:RAIDEN-SUNUCU:MERHABA-2`ndinle_sinama: bitti`n", "dinle_sinama +dinle: bitti, cikis 0",
+                 "dinle_sinama: bekliyor", "dinle_sinama +dinle: calisiyor", "(dinle_sinama): sonlandirildi", "dinle_sinama: port yeniden acildi", "seri satiri: bitti", "NOT:Panik")
+       SeriGirdi = "calistir dinle_sinama yok`rbekle 1500`rcalistir +dinle dinle_sinama sun`rbekle 20000`rcalistir +dinle dinle_sinama bekle`rbekle 1500`rps`r" +
+                   "oldur dinle_sinama`rbekle 1000`rcalistir +dinle dinle_sinama tekrar`rbekle 1500`rbitti`r" }
+    @{ Ad = "tab";       Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("tamamlama oz sinama: 26 durum dogru", "raiden# sha256 /prog/zayif_hedef ", "  /prog/zayif_hedef", "  C++:", "raiden# ls /prog/", "tcp_sinama", "  /veri/ab", "C++ ve ELF, halka 3'te calisiyor", "kala`b `b`b `b`b `b`b `bz yaz /veri/c UC", "  /veri/c", "7006652", "seri satiri: bitti", "NOT:Panik")
        SeriGirdi = (("sha`t/prog/zayif_h`t", "p`t`t`t`t", "ls /pr`t", "+yaz yaz /veri/a BIR", "+yaz yaz /veri/ab IKI", "sha256 /veri/a`t", "calistir cpp_s`t bir iki",
                      "+ya`t`t yaz /veri/c UC", "sha256 /veri/c") -join "`r$([char]1)") + "`r$([char]1)rs`r$([char]2)pr`tint(1234 * 5678)`r.cik`r$([char]1)bitti`r" }
     @{ Ad = "tabgizli";  Test = "";          Bellek = "512M"; GirisYok = $true; Bekle = @("raiden# denetim", "NOT:denetim: root ister", "seri satiri: bitti")
@@ -577,7 +585,7 @@ $senaryolar = @(
            $b = & $bolum "scarletquartz /bin"
            if (-not $b -or $b -cnotmatch "ozet: \d+ dosya, 0 atlandi; 0 yuksek, 0 orta") { "/bin oz taramasi temiz degil" }
            $b = & $bolum "scarletquartz /prog"
-           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 17 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
+           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 18 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
            # Cikis kodu: bulgu 1, kullanim ve yol hatasi 2, temiz 0. Tarama sirasi ps listesinde.
            if ($seri -cnotmatch "rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 0\n") { "cikis kodlari yanlis" }
            # Terminalden gelen yol da yon karakterini tasiyamaz.
@@ -1034,6 +1042,47 @@ function Dinleyici-Baslat([int]$port) {
     $dinleyici
 }
 
+# Konuga disaridan baglanan istemci: QEMU hostfwd ile konuktaki dinleyiciye ulasir, iki kez
+# MERHABA-n yollar, RAIDEN-SUNUCU cevabini DOGRU: ile geri yollar. Konuk dinlemiyorsa yeniden dener.
+function Istemci-Baslat([int]$port) {
+    $is = [PowerShell]::Create()
+    [void]$is.AddScript({
+        param($port)
+        $tamam = 0
+        while ($tamam -lt 2) {
+            $c = $null
+            try {
+                $c = [Net.Sockets.TcpClient]::new()
+                $c.Connect("127.0.0.1", $port)
+                $a = $c.GetStream()
+                $a.ReadTimeout = 3000
+                $m = [Text.Encoding]::ASCII.GetBytes("MERHABA-$($tamam + 1)`n")
+                $a.Write($m, 0, $m.Length)
+                $b = New-Object byte[] 256
+                $n = 0
+                while ($n -lt 256) {
+                    $k = $a.Read($b, $n, 256 - $n)
+                    if ($k -le 0) { break }
+                    $n += $k
+                    if ($b[$n - 1] -eq 10) { break }
+                }
+                $cevap = [Text.Encoding]::ASCII.GetString($b, 0, $n).Trim()
+                if ($cevap.StartsWith("RAIDEN-SUNUCU:")) {
+                    $d = [Text.Encoding]::ASCII.GetBytes("DOGRU:$cevap`n")
+                    $a.Write($d, 0, $d.Length)
+                    $tamam++
+                    Start-Sleep -Milliseconds 300
+                }
+            } catch { } finally { if ($c) { $c.Close() } }
+            Start-Sleep -Milliseconds 500
+        }
+    }).AddArgument($port)
+    [void]$is.BeginInvoke()
+    $nesne = [PSCustomObject]@{ Is = $is }
+    $nesne | Add-Member -MemberType ScriptMethod -Name Stop -Value { $this.Is.Stop(); $this.Is.Dispose() }
+    $nesne
+}
+
 # Sinama icin sahte DNS: 10.0.2.2 uzerinden konuk buna ulasir. Soruya gore hazir (cogu
 # bozuk ya da sahte) cevap yollar; gercek cozucu ve internet devrede degil.
 function Dns-Baslat([int]$port) {
@@ -1124,7 +1173,7 @@ function Lan-Baslat {
 
 # Izin veren senaryo once root olur; izin vermeyen sifirsiz kalir, kisitli kabuk da sinansin.
 function Root-Girisli($s) {
-    if ($s.GirisYok -or $s.SeriGirdi -cnotmatch '\+(ag|tara|yaz|yakala|sina|ekran)\b') { return $s.SeriGirdi }
+    if ($s.GirisYok -or $s.SeriGirdi -cnotmatch '\+(ag|tara|yaz|yakala|sina|ekran|dinle)\b') { return $s.SeriGirdi }
     $parola = if ($env:RAIDEN_ROOT_PAROLA) { $env:RAIDEN_ROOT_PAROLA } else { "raiden" }
     "root`r$parola`r$([char]1)" + $s.SeriGirdi
 }
@@ -1177,6 +1226,7 @@ $turlar = foreach ($s in $senaryolar) {
             $dinleyiciler = @(foreach ($port in @($s.Dinleyici)) { if ($port) { Dinleyici-Baslat $port } })
             if ($s.SahteDns) { $dinleyiciler += Dns-Baslat $s.SahteDns }
             if ($s.SahteLan) { $dinleyiciler += Lan-Baslat }
+            if ($s.Istemci) { $dinleyiciler += Istemci-Baslat $s.Istemci }
             try {
                 $parola_eski = $env:RAIDEN_ROOT_PAROLA
                 if ($s.RootParola) { $env:RAIDEN_ROOT_PAROLA = $s.RootParola }

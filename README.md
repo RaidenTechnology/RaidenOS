@@ -473,6 +473,13 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       Pencere sahibine bağlıdır: başka sürecin ya da çekirdeğin penceresine çizilemez, kapatılamaz. Süreç bitince ya da
       öldürülünce pencereleri kapanır; kullanıcı `x` ile kapatırsa sonraki çizimler tanıtıcı hatası alır. Başlıktaki
       denetim karakterleri `?` olur. `pencere` listesi sahibi `surec N` diye gösterir.
+- [x] TCP sunucu tarafı (`+dinle`, yalnızca root verir): `tcp_dinle`, `tcp_kabul`, `tcp_dinle_kapat`. Dinleyici
+      başına en çok 2 bekleyen bağlantı; doluysa en eski yarım bağlantı atılır, kurulmuş ama alınmamış varsa yeni
+      SYN sessizce düşer (SYN selinde tablo dolmaz). SYN-ACK 1 s, 2 s aralıkla yinelenir, sonra yarım bağlantı silinir.
+      `+dinle` dışarıya bağlanma izni vermez (`+ag` ayrı). Süreç bitince dinleyicileri ve alınmamış bağlantıları
+      kapanır. ARP: MAC bilinmeyen adrese giden paket beklemeden soru yollar, yalnızca sorulan adresin cevabı
+      öğrenilir (`dinle` senaryosu: host QEMU `hostfwd` ile konuğa bağlanır, iki mesajlaşma gidip gelir)
+- [ ] AirBlade: terminalden açılan pano; cihaz eşleme (tek kullanımlık kod), şifreli aktarım, cihaz özellikleri
 - [ ] Dosya gezgini (explorer); kalıcı diske dayanır
 
 ## Derleme ve çalıştırma

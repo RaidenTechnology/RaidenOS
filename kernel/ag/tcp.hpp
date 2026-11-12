@@ -12,6 +12,15 @@ int32_t oku(int t, void* hedef, uint32_t boy, uint32_t zaman_asimi_ms);
 void kapat(int t);
 void birak(int t);
 
+constexpr int DINLEYICI_AZAMI = 4;
+struct Uc {
+    uint32_t ip;
+    uint16_t port;
+};
+Sonuc dinle(uint16_t port, int& d);
+Sonuc kabul(int d, int& t, uint32_t zaman_asimi_ms, Uc* uc = nullptr);
+void dinlemeyi_kapat(int d);
+
 enum class PortDurumu { Acik, Kapali, Suzgecli };
 struct TaramaOzeti {
     uint32_t acik, kapali, suzgecli;

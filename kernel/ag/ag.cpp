@@ -71,6 +71,9 @@ constexpr uint32_t ARP_GIRDI = 16;
 ArpGirdisi arp_tablosu[ARP_GIRDI];
 uint32_t arp_sonraki = 0;
 volatile uint32_t arp_bekleyen = 0;
+volatile uint32_t arp_istek = 0;
+uint64_t arp_istek_ms = 0;
+constexpr uint64_t ARP_ISTEK_ARALIK_MS = 200;
 void arp_ogren(uint32_t ip, const uint8_t* mac)
 {
     cpu::KesmesizBolge bolge;
@@ -123,11 +126,20 @@ void arp_al(const uint8_t* a, uint32_t n)
     if (islem == 1) {
         arp_ogren(gon_ip, gon_mac);
         arp_gonder(2, gon_mac, gon_mac, gon_ip);
-    } else if (islem == 2 && gon_ip == arp_bekleyen) {
+    } else if (islem == 2 && (gon_ip == arp_bekleyen || gon_ip == arp_istek)) {
         arp_ogren(gon_ip, gon_mac);
+        if (gon_ip == arp_istek) arp_istek = 0;
     }
 }
 uint32_t sonraki_sicrama(uint32_t hedef) { return yerel_mi(hedef) ? hedef : ag_ayari.gecit; }
+void arp_iste(uint32_t ip)
+{
+    const uint64_t simdi = zaman::ms();
+    if (ip == arp_istek && simdi - arp_istek_ms < ARP_ISTEK_ARALIK_MS) return;
+    arp_istek = ip;
+    arp_istek_ms = simdi;
+    arp_gonder(1, YAYIN, YAYIN, ip);
+}
 bool mac_coz(uint32_t hedef, uint8_t* mac)
 {
     const uint32_t atlama = sonraki_sicrama(hedef);
@@ -286,7 +298,12 @@ bool ip_gonder(uint32_t hedef, uint8_t proto, const void* yuk, uint32_t boy)
 {
     uint8_t c[CERCEVE_AZAMI];
     uint8_t mac[6];
-    if (boy > sizeof c - ETH_BASLIK - IP_BASLIK || !arp_bul(sonraki_sicrama(hedef), mac)) return false;
+    if (boy > sizeof c - ETH_BASLIK - IP_BASLIK) return false;
+    const uint32_t atlama = sonraki_sicrama(hedef);
+    if (!arp_bul(atlama, mac)) {
+        if (ag_ayari.ip && atlama) arp_iste(atlama);
+        return false;
+    }
     const uint32_t toplam = ip_baslik_yaz(c, mac, hedef, proto, boy);
     kopyala(c + ETH_BASLIK + IP_BASLIK, yuk, boy);
     return gonderici(c, toplam);
@@ -501,6 +518,21 @@ void oz_sinama()
     cerceve_al(c, test_arp(c, 2, SINAMA_IP));
     arp_bekleyen = 0;
     sina(arp_bul(TEST_O_IP, m) && esit(m, TEST_O, 6), "ag: beklenen ARP cevabi ogrenilmedi");
+    durum++;
+    for (auto& g : arp_tablosu) g.dolu = false;
+    yakalanan_boy = 0;
+    sina(!ip_gonder(TEST_O_IP, PROTO_UDP, c, 8) && yakalanan_boy == ETH_BASLIK + ARP_BOY && al16(yakalanan + ETH_BASLIK + 6) == 1 && al32(yakalanan + ETH_BASLIK + 24) == TEST_O_IP,
+         "ag: bilinmeyen adrese ARP sorulmadi");
+    yakalanan_boy = 0;
+    ip_gonder(TEST_O_IP, PROTO_UDP, c, 8);
+    sina(!yakalanan_boy, "ag: ARP sorusu hemen yinelendi");
+    const uint32_t sahte = ip_adresi(10, 0, 2, 50);
+    const uint32_t sahte_boy = test_arp(c, 2, SINAMA_IP);
+    koy32(c + ETH_BASLIK + 14, sahte);
+    cerceve_al(c, sahte_boy);
+    sina(!arp_bul(sahte, m) && !arp_bul(TEST_O_IP, m) && arp_istek == TEST_O_IP, "ag: sorulmayan adresin ARP cevabi ogrenildi");
+    cerceve_al(c, test_arp(c, 2, SINAMA_IP));
+    sina(arp_bul(TEST_O_IP, m) && esit(m, TEST_O, 6) && !arp_istek, "ag: sorulan ARP cevabi ogrenilmedi");
     durum++;
     for (uint32_t yuk = 56; yuk <= 57; yuk++) {
         yakalanan_boy = 0;
