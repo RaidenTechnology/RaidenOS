@@ -1,0 +1,68 @@
+#include "../rt/raiden.hpp"
+
+using namespace raiden;
+
+namespace {
+
+constexpr uint64_t CEKIRDEK = 0xFFFFFFFF80000000;
+constexpr uint32_t G = 160, V = 100, BG = 40, BV = 20;
+uint32_t resim[G * V];
+uint32_t beyaz[BG * BV];
+const char ad[] = "cizim";
+
+long izinsiz()
+{
+    if (yetenekler() != 0) return 20;
+    if (pencere_ac(ad, 5, G, V) != HATA_IZIN) return 21;
+    if (pencere_ciz(1, 0, 0, 1, 1, resim) != HATA_IZIN) return 22;
+    if (pencere_kapat(1) != HATA_IZIN) return 23;
+    yaz("ekran_sinama: izin yok dogru\n");
+    return 0;
+}
+
+long izinli(bool kal)
+{
+    if (yetenekler() != YET_EKRAN) return 2;
+    if (pencere_ac(ad, 5, 0, V) != HATA_DEGER) return 3;
+    if (pencere_ac(ad, 5, G, 0) != HATA_DEGER) return 4;
+    if (pencere_ac(ad, 5, PENCERE_KENAR_AZAMI + 1, V) != HATA_DEGER) return 5;
+    if (pencere_ac(ad, 0, G, V) != HATA_DEGER) return 6;
+    if (pencere_ac(reinterpret_cast<const char*>(CEKIRDEK), 5, G, V) != HATA_ADRES) return 7;
+    if (pencere_ac(ad, 5, PENCERE_KENAR_AZAMI, PENCERE_KENAR_AZAMI) != HATA_DEGER) return 8;
+    if (pencere_ac(ad, 5, 8, V) != HATA_DEGER) return 9;
+    if (pencere_ac(ad, 5, (1ul << 32) + G, V) != HATA_DEGER || pencere_ac(ad, 5, G, (1ul << 32) + V) != HATA_DEGER) return 26;
+    const long a = pencere_ac("ciz\x1b[31m", 8, G, V);
+    if (a <= 0) return 10;
+    const long b = pencere_ac(ad, 5, 64, 16);
+    if (b <= 0 || b == a) return 11;
+    if (pencere_ac(ad, 5, 64, 16) != HATA_DOLU) return 12;
+    if (pencere_kapat(b) != 0 || pencere_kapat(b) != HATA_TANITICI) return 13;
+    if (pencere_kapat(1) != HATA_TANITICI || pencere_kapat(-1) != HATA_TANITICI) return 14;
+    if (pencere_ciz(1, 0, 0, 1, 1, resim) != HATA_TANITICI || pencere_ciz(b, 0, 0, 1, 1, resim) != HATA_TANITICI) return 15;
+    if (pencere_ciz(a, 0, 0, 2, 2, reinterpret_cast<const uint32_t*>(CEKIRDEK)) != HATA_ADRES) return 16;
+    if (pencere_ciz(a, 0, 0, PENCERE_KENAR_AZAMI, 64, resim + G * V - 1) != HATA_ADRES) return 28;
+    if (pencere_ciz(a, PENCERE_KENAR_AZAMI, 0, 1, 1, resim) != HATA_DEGER || pencere_ciz(a, 0, PENCERE_KENAR_AZAMI, 1, 1, resim) != HATA_DEGER) return 17;
+    if (pencere_ciz(a, 0, 0, PENCERE_KENAR_AZAMI + 1, 1, resim) != HATA_DEGER) return 18;
+    if (pencere_ciz(a, 0, 0, 0, 5, resim) != 0) return 19;
+    for (long t = 1; t <= 40; t++)
+        if (t != a && (pencere_ciz(t, 0, 0, 0, 0, resim) != HATA_TANITICI || pencere_kapat(t) != HATA_TANITICI)) return 27;
+    for (uint32_t y = 0; y < V; y++)
+        for (uint32_t x = 0; x < G; x++) resim[y * G + x] = (x * 255 / (G - 1)) << 16 | (y * 255 / (V - 1)) << 8 | 0x40;
+    for (uint32_t& p : beyaz) p = 0xFFFFFFFF;
+    if (pencere_ciz(a, 0, 0, G, V, resim) != 0) return 24;
+    if (pencere_ciz(a, G - 10, V - 10, BG, BV, beyaz) != 0) return 25;
+    yaz("ekran_sinama: cizildi, pencere ");
+    yaz_sayi(static_cast<uint64_t>(a));
+    yaz("\n");
+    while (kal) uyu(1000);
+    return 0;
+}
+
+}
+
+extern "C" long ana(long argc, char** argv)
+{
+    if (argc != 2) return 1;
+    if (ayni(argv[1], "yok")) return izinsiz();
+    return izinli(ayni(argv[1], "kal"));
+}

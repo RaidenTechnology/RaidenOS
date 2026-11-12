@@ -30,7 +30,7 @@ struct Izin {
     const char* ad;
     uint32_t bit;
 };
-constexpr Izin IZINLER[] = {{"+ag", abi::YET_AG}, {"+tara", abi::YET_TARA}, {"+yaz", abi::YET_YAZ}, {"+yakala", abi::YET_YAKALA}, {"+sina", abi::YET_SINA}, {"+denetim", abi::YET_DENETIM}};
+constexpr Izin IZINLER[] = {{"+ag", abi::YET_AG}, {"+tara", abi::YET_TARA}, {"+yaz", abi::YET_YAZ}, {"+yakala", abi::YET_YAKALA}, {"+sina", abi::YET_SINA}, {"+denetim", abi::YET_DENETIM}, {"+ekran", abi::YET_EKRAN}};
 bool yetenek_coz(const char* s, uint32_t& yetenek)
 {
     for (const Izin& z : IZINLER)
@@ -55,6 +55,7 @@ bool izin_verilebilir(uint32_t yetenek)
     ekle(abi::YET_YAZ, "+yaz");
     ekle(abi::YET_YAKALA, "+yakala");
     ekle(abi::YET_SINA, "+sina");
+    ekle(abi::YET_EKRAN, "+ekran");
     denetim::kaydet(denetim::Olay::YetkiReddi, 0, "kabuk", yetenek, 0, ek, b);
     return false;
 }
@@ -96,7 +97,7 @@ void yardim()
     seri::yaz("  ag                  adres, ARP tablosu, sayaclar\n");
     seri::yaz("  ping <ip> [adet]    yanki istegi (1-100, varsayilan 4)\n");
     seri::yaz("  programlar          gomulu kullanici programlari\n");
-    seri::yaz("  calistir [+ag] [+tara] [+yaz] [+yakala] [+sina] [+denetim] <program> [arg]  halka 3'te surec; izinler + ile verilir\n");
+    seri::yaz("  calistir [+ag] [+tara] [+yaz] [+yakala] [+sina] [+denetim] [+ekran] <program> [arg]  halka 3'te surec; izinler + ile verilir\n");
     seri::yaz("  rs [+ag] [+tara] [+yaz] [+yakala] [+sina] [dosya.rai]  RaidenScript: dosya yoksa etkilesimli; terminal ona gecer\n");
     seri::yaz("  ls cat hexdump mkdir rm yaz duzenle  /bin'deki RaidenScript araclari; yazan: +yaz rm /veri/a\n");
     seri::yaz("  sha256 strings entropi elf  dosya inceleme; programlar /prog altinda\n");
@@ -185,7 +186,7 @@ void calistir_komutu(int n, char* const* s)
     bool iyi = true;
     for (; i < n && s[i][0] == '+'; i++) iyi = yetenek_coz(s[i], yetenek) && iyi;
     if (!iyi || i >= n) {
-        seri::yaz("kullanim: calistir [+ag] [+tara] [+yaz] [+yakala] [+sina] [+denetim] <program> [argumanlar]; liste icin: programlar\n");
+        seri::yaz("kullanim: calistir [+ag] [+tara] [+yaz] [+yakala] [+sina] [+denetim] [+ekran] <program> [argumanlar]; liste icin: programlar\n");
         return;
     }
     if (!izin_verilebilir(yetenek)) return;
@@ -328,6 +329,10 @@ void pencere_satiri(const pencere::Bilgi& b)
     seri::yaz("x");
     seri::yaz_sayi(b.v);
     if (b.kalici) seri::yaz(" kalici");
+    if (b.sahip) {
+        seri::yaz(" surec ");
+        seri::yaz_sayi(b.sahip);
+    }
     seri::yaz(b.odakta ? " odak\n" : "\n");
 }
 void pencere_komutu(int n, char* const* s)
@@ -653,8 +658,9 @@ void tamamla_oz_sinama()
     dene("+de", 1, "+denetim ");
     dene("+", 1, "+ag");
     dene("+", 2, "+denetim");
-    dene("+", 6, "+yaz");
-    dene("+", 7, "+ag");
+    dene("+", 7, "+yaz");
+    dene("+", 8, "+ag");
+    dene("+e", 1, "+ekran ");
     dene("sha", 1, "sha256 ");
     dene("+yaz sha", 1, "+yaz sha256 ");
     dene("/pro", 1, "/prog/");

@@ -36,6 +36,9 @@ enum Cagri : long {
     SYS_RASTGELE_KAYNAK,
     SYS_AG_BILGI,
     SYS_SINA,
+    SYS_PENCERE_AC,
+    SYS_PENCERE_CIZ,
+    SYS_PENCERE_KAPAT,
 };
 enum RastgeleKaynak : long { RASTGELE_ZAYIF = 0, RASTGELE_RDRAND = 1, RASTGELE_RDSEED = 2 };
 enum Yetenek : unsigned {
@@ -45,6 +48,7 @@ enum Yetenek : unsigned {
     YET_YAKALA = 1u << 3,
     YET_SINA = 1u << 4,
     YET_DENETIM = 1u << 5,
+    YET_EKRAN = 1u << 6,
 };
 enum Hata : long {
     HATA_IZIN = -1,
@@ -115,6 +119,7 @@ struct SinamaSonucu {
     unsigned long cikti_boy;
     char cikti[SINAMA_CIKTI];
 };
+constexpr unsigned long PENCERE_SUREC_AZAMI = 2, PENCERE_KENAR_AZAMI = 1024;
 constexpr unsigned long OBEK_TABAN = 0x10000000000, OBEK_PARCA_AZAMI = 64ul * 1024 * 1024;
 
 }

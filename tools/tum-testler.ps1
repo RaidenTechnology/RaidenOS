@@ -91,7 +91,7 @@ $senaryolar = @(
     # Pencere yöneticisi: masaüstü bellek tamponuna çizilir, birleştirici kirli karoları ekrana basar.
     # [char]6 ... [char]6 arası QEMU monitör komutudur (fare düğmesi ve hareketi seri satırların arasına girer).
     @{ Ad = "pencere";   Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 60
-       Bekle = @("pencere oz sinama: 109 durum dogru", "Pencere   : birlestirici acik, 40x25 karo, gorev cubugu", "pencere 1: terminal 722,118 540x666 kalici odak", "pencere 2: sistem 554,379 220x90 odak", "pencere 3: sistem 578,403 220x90 odak",
+       Bekle = @("pencere oz sinama: 118 durum dogru", "Pencere   : birlestirici acik, 40x25 karo, gorev cubugu", "pencere 1: terminal 722,118 540x666 kalici odak", "pencere 2: sistem 554,379 220x90 odak", "pencere 3: sistem 578,403 220x90 odak",
                  "pencere 2: sistem 10,300 220x90`n", "pencere 3: sistem 10,500 220x90 odak", "pencere 2: sistem 10,300 220x90 odak", "pencere 3 kapandi", "pencere: 9 yok", "pencere: 3 yok", "pencere: 1 kapatilamaz",
                  "pencere 4: sistem 602,427 220x90 odak", "pencere 4: sistem 1264,764 220x90 odak", "pencere 4: sistem -204,0 220x90 odak", "kullanim: pencere [ac", "pencere 1: terminal 700,100 540x666 kalici`n", "seri satiri: bitti", "NOT:Panik")
        EkranPiksel = @(@(10, 300, 48, 22, 28), @(13, 325, 18, 18, 30), @(12, 502, 10, 10, 18), @(0, 0, 150, 20, 32), @(10, 60, 18, 18, 30), @(16, 0, 91, 1, 8), @(18, 328, 112, 112, 124), @(219, 311, 240, 230, 230),
@@ -112,7 +112,16 @@ $senaryolar = @(
     @{ Ad = "pencereg";  Test = "";          Bellek = "512M"; Cozunurluk = "1920x1080"; Sure = 60
        Bekle = @("Pencere   : birlestirici acik, 60x34 karo", "pencere 1: terminal 992,163 903x882 kalici`n", "pencere 2: sistem 843,515 298x114 odak", "seri satiri: bitti", "NOT:Panik"); EkranPiksel = @(@(843, 515, 150, 20, 32), @(846, 542, 18, 18, 30))
        SeriGirdi = "pencere ac`r$([char]1)pencere`r$([char]1)bitti`r" }
-    @{ Ad = "tab";       Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("tamamlama oz sinama: 24 durum dogru", "raiden# sha256 /prog/zayif_hedef ", "  /prog/zayif_hedef", "  C++:", "raiden# ls /prog/", "tcp_sinama", "  /veri/ab", "C++ ve ELF, halka 3'te calisiyor", "kala`b `b`b `b`b `b`b `bz yaz /veri/c UC", "  /veri/c", "7006652", "seri satiri: bitti", "NOT:Panik")
+    # Halka 3 programi +ekran izniyle kendi penceresine cizer; cikinca ya da oldurulunce penceresi kapanir.
+    @{ Ad = "ekran";     Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 90
+       Bekle = @("pencere oz sinama: 118 durum dogru", "ekran_sinama: izin yok dogru", "raiden# pencere`npencere 1: terminal 722,118 540x666 kalici`npencere 2: sistem 554,379 220x90 odak`nraiden# ps`n", "ekran_sinama: bitti, cikis 0", "ekran_sinama +ekran: bitti, cikis 0",
+                 "pencere 5: ciz?[31m 650,431 172x130 surec ", "(ekran_sinama): sonlandirildi`nraiden# pencere`npencere 1: terminal 722,118 540x666 kalici`npencere 2: sistem 554,379 220x90 odak`n", "pencere 7: ciz?[31m 698,479 172x130 surec ",
+                 "ekran_sinama +ekran: olduruldu", "ekran_sinama +ekran: calisiyor", "seri satiri: bitti", "NOT:$([char]27)[31m", "NOT:Panik")
+       EkranPiksel = @(@(704, 503, 0, 0, 64), @(863, 503, 255, 0, 64), @(704, 602, 0, 255, 64), @(853, 592, 238, 229, 64), @(859, 598, 255, 255, 255), @(863, 602, 255, 255, 255),
+                       @(864, 598, 18, 18, 30), @(703, 503, 18, 18, 30), @(704, 502, 18, 18, 30))
+       SeriGirdi = "pencere ac`rcalistir ekran_sinama yok`rbekle 1500`rcalistir +ekran ekran_sinama cik`rbekle 2000`rpencere`rps`rcalistir +ekran ekran_sinama kal`rbekle 2000`rpencere`r" +
+                   "oldur ekran_sinama`rpencere`rcalistir +ekran ekran_sinama kal`rbekle 2000`rpencere`rps`rbitti`r" }
+    @{ Ad = "tab";       Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("tamamlama oz sinama: 25 durum dogru", "raiden# sha256 /prog/zayif_hedef ", "  /prog/zayif_hedef", "  C++:", "raiden# ls /prog/", "tcp_sinama", "  /veri/ab", "C++ ve ELF, halka 3'te calisiyor", "kala`b `b`b `b`b `b`b `bz yaz /veri/c UC", "  /veri/c", "7006652", "seri satiri: bitti", "NOT:Panik")
        SeriGirdi = (("sha`t/prog/zayif_h`t", "p`t`t`t`t", "ls /pr`t", "+yaz yaz /veri/a BIR", "+yaz yaz /veri/ab IKI", "sha256 /veri/a`t", "calistir cpp_s`t bir iki",
                      "+ya`t`t yaz /veri/c UC", "sha256 /veri/c") -join "`r$([char]1)") + "`r$([char]1)rs`r$([char]2)pr`tint(1234 * 5678)`r.cik`r$([char]1)bitti`r" }
     @{ Ad = "tabgizli";  Test = "";          Bellek = "512M"; GirisYok = $true; Bekle = @("raiden# denetim", "NOT:denetim: root ister", "seri satiri: bitti")
@@ -568,7 +577,7 @@ $senaryolar = @(
            $b = & $bolum "scarletquartz /bin"
            if (-not $b -or $b -cnotmatch "ozet: \d+ dosya, 0 atlandi; 0 yuksek, 0 orta") { "/bin oz taramasi temiz degil" }
            $b = & $bolum "scarletquartz /prog"
-           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 16 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
+           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 17 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
            # Cikis kodu: bulgu 1, kullanim ve yol hatasi 2, temiz 0. Tarama sirasi ps listesinde.
            if ($seri -cnotmatch "rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 0\n") { "cikis kodlari yanlis" }
            # Terminalden gelen yol da yon karakterini tasiyamaz.
@@ -1115,7 +1124,7 @@ function Lan-Baslat {
 
 # Izin veren senaryo once root olur; izin vermeyen sifirsiz kalir, kisitli kabuk da sinansin.
 function Root-Girisli($s) {
-    if ($s.GirisYok -or $s.SeriGirdi -cnotmatch '\+(ag|tara|yaz|yakala|sina)\b') { return $s.SeriGirdi }
+    if ($s.GirisYok -or $s.SeriGirdi -cnotmatch '\+(ag|tara|yaz|yakala|sina|ekran)\b') { return $s.SeriGirdi }
     $parola = if ($env:RAIDEN_ROOT_PAROLA) { $env:RAIDEN_ROOT_PAROLA } else { "raiden" }
     "root`r$parola`r$([char]1)" + $s.SeriGirdi
 }

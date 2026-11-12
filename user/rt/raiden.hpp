@@ -49,6 +49,12 @@ inline long rastgele(void* hedef, uint64_t boy) { return cagri(SYS_RASTGELE, rei
 inline long rastgele_kaynak() { return cagri(SYS_RASTGELE_KAYNAK); }
 inline long ag_bilgi(AgBilgi* b) { return cagri(SYS_AG_BILGI, reinterpret_cast<uint64_t>(b)); }
 inline long sina(const SinamaIstegi* i, SinamaSonucu* s) { return cagri(SYS_SINA, reinterpret_cast<uint64_t>(i), reinterpret_cast<uint64_t>(s)); }
+inline long pencere_ac(const char* baslik, uint64_t boy, uint64_t g, uint64_t v) { return cagri(SYS_PENCERE_AC, reinterpret_cast<uint64_t>(baslik), boy, g, v); }
+inline long pencere_ciz(long t, uint32_t x, uint32_t y, uint32_t g, uint32_t v, const uint32_t* piksel)
+{
+    return cagri(SYS_PENCERE_CIZ, static_cast<uint64_t>(t), x | static_cast<uint64_t>(y) << 32, g | static_cast<uint64_t>(v) << 32, reinterpret_cast<uint64_t>(piksel));
+}
+inline long pencere_kapat(long t) { return cagri(SYS_PENCERE_KAPAT, static_cast<uint64_t>(t)); }
 inline uint64_t uzunluk(const char* s)
 {
     uint64_t n = 0;

@@ -14,6 +14,7 @@
 #include "../denetim.hpp"
 #include "../dosya/dosya.hpp"
 #include "../gorev.hpp"
+#include "../gosteri/pencere.hpp"
 #include "../surucu/seri.hpp"
 #include "../zaman.hpp"
 
@@ -165,6 +166,7 @@ Surec* yuva_al()
         d.dugum_art = 0;
     }
     yakala::kapat(s.kimlik);
+    pencere::sahibinkileri_kapat(s.kimlik);
     gorev::fpu_kur(nullptr);
     gorev::alan_kur(vmm::cekirdek_koku());
     vmm::alan_yok_et(s.kok);
@@ -539,6 +541,39 @@ uint64_t udp_oku_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy, uin
     kullaniciya_ver(s.kok, adres, veri, boy < gelen ? boy : gelen);
     return gelen;
 }
+uint64_t pencere_ac_cagrisi(Surec& s, uint64_t adres, uint64_t boy, uint64_t g, uint64_t v)
+{
+    if (!boy || boy > abi::YOL_AZAMI || g > abi::PENCERE_KENAR_AZAMI || v > abi::PENCERE_KENAR_AZAMI) return HATA_DEGER;
+    if (!kullanici_okunur(s.kok, adres, boy)) return HATA_ADRES;
+    char baslik[pencere::BASLIK_AZAMI] = {};
+    const uint64_t n = boy < pencere::BASLIK_AZAMI - 1 ? boy : pencere::BASLIK_AZAMI - 1;
+    kullanicidan_al(s.kok, adres, reinterpret_cast<uint8_t*>(baslik), n);
+    for (uint64_t i = 0; i < n; i++)
+        if (baslik[i] < 0x20 || baslik[i] > 0x7E) baslik[i] = '?';
+    if (pencere::sahip_sayisi(s.kimlik) >= abi::PENCERE_SUREC_AZAMI) return hata(abi::HATA_DOLU);
+    const int64_t no = pencere::surec_ac(baslik, static_cast<uint32_t>(g), static_cast<uint32_t>(v), s.kimlik);
+    return static_cast<uint64_t>(no);
+}
+uint64_t pencere_ciz_cagrisi(Surec& s, uint64_t no, uint64_t konum, uint64_t boyut, uint64_t kaynak)
+{
+    const uint64_t x = konum & 0xFFFFFFFF, y = konum >> 32, g = boyut & 0xFFFFFFFF, v = boyut >> 32;
+    if (no > 0xFFFFFFFF || !pencere::sahibi_mi(static_cast<uint32_t>(no), s.kimlik)) return HATA_TANITICI;
+    if (x >= abi::PENCERE_KENAR_AZAMI || y >= abi::PENCERE_KENAR_AZAMI || g > abi::PENCERE_KENAR_AZAMI || v > abi::PENCERE_KENAR_AZAMI) return HATA_DEGER;
+    if (!kullanici_okunur(s.kok, kaynak, g * v * sizeof(uint32_t))) return HATA_ADRES;
+    uint32_t parca[256];
+    for (uint64_t r = 0; r < v; r++)
+        for (uint64_t k = 0; k < g;) {
+            const uint64_t kac = g - k < 256 ? g - k : 256;
+            kullanicidan_al(s.kok, kaynak + (r * g + k) * sizeof(uint32_t), reinterpret_cast<uint8_t*>(parca), kac * sizeof(uint32_t));
+            if (!pencere::ciz(static_cast<uint32_t>(no), s.kimlik, static_cast<uint32_t>(x + k), static_cast<uint32_t>(y + r), parca, static_cast<uint32_t>(kac))) return HATA_TANITICI;
+            k += kac;
+        }
+    return 0;
+}
+uint64_t pencere_kapat_cagrisi(Surec& s, uint64_t no)
+{
+    return no <= 0xFFFFFFFF && pencere::sahip_kapat(static_cast<uint32_t>(no), s.kimlik) ? 0 : HATA_TANITICI;
+}
 uint64_t rastgele_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
 {
     if (boy > YAZ_AZAMI) return HATA_DEGER;
@@ -874,7 +909,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     Surec& s = simdiki();
     uint64_t sonuc = HATA_CAGRI;
     const bool ag_izni = s.yetenek & abi::YET_AG, tara_izni = s.yetenek & abi::YET_TARA, yaz_izni = s.yetenek & abi::YET_YAZ, yakala_izni = s.yetenek & abi::YET_YAKALA;
-    const bool sina_izni = s.yetenek & abi::YET_SINA;
+    const bool sina_izni = s.yetenek & abi::YET_SINA, ekran_izni = s.yetenek & abi::YET_EKRAN;
     switch (no) {
     case abi::SYS_CIKIS:
         s.cikis_kodu = a1;
@@ -898,6 +933,9 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_TARA: sonuc = tara_izni ? tara_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_OBEK_BUYUT: sonuc = obek_buyut_cagrisi(s, a1); break;
     case abi::SYS_SINA: sonuc = sina_izni ? sina_cagrisi(s, a1, a2) : HATA_IZIN; break;
+    case abi::SYS_PENCERE_AC: sonuc = ekran_izni ? pencere_ac_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
+    case abi::SYS_PENCERE_CIZ: sonuc = ekran_izni ? pencere_ciz_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
+    case abi::SYS_PENCERE_KAPAT: sonuc = ekran_izni ? pencere_kapat_cagrisi(s, a1) : HATA_IZIN; break;
     case abi::SYS_SATIR_OKU: sonuc = satir_oku_cagrisi(s, a1, a2); break;
     case abi::SYS_DOSYA_AC: sonuc = a3 == abi::KIP_OKU || yaz_izni ? dosya_ac_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
     case abi::SYS_DOSYA_OKU: sonuc = dosya_oku_cagrisi(s, a1, a2, a3); break;
@@ -1054,6 +1092,7 @@ void listele()
         if (s.yetenek & abi::YET_YAKALA) seri::yaz(" +yakala");
         if (s.yetenek & abi::YET_SINA) seri::yaz(" +sina");
         if (s.yetenek & abi::YET_DENETIM) seri::yaz(" +denetim");
+        if (s.yetenek & abi::YET_EKRAN) seri::yaz(" +ekran");
         if (s.sinanan) seri::yaz(" (sinanan)");
         if (s.durum == Durum::Calisiyor) {
             seri::yaz(s.oldur ? ": oluyor\n" : ": calisiyor\n");

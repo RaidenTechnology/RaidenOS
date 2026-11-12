@@ -468,7 +468,11 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       sırasıyla bir düğme düşer, odaktaki kırmızıdır, sığmayan çizilmez; düğmeye tıklamak pencereyi öne getirir, düğmeler
       arasına tıklamak alttaki pencereye geçmez. Sağ uçta açık kalma süresi (`ss:dd:sn`) saniyede bir yenilenir.
       Pencere başlıkları çubuğun altına giremez.
-- [ ] Süreçlere ekran erişimi (izinle): halka 3'teki program kendi penceresine çizer
+- [x] Süreçlere ekran erişimi (`+ekran`, yalnızca root verir): halka 3'teki program `pencere_ac`, `pencere_ciz`,
+      `pencere_kapat` çağrılarıyla en çok 2 pencere açar ve gövdesine 0xRRGGBB piksel kopyalar; çizim gövdeye kırpılır.
+      Pencere sahibine bağlıdır: başka sürecin ya da çekirdeğin penceresine çizilemez, kapatılamaz. Süreç bitince ya da
+      öldürülünce pencereleri kapanır; kullanıcı `x` ile kapatırsa sonraki çizimler tanıtıcı hatası alır. Başlıktaki
+      denetim karakterleri `?` olur. `pencere` listesi sahibi `surec N` diye gösterir.
 - [ ] Dosya gezgini (explorer); kalıcı diske dayanır
 
 ## Derleme ve çalıştırma
