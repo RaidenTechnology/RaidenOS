@@ -91,21 +91,24 @@ $senaryolar = @(
     # Pencere yöneticisi: masaüstü bellek tamponuna çizilir, birleştirici kirli karoları ekrana basar.
     # [char]6 ... [char]6 arası QEMU monitör komutudur (fare düğmesi ve hareketi seri satırların arasına girer).
     @{ Ad = "pencere";   Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 60
-       Bekle = @("pencere oz sinama: 89 durum dogru", "Pencere   : birlestirici acik, 40x25 karo", "pencere 1: terminal 722,118 540x666 kalici odak", "pencere 2: sistem 554,379 220x90 odak", "pencere 3: sistem 578,403 220x90 odak",
+       Bekle = @("pencere oz sinama: 109 durum dogru", "Pencere   : birlestirici acik, 40x25 karo, gorev cubugu", "pencere 1: terminal 722,118 540x666 kalici odak", "pencere 2: sistem 554,379 220x90 odak", "pencere 3: sistem 578,403 220x90 odak",
                  "pencere 2: sistem 10,300 220x90`n", "pencere 3: sistem 10,500 220x90 odak", "pencere 2: sistem 10,300 220x90 odak", "pencere 3 kapandi", "pencere: 9 yok", "pencere: 3 yok", "pencere: 1 kapatilamaz",
-                 "pencere 4: sistem 602,427 220x90 odak", "pencere 4: sistem 1264,780 220x90 odak", "pencere 4: sistem -204,0 220x90 odak", "kullanim: pencere [ac", "pencere 1: terminal 700,100 540x666 kalici`n", "seri satiri: bitti", "NOT:Panik")
+                 "pencere 4: sistem 602,427 220x90 odak", "pencere 4: sistem 1264,764 220x90 odak", "pencere 4: sistem -204,0 220x90 odak", "kullanim: pencere [ac", "pencere 1: terminal 700,100 540x666 kalici`n", "seri satiri: bitti", "NOT:Panik")
        EkranPiksel = @(@(10, 300, 48, 22, 28), @(13, 325, 18, 18, 30), @(12, 502, 10, 10, 18), @(0, 0, 150, 20, 32), @(10, 60, 18, 18, 30), @(16, 0, 91, 1, 8), @(18, 328, 112, 112, 124), @(219, 311, 240, 230, 230),
-                       @(700, 100, 48, 22, 28), @(708, 107, 240, 230, 230), @(1229, 111, 48, 22, 28), @(1262, 418, 10, 10, 18))
+                       @(700, 100, 48, 22, 28), @(708, 107, 240, 230, 230), @(1229, 111, 48, 22, 28), @(1262, 418, 10, 10, 18),
+                       @(2, 790, 26, 14, 22), @(5, 790, 48, 22, 28), @(126, 790, 26, 14, 22), @(129, 790, 48, 22, 28), @(250, 790, 26, 14, 22), @(253, 790, 150, 20, 32), @(400, 790, 26, 14, 22), @(5, 784, 26, 14, 22), @(1230, 789, 255, 96, 80), @(1229, 789, 26, 14, 22))
        SeriGirdi = (("pencere", "pencere ac", "pencere ac", "pencere tasi 2 10 300", "pencere tasi 3 10 500", "pencere one 2", "pencere kapat 3", "pencere kapat 9", "pencere one 3", "pencere kapat 1", "pencere ac",
                      "pencere tasi 4 5000 5000", "pencere tasi 4 -5000 -5000", "pencere tasi", "pencere tasi 1 700 100", "pencere") -join "`r$([char]1)") + "`r$([char]1)bitti`r" }
     @{ Ad = "pencerefare"; Test = "";        Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 90
        Bekle = @("pencere 2: sistem 660,440 220x90 odak", "imlec: 770 480", "pencere 3: sistem 700,500 220x90 odak", "pencere 2: sistem 660,440 220x90`n", "pencere 3: sistem 700,500 220x90`n", "pencere 3 kapandi", "pencere: 2 yok",
-                 "pencere 1: terminal 240,470 540x666 kalici odak", "pencere 1: terminal 290,490 540x666 kalici odak", "imlec: 820 500", "seri satiri: bitti", "NOT:Panik")
-       EkranPiksel = @(,@(820, 500, 255, 240, 235))
+                 "pencere 1: terminal 240,470 540x666 kalici odak", "pencere 1: terminal 290,490 540x666 kalici odak", "imlec: 820 500", "pencere 1: terminal 290,490 540x666 kalici`npencere 4: sistem 602,427 220x90 odak`nraiden> imlec`nimlec: 560 790", "pencere 4: sistem 602,427 220x90`npencere 1: terminal 290,490 540x666 kalici odak`nraiden> imlec`nimlec: 60 790", "seri satiri: bitti", "NOT:Panik")
+       EkranPiksel = @(@(60, 790, 255, 240, 235), @(5, 790, 150, 20, 32), @(129, 790, 48, 22, 28), @(560, 790, 26, 14, 22))
        SeriGirdi = "pencere ac`r$([char]1)pencere tasi 2 560 390`r$([char]1)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_move 100 50$([char]6)$([char]6)mouse_button 0$([char]6)$([char]6)mouse_move 30 30$([char]6)pencere`r$([char]1)imlec`r$([char]1)" +
                    "pencere ac`r$([char]1)pencere tasi 3 700 500`r$([char]1)pencere`r$([char]1)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)pencere`r$([char]1)" +
                    "pencere kapat 3`r$([char]1)pencere tasi 2 560 472`r$([char]1)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)pencere one 2`r$([char]1)" +
-                   "pencere tasi 1 240 470`r$([char]1)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_move 50 20$([char]6)$([char]6)mouse_button 0$([char]6)pencere`r$([char]1)imlec`r$([char]1)bitti`r" }
+                   "pencere tasi 1 240 470`r$([char]1)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_move 50 20$([char]6)$([char]6)mouse_button 0$([char]6)pencere`r$([char]1)imlec`r$([char]1)" +
+                   "pencere ac`r$([char]1)$([char]6)mouse_move -260 290$([char]6)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)pencere`r$([char]1)imlec`r$([char]1)" +
+                   "$([char]6)mouse_move -500 0$([char]6)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)pencere`r$([char]1)imlec`r$([char]1)bitti`r" }
     @{ Ad = "pencereg";  Test = "";          Bellek = "512M"; Cozunurluk = "1920x1080"; Sure = 60
        Bekle = @("Pencere   : birlestirici acik, 60x34 karo", "pencere 1: terminal 992,163 903x882 kalici`n", "pencere 2: sistem 843,515 298x114 odak", "seri satiri: bitti", "NOT:Panik"); EkranPiksel = @(@(843, 515, 150, 20, 32), @(846, 542, 18, 18, 30))
        SeriGirdi = "pencere ac`r$([char]1)pencere`r$([char]1)bitti`r" }

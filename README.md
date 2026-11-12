@@ -464,8 +464,11 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 - [x] Terminal bir pencere: açılış animasyonu bitince terminal, içeriği eski yerinde kalacak biçimde 1 numaralı
       pencereye taşınır ve eski çerçevesi silinir. Kalıcıdır: `x` imi yoktur, `pencere kapat 1` "kapatilamaz" der,
       başlığın her yerinden sürüklenir.
+- [x] Görev çubuğu: ekranın altında, pencerelerin üstünde ve imlecin altında ayrı bir katman. Her pencereye numara
+      sırasıyla bir düğme düşer, odaktaki kırmızıdır, sığmayan çizilmez; düğmeye tıklamak pencereyi öne getirir, düğmeler
+      arasına tıklamak alttaki pencereye geçmez. Sağ uçta açık kalma süresi (`ss:dd:sn`) saniyede bir yenilenir.
+      Pencere başlıkları çubuğun altına giremez.
 - [ ] Süreçlere ekran erişimi (izinle): halka 3'teki program kendi penceresine çizer
-- [ ] Masaüstü: görev çubuğu
 - [ ] Dosya gezgini (explorer); kalıcı diske dayanır
 
 ## Derleme ve çalıştırma
