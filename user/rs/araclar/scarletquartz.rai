@@ -492,12 +492,14 @@ fn arg_metni(giris):
     if a.len() > SINA_ARG_AZAMI:
         a = a[0..SINA_ARG_AZAMI]
     return a
-fn sina_bir(yol, giris):
-    DENENEN = DENENEN + 1
+fn sina_ham(yol, giris):
     try:
         return sys.sina(yol, girdi_metni(giris), SINA_SURE, arg_metni(giris))
     catch e:
         return ""
+fn sina_bir(yol, giris):
+    DENENEN = DENENEN + 1
+    return sina_ham(yol, giris)
 fn yer_metni(deneme, ne, giris):
     yer = "deneme " + str(deneme) + ": " + ne + "; girdi \"" + onizleme(girdi_metni(giris)) + "\""
     if giris["arg"].len() > 0:
@@ -558,6 +560,8 @@ fn hedef_sina(yol):
             giris = mutasyon(havuz[zar(havuz.len())], sozluk)
         deneme = deneme + 1
         sonuc = sina_bir(yol, giris)
+        if sonuc.startsWith("zaman"):
+            sonuc = sina_ham(yol, giris)
         if sonuc != "":
             imza = degerlendir(yol, sonuc, deneme, giris, imzalar)
             if not listede(imzalar, imza):

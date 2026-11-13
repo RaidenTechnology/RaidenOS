@@ -648,12 +648,13 @@ $senaryolar = @(
            foreach ($a in @("ls", "midas", "mkdir", "paket", "rm", "scarletquartz", "sha256", "strings", "tara", "yaz")) { $bin += "[BILGI] SQ-K05 /bin/$a.rai | " }
            & $karsilastir "/bin" (& $bolum "+sina scarletquartz --sina /bin 1") $bin "ozet: 18 dosya, 0 atlandi; 0 yuksek, 0 orta, 4 dusuk, 10 bilgi`nkapsam: okuma, bilinen kaliplar ve 8 ornek girdi;"
            # Sinama oturumu denetim kaydinda tek satir; hedeflerin cokmesi kayda girmez.
-           if ($seri -cnotmatch "sinama surec \d+ \(rs\) yol /prog/zayif_hedef x80, son") { "denetimde zayif_hedef x80 yok" }
-           if ($seri -cnotmatch "sinama surec \d+ \(rs\) yol /betik/sinahedef.rai x60, son") { "denetimde sinahedef x60 yok" }
-           if ($seri -cnotmatch "sinama surec \d+ \(rs\) yol /prog/sina_kenar x200, son") { "denetimde sina_kenar x120 yok" }
+           # Zaman asimi veren her deneme bir kez daha kosulup dogrulanir; o kosular da denetime girer.
+           if ($seri -cnotmatch "sinama surec \d+ \(rs\) yol /prog/zayif_hedef x81, son") { "denetimde zayif_hedef x81 yok" }
+           if ($seri -cnotmatch "sinama surec \d+ \(rs\) yol /betik/sinahedef.rai x62, son") { "denetimde sinahedef x62 yok" }
+           if ($seri -cnotmatch "sinama surec \d+ \(rs\) yol /prog/sina_kenar x203, son") { "denetimde sina_kenar x203 yok" }
            if ($seri -cmatch "(?m)^#\d+ .*(cokme|cagri-reddi)") { "hedefin cokmesi ya da reddi kayda girdi" }
            # Hedefin ciktisi terminale gitmez (sinahedef "arg: [" ve "yetenek: [" yazar).
-           if ($seri.Contains("yetenek: [") -or $seri.Contains("arg: [")) { "hedefin ciktisi terminale gitti" }
+           if ($seri -match '(?m)^(yetenek|arg): \[') { "hedefin ciktisi terminale gitti" }
        }
        # sina_kenar koşusu gerçek koşulardan önce: ardından gelen zayif+sinahedef+bin çocukları onun
        # #PF ile çöken alt süreçlerini ps penceresinden siler (yoksa ps'te "Sayfa hatasi" görünür).
