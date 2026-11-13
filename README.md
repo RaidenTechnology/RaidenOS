@@ -479,6 +479,10 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       `+dinle` dışarıya bağlanma izni vermez (`+ag` ayrı). Süreç bitince dinleyicileri ve alınmamış bağlantıları
       kapanır. ARP: MAC bilinmeyen adrese giden paket beklemeden soru yollar, yalnızca sorulan adresin cevabı
       öğrenilir (`dinle` senaryosu: host QEMU `hostfwd` ile konuğa bağlanır, iki mesajlaşma gidip gelir)
+- [x] TLS için kripto temeli (kullanıcı alanında, `user/rt` başlıkları): HMAC-SHA256, HKDF ve TLS 1.3
+      `HKDF-Expand-Label`, ChaCha20-Poly1305 AEAD (RFC 8439; etiket sabit sürede karşılaştırılır, tutmazsa çıktıya
+      yazılmaz), X25519 (RFC 7748; sıfır ortak sır reddedilir). `kripto_sinama`: RFC vektörleri ve bilgisayarda
+      Python `cryptography` ile üretilmiş özet sınamaları (130 AEAD boyu, 1050 Poly1305 kenar durumu, 48 X25519 noktası)
 - [ ] AirBlade: terminalden açılan pano; cihaz eşleme (tek kullanımlık kod), şifreli aktarım, cihaz özellikleri
 - [ ] Dosya gezgini (explorer); kalıcı diske dayanır
 
