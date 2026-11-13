@@ -130,7 +130,7 @@ $senaryolar = @(
        SeriGirdi = "calistir dinle_sinama yok`rbekle 1500`rcalistir +dinle dinle_sinama sun`rbekle 20000`rcalistir +dinle dinle_sinama bekle`rbekle 1500`rps`r" +
                    "oldur dinle_sinama`rbekle 1000`rcalistir +dinle dinle_sinama tekrar`rbekle 1500`rbitti`r" }
     @{ Ad = "kripto";    Test = "";          Bellek = "512M"; Sure = 120
-       Bekle = @("kripto_sinama: 54 durum dogru", "kripto_sinama: x25519 1000 tur ", "kripto_sinama: bitti, cikis 0", "seri satiri: bitti", "NOT:HATA", "NOT:Panik")
+       Bekle = @("kripto_sinama: 63 durum dogru", "kripto_sinama: x25519 1000 tur ", "kripto_sinama: p256 imza ", "kripto_sinama: bitti, cikis 0", "seri satiri: bitti", "NOT:HATA", "NOT:Panik")
        SeriGirdi = "calistir kripto_sinama`rbekle 8000`rps`rbitti`r" }
     @{ Ad = "tab";       Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("tamamlama oz sinama: 26 durum dogru", "raiden# sha256 /prog/zayif_hedef ", "  /prog/zayif_hedef", "  C++:", "raiden# ls /prog/", "tcp_sinama", "  /veri/ab", "C++ ve ELF, halka 3'te calisiyor", "kala`b `b`b `b`b `b`b `bz yaz /veri/c UC", "  /veri/c", "7006652", "seri satiri: bitti", "NOT:Panik")
        SeriGirdi = (("sha`t/prog/zayif_h`t", "p`t`t`t`t", "ls /pr`t", "+yaz yaz /veri/a BIR", "+yaz yaz /veri/ab IKI", "sha256 /veri/a`t", "calistir cpp_s`t bir iki",

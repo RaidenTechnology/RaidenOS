@@ -483,6 +483,9 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       `HKDF-Expand-Label`, ChaCha20-Poly1305 AEAD (RFC 8439; etiket sabit sürede karşılaştırılır, tutmazsa çıktıya
       yazılmaz), X25519 (RFC 7748; sıfır ortak sır reddedilir). `kripto_sinama`: RFC vektörleri ve bilgisayarda
       Python `cryptography` ile üretilmiş özet sınamaları (130 AEAD boyu, 1050 Poly1305 kenar durumu, 48 X25519 noktası)
+- [x] P-256 ECDSA imza (`user/rt/p256_ham.hpp`): Montgomery çarpımı (sabitler derleme anında hesaplanır), tam
+      toplama formülü ve sabit süreli merdivenle skaler çarpım, RFC 6979 belirlenimci nonce. `kripto_sinama`:
+      RFC 6979 örnekleri, 12 kenar anahtar, 24 imza (özet n'e eşit ya da büyük dahil); geçersiz gizli anahtar reddedilir
 - [ ] AirBlade: terminalden açılan pano; cihaz eşleme (tek kullanımlık kod), şifreli aktarım, cihaz özellikleri
 - [ ] Dosya gezgini (explorer); kalıcı diske dayanır
 
