@@ -442,7 +442,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       ya da yalnız bilgi, 1 bulgu, 2 kullanım hatası. Rapor "saldırı olmadı" demez: "bu kayıtlarda iz
       yok" der ve kapsamı yazar. `mid*` senaryoları gerçek kaydı, bozulmuş kaydı, dolu diski, kuyruk
       taşmasını ve zinciri elle kurulmuş kaydı sınar; karar dalları mutasyon sınamasıyla doğrulandı
-- [ ] Siber güvenlik: TLS
+- [ ] Siber güvenlik: TLS (sunucu tarafı Faz 5'te var; istemci ve `+ag http` için TLS yok)
 - [ ] Yazılım: sistem içi RaidenScript IDE, hata ayıklayıcı
 - [ ] Varsayılan diller: RaidenOS'a başka dil eklense de RaidenScript ön kurulu ve ilk seçenek
       kalır (bugün `rs` imajda, `/bin` araçları `.rai`, istemde doğrudan yazılır)
@@ -486,6 +486,15 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 - [x] P-256 ECDSA imza (`user/rt/p256_ham.hpp`): Montgomery çarpımı (sabitler derleme anında hesaplanır), tam
       toplama formülü ve sabit süreli merdivenle skaler çarpım, RFC 6979 belirlenimci nonce. `kripto_sinama`:
       RFC 6979 örnekleri, 12 kenar anahtar, 24 imza (özet n'e eşit ya da büyük dahil); geçersiz gizli anahtar reddedilir
+- [x] TLS 1.3 sunucusu (kullanıcı alanında; `user/rt/tls_ham.hpp`, `user/rt/tls_sunucu.hpp`): yalnız
+      `TLS_CHACHA20_POLY1305_SHA256`, X25519, ECDSA P-256 kendinden imzalı sertifika (çalışırken üretilir; CN ve SAN
+      `airblade`). Anahtar takvimi RFC 8448 örneğiyle sınanır; kayıt katmanı dolguyu, 2^14+256 sınırını ve sıra sonunu
+      bilir. El sıkışma ClientHello'yu denetler (yinelenen uzantı, sıkıştırma, eksik uzantı, artık bayt, sıfır ortak sır
+      uygun uyarıyla reddedilir), uyumluluk CCS'si, KeyUpdate ve close_notify desteklenir; istemci Finished sabit sürede
+      karşılaştırılır. Saat sürücüsü olmadığından sertifika 2026-01-01 – 2036-12-31 arası geçerli yazılır;
+      HelloRetryRequest yok (X25519 payı göndermeyen istemci reddedilir). `tls` senaryosu: host'taki
+      `tools/tls-istemci.py` 14 kez bağlanır (10 bozuk ClientHello, `cryptography` ile yazılmış ham istemciyle yanlış
+      Finished ve KeyUpdate, OpenSSL ile iki bağlantı; ikincisinde OpenSSL sertifikayı güven kaynağı olarak doğrular)
 - [ ] AirBlade: terminalden açılan pano; cihaz eşleme (tek kullanımlık kod), şifreli aktarım, cihaz özellikleri
 - [ ] Dosya gezgini (explorer); kalıcı diske dayanır
 

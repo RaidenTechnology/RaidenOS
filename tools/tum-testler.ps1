@@ -130,8 +130,33 @@ $senaryolar = @(
        SeriGirdi = "calistir dinle_sinama yok`rbekle 1500`rcalistir +dinle dinle_sinama sun`rbekle 20000`rcalistir +dinle dinle_sinama bekle`rbekle 1500`rps`r" +
                    "oldur dinle_sinama`rbekle 1000`rcalistir +dinle dinle_sinama tekrar`rbekle 1500`rbitti`r" }
     @{ Ad = "kripto";    Test = "";          Bellek = "512M"; Sure = 120
-       Bekle = @("kripto_sinama: 63 durum dogru", "kripto_sinama: x25519 1000 tur ", "kripto_sinama: p256 imza ", "kripto_sinama: bitti, cikis 0", "seri satiri: bitti", "NOT:HATA", "NOT:Panik")
+       Bekle = @("kripto_sinama: 93 durum dogru", "kripto_sinama: x25519 1000 tur ", "kripto_sinama: p256 imza ", "kripto_sinama: bitti, cikis 0", "seri satiri: bitti", "NOT:HATA", "NOT:Panik")
        SeriGirdi = "calistir kripto_sinama`rbekle 8000`rps`rbitti`r" }
+    # TLS 1.3 sunucusu: host'taki tools/tls-istemci.py 14 kez baglanir (10 bozuk ClientHello, ham istemciyle
+    # yanlis Finished ve KeyUpdate, OpenSSL ile iki baglanti); istemcinin kendi sonucu BekleSonra'da okunur.
+    @{ Ad = "tls";       Test = "";          Bellek = "512M"; Sure = 150; TlsIstemci = 18091
+       QemuEk = @("-cpu", "max", "-netdev", "user,id=n0,hostfwd=tcp:127.0.0.1:18091-:8443", "-device", "virtio-net-pci,netdev=n0")
+       Bekle = @("tls_sinama: izin yok dogru", "tls_sinama: bitti, cikis 0", "tls_sinama: 8443 dinleniyor",
+                 "tls_sinama: baglanti 1: el sikisma reddedildi, gonderilen uyari 40, gelen uyari 0",
+                 "tls_sinama: baglanti 2: el sikisma reddedildi, gonderilen uyari 70, gelen uyari 0",
+                 "tls_sinama: baglanti 3: el sikisma reddedildi, gonderilen uyari 50, gelen uyari 0",
+                 "tls_sinama: baglanti 4: el sikisma reddedildi, gonderilen uyari 109, gelen uyari 0",
+                 "tls_sinama: baglanti 5: el sikisma reddedildi, gonderilen uyari 40, gelen uyari 0",
+                 "tls_sinama: baglanti 6: el sikisma reddedildi, gonderilen uyari 50, gelen uyari 0",
+                 "tls_sinama: baglanti 7: el sikisma reddedildi, gonderilen uyari 47, gelen uyari 0",
+                 "tls_sinama: baglanti 8: el sikisma reddedildi, gonderilen uyari 47, gelen uyari 0",
+                 "tls_sinama: baglanti 9: el sikisma reddedildi, gonderilen uyari 50, gelen uyari 0",
+                 "tls_sinama: baglanti 10: el sikisma reddedildi, gonderilen uyari 47, gelen uyari 0",
+                 "tls_sinama: baglanti 11: el sikisma reddedildi, gonderilen uyari 51, gelen uyari 0",
+                 "tls_sinama: baglanti 12: el sikisma tamam (", "tls_sinama: satir MERHABA-HAM`ntls_sinama: satir SONRA`ntls_sinama: karsi taraf kapatti`n",
+                 "tls_sinama: baglanti 13: el sikisma tamam (", "tls_sinama: satir MERHABA-TLS-13`ntls_sinama: satir IZ ", "tls_sinama: baglanti 14: el sikisma tamam (",
+                 "tls_sinama: satir MERHABA-TLS-14`n", "tls_sinama: bitti`n", "tls_sinama +dinle: bitti, cikis 0", "seri satiri: bitti", "NOT:parmak izi farkli", "NOT:Panik")
+       BekleSonra = {
+           $g = Join-Path $kok "build\test\tls-istemci.log"
+           $t = if (Test-Path $g) { Get-Content $g -Raw } else { "" }
+           if ($t -notmatch "istemci: 14/14 tamam") { "tls istemcisi: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|istemci:" }) -join " / ") }
+       }
+       SeriGirdi = "calistir tls_sinama sun 1`rbekle 1500`rcalistir +dinle tls_sinama sun 14`rbekle 40000`rps`rbitti`r" }
     @{ Ad = "tab";       Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("tamamlama oz sinama: 26 durum dogru", "raiden# sha256 /prog/zayif_hedef ", "  /prog/zayif_hedef", "  C++:", "raiden# ls /prog/", "tcp_sinama", "  /veri/ab", "C++ ve ELF, halka 3'te calisiyor", "kala`b `b`b `b`b `b`b `bz yaz /veri/c UC", "  /veri/c", "7006652", "seri satiri: bitti", "NOT:Panik")
        SeriGirdi = (("sha`t/prog/zayif_h`t", "p`t`t`t`t", "ls /pr`t", "+yaz yaz /veri/a BIR", "+yaz yaz /veri/ab IKI", "sha256 /veri/a`t", "calistir cpp_s`t bir iki",
                      "+ya`t`t yaz /veri/c UC", "sha256 /veri/c") -join "`r$([char]1)") + "`r$([char]1)rs`r$([char]2)pr`tint(1234 * 5678)`r.cik`r$([char]1)bitti`r" }
@@ -588,7 +613,7 @@ $senaryolar = @(
            $b = & $bolum "scarletquartz /bin"
            if (-not $b -or $b -cnotmatch "ozet: \d+ dosya, 0 atlandi; 0 yuksek, 0 orta") { "/bin oz taramasi temiz degil" }
            $b = & $bolum "scarletquartz /prog"
-           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 19 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
+           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 20 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
            # Cikis kodu: bulgu 1, kullanim ve yol hatasi 2, temiz 0. Tarama sirasi ps listesinde.
            if ($seri -cnotmatch "rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 0\n") { "cikis kodlari yanlis" }
            # Terminalden gelen yol da yon karakterini tasiyamaz.
@@ -1087,6 +1112,15 @@ function Istemci-Baslat([int]$port) {
     $nesne
 }
 
+# tools/tls-istemci.py: konuktaki tls_sinama'ya baglanir, sonucunu build\test\tls-istemci.log'a yazar.
+function TlsIstemci-Baslat([int]$port) {
+    $g = Join-Path $kok "build\test\tls-istemci.log"
+    Remove-Item $g -ErrorAction SilentlyContinue
+    $p = Start-Process -FilePath python -ArgumentList "`"$(Join-Path $PSScriptRoot 'tls-istemci.py')`" $port `"$g`"" -WindowStyle Hidden -PassThru
+    $p | Add-Member -MemberType ScriptMethod -Name Stop -Value { if (-not $this.HasExited) { $this.Kill() } }
+    $p
+}
+
 # Sinama icin sahte DNS: 10.0.2.2 uzerinden konuk buna ulasir. Soruya gore hazir (cogu
 # bozuk ya da sahte) cevap yollar; gercek cozucu ve internet devrede degil.
 function Dns-Baslat([int]$port) {
@@ -1231,6 +1265,7 @@ $turlar = foreach ($s in $senaryolar) {
             if ($s.SahteDns) { $dinleyiciler += Dns-Baslat $s.SahteDns }
             if ($s.SahteLan) { $dinleyiciler += Lan-Baslat }
             if ($s.Istemci) { $dinleyiciler += Istemci-Baslat $s.Istemci }
+            if ($s.TlsIstemci) { $dinleyiciler += TlsIstemci-Baslat $s.TlsIstemci }
             try {
                 $parola_eski = $env:RAIDEN_ROOT_PAROLA
                 if ($s.RootParola) { $env:RAIDEN_ROOT_PAROLA = $s.RootParola }
