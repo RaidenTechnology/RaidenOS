@@ -157,7 +157,29 @@ $senaryolar = @(
            if ($t -notmatch "istemci: 14/14 tamam") { "tls istemcisi: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|istemci:" }) -join " / ") }
        }
        SeriGirdi = "calistir tls_sinama sun 1`rbekle 1500`rcalistir +dinle tls_sinama sun 14`rbekle 40000`rps`rbitti`r" }
-    @{ Ad = "tab";       Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("tamamlama oz sinama: 26 durum dogru", "raiden# sha256 /prog/zayif_hedef ", "  /prog/zayif_hedef", "  C++:", "raiden# ls /prog/", "tcp_sinama", "  /veri/ab", "C++ ve ELF, halka 3'te calisiyor", "kala`b `b`b `b`b `b`b `bz yaz /veri/c UC", "  /veri/c", "7006652", "seri satiri: bitti", "NOT:Panik")
+    # HTTP cozucu, form, cevap yazici ve esleme kurallari (deneme haklari, belirtec) icin birim sinamasi.
+    @{ Ad = "http";      Test = "";          Bellek = "512M"; Sure = 60
+       Bekle = @("http_sinama: 111 durum dogru", "http_sinama: bitti, cikis 0", "seri satiri: bitti", "NOT:HATA", "NOT:Panik")
+       SeriGirdi = "calistir http_sinama`rbekle 3000`rps`rbitti`r" }
+    # AirBlade panosu: tools/airblade-istemci.py TLS uzerinden 32 baglantiyla sayfalari, bozuk istekleri, koken
+    # denetimini, yanlis kodlari, kod yenilemeyi ve eslemeyi; ikinci calistirmada 9 hatada kilitlenmeyi sinar.
+    # Parmak izini ve kodu seri.log'dan okur.
+    @{ Ad = "airblade";  Test = "";          Bellek = "512M"; Sure = 240; AirbladeIstemci = 18092
+       QemuEk = @("-cpu", "max", "-netdev", "user,id=n0,hostfwd=tcp:127.0.0.1:18092-:8443", "-device", "virtio-net-pci,netdev=n0")
+       Bekle = @("airblade: +dinle izni gerekli", "airblade: 8443 dinleniyor", "airblade: istek 1 GET / -> 200", "airblade: istek 2 GET /logo.svg -> 200",
+                 "airblade: istek 4 GET /durum -> 401", "airblade: istek 8 bozuk -> 501", "airblade: istek 9 bozuk -> 505", "airblade: istek 10 bozuk -> 400",
+                 "airblade: istek 12 bozuk -> 431", "airblade: istek 13 bozuk -> 414", "airblade: istek 15 bozuk -> 413", "airblade: istek 16 bozuk -> 408",
+                 "airblade: istek 17 POST /esle -> 403", "airblade: yanlis kod, kod yenilendi`nairblade: esleme kodu ", "airblade: cihaz eslendi`nairblade: istek 23 POST /esle -> 303",
+                 "airblade: istek 27 GET / -> 403", "airblade: istek 28 POST /esle -> 409", "airblade: istek 29 GET / -> 200`nairblade: istek 30 GET / -> 403`nairblade: bitti`n",
+                 "airblade: esleme kilitli`nairblade: istek 9 POST /esle -> 423", "airblade: istek 10 POST /esle -> 423`nairblade: bitti`n",
+                 "airblade +dinle: bitti, cikis 0", "seri satiri: bitti", "NOT:airblade: istek 31 ", "NOT:el sikisma reddedildi", "NOT:Panik")
+       BekleSonra = {
+           $g = Join-Path $kok "build\test\airblade-istemci.log"
+           $t = if (Test-Path $g) { Get-Content $g -Raw -Encoding UTF8 } else { "" }
+           if ($t -notmatch "istemci: 42/42 tamam") { "airblade istemcisi: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|istemci:" }) -join " / ") }
+       }
+       SeriGirdi = "calistir airblade 1`rbekle 1500`rcalistir +dinle airblade 32`rbekle 60000`rbekle 15000`rcalistir +dinle airblade 10`rbekle 40000`rps`rbitti`r" }
+    @{ Ad = "tab";      Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("tamamlama oz sinama: 26 durum dogru", "raiden# sha256 /prog/zayif_hedef ", "  /prog/zayif_hedef", "  C++:", "raiden# ls /prog/", "tcp_sinama", "  /veri/ab", "C++ ve ELF, halka 3'te calisiyor", "kala`b `b`b `b`b `b`b `bz yaz /veri/c UC", "  /veri/c", "7006652", "seri satiri: bitti", "NOT:Panik")
        SeriGirdi = (("sha`t/prog/zayif_h`t", "p`t`t`t`t", "ls /pr`t", "+yaz yaz /veri/a BIR", "+yaz yaz /veri/ab IKI", "sha256 /veri/a`t", "calistir cpp_s`t bir iki",
                      "+ya`t`t yaz /veri/c UC", "sha256 /veri/c") -join "`r$([char]1)") + "`r$([char]1)rs`r$([char]2)pr`tint(1234 * 5678)`r.cik`r$([char]1)bitti`r" }
     @{ Ad = "tabgizli";  Test = "";          Bellek = "512M"; GirisYok = $true; Bekle = @("raiden# denetim", "NOT:denetim: root ister", "seri satiri: bitti")
@@ -613,7 +635,7 @@ $senaryolar = @(
            $b = & $bolum "scarletquartz /bin"
            if (-not $b -or $b -cnotmatch "ozet: \d+ dosya, 0 atlandi; 0 yuksek, 0 orta") { "/bin oz taramasi temiz degil" }
            $b = & $bolum "scarletquartz /prog"
-           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 20 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
+           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 22 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
            # Cikis kodu: bulgu 1, kullanim ve yol hatasi 2, temiz 0. Tarama sirasi ps listesinde.
            if ($seri -cnotmatch "rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 0\n") { "cikis kodlari yanlis" }
            # Terminalden gelen yol da yon karakterini tasiyamaz.
@@ -1113,6 +1135,15 @@ function Istemci-Baslat([int]$port) {
 }
 
 # tools/tls-istemci.py: konuktaki tls_sinama'ya baglanir, sonucunu build\test\tls-istemci.log'a yazar.
+function AirbladeIstemci-Baslat([int]$port) {
+    $g = Join-Path $kok "build\test\airblade-istemci.log"
+    Remove-Item $g -ErrorAction SilentlyContinue
+    $seri = Join-Path $kok "build\test\seri.log"
+    $p = Start-Process -FilePath python -ArgumentList "`"$(Join-Path $PSScriptRoot 'airblade-istemci.py')`" $port `"$seri`" `"$g`"" -WindowStyle Hidden -PassThru
+    $p | Add-Member -MemberType ScriptMethod -Name Stop -Value { if (-not $this.HasExited) { $this.Kill() } }
+    $p
+}
+
 function TlsIstemci-Baslat([int]$port) {
     $g = Join-Path $kok "build\test\tls-istemci.log"
     Remove-Item $g -ErrorAction SilentlyContinue
@@ -1266,6 +1297,7 @@ $turlar = foreach ($s in $senaryolar) {
             if ($s.SahteLan) { $dinleyiciler += Lan-Baslat }
             if ($s.Istemci) { $dinleyiciler += Istemci-Baslat $s.Istemci }
             if ($s.TlsIstemci) { $dinleyiciler += TlsIstemci-Baslat $s.TlsIstemci }
+            if ($s.AirbladeIstemci) { $dinleyiciler += AirbladeIstemci-Baslat $s.AirbladeIstemci }
             try {
                 $parola_eski = $env:RAIDEN_ROOT_PAROLA
                 if ($s.RootParola) { $env:RAIDEN_ROOT_PAROLA = $s.RootParola }

@@ -495,7 +495,20 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       HelloRetryRequest yok (X25519 payı göndermeyen istemci reddedilir). `tls` senaryosu: host'taki
       `tools/tls-istemci.py` 14 kez bağlanır (10 bozuk ClientHello, `cryptography` ile yazılmış ham istemciyle yanlış
       Finished ve KeyUpdate, OpenSSL ile iki bağlantı; ikincisinde OpenSSL sertifikayı güven kaynağı olarak doğrular)
-- [ ] AirBlade: terminalden açılan pano; cihaz eşleme (tek kullanımlık kod), şifreli aktarım, cihaz özellikleri
+- [x] AirBlade panosu ve cihaz eşleme (`calistir +dinle airblade [adet]`, 8443/TLS): tarayıcıdan açılan eşleme
+      sayfası, eşlenen cihaza pano (`/`), `/durum` (JSON), `/logo.svg`, `/stil.css`. HTTP ayrıştırıcısı
+      (`user/rt/http_ham.hpp`) katıdır: çıplak LF/CR, `Transfer-Encoding`, yinelenen `Content-Length`/`Host`/
+      `Origin`/`Cookie`, satır katlama, ASCII dışı değer 400/501; 4096 bayt ya da 32 alanı aşan başlık 431, 128+
+      karakterlik yol 414, 1024 baytı aşan gövde 413; her cevapta CSP, `nosniff`, `no-store`, `X-Frame-Options`,
+      `Connection: close` (sertifika kendinden imzalı olduğu için HSTS yok). Eşleme (`user/rt/esleme_ham.hpp`):
+      RaidenOS ekranına 6 haneli kod yazılır (4 rastgele bayttan reddetmeli örneklemeyle), sabit sürede karşılaştırılır;
+      her yanlış koda 1 s gecikme, aynı koda 3 yanlış denemede yeni kod, toplam 9 yanlışta eşleme yeniden başlatılana
+      dek kilitlenir. Doğru kodda 32 baytlık belirteç `__Host-ab` çerezine (`Secure; HttpOnly; SameSite=Strict`)
+      yazılır; tek cihaz eşlenir. `POST /esle` için `Origin`, bağlanılan `https://` + `Host` ile aynı olmalıdır.
+      Sayfa sertifika parmak izini gösterir, tarayıcı uyarısında karşılaştırılabilir. `http` senaryosu: 111 birim
+      durumu; `airblade` senaryosu: `tools/airblade-istemci.py` parmak izini ve kodu seri günlükten okuyup 42 denetim
+      yapar (bozuk istekler, yavaş istemci 408, yabancı köken, kod yenileme, kilit, sahte çerez, parçalı gövde)
+- [ ] AirBlade: şifreli dosya aktarımı, cihaz özellikleri
 - [ ] Dosya gezgini (explorer); kalıcı diske dayanır
 
 ## Derleme ve çalıştırma
