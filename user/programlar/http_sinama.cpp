@@ -1,6 +1,6 @@
 #include "../rt/raiden.hpp"
+#include "../rt/aktarim_ham.hpp"
 #include "../rt/esleme_ham.hpp"
-#include "../rt/http_ham.hpp"
 
 using namespace raiden;
 
@@ -94,8 +94,8 @@ void coz_sina()
     dene(c("GET  / HTTP/1.1\r\nHost: a\r\n\r\n") == -400, "cift bosluk");
     dene(c("GET /\x7f HTTP/1.1\r\nHost: a\r\n\r\n") == -400, "yol del");
     dene(c("GET /\xc3\xa7 HTTP/1.1\r\nHost: a\r\n\r\n") == -400, "yol ascii disi");
-    dene(yol_dene(127) > 0 && uzunluk(r.yol) == 127, "yol sinir");
-    dene(yol_dene(128) == -414, "yol uzun");
+    dene(yol_dene(http::YOL_AZAMI - 1) > 0 && uzunluk(r.yol) == http::YOL_AZAMI - 1, "yol sinir");
+    dene(yol_dene(http::YOL_AZAMI) == -414, "yol uzun");
     dene(c("GET / HTTP/1.1\nHost: a\n\n") == -400, "ciplak lf");
     dene(c("\nGET / HTTP/1.1\r\nHost: a\r\n\r\n") == -400, "bastaki lf");
     dene(c("GET / HTTP/1.1\r\nHost: a\rb\r\n\r\n") == -400, "ciplak cr");
@@ -180,6 +180,9 @@ void cevap_sina()
     const uint32_t m = http::cevap(tampon, sizeof tampon, 303, nullptr, "", 0, "Location: /\r\n");
     dene(icerir(tampon, m, "Content-Length: 0\r\nConnection: close\r\nLocation: /\r\n\r\n") && !icerir(tampon, m, "\r\nContent-Type:") && icerir(tampon, m, "303 See Other"), "cevap ek");
     dene(icerir(tampon, http::cevap(tampon, sizeof tampon, 599, nullptr, "", 0), "599 Internal Server Error"), "cevap bilinmeyen");
+    const uint32_t b = http::cevap(tampon, sizeof tampon, 201, "application/octet-stream", nullptr, 70000);
+    dene(b && icerir(tampon, b, "201 Created\r\n") && icerir(tampon, b, "Content-Length: 70000\r\n") && tampon[b - 1] == '\n' && tampon[b - 3] == '\n', "cevap yalniz baslik");
+    dene(icerir(tampon, http::cevap(tampon, sizeof tampon, 507, nullptr, "", 0), "507 Insufficient Storage"), "cevap 507");
     http::Yazici y{tampon, 0, 20, false};
     y.sayi(0);
     y.sayi(4294967295u);
@@ -242,6 +245,63 @@ void esleme_sina()
     dene(!esleme::belirtec_dogru(e, h), "belirtec kisa");
 }
 
+int32_t cz(const char* s, char* h, uint32_t azami) { return aktarim::yuzde_coz(s, static_cast<uint32_t>(uzunluk(s)), h, azami); }
+
+bool ad(const char* s) { return aktarim::ad_dogru(s, static_cast<uint32_t>(uzunluk(s))); }
+
+template <typename F>
+bool yazdi(F f, const char* beklenen)
+{
+    http::Yazici y{tampon, 0, sizeof tampon - 1, false};
+    f(y);
+    tampon[y.n] = 0;
+    return !y.tasti && ayni(tampon, beklenen);
+}
+
+void aktarim_sina()
+{
+    char h[64];
+    dene(cz("a%20b", h, sizeof h) == 3 && ayni(h, "a b"), "yuzde bosluk");
+    dene(cz("%C4%9f", h, sizeof h) == 2 && ayni(h, "\xC4\x9F"), "yuzde utf8");
+    dene(cz("ab%41", h, sizeof h) == 3 && ayni(h, "abA"), "yuzde son");
+    dene(cz("a+b", h, sizeof h) == 3 && ayni(h, "a+b"), "yuzde arti");
+    dene(cz("%", h, sizeof h) < 0 && cz("%4", h, sizeof h) < 0 && cz("a%4", h, sizeof h) < 0 && aktarim::yuzde_coz("%4A", 2, h, sizeof h) < 0, "yuzde yarim");
+    dene(cz("%4g", h, sizeof h) < 0 && cz("%g4", h, sizeof h) < 0, "yuzde harf");
+    dene(cz("a%00b", h, sizeof h) < 0, "yuzde sifir");
+    dene(cz("abc", h, 4) == 3 && cz("abc", h, 3) < 0, "yuzde sinir");
+    dene(cz("", h, sizeof h) == 0 && !h[0], "yuzde bos");
+
+    dene(ad("rapor.txt") && ad("a") && ad("a&b'c (1).txt") && ad("a%b"), "ad dogru");
+    dene(ad("T\xC3\xBCrk\xC3\xA7" "e \xC4\x9F\xC3\xBC\xC5\x9F.txt") && ad("\xE2\x82\xAC"), "ad utf8");
+    dene(!ad("") && !ad(".") && !ad("..") && !ad(".gizli"), "ad nokta");
+    dene(!ad("a.") && !ad(" a") && !ad("a "), "ad uc");
+    dene(!ad("a/b") && !ad("a\\b") && !ad("a:b") && !ad("a*b") && !ad("a?b"), "ad yasak 1");
+    dene(!ad("a\"b") && !ad("a<b") && !ad("a>b") && !ad("a|b"), "ad yasak 2");
+    dene(!ad("a\x01" "b") && !ad("a\x1F" "b") && !ad("a\x7F" "b") && !ad("a\tb"), "ad denetim");
+    dene(!ad("\xC0\xAF") && !ad("\xC1\xBF") && !ad("a\xC4") && !ad("\xC4" "a") && !aktarim::ad_dogru("a\xC3\xBC", 2), "ad bozuk iki");
+    dene(!ad("\xE0\x80\xAF") && !ad("\xED\xA0\x80") && !ad("a\xE2\x82") && !ad("\xE2\x82" "a") && !ad("\xED\xBF\xBF"), "ad bozuk uc");
+    dene(!ad("\xF0\x9F\x98\x80") && !ad("\x80") && !ad("\xFF") && !ad("\xF1\x80\x80" "a") && !ad("\xF4\x8F\xBF" "a"), "ad dort bayt");
+    dene(ad("\xED\x9F\xBF") && ad("\xEE\x80\x80") && ad("\xE0\xA0\x80"), "ad uc sinir");
+    char uzun[aktarim::AD_AZAMI + 2];
+    for (uint32_t i = 0; i <= aktarim::AD_AZAMI; i++) uzun[i] = 'u';
+    uzun[aktarim::AD_AZAMI + 1] = 0;
+    dene(!ad(uzun), "ad uzun");
+    uzun[aktarim::AD_AZAMI] = 0;
+    dene(ad(uzun), "ad sinir");
+
+    dene(yazdi([](http::Yazici& y) { aktarim::yuzde_yaz(y, "a b/\xC4\x9F~-._Z9"); }, "a%20b%2F%C4%9F~-._Z9"), "yuzde yaz");
+    dene(yazdi([](http::Yazici& y) { aktarim::html_yaz(y, "a&<>\"'b"); }, "a&amp;&lt;&gt;&quot;&#39;b"), "html yaz");
+    dene(yazdi([](http::Yazici& y) { aktarim::json_yaz(y, "a\"\\\x01\x1F" "b"); }, "a\\\"\\\\\\u0001\\u001fb"), "json yaz");
+    dene(yazdi([](http::Yazici& y) { aktarim::boy_yaz(y, 0); y.ekle("|"); aktarim::boy_yaz(y, 1023); }, "0 B|1023 B"), "boy bayt");
+    dene(yazdi([](http::Yazici& y) { aktarim::boy_yaz(y, 1024); y.ekle("|"); aktarim::boy_yaz(y, 1048575); }, "1 KB|1023 KB"), "boy kb");
+    dene(yazdi([](http::Yazici& y) { aktarim::boy_yaz(y, 1048576); y.ekle("|"); aktarim::boy_yaz(y, 1572864); }, "1,0 MB|1,5 MB"), "boy mb");
+
+    const char* p = "POST /yukle/a HTTP/1.1\r\nHost: a\r\nContent-Length: 8388608\r\n\r\n";
+    dene(c(p) == -413 && http::coz(p, static_cast<uint32_t>(uzunluk(p)), r, 8u << 20) > 0 && r.govde_boy == 8388608, "buyuk govde izni");
+    p = "POST /yukle/a HTTP/1.1\r\nHost: a\r\nContent-Length: 8388609\r\n\r\n";
+    dene(http::coz(p, static_cast<uint32_t>(uzunluk(p)), r, 8u << 20) == -413, "buyuk govde siniri");
+}
+
 }
 
 extern "C" long ana(long, char**)
@@ -250,6 +310,7 @@ extern "C" long ana(long, char**)
     form_sina();
     cevap_sina();
     esleme_sina();
+    aktarim_sina();
     if (ilk_hata) {
         yaz("http_sinama: HATA ");
         yaz(ilk_hata);

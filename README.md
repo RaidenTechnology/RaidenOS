@@ -508,7 +508,18 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       Sayfa sertifika parmak izini gösterir, tarayıcı uyarısında karşılaştırılabilir. `http` senaryosu: 111 birim
       durumu; `airblade` senaryosu: `tools/airblade-istemci.py` parmak izini ve kodu seri günlükten okuyup 42 denetim
       yapar (bozuk istekler, yavaş istemci 408, yabancı köken, kod yenileme, kilit, sahte çerez, parçalı gövde)
-- [ ] AirBlade: şifreli dosya aktarımı, cihaz özellikleri
+- [x] AirBlade dosya aktarımı (`calistir +dinle +yaz airblade`): eşlenmiş cihaz `/disk/airblade` klasöründeki
+      dosyaları panoda görür ve indirir (`GET /indir/<ad>`, akışla, `Content-Disposition` ile UTF-8 ad); panodaki
+      "Dosya gönder" düğmesi dosyayı ham gövdeyle `POST /yukle/<ad>`'a yollar, sunucu 4096 baytlık parçalarla diske
+      akıtır (en çok 8 MiB). Her şey aynı TLS 1.3 bağlantısından geçer. Kurallar (`user/rt/aktarim_ham.hpp`): ad yüzde
+      kodundan çözülür ve yalnızca geçerli UTF-8 (en çok 3 bayt), 53 bayta kadar, `/ \ : * ? " < > |` ve denetim
+      karakteri içermeyen, nokta ya da boşlukla başlamayan/bitmeyen olabilir; `..`, `%2F`, `%00` 400 alır. Var olan
+      dosyanın üzerine yazılmaz (409), `Origin` denetlenir, yarıda kesilen yükleme silinir, alt dizinler listelenmez.
+      `+yaz` yoksa indirme çalışır, yükleme kapalıdır (403). `/dosyalar` JSON listesi verir. `aktarim` senaryosu: ev
+      sahibi imaja `/airblade` dizinini hazırlar, istemci 25 denetim yapar (300000 baytlık parçalı yükleme, Türkçe ad,
+      kötü adlar, 8 MiB sınırı, yarım yükleme, indirme), sonra ev sahibi imajı fsck'den geçirip yüklenen baytları
+      karşılaştırır; `aktarimikinci` aynı diskle yeniden açılır, dosyalar yerinde, `+yaz` olmadan yükleme kapalı
+- [ ] AirBlade: cihaz özellikleri (bağlanan cihazın bilgisi, özellik açma/kapama), işlemlerin denetim kaydına düşmesi
 - [ ] Dosya gezgini (explorer); kalıcı diske dayanır
 
 ## Derleme ve çalıştırma

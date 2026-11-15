@@ -159,7 +159,7 @@ $senaryolar = @(
        SeriGirdi = "calistir tls_sinama sun 1`rbekle 1500`rcalistir +dinle tls_sinama sun 14`rbekle 40000`rps`rbitti`r" }
     # HTTP cozucu, form, cevap yazici ve esleme kurallari (deneme haklari, belirtec) icin birim sinamasi.
     @{ Ad = "http";      Test = "";          Bellek = "512M"; Sure = 60
-       Bekle = @("http_sinama: 111 durum dogru", "http_sinama: bitti, cikis 0", "seri satiri: bitti", "NOT:HATA", "NOT:Panik")
+       Bekle = @("http_sinama: 143 durum dogru", "http_sinama: bitti, cikis 0", "seri satiri: bitti", "NOT:HATA", "NOT:Panik")
        SeriGirdi = "calistir http_sinama`rbekle 3000`rps`rbitti`r" }
     # AirBlade panosu: tools/airblade-istemci.py TLS uzerinden 32 baglantiyla sayfalari, bozuk istekleri, koken
     # denetimini, yanlis kodlari, kod yenilemeyi ve eslemeyi; ikinci calistirmada 9 hatada kilitlenmeyi sinar.
@@ -179,6 +179,37 @@ $senaryolar = @(
            if ($t -notmatch "istemci: 42/42 tamam") { "airblade istemcisi: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|istemci:" }) -join " / ") }
        }
        SeriGirdi = "calistir airblade 1`rbekle 1500`rcalistir +dinle airblade 32`rbekle 60000`rbekle 15000`rcalistir +dinle airblade 10`rbekle 40000`rps`rbitti`r" }
+    # AirBlade dosya aktarimi: ev sahibi /airblade (alt dizini ve konuk.txt ile) hazirlar; +yaz ile parcali ve Turkce adli yukleme, ayni ad,
+    # koken/esleme/ad denetimleri, 8 MiB siniri, yarida kesilen yuklemenin silinmesi, indirme ve pano listesi.
+    # Ev sahibi imaji fsck'den gecirir ve yuklenen 300000 bayti imajdan okuyup karsilastirir.
+    @{ Ad = "aktarim";   Test = "";          Bellek = "512M"; Sure = 240; AirbladeIstemci = 18093; AirbladeKip = "aktarim1"
+       Hazirla = { $i = Join-Path $kok "build\test\aktarim.img"; Fat32-Bicimle $i 64 1; Fat32-DizinKoy $i "" "airblade"; Fat32-DizinKoy $i "airblade" "alt"
+                   Fat32-DosyaKoy $i "konuk.txt" ([Text.Encoding]::ASCII.GetBytes("RaidenOS tarafindan paylasildi")) "airblade" }
+       QemuEk = @("-cpu", "max", "-netdev", "user,id=n0,hostfwd=tcp:127.0.0.1:18093-:8443", "-device", "virtio-net-pci,netdev=n0", "-drive", "if=none,id=d0,format=raw,file=build/test/aktarim.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("airblade: yukleme acik, /disk/airblade", "airblade: yuklendi veri.bin 300000", "airblade: yukleme yarida kaldi yarim.bin", "airblade: indirildi veri.bin",
+                 "airblade: bitti", "airblade +yaz +dinle: bitti, cikis 0", "seri satiri: bitti", "NOT:el sikisma reddedildi", "NOT:indirme yarida", "NOT:Panik")
+       BekleSonra = {
+           $g = Join-Path $kok "build\test\airblade-istemci.log"
+           $t = if (Test-Path $g) { Get-Content $g -Raw -Encoding UTF8 } else { "" }
+           if ($t -notmatch "istemci: 25/25 tamam") { "airblade istemcisi: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|istemci:" }) -join " / ") }
+           $i = Join-Path $kok "build\test\aktarim.img"
+           Fat32-Denetle $i
+           $c = Fat32-DosyaOku $i "/airblade/veri.bin"
+           $b = [IO.File]::ReadAllBytes((Join-Path $kok "build\test\aktarim-veri.bin"))
+           if ($null -eq $c -or $c.Length -ne $b.Length -or [Convert]::ToBase64String($c) -ne [Convert]::ToBase64String($b)) { "yuklenen dosya imajda farkli" }
+           if ($null -ne (Fat32-DosyaOku $i "/airblade/yarim.bin")) { "yarim yukleme diskte kaldi" }
+       }
+       SeriGirdi = "calistir +dinle +yaz airblade 26`rbekle 60000`rbekle 30000`rps`rbitti`r" }
+    # Ayni imajla ikinci acilis, +yaz yok: dosyalar yeniden baslatmayi atlatmali, yukleme kapali olmali.
+    @{ Ad = "aktarimikinci"; Test = "";      Bellek = "512M"; Sure = 150; AirbladeIstemci = 18093; AirbladeKip = "aktarim2"
+       QemuEk = @("-cpu", "max", "-netdev", "user,id=n0,hostfwd=tcp:127.0.0.1:18093-:8443", "-device", "virtio-net-pci,netdev=n0", "-drive", "if=none,id=d0,format=raw,file=build/test/aktarim.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("airblade: yukleme kapali", "airblade: indirildi veri.bin", "airblade: bitti", "airblade +dinle: bitti, cikis 0", "seri satiri: bitti", "NOT:Panik")
+       BekleSonra = {
+           $g = Join-Path $kok "build\test\airblade-istemci.log"
+           $t = if (Test-Path $g) { Get-Content $g -Raw -Encoding UTF8 } else { "" }
+           if ($t -notmatch "istemci: 5/5 tamam") { "airblade istemcisi: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|istemci:" }) -join " / ") }
+       }
+       SeriGirdi = "calistir +dinle airblade 5`rbekle 40000`rps`rbitti`r" }
     @{ Ad = "tab";      Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("tamamlama oz sinama: 26 durum dogru", "raiden# sha256 /prog/zayif_hedef ", "  /prog/zayif_hedef", "  C++:", "raiden# ls /prog/", "tcp_sinama", "  /veri/ab", "C++ ve ELF, halka 3'te calisiyor", "kala`b `b`b `b`b `b`b `bz yaz /veri/c UC", "  /veri/c", "7006652", "seri satiri: bitti", "NOT:Panik")
        SeriGirdi = (("sha`t/prog/zayif_h`t", "p`t`t`t`t", "ls /pr`t", "+yaz yaz /veri/a BIR", "+yaz yaz /veri/ab IKI", "sha256 /veri/a`t", "calistir cpp_s`t bir iki",
                      "+ya`t`t yaz /veri/c UC", "sha256 /veri/c") -join "`r$([char]1)") + "`r$([char]1)rs`r$([char]2)pr`tint(1234 * 5678)`r.cik`r$([char]1)bitti`r" }
@@ -1097,8 +1128,19 @@ function Dinleyici-Baslat([int]$port) {
 # MERHABA-n yollar, RAIDEN-SUNUCU cevabini DOGRU: ile geri yollar. Konuk dinlemiyorsa yeniden dener.
 function Istemci-Baslat([int]$port) {
     $is = [PowerShell]::Create()
+    $seri = Join-Path $kok "build\test\seri.log"
     [void]$is.AddScript({
-        param($port)
+        param($port, $seri)
+        # Konuk dinlemeden baglanilirsa slirp eski denemeyi birikimde tutup ikinci baglantinin yerine verebilir.
+        $son = [DateTime]::Now.AddSeconds(90)
+        while ([DateTime]::Now -lt $son) {
+            try {
+                $f = [IO.File]::Open($seri, 'Open', 'Read', 'ReadWrite')
+                try { $t = (New-Object IO.StreamReader($f)).ReadToEnd() } finally { $f.Close() }
+                if ($t.Contains("dinle_sinama: 8080 dinleniyor")) { break }
+            } catch { }
+            Start-Sleep -Milliseconds 200
+        }
         $tamam = 0
         while ($tamam -lt 2) {
             $c = $null
@@ -1127,7 +1169,7 @@ function Istemci-Baslat([int]$port) {
             } catch { } finally { if ($c) { $c.Close() } }
             Start-Sleep -Milliseconds 500
         }
-    }).AddArgument($port)
+    }).AddArgument($port).AddArgument($seri)
     [void]$is.BeginInvoke()
     $nesne = [PSCustomObject]@{ Is = $is }
     $nesne | Add-Member -MemberType ScriptMethod -Name Stop -Value { $this.Is.Stop(); $this.Is.Dispose() }
@@ -1135,11 +1177,11 @@ function Istemci-Baslat([int]$port) {
 }
 
 # tools/tls-istemci.py: konuktaki tls_sinama'ya baglanir, sonucunu build\test\tls-istemci.log'a yazar.
-function AirbladeIstemci-Baslat([int]$port) {
+function AirbladeIstemci-Baslat([int]$port, [string]$kip = "pano") {
     $g = Join-Path $kok "build\test\airblade-istemci.log"
     Remove-Item $g -ErrorAction SilentlyContinue
     $seri = Join-Path $kok "build\test\seri.log"
-    $p = Start-Process -FilePath python -ArgumentList "`"$(Join-Path $PSScriptRoot 'airblade-istemci.py')`" $port `"$seri`" `"$g`"" -WindowStyle Hidden -PassThru
+    $p = Start-Process -FilePath python -ArgumentList "`"$(Join-Path $PSScriptRoot 'airblade-istemci.py')`" $port `"$seri`" `"$g`" $kip" -WindowStyle Hidden -PassThru
     $p | Add-Member -MemberType ScriptMethod -Name Stop -Value { if (-not $this.HasExited) { $this.Kill() } }
     $p
 }
@@ -1297,7 +1339,7 @@ $turlar = foreach ($s in $senaryolar) {
             if ($s.SahteLan) { $dinleyiciler += Lan-Baslat }
             if ($s.Istemci) { $dinleyiciler += Istemci-Baslat $s.Istemci }
             if ($s.TlsIstemci) { $dinleyiciler += TlsIstemci-Baslat $s.TlsIstemci }
-            if ($s.AirbladeIstemci) { $dinleyiciler += AirbladeIstemci-Baslat $s.AirbladeIstemci }
+            if ($s.AirbladeIstemci) { $dinleyiciler += AirbladeIstemci-Baslat $s.AirbladeIstemci $(if ($s.AirbladeKip) { $s.AirbladeKip } else { "pano" }) }
             try {
                 $parola_eski = $env:RAIDEN_ROOT_PAROLA
                 if ($s.RootParola) { $env:RAIDEN_ROOT_PAROLA = $s.RootParola }

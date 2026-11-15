@@ -5,7 +5,7 @@ namespace http {
 
 constexpr uint32_t BASLIK_AZAMI = 4096;
 constexpr uint32_t GOVDE_AZAMI = 1024;
-constexpr uint32_t YOL_AZAMI = 128;
+constexpr uint32_t YOL_AZAMI = 192;
 constexpr uint32_t ALAN_AZAMI = 32;
 constexpr uint32_t DEGER_AZAMI = 96;
 constexpr uint32_t CEREZ_AZAMI = 65;
@@ -80,7 +80,7 @@ inline bool rakam(char c) { return c >= '0' && c <= '9'; }
 
 }
 
-inline int32_t coz(const char* b, uint32_t n, Istek& r)
+inline int32_t coz(const char* b, uint32_t n, Istek& r, uint32_t govde_azami = GOVDE_AZAMI)
 {
     using namespace http_ic;
     const uint32_t ust = n < BASLIK_AZAMI ? n : BASLIK_AZAMI;
@@ -145,10 +145,10 @@ inline int32_t coz(const char* b, uint32_t n, Istek& r)
             uint32_t v = 0;
             for (uint32_t k = 0; k < dn; k++) {
                 if (!rakam(d[k])) return -400;
-                if (v > GOVDE_AZAMI) return -413;
+                if (v > govde_azami) return -413;
                 v = v * 10 + static_cast<uint32_t>(d[k] - '0');
             }
-            if (v > GOVDE_AZAMI) return -413;
+            if (v > govde_azami) return -413;
             r.govde_boy = v;
         } else if (ad_mi(b + ab, an, "transfer-encoding")) {
             return -501;
@@ -191,6 +191,7 @@ inline const char* gerekce(uint16_t kod)
 {
     switch (kod) {
     case 200: return "OK";
+    case 201: return "Created";
     case 303: return "See Other";
     case 400: return "Bad Request";
     case 401: return "Unauthorized";
@@ -206,13 +207,14 @@ inline const char* gerekce(uint16_t kod)
     case 431: return "Request Header Fields Too Large";
     case 501: return "Not Implemented";
     case 505: return "HTTP Version Not Supported";
+    case 507: return "Insufficient Storage";
     default: return "Internal Server Error";
     }
 }
 
 constexpr char GUVENLIK[] =
     "Cache-Control: no-store\r\n"
-    "Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'\r\n"
+    "Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'\r\n"
     "Cross-Origin-Opener-Policy: same-origin\r\n"
     "Cross-Origin-Resource-Policy: same-origin\r\n"
     "Referrer-Policy: no-referrer\r\n"
@@ -272,7 +274,7 @@ inline uint32_t cevap(char* c, uint32_t azami, uint16_t kod, const char* tur, co
     y.ekle("\r\nConnection: close\r\n");
     if (ek) y.ekle(ek);
     y.ekle("\r\n");
-    y.ekle(govde, boy);
+    if (govde) y.ekle(govde, boy);
     return y.tasti ? 0 : y.n;
 }
 

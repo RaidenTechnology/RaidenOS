@@ -1,7 +1,7 @@
 #include "../rt/raiden.hpp"
 #include "../rt/airblade_logo.hpp"
+#include "../rt/aktarim_ham.hpp"
 #include "../rt/esleme_ham.hpp"
-#include "../rt/http_ham.hpp"
 #include "../rt/tls_sunucu.hpp"
 
 using namespace raiden;
@@ -16,7 +16,22 @@ constexpr char STIL[] =
     "input{width:100%;padding:12px;margin:12px 0;border:1px solid #57527e;border-radius:10px;background:#0a0913;color:#e6eefa;font:600 28px/1 ui-monospace,monospace;letter-spacing:.4em;text-align:center}"
     "button{width:100%;padding:12px;border:0;border-radius:10px;background:#ff2d4b;color:#fff;font:600 17px system-ui,sans-serif;cursor:pointer}"
     ".uyari{color:#ff8a9a}.tamam{color:#7ff5ff}.iz{margin-top:20px;font:12px/1.7 ui-monospace,monospace;color:#8699ba}"
-    "dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;text-align:left}dt{color:#8699ba}dd{margin:0}";
+    "dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;text-align:left}dt{color:#8699ba}dd{margin:0}"
+    "h2{margin:24px 0 8px;font-size:18px;text-align:left}ul{list-style:none;margin:0;padding:0;text-align:left}"
+    "li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #2f2950}"
+    "li a{color:#7ff5ff;overflow-wrap:anywhere}li span{color:#8699ba;white-space:nowrap}.bos{color:#8699ba}"
+    "label{display:block;margin-top:16px;padding:12px;border-radius:10px;background:#ff2d4b;color:#fff;font-weight:600;cursor:pointer}";
+
+constexpr char BETIK[] =
+    "const g=document.getElementById('gonder'),i=document.getElementById('ileti');"
+    "g.addEventListener('change',async()=>{try{for(const f of g.files){i.textContent=f.name+' gönderiliyor…';"
+    "const r=await fetch('/yukle/'+encodeURIComponent(f.name),{method:'POST',body:f});"
+    "if(!r.ok){i.textContent=f.name+': '+(await r.text());return}}location.reload()}"
+    "catch(e){i.textContent='Bağlantı koptu.'}});";
+
+constexpr char KLASOR[] = "/disk/airblade";
+constexpr uint32_t YUKLEME_AZAMI = 8u << 20;
+constexpr uint32_t LISTE_AZAMI = 64;
 
 constexpr char BAS[] =
     "<!doctype html><html lang=\"tr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
@@ -39,9 +54,12 @@ uint8_t sert[512];
 uint32_t sert_boy;
 char iz[3 * kripto::OZET_BOY];
 char ham[http::BASLIK_AZAMI + http::GOVDE_AZAMI];
-char sayfa[4096];
-char cikti[8192];
+uint32_t ham_dolu;
+char sayfa[32768];
+char cikti[sizeof sayfa + 1024];
+char akis[16384];
 uint64_t baslangic, istek_sayisi;
+bool yazilabilir;
 
 bool anahtar_kur()
 {
@@ -99,6 +117,67 @@ uint16_t metin(uint16_t kod, const char* ek = nullptr)
     return yolla(kod, METIN, sayfa, y.n, ek);
 }
 
+uint16_t ileti(uint16_t kod, const char* s)
+{
+    http::Yazici y{sayfa, 0, sizeof sayfa, false};
+    y.ekle(s);
+    y.ekle("\n");
+    return yolla(kod, METIN, sayfa, y.n);
+}
+
+uint32_t yol_kur(char* h, const char* ad)
+{
+    uint32_t n = 0;
+    for (const char* p = KLASOR; *p; p++) h[n++] = *p;
+    h[n++] = '/';
+    for (; *ad; ad++) h[n++] = *ad;
+    h[n] = 0;
+    return n;
+}
+
+template <typename F>
+uint32_t dolas(F f)
+{
+    DizinGirdisi g;
+    uint32_t adet = 0;
+    for (uint64_t i = 0; adet < LISTE_AZAMI && dizin_oku(KLASOR, sizeof KLASOR - 1, i, &g) == 1; i++) {
+        if (g.dizin || !aktarim::ad_dogru(g.ad, static_cast<uint32_t>(uzunluk(g.ad)))) continue;
+        f(g);
+        adet++;
+    }
+    return adet;
+}
+
+bool diske_yaz(long t, const char* p, uint32_t n)
+{
+    while (n) {
+        const uint32_t k = n < GIRIS_CIKIS_AZAMI ? n : static_cast<uint32_t>(GIRIS_CIKIS_AZAMI);
+        if (dosya_yaz(t, p, k) != static_cast<long>(k)) return false;
+        p += k;
+        n -= k;
+    }
+    return true;
+}
+
+uint32_t diskten_oku(long t, char* p, uint32_t n)
+{
+    uint32_t dolu = 0;
+    while (dolu < n) {
+        const uint32_t k = n - dolu < GIRIS_CIKIS_AZAMI ? n - dolu : static_cast<uint32_t>(GIRIS_CIKIS_AZAMI);
+        const long r = dosya_oku(t, p + dolu, k);
+        if (r <= 0) break;
+        dolu += static_cast<uint32_t>(r);
+    }
+    return dolu;
+}
+
+const char* onek(const char* yol, const char* on)
+{
+    for (; *on; on++, yol++)
+        if (*yol != *on) return nullptr;
+    return yol;
+}
+
 uint16_t html(uint16_t kod, http::Yazici& y)
 {
     y.ekle(SON);
@@ -141,8 +220,121 @@ uint16_t pano()
     y.sayi(static_cast<uint32_t>(sn % 60));
     y.ekle(" sn</dd><dt>İstek</dt><dd>");
     y.sayi(static_cast<uint32_t>(istek_sayisi));
-    y.ekle("</dd><dt>Bağlantı</dt><dd>TLS 1.3, ChaCha20-Poly1305, X25519</dd></dl>");
+    y.ekle("</dd><dt>Bağlantı</dt><dd>TLS 1.3, ChaCha20-Poly1305, X25519</dd></dl><h2>Dosyalar</h2><ul>");
+    const uint32_t adet = dolas([&](const DizinGirdisi& g) {
+        y.ekle("<li><a href=\"/indir/");
+        aktarim::yuzde_yaz(y, g.ad);
+        y.ekle("\" download>");
+        aktarim::html_yaz(y, g.ad);
+        y.ekle("</a><span>");
+        aktarim::boy_yaz(y, g.boy);
+        y.ekle("</span></li>");
+    });
+    y.ekle("</ul>");
+    if (!adet) y.ekle("<p class=\"bos\">/disk/airblade boş.</p>");
+    if (yazilabilir) y.ekle("<label>Dosya gönder<input id=\"gonder\" type=\"file\" multiple hidden></label><p id=\"ileti\" class=\"bos\"></p><script src=\"/pano.js\"></script>");
+    else y.ekle("<p class=\"bos\">Yükleme kapalı: AirBlade'i +yaz izniyle başlat.</p>");
     return html(200, y);
+}
+
+uint16_t dosyalar()
+{
+    http::Yazici y{sayfa, 0, sizeof sayfa, false};
+    y.ekle("{\"yukleme\":");
+    y.ekle(yazilabilir ? "true" : "false");
+    y.ekle(",\"dosyalar\":[");
+    bool ilk = true;
+    dolas([&](const DizinGirdisi& g) {
+        y.ekle(ilk ? "{\"ad\":\"" : ",{\"ad\":\"");
+        ilk = false;
+        aktarim::json_yaz(y, g.ad);
+        y.ekle("\",\"boy\":");
+        y.sayi(static_cast<uint32_t>(g.boy));
+        y.ekle("}");
+    });
+    y.ekle("]}");
+    return y.tasti ? metin(500) : yolla(200, JSON, sayfa, y.n);
+}
+
+int32_t ad_al(const char* kodlu, char* ad)
+{
+    const int32_t n = aktarim::yuzde_coz(kodlu, static_cast<uint32_t>(uzunluk(kodlu)), ad, aktarim::AD_AZAMI + 2);
+    return n > 0 && aktarim::ad_dogru(ad, static_cast<uint32_t>(n)) ? n : -1;
+}
+
+uint16_t indir(const char* kodlu)
+{
+    char ad[aktarim::AD_AZAMI + 2], yol[sizeof KLASOR + aktarim::AD_AZAMI + 2];
+    if (ad_al(kodlu, ad) < 0) return ileti(400, "Dosya adı geçersiz.");
+    const uint32_t yn = yol_kur(yol, ad);
+    DizinGirdisi g;
+    if (dosya_bilgi(yol, yn, &g) != 0 || g.dizin) return ileti(404, "Dosya yok.");
+    const long t = dosya_ac(yol, yn, KIP_OKU);
+    if (t < 0) return ileti(t == HATA_MESGUL ? 409 : 404, "Dosya açılamadı.");
+    char ek[256];
+    http::Yazici y{ek, 0, sizeof ek, false};
+    y.ekle("Content-Disposition: attachment; filename*=UTF-8''");
+    aktarim::yuzde_yaz(y, ad);
+    y.ekle("\r\n");
+    y.ekle("", 1);
+    const uint32_t n = y.tasti ? 0 : http::cevap(cikti, sizeof cikti, 200, "application/octet-stream", nullptr, static_cast<uint32_t>(g.boy), ek);
+    if (!n) {
+        dosya_kapat(t);
+        return metin(500);
+    }
+    uint64_t kalan = g.boy;
+    bool iyi = kripto::tls_yaz(sun, cikti, n);
+    while (iyi && kalan) {
+        const uint32_t k = diskten_oku(t, akis, kalan < sizeof akis ? static_cast<uint32_t>(kalan) : sizeof akis);
+        if (!k) break;
+        iyi = kripto::tls_yaz(sun, akis, k);
+        kalan -= k;
+    }
+    dosya_kapat(t);
+    yaz(kalan ? "airblade: indirme yarida kaldi " : "airblade: indirildi ");
+    yaz(ad);
+    yaz("\n");
+    return 200;
+}
+
+bool koken_dogru();
+
+uint16_t yukle(int32_t s, const char* kodlu)
+{
+    if (!koken_dogru()) return metin(403);
+    if (!yazilabilir) return ileti(403, "Yükleme kapalı: AirBlade'i +yaz izniyle başlat.");
+    char ad[aktarim::AD_AZAMI + 2], yol[sizeof KLASOR + aktarim::AD_AZAMI + 2];
+    if (ad_al(kodlu, ad) < 0) return ileti(400, "Dosya adı geçersiz.");
+    const uint32_t yn = yol_kur(yol, ad);
+    DizinGirdisi g;
+    if (dosya_bilgi(yol, yn, &g) == 0) return ileti(409, "Bu adla bir dosya zaten var.");
+    const long t = dosya_ac(yol, yn, KIP_YAZ);
+    if (t < 0) return ileti(t == HATA_YER ? 507 : 500, "Dosya açılamadı.");
+    uint32_t kalan = istek.govde_boy;
+    uint32_t ilk = ham_dolu - static_cast<uint32_t>(s);
+    if (ilk > kalan) ilk = kalan;
+    bool iyi = diske_yaz(t, ham + s, ilk);
+    kalan -= ilk;
+    while (iyi && kalan) {
+        const long k = kripto::tls_oku(sun, akis, kalan < sizeof akis ? kalan : sizeof akis, 10000);
+        if (k <= 0) break;
+        iyi = diske_yaz(t, akis, static_cast<uint32_t>(k));
+        kalan -= static_cast<uint32_t>(k);
+    }
+    dosya_kapat(t);
+    if (!iyi || kalan) {
+        dosya_sil(yol, yn);
+        yaz("airblade: yukleme yarida kaldi ");
+        yaz(ad);
+        yaz("\n");
+        return iyi ? ileti(408, "Gövde eksik geldi.") : ileti(507, "Diske yazılamadı.");
+    }
+    yaz("airblade: yuklendi ");
+    yaz(ad);
+    yaz(" ");
+    yaz_sayi(istek.govde_boy);
+    yaz("\n");
+    return ileti(201, "Yüklendi.");
 }
 
 uint16_t durum(bool yetkili)
@@ -225,23 +417,36 @@ uint16_t isle(int32_t s)
     const bool yetkili = istek.cerez[0] && esleme::belirtec_dogru(es, istek.cerez);
     const char* yol = istek.yol;
     if (ayni(yol, "/esle")) return get ? metin(405, "Allow: POST\r\n") : esle(s);
-    const bool bilinen = ayni(yol, "/") || ayni(yol, "/logo.svg") || ayni(yol, "/stil.css") || ayni(yol, "/durum");
+    if (const char* ad = onek(yol, "/yukle/")) {
+        if (get) return metin(405, "Allow: POST\r\n");
+        return yetkili ? yukle(s, ad) : ileti(401, "Önce eşle.");
+    }
+    if (const char* ad = onek(yol, "/indir/")) {
+        if (!get) return metin(405, "Allow: GET\r\n");
+        return yetkili ? indir(ad) : ileti(401, "Önce eşle.");
+    }
+    const bool bilinen = ayni(yol, "/") || ayni(yol, "/logo.svg") || ayni(yol, "/stil.css") || ayni(yol, "/pano.js") || ayni(yol, "/durum") || ayni(yol, "/dosyalar");
     if (!bilinen) return metin(404);
     if (!get) return metin(405, "Allow: GET\r\n");
     if (ayni(yol, "/logo.svg")) return yolla(200, "image/svg+xml", airblade::LOGO, sizeof airblade::LOGO - 1);
     if (ayni(yol, "/stil.css")) return yolla(200, "text/css; charset=utf-8", STIL, sizeof STIL - 1);
+    if (ayni(yol, "/pano.js")) return yolla(200, "text/javascript; charset=utf-8", BETIK, sizeof BETIK - 1);
     if (ayni(yol, "/durum")) return durum(yetkili);
+    if (ayni(yol, "/dosyalar")) return yetkili ? dosyalar() : ileti(401, "Önce eşle.");
     if (yetkili) return pano();
     return esleme_sayfasi(es.kilitli ? 423 : es.eslendi ? 403 : 200, nullptr);
 }
 
 int32_t istek_oku()
 {
-    uint32_t dolu = 0;
+    uint32_t& dolu = ham_dolu;
+    dolu = 0;
     const uint64_t bitis = saat_ms() + 5000;
     for (;;) {
-        const int32_t s = http::coz(ham, dolu, istek);
+        const int32_t s = http::coz(ham, dolu, istek, YUKLEME_AZAMI);
         if (s < 0) return s;
+        if (s > 0 && istek.yontem == http::YONTEM_POST && onek(istek.yol, "/yukle/")) return s;
+        if (s > 0 && istek.govde_boy > http::GOVDE_AZAMI) return -413;
         if (s > 0 && dolu >= static_cast<uint32_t>(s) + istek.govde_boy) return s;
         const uint64_t simdi = saat_ms();
         if (simdi >= bitis) return -408;
@@ -301,6 +506,16 @@ extern "C" long ana(long argc, char** argv)
         yaz("\n");
         return 3;
     }
+    if (yetenekler() & YET_YAZ) {
+        const long k = dizin_olustur(KLASOR, sizeof KLASOR - 1);
+        yazilabilir = k == 0 || k == HATA_VAR;
+        if (!yazilabilir) {
+            yaz("airblade: /disk/airblade acilamadi: ");
+            yaz(hata_metni(k));
+            yaz("\n");
+        }
+    }
+    yaz(yazilabilir ? "airblade: yukleme acik, /disk/airblade\n" : "airblade: yukleme kapali\n");
     if (!anahtar_kur() || !kod_yenile()) return 2;
     yaz("airblade: parmak izi ");
     yaz(iz);

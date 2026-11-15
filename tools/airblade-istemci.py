@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 # AirBlade panosunu konuktaki sunucuya karsi uctan uca sinar (tum-testler.ps1 'airblade').
-#     python airblade-istemci.py <port> <seri.log> <gunluk>
+#     python airblade-istemci.py <port> <seri.log> <gunluk> [aktarim1|aktarim2]
+# aktarim1: bos FAT32 diskte +yaz ile yukleme/indirme; aktarim2: ayni diskle yeniden acilis, +yaz yok.
 # Parmak izini ve esleme kodunu seri.log'dan okur: ekrana bakan kullanicinin yerine gecer.
 # Yalnizca 127.0.0.1'e (QEMU hostfwd) baglanir.
 import hashlib
+import os
 import re
 import socket
 import ssl
@@ -13,6 +15,10 @@ import time
 PORT = int(sys.argv[1])
 SERI = sys.argv[2]
 GUNLUK = open(sys.argv[3], 'w', encoding='utf-8')
+KIP = sys.argv[4] if len(sys.argv) > 4 else 'pano'
+VERI = hashlib.shake_256(b'airblade aktarim').digest(300000)
+KONUK = b'RaidenOS tarafindan paylasildi'
+TURKCE = 'T\u00fcrk\u00e7e \u011f\u00fc\u015f & \'not\'.txt'
 BASARI = 0
 TOPLAM = 0
 CEREZ = re.compile(r'^__Host-ab=([0-9a-f]{64}); Path=/; Secure; HttpOnly; SameSite=Strict$')
@@ -70,7 +76,7 @@ class Oturum:
             raise ValueError('parmak izi farkli: %s' % iz[:23])
         return s
 
-    def gonder(self, veri, bekle_s=0.0, kapat=None, kalan=b''):
+    def gonder(self, veri, bekle_s=0.0, kapat=None, kalan=b'', ham=False):
         s = self.baglan()
         if kapat == 'tls':
             s.unwrap()
@@ -80,6 +86,10 @@ class Oturum:
             s.close()
             return None
         s.sendall(veri)
+        if kapat == 'yarim':
+            time.sleep(0.5)
+            s.close()
+            return None
         if kalan:
             time.sleep(0.5)
             s.sendall(kalan)
@@ -104,9 +114,9 @@ class Oturum:
             alan.setdefault(a.strip().lower(), []).append(d.strip())
         if alan.get('content-length') != [str(len(govde))]:
             raise ValueError('Content-Length tutmuyor')
-        return kod, alan, govde.decode('utf-8')
+        return kod, alan, govde if ham else govde.decode('utf-8')
 
-    def istek(self, yontem, yol, govde=b'', cerez=None, koken='dogru', ek=b'', bol=False):
+    def istek(self, yontem, yol, govde=b'', cerez=None, koken='dogru', ek=b'', bol=False, ham=False, uzunluk=None, kapat=None):
         b = b'%s %s HTTP/1.1\r\nHost: %s\r\n' % (yontem.encode(), yol.encode(), self.makine.encode())
         if koken == 'dogru':
             b += b'Origin: https://%s\r\n' % self.makine.encode()
@@ -115,10 +125,10 @@ class Oturum:
         if cerez:
             b += b'Cookie: theme=dark; __Host-ab=%s\r\n' % cerez.encode()
         if yontem == 'POST':
-            b += b'Content-Type: application/x-www-form-urlencoded\r\nContent-Length: %d\r\n' % len(govde)
+            b += b'Content-Type: application/x-www-form-urlencoded\r\nContent-Length: %d\r\n' % (len(govde) if uzunluk is None else uzunluk)
         if bol:
-            return self.gonder(b + ek + b'\r\n', kalan=govde)
-        return self.gonder(b + ek + b'\r\n' + govde)
+            return self.gonder(b + ek + b'\r\n', kalan=govde, ham=ham)
+        return self.gonder(b + ek + b'\r\n' + govde, ham=ham, kapat=kapat)
 
 
 def dene(ad, f):
@@ -286,16 +296,154 @@ def ikinci_tur(o):
     dene('k10 kilitli dogru kod', lambda: kod_bekle(*o.istek('POST', '/esle', ('kod=' + son).encode()), 423, 'Eşleme kilitlendi'))
 
 
+def esles(o, adet):
+    kod = bekle_seri(r'airblade: esleme kodu (\d{6})', adet, 15)[-1]
+    k, alan, _ = o.istek('POST', '/esle', ('kod=' + kod).encode())
+    m = CEREZ.match(alan.get('set-cookie', [''])[0])
+    if k != 303 or not m:
+        raise ValueError('esleme: %d' % k)
+    return m.group(1)
+
+
+def liste(o, c):
+    import json
+    kod, alan, govde = o.istek('GET', '/dosyalar', cerez=c)
+    kod_bekle(kod, alan, govde, 200)
+    if alan['content-type'] != ['application/json']:
+        raise ValueError('json')
+    j = json.loads(govde)
+    return j['yukleme'], {d['ad']: d['boy'] for d in j['dosyalar']}
+
+
+def indir(o, c, ad, beklenen):
+    from urllib.parse import quote
+    kod, alan, govde = o.istek('GET', '/indir/' + quote(ad, safe=''), cerez=c, ham=True)
+    kod_bekle(kod, alan, govde, 200)
+    if alan['content-type'] != ['application/octet-stream']:
+        raise ValueError('tur')
+    if alan.get('content-disposition') != ["attachment; filename*=UTF-8''" + quote(ad, safe='-._~')]:
+        raise ValueError('disposition: %r' % alan.get('content-disposition'))
+    if govde != beklenen:
+        raise ValueError('icerik farkli: %d bayt' % len(govde))
+
+
+def aktarim1(o):
+    from urllib.parse import quote
+    d = {}
+    tr = quote(TURKCE, safe='')
+    open(os.path.join(os.path.dirname(sys.argv[3]), 'aktarim-veri.bin'), 'wb').write(VERI)
+
+    def esle():
+        d['c'] = esles(o, 1)
+
+    def ilk_liste():
+        if liste(o, d['c']) != (True, {'konuk.txt': len(KONUK)}):
+            raise ValueError('ilk liste: %r' % (liste(o, d['c']),))
+
+    def yukle(yol, govde, beklenen, icerik=None, cerez=True, koken='dogru', bol=False, uzunluk=None):
+        def f():
+            kod, alan, g = o.istek('POST', yol, govde, cerez=d['c'] if cerez else None, koken=koken, bol=bol, uzunluk=uzunluk)
+            kod_bekle(kod, alan, g, beklenen, icerik)
+        return f
+
+    def yarim():
+        if o.istek('POST', '/yukle/yarim.bin', VERI[:5000], cerez=d['c'], uzunluk=100000, kapat='yarim') is not None:
+            raise ValueError('cevap geldi')
+        bekle_seri(r'airblade: yukleme yarida kaldi yarim\.bin', 1, 20)
+
+    def dolu():
+        y, l = liste(o, d['c'])
+        if not y or l != {'konuk.txt': len(KONUK), 'veri.bin': len(VERI), TURKCE: 17}:
+            raise ValueError('liste: %r' % l)
+
+    def pano():
+        kod, alan, g = o.istek('GET', '/', cerez=d['c'])
+        kod_bekle(kod, alan, g, 200, 'href="/indir/veri.bin" download>veri.bin</a><span>292 KB</span>')
+        if 'T\u00fcrk\u00e7e \u011f\u00fc\u015f &amp; &#39;not&#39;.txt</a><span>17 B</span>' not in g or '/indir/' + quote(TURKCE, safe='-._~') not in g:
+            raise ValueError('turkce ad')
+        if '<script src="/pano.js"></script>' not in g or 'Dosya gönder' not in g:
+            raise ValueError('yukleme dugmesi')
+
+    def betik():
+        kod, alan, g = o.istek('GET', '/pano.js')
+        kod_bekle(kod, alan, g, 200, "fetch('/yukle/'+encodeURIComponent(f.name)")
+        if alan['content-type'] != ['text/javascript; charset=utf-8'] or "script-src 'self'" not in alan['content-security-policy'][0]:
+            raise ValueError('betik turu')
+
+    def kotu_indir(yol):
+        return lambda: kod_bekle(*o.istek('GET', yol, cerez=d['c']), 400, 'Dosya adı geçersiz')
+
+    dene('a1 esleme', esle)
+    dene('a2 ilk liste, alt dizin gizli', ilk_liste)
+    dene('a3 eslenmeden liste', lambda: kod_bekle(*o.istek('GET', '/dosyalar'), 401))
+    dene('a4 parcali yukleme', yukle('/yukle/veri.bin', VERI, 201, 'Yüklendi', bol=True))
+    dene('a5 turkce ad', yukle('/yukle/' + tr, b'merhaba RaidenOS\n', 201))
+    dene('a6 ayni ad', yukle('/yukle/veri.bin', b'x', 409, 'zaten var'))
+    dene('a7 kokensiz', yukle('/yukle/x.bin', b'x', 403, koken=None))
+    dene('a8 eslenmeden', yukle('/yukle/x.bin', b'x', 401, cerez=False))
+    dene('a9 egik cizgi', yukle('/yukle/a%2Fb', b'x', 400, 'Dosya adı geçersiz'))
+    dene('a10 ust dizin', yukle('/yukle/%2E%2E', b'x', 400))
+    dene('a11 dev govde', yukle('/yukle/dev.bin', b'', 413, uzunluk=8388609))
+    dene('a12 yarim yukleme', yarim)
+    dene('a13 dolu liste', dolu)
+    dene('a14 indir', lambda: indir(o, d['c'], 'veri.bin', VERI))
+    dene('a15 turkce indir', lambda: indir(o, d['c'], TURKCE, b'merhaba RaidenOS\n'))
+    dene('a16 yok ve dizin', lambda: [kod_bekle(*o.istek('GET', y, cerez=d['c']), 404) for y in ('/indir/yok.bin', '/indir/alt')])
+    dene('a17 eslenmeden indir', lambda: kod_bekle(*o.istek('GET', '/indir/veri.bin'), 401))
+    dene('a18 dizin disi', kotu_indir('/indir/..%2Fdenetim.kayit'))
+    dene('a19 sifir bayt', kotu_indir('/indir/a%00b'))
+    dene('a20 pano', pano)
+    dene('a21 betik', betik)
+    dene('a22 GET /yukle', lambda: kod_bekle(*o.istek('GET', '/yukle/x.bin', cerez=d['c']), 405))
+    dene('a23 POST /indir', lambda: kod_bekle(*o.istek('POST', '/indir/veri.bin', cerez=d['c']), 405))
+    dene('a24 buyuk form', lambda: kod_bekle(*o.istek('POST', '/esle', b'k' * 2000), 413))
+    dene('a25 konuk indir', lambda: indir(o, d['c'], 'konuk.txt', KONUK))
+
+
+def aktarim2(o):
+    d = {}
+
+    def esle():
+        d['c'] = esles(o, 1)
+
+    def kalici():
+        y, l = liste(o, d['c'])
+        if y or l != {'konuk.txt': len(KONUK), 'veri.bin': len(VERI), TURKCE: 17}:
+            raise ValueError('liste: %r %r' % (y, l))
+
+    def kapali():
+        kod, alan, g = o.istek('POST', '/yukle/yeni.bin', b'x', cerez=d['c'])
+        kod_bekle(kod, alan, g, 403, 'Yükleme kapalı')
+
+    def pano():
+        kod, alan, g = o.istek('GET', '/', cerez=d['c'])
+        kod_bekle(kod, alan, g, 200, 'Yükleme kapalı')
+        if 'pano.js' in g:
+            raise ValueError('betik var')
+
+    dene('b1 esleme', esle)
+    dene('b2 kalici liste', kalici)
+    dene('b3 indir', lambda: indir(o, d['c'], 'veri.bin', VERI))
+    dene('b4 yukleme kapali', kapali)
+    dene('b5 pano', pano)
+
+
 def main():
     o = Oturum()
     try:
         o.iz = bekle_seri(r'airblade: parmak izi ([0-9A-F:]{95})', 1, 90)[-1]
         bekle_seri(r'airblade: 8443 dinleniyor', 1, 10)
+        if KIP != 'pano':
+            {'aktarim1': aktarim1, 'aktarim2': aktarim2}[KIP](o)
+            bekle_seri(r'airblade: bitti', 1, 30)
+            raise StopIteration
         ilk_tur(o)
         bekle_seri(r'airblade: bitti', 1, 30)
         o.iz = bekle_seri(r'airblade: parmak izi ([0-9A-F:]{95})', 2, 120)[-1]
         bekle_seri(r'airblade: 8443 dinleniyor', 2, 10)
         ikinci_tur(o)
+    except StopIteration:
+        pass
     except Exception as h:
         yaz('HATA: akis: %r' % h)
     yaz('istemci: %d/%d tamam' % (BASARI, TOPLAM))

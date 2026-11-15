@@ -5,6 +5,8 @@
 #   . ./tools/fat32.ps1
 #   Fat32-Bicimle build\disk.img 256 2
 #   Fat32-DosyaKoy build\disk.img "Ad.txt" $baytlar
+#   Fat32-DizinKoy build\disk.img "" "dizin"         # kokte dizin; ikinci arguman ust dizin (kokteki)
+#   Fat32-DosyaKoy build\disk.img "Ad.txt" $baytlar "dizin"
 #   Fat32-Denetle build\disk.img           # bulduğu her hatayı metin olarak döndürür
 #   Fat32-DosyaOku build\disk.img "/a/b"   # bayt dizisi; yoksa $null
 
@@ -261,22 +263,41 @@ function Denetim-Denetle([string]$yol) {
 }
 
 # Köke uzun adla dosya koyar (bitişik kümeler). Yalnızca biçimlenmiş yeni imaj içindir.
-function Fat32-DosyaKoy([string]$yol, [string]$ad, [byte[]]$veri) {
+function Fat32-UstKume($v, [string]$ust) {
+    if (-not $ust) { return $v.Kok }
+    $h = @()
+    $e = (Fat32-Dizin $v $v.Kok ([ref]$h)) | Where-Object { $_.Ad -ceq $ust -and $_.Dizin } | Select-Object -First 1
+    if (-not $e) { throw "ust dizin yok: $ust" }
+    $e.Ilk
+}
+
+function Fat32-DizinKoy([string]$yol, [string]$ust, [string]$ad) {
     $v = Fat32-Ac $yol
-    $gerek = [Math]::Max(1, [Math]::Ceiling($veri.Length / $v.KumeBayt))
+    $uk = Fat32-UstKume $v $ust
     $ilk = 3
     while ((Fat32-Fat $v $ilk) -ne 0) { $ilk++ }
-    for ($i = 0; $i -lt $gerek; $i++) {
-        $sonraki = if ($i -eq $gerek - 1) { [uint32]0x0FFFFFFF } else { [uint32]($ilk + $i + 1) }
-        foreach ($n in 0..($v.Adet - 1)) {
-            [Array]::Copy([BitConverter]::GetBytes($sonraki), 0, $v.D, $v.Fat + $n * $v.FatBoy * 512 + 4 * ($ilk + $i), 4)
-        }
+    foreach ($n in 0..($v.Adet - 1)) {
+        [Array]::Copy([BitConverter]::GetBytes([uint32]0x0FFFFFFF), 0, $v.D, $v.Fat + $n * $v.FatBoy * 512 + 4 * $ilk, 4)
     }
-    [Array]::Copy($veri, 0, $v.D, (Fat32-Lba $v $ilk), $veri.Length)
+    $b = Fat32-Lba $v $ilk
+    [Array]::Clear($v.D, $b, $v.KumeBayt)
+    foreach ($nokta in @(@(".", $ilk), @("..", $(if ($ust) { $uk } else { 0 })))) {
+        $e = New-Object byte[] 32
+        [Array]::Copy([Text.Encoding]::ASCII.GetBytes($nokta[0].PadRight(11)), $e, 11)
+        $e[11] = 0x10
+        [Array]::Copy([BitConverter]::GetBytes([uint16]($nokta[1] -shr 16)), 0, $e, 20, 2)
+        [Array]::Copy([BitConverter]::GetBytes([uint16]($nokta[1] -band 0xFFFF)), 0, $e, 26, 2)
+        [Array]::Copy($e, 0, $v.D, $b, 32)
+        $b += 32
+    }
+    Fat32-GirdiYaz $v $uk $ad ("K{0:D7}   " -f $ilk) $ilk 0 0x10
+    [IO.File]::WriteAllBytes($yol, $v.D)
+}
 
-    $o = Fat32-Lba $v $v.Kok
+function Fat32-GirdiYaz($v, [uint32]$dizin, [string]$ad, [string]$kisa_ad, [uint32]$ilk, [uint32]$boy, [byte]$nit) {
+    $o = Fat32-Lba $v $dizin
     while ($v.D[$o] -ne 0) { $o += 32 }
-    $kisa = [Text.Encoding]::ASCII.GetBytes("EVSAHI~1TXT")
+    $kisa = [Text.Encoding]::ASCII.GetBytes($kisa_ad)
     $t = 0
     foreach ($c in $kisa) { $t = ((($t -band 1) * 128 + ($t -shr 1)) + $c) -band 255 }
     $birim = $ad.ToCharArray()
@@ -297,10 +318,27 @@ function Fat32-DosyaKoy([string]$yol, [string]$ad, [byte[]]$veri) {
     }
     $e = New-Object byte[] 32
     [Array]::Copy($kisa, $e, 11)
-    $e[11] = 0x20
+    $e[11] = $nit
     [Array]::Copy([BitConverter]::GetBytes([uint16]($ilk -shr 16)), 0, $e, 20, 2)
     [Array]::Copy([BitConverter]::GetBytes([uint16]($ilk -band 0xFFFF)), 0, $e, 26, 2)
-    [Array]::Copy([BitConverter]::GetBytes([uint32]$veri.Length), 0, $e, 28, 4)
+    [Array]::Copy([BitConverter]::GetBytes([uint32]$boy), 0, $e, 28, 4)
     [Array]::Copy($e, 0, $v.D, $o, 32)
+}
+
+function Fat32-DosyaKoy([string]$yol, [string]$ad, [byte[]]$veri, [string]$ust = "") {
+    $v = Fat32-Ac $yol
+    $uk = Fat32-UstKume $v $ust
+    $gerek = [Math]::Max(1, [Math]::Ceiling($veri.Length / $v.KumeBayt))
+    $ilk = 3
+    while ((Fat32-Fat $v $ilk) -ne 0) { $ilk++ }
+    for ($i = 0; $i -lt $gerek; $i++) {
+        $sonraki = if ($i -eq $gerek - 1) { [uint32]0x0FFFFFFF } else { [uint32]($ilk + $i + 1) }
+        foreach ($n in 0..($v.Adet - 1)) {
+            [Array]::Copy([BitConverter]::GetBytes($sonraki), 0, $v.D, $v.Fat + $n * $v.FatBoy * 512 + 4 * ($ilk + $i), 4)
+        }
+    }
+    [Array]::Copy($veri, 0, $v.D, (Fat32-Lba $v $ilk), $veri.Length)
+    $kisa = if ($ust) { "K{0:D7}   " -f $ilk } else { "EVSAHI~1TXT" }
+    Fat32-GirdiYaz $v $uk $ad $kisa $ilk $veri.Length 0x20
     [IO.File]::WriteAllBytes($yol, $v.D)
 }
