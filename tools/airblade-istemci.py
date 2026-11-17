@@ -400,6 +400,17 @@ def aktarim1(o):
     dene('a25 konuk indir', lambda: indir(o, d['c'], 'konuk.txt', KONUK))
 
 
+def duz_http():
+    with socket.create_connection(('127.0.0.1', PORT), timeout=15) as s:
+        s.sendall(b'GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n')
+        try:
+            v = s.recv(64)
+        except (ConnectionResetError, socket.timeout):
+            v = b''
+    if v.startswith(b'HTTP/'):
+        raise ValueError('sifresiz istege cevap: %r' % v)
+
+
 def aktarim2(o):
     d = {}
 
@@ -426,6 +437,7 @@ def aktarim2(o):
     dene('b3 indir', lambda: indir(o, d['c'], 'veri.bin', VERI))
     dene('b4 yukleme kapali', kapali)
     dene('b5 pano', pano)
+    dene('b6 duz http', duz_http)
 
 
 def main():

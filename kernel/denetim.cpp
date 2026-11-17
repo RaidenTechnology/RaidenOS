@@ -95,6 +95,8 @@ const char* olay_adi(Olay o)
     case Olay::DosyaReddi: return "dosya-reddi";
     case Olay::Cokme: return "cokme";
     case Olay::Sinama: return "sinama";
+    case Olay::Uygulama: return "uygulama";
+    case Olay::UygulamaSiniri: return "uygulama-sinir";
     }
     return "?";
 }
@@ -142,6 +144,8 @@ void satir_yaz(const Kayit& k)
         seri::yaz_hex(k.deger2);
         break;
     case Olay::Sinama: ek_yaz(" yol ", k); break;
+    case Olay::Uygulama: ek_yaz(" ", k); break;
+    case Olay::UygulamaSiniri: seri::yaz(" olay atlandi"); break;
     }
     if (k.tekrar > 1) {
         seri::yaz(" x");

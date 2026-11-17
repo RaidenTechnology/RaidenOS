@@ -519,7 +519,15 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       sahibi imaja `/airblade` dizinini hazırlar, istemci 25 denetim yapar (300000 baytlık parçalı yükleme, Türkçe ad,
       kötü adlar, 8 MiB sınırı, yarım yükleme, indirme), sonra ev sahibi imajı fsck'den geçirip yüklenen baytları
       karşılaştırır; `aktarimikinci` aynı diskle yeniden açılır, dosyalar yerinde, `+yaz` olmadan yükleme kapalı
-- [ ] AirBlade: cihaz özellikleri (bağlanan cihazın bilgisi, özellik açma/kapama), işlemlerin denetim kaydına düşmesi
+- [x] Uygulama denetim kaydı ve AirBlade işlemleri: `+dinle` izinli süreç `denetim_ekle(metin, boy)` çağrısıyla
+      kayda `uygulama` satırı ekler. Süreç kimliğini ve adını çekirdek yazar, uygulama yalnızca metni verir (en çok
+      128 bayt, denetim karakteri yok; kayıtta 48 bayttan sonrası kesik işaretlenir). Süreç başına jeton kovası:
+      16 olay, 250 ms'de bir dolar; aşan çağrı `HATA_MESGUL` alır ve tek `uygulama-sinir` satırında birleşir, böylece
+      bir süreç halkayı doldurup çekirdeğin kendi olaylarını ezemez. AirBlade açılış/kapanış, eşleme, yanlış kod,
+      kilit, eşlenmeden istek, TLS reddi, yükleme ve indirmeyi karşı adresle yazar (`10.0.2.2 yuklendi 300000
+      veri.bin`). `denetimekle` senaryosu sınırları, kovayı (kesirli dolum dahil) ve disk satırını sınar; AirBlade
+      senaryoları kayıt satırlarını birebir karşılaştırır
+- [ ] AirBlade: cihaz özellikleri (bağlanan cihazın bilgisi, özellik açma/kapama)
 - [ ] Dosya gezgini (explorer); kalıcı diske dayanır
 
 ## Derleme ve çalıştırma

@@ -40,7 +40,7 @@ void uc_yaz(uint64_t uc)
 long izinsiz()
 {
     if (yetenekler() != 0) return 20;
-    if (tcp_dinle(8080) != HATA_IZIN || tcp_kabul(0, 0) != HATA_IZIN || tcp_dinle_kapat(0) != HATA_IZIN) return 21;
+    if (tcp_dinle(8080) != HATA_IZIN || tcp_kabul(0, 0) != HATA_IZIN || tcp_dinle_kapat(0) != HATA_IZIN || denetim_ekle("x", 1) != HATA_IZIN) return 21;
     yaz("dinle_sinama: izin yok dogru\n");
     return 0;
 }
@@ -109,6 +109,34 @@ long bekle()
     }
 }
 
+long ekle(const char* m) { return denetim_ekle(m, uzunluk(m)); }
+
+long kayit()
+{
+    if (yetenekler() != YET_DINLE) return 40;
+    char uzun[DENETIM_METIN_AZAMI + 1];
+    for (char& c : uzun) c = 'u';
+    if (denetim_ekle(uzun, 0) != HATA_DEGER || denetim_ekle(uzun, sizeof uzun) != HATA_DEGER) return 41;
+    if (ekle("a\nb") != HATA_DEGER || ekle("a\x7F") != HATA_DEGER || ekle("\x1F") != HATA_DEGER) return 42;
+    if (denetim_ekle(reinterpret_cast<const char*>(CEKIRDEK), 4) != HATA_ADRES) return 43;
+    uyu(300);
+    for (unsigned long i = 0; i < DENETIM_JETON_AZAMI; i++)
+        if (ekle("patlama") != 0) return 44;
+    if (ekle("patlama") != HATA_MESGUL || ekle("patlama") != HATA_MESGUL) return 45;
+    uyu(DENETIM_JETON_MS + 120);
+    if (ekle("dolum") != 0) return 46;
+    if (ekle("dolum") != HATA_MESGUL) return 47;
+    uyu(DENETIM_JETON_MS - 60);
+    if (ekle("kesir") != 0) return 51;
+    uyu(DENETIM_JETON_AZAMI * DENETIM_JETON_MS + 300);
+    if (denetim_ekle(uzun, DENETIM_METIN_AZAMI) != 0) return 48;
+    for (unsigned long i = 1; i < DENETIM_JETON_AZAMI; i++)
+        if (ekle("turkce \xC4\x9F\xC3\xBC\xC5\x9F % |") != 0) return 49;
+    if (ekle("son") != HATA_MESGUL) return 50;
+    yaz("dinle_sinama: kayit dogru\n");
+    return 0;
+}
+
 long tekrar()
 {
     const long d = tcp_dinle(8080);
@@ -127,5 +155,6 @@ extern "C" long ana(long argc, char** argv)
     if (ayni(argv[1], "sun")) return sun();
     if (ayni(argv[1], "bekle")) return bekle();
     if (ayni(argv[1], "tekrar")) return tekrar();
+    if (ayni(argv[1], "kayit")) return kayit();
     return 1;
 }

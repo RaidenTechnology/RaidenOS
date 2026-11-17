@@ -129,6 +129,31 @@ $senaryolar = @(
                  "dinle_sinama: bekliyor", "dinle_sinama +dinle: calisiyor", "(dinle_sinama): sonlandirildi", "dinle_sinama: port yeniden acildi", "seri satiri: bitti", "NOT:Panik")
        SeriGirdi = "calistir dinle_sinama yok`rbekle 1500`rcalistir +dinle dinle_sinama sun`rbekle 20000`rcalistir +dinle dinle_sinama bekle`rbekle 1500`rps`r" +
                    "oldur dinle_sinama`rbekle 1000`rcalistir +dinle dinle_sinama tekrar`rbekle 1500`rbitti`r" }
+    # Uygulama denetim kaydi: +dinle ister; bos/uzun/denetim karakterli metin ve cekirdek adresi reddedilir (jeton harcamaz).
+    # Jeton kovasi 16 olay, 250 ms'de bir dolar, 16'yi asmaz; asan cagri MESGUL ve tek "uygulama-sinir" satirinda birlesir.
+    # Disk satirinda UTF-8 korunur, % ve | kacar, 48 bayttan uzun metin kesik isaretlenir.
+    @{ Ad = "denetimekle"; Test = "";      Bellek = "512M"; Sure = 120
+       Hazirla = { Fat32-Bicimle (Join-Path $kok "build\test\denetimekle.img") 64 1 }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/denetimekle.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("dinle_sinama: izin yok dogru", "dinle_sinama: kayit dogru", "dinle_sinama +dinle: bitti, cikis 0", "seri satiri: bitti", "NOT:Panik")
+       BekleSonra = {
+           $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log")) -replace "`r", ""
+           $i = $seri.IndexOf("raiden# denetim`n")
+           if ($i -lt 0) { "denetim listesi yok"; return }
+           $gelen = @(foreach ($m in [regex]::Matches($seri.Substring($i), '(?m)^#\d+ \d+\.\d{3} s (uygulama.+)$')) { $m.Groups[1].Value -replace 'surec [1-9]\d*', 'surec N' -replace 'son \d+\.\d{3} s', 'son T' })
+           $beklenen = @("uygulama surec N (dinle_sinama) patlama x16, son T", "uygulama-sinir surec N (dinle_sinama) olay atlandi x2, son T",
+                         "uygulama surec N (dinle_sinama) dolum", "uygulama-sinir surec N (dinle_sinama) olay atlandi", "uygulama surec N (dinle_sinama) kesir",
+                         "uygulama surec N (dinle_sinama) $('u' * 48)...", "uygulama surec N (dinle_sinama) turkce ?????? % | x15, son T",
+                         "uygulama-sinir surec N (dinle_sinama) olay atlandi")
+           if (($gelen -join "|") -cne ($beklenen -join "|")) { "denetim: beklenen [$($beklenen -join ' / ')] gelen [$($gelen -join ' / ')]" }
+           $c = Fat32-DosyaOku (Join-Path $kok "build\test\denetimekle.img") "/denetim.kayit"
+           $t = if ($c) { [Text.Encoding]::UTF8.GetString($c) } else { "" }
+           if ($t -cnotmatch "\|uygulama\|\d+\|\d+\|15\|\d+\|dinle_sinama\|0\|0\|0\|turkce $([char]0x11F)$([char]0xFC)$([char]0x15F) %25 %7C\|[0-9a-f]{64}`n") { "disk satiri: turkce metin yanlis" }
+           if ($t -cnotmatch "\|uygulama\|\d+\|\d+\|1\|\d+\|dinle_sinama\|0\|0\|1\|$('u' * 48)\|[0-9a-f]{64}`n") { "disk satiri: kesik metin yanlis" }
+           if ($t -cnotmatch "\|uygulama-sinir\|\d+\|\d+\|2\|\d+\|dinle_sinama\|0\|0\|0\|\|[0-9a-f]{64}`n") { "disk satiri: sinir yanlis" }
+           if ($t -cmatch "\|uygulama\|[^`n]*\|(son|x|a)\|") { "reddedilen metin kayda girdi" }
+       }
+       SeriGirdi = "calistir dinle_sinama yok`rbekle 1500`rcalistir +dinle dinle_sinama kayit`rbekle 9000`rps`rdenetim`rbekle 2500`rbitti`r" }
     @{ Ad = "kripto";    Test = "";          Bellek = "512M"; Sure = 120
        Bekle = @("kripto_sinama: 93 durum dogru", "kripto_sinama: x25519 1000 tur ", "kripto_sinama: p256 imza ", "kripto_sinama: bitti, cikis 0", "seri satiri: bitti", "NOT:HATA", "NOT:Panik")
        SeriGirdi = "calistir kripto_sinama`rbekle 8000`rps`rbitti`r" }
@@ -176,9 +201,23 @@ $senaryolar = @(
        BekleSonra = {
            $g = Join-Path $kok "build\test\airblade-istemci.log"
            $t = if (Test-Path $g) { Get-Content $g -Raw -Encoding UTF8 } else { "" }
+           Denetim-Karsilastir "airblade" @("uygulama surec N (airblade) acildi, yukleme kapali",
+               "uygulama surec N (airblade) 10.0.2.2 yanlis kod x2, son T",
+               "uygulama surec N (airblade) 10.0.2.2 yanlis kod, kod yenilendi",
+               "uygulama surec N (airblade) 10.0.2.2 yanlis kod",
+               "uygulama surec N (airblade) 10.0.2.2 eslendi",
+               "uygulama surec N (airblade) kapandi",
+               "uygulama surec N (airblade) acildi, yukleme kapali",
+               "uygulama surec N (airblade) 10.0.2.2 yanlis kod x2, son T",
+               "uygulama surec N (airblade) 10.0.2.2 yanlis kod, kod yenilendi",
+               "uygulama surec N (airblade) 10.0.2.2 yanlis kod x2, son T",
+               "uygulama surec N (airblade) 10.0.2.2 yanlis kod, kod yenilendi",
+               "uygulama surec N (airblade) 10.0.2.2 yanlis kod x2, son T",
+               "uygulama surec N (airblade) 10.0.2.2 kilitliyken deneme x2, son T",
+               "uygulama surec N (airblade) kapandi")
            if ($t -notmatch "istemci: 42/42 tamam") { "airblade istemcisi: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|istemci:" }) -join " / ") }
        }
-       SeriGirdi = "calistir airblade 1`rbekle 1500`rcalistir +dinle airblade 32`rbekle 60000`rbekle 15000`rcalistir +dinle airblade 10`rbekle 40000`rps`rbitti`r" }
+       SeriGirdi = "calistir airblade 1`rbekle 1500`rcalistir +dinle airblade 32`r$([char]2)bekle 60000`rbekle 15000`rcalistir +dinle airblade 10`r$([char]2)bekle 40000`rps`rdenetim`rbekle 2000`rbitti`r" }
     # AirBlade dosya aktarimi: ev sahibi /airblade (alt dizini ve konuk.txt ile) hazirlar; +yaz ile parcali ve Turkce adli yukleme, ayni ad,
     # koken/esleme/ad denetimleri, 8 MiB siniri, yarida kesilen yuklemenin silinmesi, indirme ve pano listesi.
     # Ev sahibi imaji fsck'den gecirir ve yuklenen 300000 bayti imajdan okuyup karsilastirir.
@@ -191,6 +230,18 @@ $senaryolar = @(
        BekleSonra = {
            $g = Join-Path $kok "build\test\airblade-istemci.log"
            $t = if (Test-Path $g) { Get-Content $g -Raw -Encoding UTF8 } else { "" }
+           Denetim-Karsilastir "airblade" @("uygulama surec N (airblade) acildi, yukleme acik",
+               "uygulama surec N (airblade) 10.0.2.2 eslendi",
+               "uygulama surec N (airblade) 10.0.2.2 eslenmeden /dosyalar",
+               "uygulama surec N (airblade) 10.0.2.2 yuklendi 300000 veri.bin",
+               "uygulama surec N (airblade) 10.0.2.2 yuklendi 17 T??rk??e ?????? & 'not'.txt",
+               "uygulama surec N (airblade) 10.0.2.2 eslenmeden /yukle/x.bin",
+               "uygulama surec N (airblade) 10.0.2.2 yukleme yarida yarim.bin",
+               "uygulama surec N (airblade) 10.0.2.2 indirildi 300000 veri.bin",
+               "uygulama surec N (airblade) 10.0.2.2 indirildi 17 T??rk??e ?????? & 'not'.tx...",
+               "uygulama surec N (airblade) 10.0.2.2 eslenmeden /indir/veri.bin",
+               "uygulama surec N (airblade) 10.0.2.2 indirildi 30 konuk.txt",
+               "uygulama surec N (airblade) kapandi")
            if ($t -notmatch "istemci: 25/25 tamam") { "airblade istemcisi: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|istemci:" }) -join " / ") }
            $i = Join-Path $kok "build\test\aktarim.img"
            Fat32-Denetle $i
@@ -199,17 +250,22 @@ $senaryolar = @(
            if ($null -eq $c -or $c.Length -ne $b.Length -or [Convert]::ToBase64String($c) -ne [Convert]::ToBase64String($b)) { "yuklenen dosya imajda farkli" }
            if ($null -ne (Fat32-DosyaOku $i "/airblade/yarim.bin")) { "yarim yukleme diskte kaldi" }
        }
-       SeriGirdi = "calistir +dinle +yaz airblade 26`rbekle 60000`rbekle 30000`rps`rbitti`r" }
+       SeriGirdi = "calistir +dinle +yaz airblade 26`r$([char]2)bekle 60000`rbekle 30000`rps`rdenetim`rbekle 2000`rbitti`r" }
     # Ayni imajla ikinci acilis, +yaz yok: dosyalar yeniden baslatmayi atlatmali, yukleme kapali olmali.
     @{ Ad = "aktarimikinci"; Test = "";      Bellek = "512M"; Sure = 150; AirbladeIstemci = 18093; AirbladeKip = "aktarim2"
        QemuEk = @("-cpu", "max", "-netdev", "user,id=n0,hostfwd=tcp:127.0.0.1:18093-:8443", "-device", "virtio-net-pci,netdev=n0", "-drive", "if=none,id=d0,format=raw,file=build/test/aktarim.img", "-device", "virtio-blk-pci,drive=d0")
-       Bekle = @("airblade: yukleme kapali", "airblade: indirildi veri.bin", "airblade: bitti", "airblade +dinle: bitti, cikis 0", "seri satiri: bitti", "NOT:Panik")
+       Bekle = @("airblade: yukleme kapali", "airblade: indirildi veri.bin", "airblade: el sikisma reddedildi", "airblade: bitti", "airblade +dinle: bitti, cikis 0", "seri satiri: bitti", "NOT:Panik")
        BekleSonra = {
            $g = Join-Path $kok "build\test\airblade-istemci.log"
            $t = if (Test-Path $g) { Get-Content $g -Raw -Encoding UTF8 } else { "" }
-           if ($t -notmatch "istemci: 5/5 tamam") { "airblade istemcisi: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|istemci:" }) -join " / ") }
+           Denetim-Karsilastir "airblade" @("uygulama surec N (airblade) acildi, yukleme kapali",
+               "uygulama surec N (airblade) 10.0.2.2 eslendi",
+               "uygulama surec N (airblade) 10.0.2.2 indirildi 300000 veri.bin",
+               "uygulama surec N (airblade) 10.0.2.2 tls reddedildi",
+               "uygulama surec N (airblade) kapandi")
+           if ($t -notmatch "istemci: 6/6 tamam") { "airblade istemcisi: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|istemci:" }) -join " / ") }
        }
-       SeriGirdi = "calistir +dinle airblade 5`rbekle 40000`rps`rbitti`r" }
+       SeriGirdi = "calistir +dinle airblade 6`r$([char]2)bekle 40000`rps`rdenetim`rbekle 2000`rbitti`r" }
     @{ Ad = "tab";      Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("tamamlama oz sinama: 26 durum dogru", "raiden# sha256 /prog/zayif_hedef ", "  /prog/zayif_hedef", "  C++:", "raiden# ls /prog/", "tcp_sinama", "  /veri/ab", "C++ ve ELF, halka 3'te calisiyor", "kala`b `b`b `b`b `b`b `bz yaz /veri/c UC", "  /veri/c", "7006652", "seri satiri: bitti", "NOT:Panik")
        SeriGirdi = (("sha`t/prog/zayif_h`t", "p`t`t`t`t", "ls /pr`t", "+yaz yaz /veri/a BIR", "+yaz yaz /veri/ab IKI", "sha256 /veri/a`t", "calistir cpp_s`t bir iki",
                      "+ya`t`t yaz /veri/c UC", "sha256 /veri/c") -join "`r$([char]1)") + "`r$([char]1)rs`r$([char]2)pr`tint(1234 * 5678)`r.cik`r$([char]1)bitti`r" }
@@ -1174,6 +1230,22 @@ function Istemci-Baslat([int]$port) {
     $nesne = [PSCustomObject]@{ Is = $is }
     $nesne | Add-Member -MemberType ScriptMethod -Name Stop -Value { $this.Is.Stop(); $this.Is.Dispose() }
     $nesne
+}
+
+# Seri gunlukteki son "denetim" listesinden verilen surecin uygulama satirlari; kimlik ve zaman sabitlenir.
+function Denetim-Uygulama([string]$ad) {
+    $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log")) -replace "`r", ""
+    $i = $seri.LastIndexOf("raiden# denetim`n")
+    if ($i -lt 0) { return @() }
+    @(foreach ($m in [regex]::Matches($seri.Substring($i), '(?m)^#\d+ \d+\.\d{3} s (uygulama\S* surec \d+ \(' + $ad + '\) .+)$')) {
+        $m.Groups[1].Value -replace 'surec [1-9]\d*', 'surec N' -replace 'son \d+\.\d{3} s', 'son T' })
+}
+
+# Beklenen uygulama satirlari ile gelenler ayni degilse ilk farki dondurur.
+function Denetim-Karsilastir([string]$ad, [string[]]$beklenen) {
+    $gelen = @(Denetim-Uygulama $ad)
+    $n = [Math]::Max($beklenen.Count, $gelen.Count)
+    for ($k = 0; $k -lt $n; $k++) { if ($beklenen[$k] -cne $gelen[$k]) { return "denetim satir $($k + 1): beklenen [$($beklenen[$k])] gelen [$($gelen[$k])]" } }
 }
 
 # tools/tls-istemci.py: konuktaki tls_sinama'ya baglanir, sonucunu build\test\tls-istemci.log'a yazar.

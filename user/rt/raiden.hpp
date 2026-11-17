@@ -30,6 +30,7 @@ inline long tcp_kapat(long t) { return cagri(SYS_TCP_KAPAT, static_cast<uint64_t
 inline long tcp_dinle(uint64_t port) { return cagri(SYS_TCP_DINLE, port); }
 inline long tcp_kabul(long d, uint64_t ms, uint64_t* uc = nullptr) { return cagri(SYS_TCP_KABUL, static_cast<uint64_t>(d), ms, reinterpret_cast<uint64_t>(uc)); }
 inline long tcp_dinle_kapat(long d) { return cagri(SYS_TCP_DINLE_KAPAT, static_cast<uint64_t>(d)); }
+inline long denetim_ekle(const char* m, uint64_t boy) { return cagri(SYS_DENETIM_EKLE, reinterpret_cast<uint64_t>(m), boy); }
 inline long tara(uint64_t ip, uint64_t bas, uint64_t son, void* durum) { return cagri(SYS_TARA, ip, bas, son, reinterpret_cast<uint64_t>(durum)); }
 inline long obek_buyut(uint64_t bayt) { return cagri(SYS_OBEK_BUYUT, bayt); }
 inline long dosya_ac(const char* yol, uint64_t boy, uint64_t kip) { return cagri(SYS_DOSYA_AC, reinterpret_cast<uint64_t>(yol), boy, kip); }

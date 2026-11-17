@@ -42,6 +42,7 @@ enum Cagri : long {
     SYS_TCP_DINLE,
     SYS_TCP_KABUL,
     SYS_TCP_DINLE_KAPAT,
+    SYS_DENETIM_EKLE,
 };
 enum RastgeleKaynak : long { RASTGELE_ZAYIF = 0, RASTGELE_RDRAND = 1, RASTGELE_RDSEED = 2 };
 enum Yetenek : unsigned {
@@ -123,6 +124,7 @@ struct SinamaSonucu {
     unsigned long cikti_boy;
     char cikti[SINAMA_CIKTI];
 };
+constexpr unsigned long DENETIM_METIN_AZAMI = 128, DENETIM_JETON_AZAMI = 16, DENETIM_JETON_MS = 250;
 constexpr unsigned long PENCERE_SUREC_AZAMI = 2, PENCERE_KENAR_AZAMI = 1024;
 constexpr unsigned long OBEK_TABAN = 0x10000000000, OBEK_PARCA_AZAMI = 64ul * 1024 * 1024;
 

@@ -60,6 +60,30 @@ char cikti[sizeof sayfa + 1024];
 char akis[16384];
 uint64_t baslangic, istek_sayisi;
 bool yazilabilir;
+uint64_t uzak;
+
+void kayit(const char* olay, const char* ad = nullptr, int64_t boy = -1)
+{
+    char m[DENETIM_METIN_AZAMI];
+    http::Yazici y{m, 0, sizeof m, false};
+    if (uzak) {
+        const uint32_t ip = static_cast<uint32_t>(uzak >> 16);
+        for (int i = 3; i >= 0; i--) {
+            y.sayi(ip >> (i * 8) & 0xFF);
+            y.ekle(i ? "." : " ");
+        }
+    }
+    y.ekle(olay);
+    if (boy >= 0) {
+        y.ekle(" ");
+        y.sayi(static_cast<uint32_t>(boy));
+    }
+    if (ad) {
+        y.ekle(" ");
+        y.ekle(ad);
+    }
+    denetim_ekle(m, y.n);
+}
 
 bool anahtar_kur()
 {
@@ -291,6 +315,7 @@ uint16_t indir(const char* kodlu)
         kalan -= k;
     }
     dosya_kapat(t);
+    kayit(kalan ? "indirme yarida" : "indirildi", ad, kalan ? -1 : static_cast<int64_t>(g.boy));
     yaz(kalan ? "airblade: indirme yarida kaldi " : "airblade: indirildi ");
     yaz(ad);
     yaz("\n");
@@ -324,11 +349,13 @@ uint16_t yukle(int32_t s, const char* kodlu)
     dosya_kapat(t);
     if (!iyi || kalan) {
         dosya_sil(yol, yn);
+        kayit("yukleme yarida", ad);
         yaz("airblade: yukleme yarida kaldi ");
         yaz(ad);
         yaz("\n");
         return iyi ? ileti(408, "Gövde eksik geldi.") : ileti(507, "Diske yazılamadı.");
     }
+    kayit("yuklendi", ad, istek.govde_boy);
     yaz("airblade: yuklendi ");
     yaz(ad);
     yaz(" ");
@@ -381,27 +408,37 @@ uint16_t esle(int32_t s)
         kripto::sil(h, sizeof h);
         y.ekle("; Path=/; Secure; HttpOnly; SameSite=Strict\r\nLocation: /\r\n");
         y.ekle("", 1);
+        kayit("eslendi");
         yaz("airblade: cihaz eslendi\n");
         const uint16_t r = y.tasti ? metin(500) : yolla(303, nullptr, "", 0, ek);
         kripto::sil(ek, sizeof ek);
         return r;
     }
     case esleme::SONUC_YANLIS:
+        kayit("yanlis kod");
         yaz("airblade: yanlis kod\n");
         uyu(1000);
         return esleme_sayfasi(403, "Kod yanlış.");
     case esleme::SONUC_YENI_KOD:
+        kayit("yanlis kod, kod yenilendi");
         yaz("airblade: yanlis kod, kod yenilendi\n");
         uyu(1000);
         kod_yenile();
         return esleme_sayfasi(403, "Kod üç kez yanlış girildi; ekrandaki yeni kodu gir.");
     case esleme::SONUC_KILITLI:
+        kayit("kilitliyken deneme");
         yaz("airblade: esleme kilitli\n");
         return esleme_sayfasi(423, nullptr);
     case esleme::SONUC_ESLENMIS:
         break;
     }
     return metin(409);
+}
+
+uint16_t yetkisiz(const char* yol)
+{
+    kayit("eslenmeden", yol);
+    return ileti(401, "Önce eşle.");
 }
 
 uint16_t isle(int32_t s)
@@ -419,11 +456,11 @@ uint16_t isle(int32_t s)
     if (ayni(yol, "/esle")) return get ? metin(405, "Allow: POST\r\n") : esle(s);
     if (const char* ad = onek(yol, "/yukle/")) {
         if (get) return metin(405, "Allow: POST\r\n");
-        return yetkili ? yukle(s, ad) : ileti(401, "Önce eşle.");
+        return yetkili ? yukle(s, ad) : yetkisiz(yol);
     }
     if (const char* ad = onek(yol, "/indir/")) {
         if (!get) return metin(405, "Allow: GET\r\n");
-        return yetkili ? indir(ad) : ileti(401, "Önce eşle.");
+        return yetkili ? indir(ad) : yetkisiz(yol);
     }
     const bool bilinen = ayni(yol, "/") || ayni(yol, "/logo.svg") || ayni(yol, "/stil.css") || ayni(yol, "/pano.js") || ayni(yol, "/durum") || ayni(yol, "/dosyalar");
     if (!bilinen) return metin(404);
@@ -432,7 +469,7 @@ uint16_t isle(int32_t s)
     if (ayni(yol, "/stil.css")) return yolla(200, "text/css; charset=utf-8", STIL, sizeof STIL - 1);
     if (ayni(yol, "/pano.js")) return yolla(200, "text/javascript; charset=utf-8", BETIK, sizeof BETIK - 1);
     if (ayni(yol, "/durum")) return durum(yetkili);
-    if (ayni(yol, "/dosyalar")) return yetkili ? dosyalar() : ileti(401, "Önce eşle.");
+    if (ayni(yol, "/dosyalar")) return yetkili ? dosyalar() : yetkisiz(yol);
     if (yetkili) return pano();
     return esleme_sayfasi(es.kilitli ? 423 : es.eslendi ? 403 : 200, nullptr);
 }
@@ -460,6 +497,7 @@ int32_t istek_oku()
 void hizmet(long t)
 {
     if (!kripto::tls_kabul(sun, t, gizli, sert, sert_boy, 10000)) {
+        kayit("tls reddedildi");
         yaz("airblade: el sikisma reddedildi\n");
         return;
     }
@@ -520,17 +558,22 @@ extern "C" long ana(long argc, char** argv)
     yaz("airblade: parmak izi ");
     yaz(iz);
     yaz("\nairblade: 8443 dinleniyor\n");
+    kayit(yazilabilir ? "acildi, yukleme acik" : "acildi, yukleme kapali");
     baslangic = saat_ms();
     for (long i = 0; adet < 0 || i < adet;) {
-        const long t = tcp_kabul(d, 60000);
+        uint64_t uc = 0;
+        const long t = tcp_kabul(d, 60000, &uc);
         if (t == HATA_ZAMAN_ASIMI) continue;
         if (t < 0) return 4;
         i++;
+        uzak = uc;
         hizmet(t);
         kripto::tls_bitir(sun);
         tcp_kapat(t);
     }
     tcp_dinle_kapat(d);
+    uzak = 0;
+    kayit("kapandi");
     kripto::sil(&es, sizeof es);
     kripto::sil(gizli, sizeof gizli);
     yaz("airblade: bitti\n");

@@ -94,6 +94,8 @@ struct Surec {
     uint64_t olum, hata_kodu, adres, rip;
     uint32_t girdi_boy, girdi_konum;
     uint64_t cikti_toplam;
+    uint32_t jeton;
+    uint64_t jeton_ms;
     alignas(16) uint8_t fpu[512];
 };
 constexpr int TABLO = 16;
@@ -283,6 +285,8 @@ uint64_t baslat_ic(const char* program, bool sessiz, uint32_t yetenek = 0, int a
     s->yetenek = yetenek;
     s->obek_son = abi::OBEK_TABAN;
     s->olum = OLUM_YOK;
+    s->jeton = abi::DENETIM_JETON_AZAMI;
+    s->jeton_ms = zaman::ms();
     if (sg) {
         s->sinanan = s->toplanacak = true;
         s->girdi_boy = sg->boy;
@@ -348,6 +352,31 @@ int utf8_boyu(const uint8_t* d, uint64_t kalan)
     for (int i = 2; i < boy; i++)
         if (d[i] < 0x80 || d[i] > 0xBF) return 0;
     return boy;
+}
+uint64_t denetim_ekle_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
+{
+    if (!boy || boy > abi::DENETIM_METIN_AZAMI) return HATA_DEGER;
+    if (!kullanici_okunur(s.kok, adres, boy)) return HATA_ADRES;
+    char m[abi::DENETIM_METIN_AZAMI];
+    kullanicidan_al(s.kok, adres, reinterpret_cast<uint8_t*>(m), boy);
+    for (uint64_t i = 0; i < boy; i++)
+        if (static_cast<uint8_t>(m[i]) < 0x20 || m[i] == 0x7F) return HATA_DEGER;
+    const uint64_t simdi = zaman::ms();
+    const uint64_t dolan = (simdi - s.jeton_ms) / abi::DENETIM_JETON_MS;
+    if (s.jeton + dolan >= abi::DENETIM_JETON_AZAMI) {
+        s.jeton = abi::DENETIM_JETON_AZAMI;
+        s.jeton_ms = simdi;
+    } else {
+        s.jeton += static_cast<uint32_t>(dolan);
+        s.jeton_ms += dolan * abi::DENETIM_JETON_MS;
+    }
+    if (!s.jeton) {
+        denetim::kaydet(denetim::Olay::UygulamaSiniri, s.kimlik, s.ad);
+        return hata(abi::HATA_MESGUL);
+    }
+    s.jeton--;
+    denetim::kaydet(denetim::Olay::Uygulama, s.kimlik, s.ad, 0, 0, m, static_cast<uint32_t>(boy));
+    return 0;
 }
 uint64_t yaz_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
 {
@@ -972,6 +1001,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_TCP_DINLE: sonuc = dinle_izni ? tcp_dinle_cagrisi(s, a1) : HATA_IZIN; break;
     case abi::SYS_TCP_KABUL: sonuc = dinle_izni ? tcp_kabul_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
     case abi::SYS_TCP_DINLE_KAPAT: sonuc = dinle_izni ? tcp_dinle_kapat_cagrisi(s, a1) : HATA_IZIN; break;
+    case abi::SYS_DENETIM_EKLE: sonuc = dinle_izni ? denetim_ekle_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_UDP_AC: sonuc = ag_izni ? udp_ac_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_UDP_GONDER: sonuc = ag_izni ? udp_gonder_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
     case abi::SYS_UDP_OKU: sonuc = ag_izni ? udp_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
