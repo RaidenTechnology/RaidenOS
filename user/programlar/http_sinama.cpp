@@ -1,5 +1,6 @@
 #include "../rt/raiden.hpp"
 #include "../rt/aktarim_ham.hpp"
+#include "../rt/cihaz_ham.hpp"
 #include "../rt/esleme_ham.hpp"
 
 using namespace raiden;
@@ -302,6 +303,85 @@ void aktarim_sina()
     dene(http::coz(p, static_cast<uint32_t>(uzunluk(p)), r, 8u << 20) == -413, "buyuk govde siniri");
 }
 
+
+constexpr char CIHAZ[] = "tur=telefon&sistem=Android%2014&tarayici=Chrome%20131&dil=tr-TR&saat=Europe%2FIstanbul&en=1080&boy=2400&oran=275&dokunma=5";
+constexpr const char* CIHAZ_DEGER[] = {"telefon", "Android%2014", "Chrome%20131", "tr-TR", "Europe%2FIstanbul", "1080", "2400", "275", "5"};
+cihaz::Bilgi cb;
+
+bool ch(const char* s)
+{
+    cb = {};
+    return cihaz::coz(s, static_cast<uint32_t>(uzunluk(s)), cb);
+}
+
+bool ch_ek(const char* ek)
+{
+    uint32_t n = ekle(0, CIHAZ);
+    n = ekle(n, ek);
+    tampon[n] = 0;
+    return ch(tampon);
+}
+
+bool ch_alan(const char* ad, const char* deger, bool at = false)
+{
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < 9; i++) {
+        const bool bu = ayni(cihaz::ALANLAR[i], ad);
+        if (bu && at) continue;
+        if (n) n = ekle(n, "&");
+        n = ekle(n, cihaz::ALANLAR[i]);
+        n = ekle(n, "=");
+        n = ekle(n, bu ? deger : CIHAZ_DEGER[i]);
+    }
+    tampon[n] = 0;
+    return ch(tampon);
+}
+
+bool ch_uzun(uint32_t k)
+{
+    char d[cihaz::METIN_AZAMI + 4];
+    for (uint32_t i = 0; i < k; i++) d[i] = 's';
+    d[k] = 0;
+    return ch_alan("sistem", d);
+}
+
+void cihaz_sina()
+{
+    dene(ch(CIHAZ) && cb.var && cb.tur == cihaz::TUR_TELEFON && ayni(cb.sistem, "Android 14") && ayni(cb.tarayici, "Chrome 131") && ayni(cb.dil, "tr-TR") && ayni(cb.saat, "Europe/Istanbul"), "cihaz dogru");
+    dene(cb.en == 1080 && cb.boy == 2400 && cb.oran == 275 && cb.dokunma == 5 && cb.cekirdek == cihaz::YOK && cb.bellek == cihaz::YOK && cb.pil == cihaz::YOK && cb.sarj == cihaz::YOK, "cihaz sayilar");
+    dene(ch_ek("&cekirdek=8&bellek=4096&pil=80&sarj=1") && cb.cekirdek == 8 && cb.bellek == 4096 && cb.pil == 80 && cb.sarj == 1, "cihaz tam");
+    dene(ch("dokunma=0&oran=100&boy=1&en=1&saat=UTC&dil=tr&tarayici=Chrome&sistem=Linux&tur=bilgisayar") && cb.tur == cihaz::TUR_BILGISAYAR && cb.dokunma == 0 && cb.en == 1, "cihaz sira");
+    dene(ch_alan("tur", "tablet") && cb.tur == cihaz::TUR_TABLET && !ch_alan("tur", "telefo") && !ch_alan("tur", "telefonx") && !ch_alan("tur", "Telefon") && !ch_alan("tur", "yok"), "cihaz tur");
+    dene(!ch("") && !ch_ek("&") && !ch_alan("dil", "") && !ch(CIHAZ + 1), "cihaz bos");
+    dene(!ch_ek("&x=1") && !ch_ek("&=1") && !ch_ek("&en=5") && !ch_ek("&cekirdek") && !ch_ek("&cekirdekx=1") && !ch_ek("&cekirde=1"), "cihaz anahtar");
+    bool eksik = false;
+    for (uint32_t i = 0; i < 9; i++) eksik |= ch_alan(cihaz::ALANLAR[i], "", true);
+    dene(!eksik && ch_alan("yok", ""), "cihaz eksik");
+    dene(!ch_ek("&pil=5") && !ch_ek("&sarj=1") && !ch_ek("&pil=5&sarj=2") && !ch_ek("&pil=101&sarj=0"), "cihaz pil yanlis");
+    dene(ch_ek("&sarj=0&pil=0") && cb.pil == 0 && cb.sarj == 0 && ch_ek("&pil=100&sarj=1") && cb.pil == 100, "cihaz pil sinir");
+    dene(!ch_alan("en", "0") && ch_alan("en", "16384") && !ch_alan("en", "16385") && !ch_alan("en", "01") && !ch_alan("en", "1a") && !ch_alan("en", "-1"), "cihaz sayi");
+    dene(!ch_alan("boy", "12345678") && !ch_alan("boy", "4294967297") &&!ch_alan("boy", "%2B1") && !ch_alan("boy", "1%20") && ch_alan("boy", "%31") && cb.boy == 1, "cihaz sayi kodlu");
+    dene(!ch_alan("oran", "24") && ch_alan("oran", "25") && ch_alan("oran", "1000") && !ch_alan("oran", "1001") && ch_alan("dokunma", "256") && !ch_alan("dokunma", "257"), "cihaz oran");
+    dene(!ch_ek("&cekirdek=0") && ch_ek("&cekirdek=1024") && !ch_ek("&cekirdek=1025") && !ch_ek("&bellek=127") && ch_ek("&bellek=128") && ch_ek("&bellek=1048576") && !ch_ek("&bellek=1048577"), "cihaz istege bagli");
+    dene(!ch_alan("sistem", "%3Cb%3E") && !ch_alan("sistem", "a%26b") && !ch_alan("sistem", "a%22b") && !ch_alan("sistem", "a%2Fb") && !ch_alan("sistem", "a%3Ab") &&ch_alan("sistem", "Win%20(x64)_1.2-3") && ayni(cb.sistem, "Win (x64)_1.2-3"), "cihaz metin");
+    dene(!ch_alan("sistem", "%20Android") && !ch_alan("sistem", "Android%20") && !ch_alan("sistem", "An%20%20d") && !ch_alan("sistem", "a") && ch_alan("sistem", "ab"), "cihaz bosluk");
+    dene(!ch_alan("tarayici", "%C3%BC%C3%BC") && !ch_alan("tarayici", "a%0Ab") && !ch_alan("tarayici", "a%00b") && !ch_alan("tarayici", "a%7Fb") && !ch_alan("tarayici", "a%4"), "cihaz denetim");
+    dene(!ch_alan("dil", "tr_TR") && !ch_alan("dil", "tr%20TR") && !ch_alan("dil", "tr.TR") && ch_alan("dil", "zh-Hant-TW"), "cihaz dil");
+    dene(ch_alan("saat", "Etc%2FGMT%2B3") && ayni(cb.saat, "Etc/GMT+3") && !ch_alan("saat", "Europe%2FIst%20anbul") && !ch_alan("saat", "a.b") && !ch_alan("saat", "a(b)"), "cihaz saat");
+    dene(ch_uzun(cihaz::METIN_AZAMI) && uzunluk(cb.sistem) == cihaz::METIN_AZAMI && !ch_uzun(cihaz::METIN_AZAMI + 1) && !ch_uzun(cihaz::METIN_AZAMI + 2), "cihaz uzun");
+    cihaz::Bilgi k{};
+    k.var = true;
+    k.en = 7;
+    dene(!cihaz::coz("en=1", 4, k) && k.var && k.en == 7, "cihaz bozulmaz");
+    ch_ek("&cekirdek=8&bellek=4096&pil=80&sarj=1");
+    dene(yazdi([](http::Yazici& y) { cihaz::satir_yaz(y, cb); }, "telefon, Android 14, Chrome 131, tr-TR, 1080x2400 @2,75, dokunma 5, 8 cekirdek, 4 GB, pil %80 sarjda, Europe/Istanbul"), "cihaz satir");
+    ch("tur=bilgisayar&sistem=Linux&tarayici=Firefox%20133&dil=en&saat=UTC&en=1920&boy=1080&oran=100&dokunma=0&pil=5&sarj=0");
+    dene(yazdi([](http::Yazici& y) { cihaz::satir_yaz(y, cb); }, "bilgisayar, Linux, Firefox 133, en, 1920x1080 @1, dokunma 0, pil %5 pilde, UTC"), "cihaz satir kisa");
+    dene(yazdi([](http::Yazici& y) { constexpr uint32_t O[] = {100, 125, 250, 205, 210, 1000, 25}; for (uint32_t o : O) { cihaz::oran_yaz(y, o); y.ekle("|"); } }, "1|1,25|2,5|2,05|2,1|10|0,25|"), "cihaz oran yaz");
+    dene(yazdi([](http::Yazici& y) { constexpr uint32_t B[] = {256, 1024, 1536, 8192, 1048576}; for (uint32_t b : B) { cihaz::bellek_yaz(y, b); y.ekle("|"); } }, "256 MB|1 GB|1536 MB|8 GB|1024 GB|"), "cihaz bellek yaz");
+    dene(ayni(cihaz::tur_adi(cihaz::TUR_TABLET), "tablet") && ayni(cihaz::tur_adi(cihaz::TUR_TELEFON), "telefon") && ayni(cihaz::tur_adi(cihaz::TUR_YOK), "?"), "cihaz tur adi");
+}
+
 }
 
 extern "C" long ana(long, char**)
@@ -311,6 +391,7 @@ extern "C" long ana(long, char**)
     cevap_sina();
     esleme_sina();
     aktarim_sina();
+    cihaz_sina();
     if (ilk_hata) {
         yaz("http_sinama: HATA ");
         yaz(ilk_hata);

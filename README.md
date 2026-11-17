@@ -527,7 +527,13 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       kilit, eşlenmeden istek, TLS reddi, yükleme ve indirmeyi karşı adresle yazar (`10.0.2.2 yuklendi 300000
       veri.bin`). `denetimekle` senaryosu sınırları, kovayı (kesirli dolum dahil) ve disk satırını sınar; AirBlade
       senaryoları kayıt satırlarını birebir karşılaştırır
-- [ ] AirBlade: cihaz özellikleri (bağlanan cihazın bilgisi, özellik açma/kapama)
+- [x] AirBlade cihaz bilgisi: eşlenmiş panodaki `pano.js` tarayıcının bildirdiklerini (tür, sistem, tarayıcı, dil,
+      ekran, dokunma, çekirdek, bellek, pil, saat dilimi) `POST /cihaz` ile yollar; AirBlade bunları terminale,
+      panodaki "Bu cihaz" bölümüne ve denetim kaydına (`cihaz telefon, Android 14, Chrome 131`) yazar. Bilgi
+      cihazın kendi beyanıdır, doğrulanamaz; katı ayrıştırıcı (`cihaz_ham.hpp`) bilinmeyen ya da yinelenen alanı,
+      alan başına izinli karakter dışını ve aralık dışı sayıyı tümüyle reddeder (`cihaz bilgisi bozuk`)
+- [ ] AirBlade: özellik açma/kapama. Tarayıcı telefonun ayarlarına erişemez; bunun için cihazda kurulu ve
+      kullanıcının izin verdiği bir yardımcı uygulama gerekir (eşleme belirteciyle AirBlade'e bağlanır)
 - [ ] Dosya gezgini (explorer); kalıcı diske dayanır
 
 ## Derleme ve çalıştırma

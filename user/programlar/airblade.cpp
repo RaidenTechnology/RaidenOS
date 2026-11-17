@@ -1,6 +1,7 @@
 #include "../rt/raiden.hpp"
 #include "../rt/airblade_logo.hpp"
 #include "../rt/aktarim_ham.hpp"
+#include "../rt/cihaz_ham.hpp"
 #include "../rt/esleme_ham.hpp"
 #include "../rt/tls_sunucu.hpp"
 
@@ -24,10 +25,26 @@ constexpr char STIL[] =
 
 constexpr char BETIK[] =
     "const g=document.getElementById('gonder'),i=document.getElementById('ileti');"
-    "g.addEventListener('change',async()=>{try{for(const f of g.files){i.textContent=f.name+' gönderiliyor…';"
+    "if(g)g.addEventListener('change',async()=>{try{for(const f of g.files){i.textContent=f.name+' gönderiliyor…';"
     "const r=await fetch('/yukle/'+encodeURIComponent(f.name),{method:'POST',body:f});"
     "if(!r.ok){i.textContent=f.name+': '+(await r.text());return}}location.reload()}"
-    "catch(e){i.textContent='Bağlantı koptu.'}});";
+    "catch(e){i.textContent='Bağlantı koptu.'}});"
+    "if(!document.getElementById('cihaz'))(async()=>{const n=navigator,u=n.userAgent,k=n.maxTouchPoints|0,"
+    "b=(r,a)=>{const m=u.match(r);return m&&a+' '+m[1].replace(/_/g,'.')},"
+    "t=(d,r,y)=>{d=String(d||'').replace(r,'').trim().slice(0,40);return d.length>1?d:y},"
+    "s=(d,a,z)=>Math.max(a,Math.min(z,Math.round(d)||a)),"
+    "mac=/Mac OS X/.test(u)&&!/iP(hone|ad)/.test(u),"
+    "v={tur:/iPad|Tablet/.test(u)||/Android/.test(u)&&!/Mobile/.test(u)||mac&&k>1?'tablet':/Mobi|iPhone|Android/.test(u)?'telefon':'bilgisayar',"
+    "sistem:t(b(/Android ([\\d.]+)/,'Android')||b(/OS (\\d+)[_\\d]* like Mac/,'iOS')||(/Windows/.test(u)?'Windows':/CrOS/.test(u)?'ChromeOS':mac?(k>1?'iPadOS':'macOS'):/Linux/.test(u)?'Linux':''),/[^A-Za-z0-9 ._()-]/g,'Bilinmiyor'),"
+    "tarayici:t(b(/Edg\\w*\\/(\\d+)/,'Edge')||b(/OPR\\/(\\d+)/,'Opera')||b(/SamsungBrowser\\/(\\d+)/,'Samsung')||b(/(?:Firefox|FxiOS)\\/(\\d+)/,'Firefox')||b(/(?:Chrome|CriOS)\\/(\\d+)/,'Chrome')||b(/Version\\/(\\d+).*Safari/,'Safari'),/[^A-Za-z0-9 ._()-]/g,'Bilinmiyor'),"
+    "dil:t(n.language,/[^A-Za-z0-9-]/g,'und'),"
+    "saat:t(Intl.DateTimeFormat().resolvedOptions().timeZone,/[^A-Za-z0-9_\\/+-]/g,'UTC'),"
+    "en:s(screen.width,1,16384),boy:s(screen.height,1,16384),oran:s(devicePixelRatio*100,25,1000),dokunma:Math.min(k,256)};"
+    "if(n.hardwareConcurrency>0)v.cekirdek=s(n.hardwareConcurrency,1,1024);"
+    "if(n.deviceMemory>0)v.bellek=s(n.deviceMemory*1024,128,1048576);"
+    "try{const p=await n.getBattery();v.pil=s(p.level*100,0,100);v.sarj=p.charging?1:0}catch(e){}"
+    "try{const r=await fetch('/cihaz',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},"
+    "body:Object.entries(v).map(([a,d])=>a+'='+encodeURIComponent(d)).join('&')});if(r.ok)location.reload()}catch(e){}})();";
 
 constexpr char KLASOR[] = "/disk/airblade";
 constexpr uint32_t YUKLEME_AZAMI = 8u << 20;
@@ -61,6 +78,7 @@ char akis[16384];
 uint64_t baslangic, istek_sayisi;
 bool yazilabilir;
 uint64_t uzak;
+cihaz::Bilgi bagli;
 
 void kayit(const char* olay, const char* ad = nullptr, int64_t boy = -1)
 {
@@ -233,6 +251,47 @@ uint16_t esleme_sayfasi(uint16_t kod, const char* uyari)
     return html(kod, y);
 }
 
+void cihaz_yaz(http::Yazici& y)
+{
+    y.ekle("<h2>Bu cihaz</h2><dl id=\"cihaz\"><dt>Tür</dt><dd>");
+    y.ekle(cihaz::tur_adi(bagli.tur));
+    y.ekle("</dd><dt>Sistem</dt><dd>");
+    aktarim::html_yaz(y, bagli.sistem);
+    y.ekle("</dd><dt>Tarayıcı</dt><dd>");
+    aktarim::html_yaz(y, bagli.tarayici);
+    y.ekle("</dd><dt>Dil</dt><dd>");
+    aktarim::html_yaz(y, bagli.dil);
+    y.ekle("</dd><dt>Ekran</dt><dd>");
+    y.sayi(bagli.en);
+    y.ekle(" × ");
+    y.sayi(bagli.boy);
+    y.ekle(", ölçek ");
+    cihaz::oran_yaz(y, bagli.oran);
+    y.ekle("</dd><dt>Dokunma</dt><dd>");
+    if (bagli.dokunma) {
+        y.sayi(bagli.dokunma);
+        y.ekle(" nokta");
+    } else {
+        y.ekle("yok");
+    }
+    if (bagli.cekirdek != cihaz::YOK) {
+        y.ekle("</dd><dt>Çekirdek</dt><dd>");
+        y.sayi(bagli.cekirdek);
+    }
+    if (bagli.bellek != cihaz::YOK) {
+        y.ekle("</dd><dt>Bellek</dt><dd>");
+        cihaz::bellek_yaz(y, bagli.bellek);
+    }
+    if (bagli.pil != cihaz::YOK) {
+        y.ekle("</dd><dt>Pil</dt><dd>%");
+        y.sayi(bagli.pil);
+        y.ekle(bagli.sarj ? ", şarjda" : ", pilde");
+    }
+    y.ekle("</dd><dt>Saat dilimi</dt><dd>");
+    aktarim::html_yaz(y, bagli.saat);
+    y.ekle("</dd></dl>");
+}
+
 uint16_t pano()
 {
     const uint64_t sn = (saat_ms() - baslangic) / 1000;
@@ -244,7 +303,9 @@ uint16_t pano()
     y.sayi(static_cast<uint32_t>(sn % 60));
     y.ekle(" sn</dd><dt>İstek</dt><dd>");
     y.sayi(static_cast<uint32_t>(istek_sayisi));
-    y.ekle("</dd><dt>Bağlantı</dt><dd>TLS 1.3, ChaCha20-Poly1305, X25519</dd></dl><h2>Dosyalar</h2><ul>");
+    y.ekle("</dd><dt>Bağlantı</dt><dd>TLS 1.3, ChaCha20-Poly1305, X25519</dd></dl>");
+    if (bagli.var) cihaz_yaz(y);
+    y.ekle("<h2>Dosyalar</h2><ul>");
     const uint32_t adet = dolas([&](const DizinGirdisi& g) {
         y.ekle("<li><a href=\"/indir/");
         aktarim::yuzde_yaz(y, g.ad);
@@ -256,8 +317,9 @@ uint16_t pano()
     });
     y.ekle("</ul>");
     if (!adet) y.ekle("<p class=\"bos\">/disk/airblade boş.</p>");
-    if (yazilabilir) y.ekle("<label>Dosya gönder<input id=\"gonder\" type=\"file\" multiple hidden></label><p id=\"ileti\" class=\"bos\"></p><script src=\"/pano.js\"></script>");
+    if (yazilabilir) y.ekle("<label>Dosya gönder<input id=\"gonder\" type=\"file\" multiple hidden></label><p id=\"ileti\" class=\"bos\"></p>");
     else y.ekle("<p class=\"bos\">Yükleme kapalı: AirBlade'i +yaz izniyle başlat.</p>");
+    y.ekle("<script src=\"/pano.js\"></script>");
     return html(200, y);
 }
 
@@ -435,6 +497,30 @@ uint16_t esle(int32_t s)
     return metin(409);
 }
 
+uint16_t cihaz_al(int32_t s)
+{
+    if (!koken_dogru()) return metin(403);
+    cihaz::Bilgi b;
+    if (!cihaz::coz(ham + s, istek.govde_boy, b)) {
+        kayit("cihaz bilgisi bozuk");
+        yaz("airblade: cihaz bilgisi bozuk\n");
+        return ileti(400, "Cihaz bilgisi geçersiz.");
+    }
+    bagli = b;
+    char m[256];
+    http::Yazici y{m, 0, sizeof m - 1, false};
+    cihaz::ozet_yaz(y, bagli);
+    m[y.n] = 0;
+    kayit("cihaz", m);
+    y = {m, 0, sizeof m - 1, false};
+    cihaz::satir_yaz(y, bagli);
+    m[y.n] = 0;
+    yaz("airblade: cihaz ");
+    yaz(m);
+    yaz("\n");
+    return ileti(200, "Kaydedildi.");
+}
+
 uint16_t yetkisiz(const char* yol)
 {
     kayit("eslenmeden", yol);
@@ -454,6 +540,10 @@ uint16_t isle(int32_t s)
     const bool yetkili = istek.cerez[0] && esleme::belirtec_dogru(es, istek.cerez);
     const char* yol = istek.yol;
     if (ayni(yol, "/esle")) return get ? metin(405, "Allow: POST\r\n") : esle(s);
+    if (ayni(yol, "/cihaz")) {
+        if (get) return metin(405, "Allow: POST\r\n");
+        return yetkili ? cihaz_al(s) : yetkisiz(yol);
+    }
     if (const char* ad = onek(yol, "/yukle/")) {
         if (get) return metin(405, "Allow: POST\r\n");
         return yetkili ? yukle(s, ad) : yetkisiz(yol);
@@ -575,6 +665,7 @@ extern "C" long ana(long argc, char** argv)
     uzak = 0;
     kayit("kapandi");
     kripto::sil(&es, sizeof es);
+    kripto::sil(&bagli, sizeof bagli);
     kripto::sil(gizli, sizeof gizli);
     yaz("airblade: bitti\n");
     return 0;

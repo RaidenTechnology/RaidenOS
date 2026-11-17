@@ -184,7 +184,7 @@ $senaryolar = @(
        SeriGirdi = "calistir tls_sinama sun 1`rbekle 1500`rcalistir +dinle tls_sinama sun 14`rbekle 40000`rps`rbitti`r" }
     # HTTP cozucu, form, cevap yazici ve esleme kurallari (deneme haklari, belirtec) icin birim sinamasi.
     @{ Ad = "http";      Test = "";          Bellek = "512M"; Sure = 60
-       Bekle = @("http_sinama: 143 durum dogru", "http_sinama: bitti, cikis 0", "seri satiri: bitti", "NOT:HATA", "NOT:Panik")
+       Bekle = @("http_sinama: 169 durum dogru", "http_sinama: bitti, cikis 0", "seri satiri: bitti", "NOT:HATA", "NOT:Panik")
        SeriGirdi = "calistir http_sinama`rbekle 3000`rps`rbitti`r" }
     # AirBlade panosu: tools/airblade-istemci.py TLS uzerinden 32 baglantiyla sayfalari, bozuk istekleri, koken
     # denetimini, yanlis kodlari, kod yenilemeyi ve eslemeyi; ikinci calistirmada 9 hatada kilitlenmeyi sinar.
@@ -254,18 +254,22 @@ $senaryolar = @(
     # Ayni imajla ikinci acilis, +yaz yok: dosyalar yeniden baslatmayi atlatmali, yukleme kapali olmali.
     @{ Ad = "aktarimikinci"; Test = "";      Bellek = "512M"; Sure = 150; AirbladeIstemci = 18093; AirbladeKip = "aktarim2"
        QemuEk = @("-cpu", "max", "-netdev", "user,id=n0,hostfwd=tcp:127.0.0.1:18093-:8443", "-device", "virtio-net-pci,netdev=n0", "-drive", "if=none,id=d0,format=raw,file=build/test/aktarim.img", "-device", "virtio-blk-pci,drive=d0")
-       Bekle = @("airblade: yukleme kapali", "airblade: indirildi veri.bin", "airblade: el sikisma reddedildi", "airblade: bitti", "airblade +dinle: bitti, cikis 0", "seri satiri: bitti", "NOT:Panik")
+       Bekle = @("airblade: yukleme kapali", "airblade: indirildi veri.bin", "airblade: cihaz bilgisi bozuk", "airblade: el sikisma reddedildi", "airblade: bitti", "airblade +dinle: bitti, cikis 0", "seri satiri: bitti", "NOT:Panik")
        BekleSonra = {
            $g = Join-Path $kok "build\test\airblade-istemci.log"
            $t = if (Test-Path $g) { Get-Content $g -Raw -Encoding UTF8 } else { "" }
            Denetim-Karsilastir "airblade" @("uygulama surec N (airblade) acildi, yukleme kapali",
                "uygulama surec N (airblade) 10.0.2.2 eslendi",
                "uygulama surec N (airblade) 10.0.2.2 indirildi 300000 veri.bin",
+               "uygulama surec N (airblade) 10.0.2.2 eslenmeden /cihaz",
+               "uygulama surec N (airblade) 10.0.2.2 cihaz bilgisi bozuk x3, son T",
+               "uygulama surec N (airblade) 10.0.2.2 cihaz telefon, Android 14, Chrome 131 x2, son T",
+               "uygulama surec N (airblade) 10.0.2.2 cihaz bilgisayar, Windows, Firefox 133",
                "uygulama surec N (airblade) 10.0.2.2 tls reddedildi",
                "uygulama surec N (airblade) kapandi")
-           if ($t -notmatch "istemci: 6/6 tamam") { "airblade istemcisi: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|istemci:" }) -join " / ") }
+           if ($t -notmatch "istemci: 13/13 tamam") { "airblade istemcisi: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|istemci:" }) -join " / ") }
        }
-       SeriGirdi = "calistir +dinle airblade 6`r$([char]2)bekle 40000`rps`rdenetim`rbekle 2000`rbitti`r" }
+       SeriGirdi = "calistir +dinle airblade 18`r$([char]2)bekle 40000`rps`rdenetim`rbekle 2000`rbitti`r" }
     @{ Ad = "tab";      Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("tamamlama oz sinama: 26 durum dogru", "raiden# sha256 /prog/zayif_hedef ", "  /prog/zayif_hedef", "  C++:", "raiden# ls /prog/", "tcp_sinama", "  /veri/ab", "C++ ve ELF, halka 3'te calisiyor", "kala`b `b`b `b`b `b`b `bz yaz /veri/c UC", "  /veri/c", "7006652", "seri satiri: bitti", "NOT:Panik")
        SeriGirdi = (("sha`t/prog/zayif_h`t", "p`t`t`t`t", "ls /pr`t", "+yaz yaz /veri/a BIR", "+yaz yaz /veri/ab IKI", "sha256 /veri/a`t", "calistir cpp_s`t bir iki",
                      "+ya`t`t yaz /veri/c UC", "sha256 /veri/c") -join "`r$([char]1)") + "`r$([char]1)rs`r$([char]2)pr`tint(1234 * 5678)`r.cik`r$([char]1)bitti`r" }
@@ -1242,8 +1246,17 @@ function Denetim-Uygulama([string]$ad) {
 }
 
 # Beklenen uygulama satirlari ile gelenler ayni degilse ilk farki dondurur.
+# Diske yazilmis kayit birlestirilmez; disk yazicisi ayni olaylarin arasina denk gelirse satir ikiye bolunur.
+# Bu zamanlamaya bagli oldugundan art arda ayni satirlar burada tek satira toplanir.
 function Denetim-Karsilastir([string]$ad, [string[]]$beklenen) {
-    $gelen = @(Denetim-Uygulama $ad)
+    $gelen = [Collections.Generic.List[string]]::new()
+    $oz = ""; $say = 0
+    foreach ($s in @(Denetim-Uygulama $ad)) {
+        $m = [regex]::Match($s, '^(.*?)(?: x(\d+), son T)?$')
+        $b = $m.Groups[1].Value; $c = if ($m.Groups[2].Success) { [int]$m.Groups[2].Value } else { 1 }
+        if ($say -gt 0 -and $b -ceq $oz) { $say += $c; $gelen[$gelen.Count - 1] = "$oz x$say, son T"; continue }
+        $oz = $b; $say = $c; $gelen.Add($s)
+    }
     $n = [Math]::Max($beklenen.Count, $gelen.Count)
     for ($k = 0; $k -lt $n; $k++) { if ($beklenen[$k] -cne $gelen[$k]) { return "denetim satir $($k + 1): beklenen [$($beklenen[$k])] gelen [$($gelen[$k])]" } }
 }

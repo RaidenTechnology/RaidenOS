@@ -18,6 +18,7 @@ GUNLUK = open(sys.argv[3], 'w', encoding='utf-8')
 KIP = sys.argv[4] if len(sys.argv) > 4 else 'pano'
 VERI = hashlib.shake_256(b'airblade aktarim').digest(300000)
 KONUK = b'RaidenOS tarafindan paylasildi'
+TELEFON = 'tur=telefon&sistem=Android%2014&tarayici=Chrome%20131&dil=tr-TR&saat=Europe%2FIstanbul&en=1080&boy=2400&oran=275&dokunma=5&cekirdek=8&bellek=4096&pil=80&sarj=1'
 TURKCE = 'T\u00fcrk\u00e7e \u011f\u00fc\u015f & \'not\'.txt'
 BASARI = 0
 TOPLAM = 0
@@ -367,6 +368,8 @@ def aktarim1(o):
     def betik():
         kod, alan, g = o.istek('GET', '/pano.js')
         kod_bekle(kod, alan, g, 200, "fetch('/yukle/'+encodeURIComponent(f.name)")
+        if "if(!document.getElementById('cihaz'))" not in g or "fetch('/cihaz'" not in g:
+            raise ValueError('cihaz betigi')
         if alan['content-type'] != ['text/javascript; charset=utf-8'] or "script-src 'self'" not in alan['content-security-policy'][0]:
             raise ValueError('betik turu')
 
@@ -429,15 +432,52 @@ def aktarim2(o):
     def pano():
         kod, alan, g = o.istek('GET', '/', cerez=d['c'])
         kod_bekle(kod, alan, g, 200, 'Yükleme kapalı')
-        if 'pano.js' in g:
-            raise ValueError('betik var')
+        if 'Dosya gönder' in g or '<script src="/pano.js"></script>' not in g or 'id="cihaz"' in g:
+            raise ValueError('pano: dugme ya da betik')
+
+    def cihaz(govde, beklenen, icerik=None, cerez=True, koken='dogru'):
+        def f():
+            kod, alan, g = o.istek('POST', '/cihaz', govde.encode(), cerez=d['c'] if cerez else None, koken=koken)
+            kod_bekle(kod, alan, g, beklenen, icerik)
+        return f
+
+    def bozuk():
+        for g in (TELEFON + '&x=1', TELEFON + '&pil=5', TELEFON.replace('Android%2014', '%3Cb%3E')):
+            cihaz(g, 400, 'Cihaz bilgisi geçersiz')()
+
+    def telefon():
+        cihaz(TELEFON.replace('sarj=1', 'sarj=0'), 200, 'Kaydedildi')()
+        kod, alan, g = o.istek('GET', '/', cerez=d['c'])
+        kod_bekle(kod, alan, g, 200, '<dt>Pil</dt><dd>%80, pilde</dd>')
+        cihaz(TELEFON, 200, 'Kaydedildi')()
+        bekle_seri(r'airblade: cihaz telefon, Android 14, Chrome 131, tr-TR, 1080x2400 @2,75, dokunma 5, 8 cekirdek, 4 GB, pil %80 sarjda, Europe/Istanbul', 1, 10)
+
+    def cihaz_pano():
+        kod, alan, g = o.istek('GET', '/', cerez=d['c'])
+        kod_bekle(kod, alan, g, 200, '<h2>Bu cihaz</h2><dl id="cihaz"><dt>Tür</dt><dd>telefon</dd><dt>Sistem</dt><dd>Android 14</dd>'
+                  '<dt>Tarayıcı</dt><dd>Chrome 131</dd><dt>Dil</dt><dd>tr-TR</dd><dt>Ekran</dt><dd>1080 × 2400, ölçek 2,75</dd>'
+                  '<dt>Dokunma</dt><dd>5 nokta</dd><dt>Çekirdek</dt><dd>8</dd><dt>Bellek</dt><dd>4 GB</dd><dt>Pil</dt><dd>%80, şarjda</dd>'
+                  '<dt>Saat dilimi</dt><dd>Europe/Istanbul</dd></dl><h2>Dosyalar</h2>')
+
+    def guncelle():
+        cihaz('tur=bilgisayar&sistem=Windows&tarayici=Firefox%20133&dil=en&saat=UTC&en=1920&boy=1080&oran=125&dokunma=0', 200, 'Kaydedildi')()
+        kod, alan, g = o.istek('GET', '/', cerez=d['c'])
+        kod_bekle(kod, alan, g, 200, '<dt>Tür</dt><dd>bilgisayar</dd><dt>Sistem</dt><dd>Windows</dd><dt>Tarayıcı</dt><dd>Firefox 133</dd>'
+                  '<dt>Dil</dt><dd>en</dd><dt>Ekran</dt><dd>1920 × 1080, ölçek 1,25</dd><dt>Dokunma</dt><dd>yok</dd><dt>Saat dilimi</dt><dd>UTC</dd></dl>')
 
     dene('b1 esleme', esle)
     dene('b2 kalici liste', kalici)
     dene('b3 indir', lambda: indir(o, d['c'], 'veri.bin', VERI))
     dene('b4 yukleme kapali', kapali)
     dene('b5 pano', pano)
-    dene('b6 duz http', duz_http)
+    dene('b6 cihaz eslenmeden', cihaz(TELEFON, 401, cerez=False))
+    dene('b7 cihaz kokensiz', cihaz(TELEFON, 403, koken=None))
+    dene('b8 GET /cihaz', lambda: kod_bekle(*o.istek('GET', '/cihaz', cerez=d['c']), 405))
+    dene('b9 cihaz bozuk', bozuk)
+    dene('b10 cihaz telefon', telefon)
+    dene('b11 cihaz pano', cihaz_pano)
+    dene('b12 cihaz guncelle', guncelle)
+    dene('b13 duz http', duz_http)
 
 
 def main():
