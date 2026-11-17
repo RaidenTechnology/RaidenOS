@@ -1084,13 +1084,22 @@ $senaryolar = @(
            foreach ($g in @("1$ac", ("1|root-yanlis" + ($yan -f 2)), "2$ac", ("2|root-yanlis" + ($yan -f 2)), "2|root-giris|2|2|1|0|kabuk|0|0|0|seri",
                             "3$ac", ("3|root-yanlis" + ($yan -f 3)), "4$ac",
                             "4|dosya-reddi|1|1|3|9|p|13|0|0|/disk/hedef", "4|dosya-reddi|2|2|2|9|p|17|0|0|/disk/hedef", "4|dosya-reddi|1|1|1|9|q|13|0|0|/disk/hedefler",
-                            "4|dosya-reddi|1|1|1|9|r|13|0|0|/disk/he", "4|dosya-reddi|1|1|1|9|s|13|0|0|/DISK/DENETIM.KAYIT", "4|dosya-reddi|1|1|1|9|t|13|0|0|/disk/a%7Cb%7Cc")) {
+                            "4|dosya-reddi|1|1|1|9|r|13|0|0|/disk/he", "4|dosya-reddi|1|1|1|9|s|13|0|0|/DISK/DENETIM.KAYIT", "4|dosya-reddi|1|1|1|9|t|13|0|0|/disk/a%7Cb%7Cc",
+                            "4|uygulama|20|20|2|30|airblade|0|0|0|10.0.2.2 yanlis kod", "4|uygulama|21|21|1|30|airblade|0|0|0|10.0.2.2 yanlis kod, kod yenilendi",
+                            "4|uygulama|22|22|2|30|airblade|0|0|0|10.0.2.3 yanlis kod", "4|uygulama|23|23|1|30|airblade|0|0|0|10.0.2.3 eslendi",
+                            "4|uygulama|24|24|1|30|airblade|0|0|0|10.0.2.2 eslendi", "4|uygulama|25|25|2|31|airblade|0|0|0|10.0.2.2 yanlis kod",
+                            "4|uygulama|26|26|1|31|airblade|0|0|0|10.0.2.2 eslendi", "4|uygulama|27|27|3|31|airblade|0|0|0|10.0.2.4 kilitliyken deneme",
+                            "4|uygulama|28|28|1|32|sahte|0|0|0|10.0.2.5 kilitliyken deneme", "4|uygulama|29|29|5|31|airblade|0|0|1|10.0.2.6 yanlis kod",
+                            "5$ac", "5|uygulama|1|1|1|30|airblade|0|0|0|10.0.2.2 yanlis kod", "5|uygulama|2|2|1|30|airblade|0|0|0|10.0.2.7 eslendi",
+                            "5|uygulama|3|3|1|30|airblade|0|0|0|kapandi", "5|dosya-reddi|4|4|1|30|airblade|13|0|0|/disk/airblade/a kilitliyken deneme")) {
                $n++; $gv = "R1|$n|$g"
                $on = ($sha.ComputeHash($u.GetBytes("$on|$gv")) | ForEach-Object { $_.ToString("x2") }) -join ""
                [void]$m.Append("$gv|$on`n") }
            Fat32-DosyaKoy $i "denetim.kayit" $u.GetBytes($m.ToString()) }
        QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/midz.img", "-device", "virtio-blk-pci,drive=d0")
-       Bekle = @("Denetim   : /disk/denetim.kayit, acilis 5", "[ORTA] MD-S01 acilis 3", "[ORTA] MD-Y02 p x5", "[YUKSEK] MD-Y04 s", "ozet: 16 satir, 5 acilis, 2 eslesen; 1 yuksek, 2 orta, 0 dusuk, 0 bilgi", "rs +denetim: bitti, cikis 1", "[DUSUK] MD-Y01 t x1", "Midas: /disk/..x icin", "fs.mevcut: /disk/..y: gecersiz deger", "seri satiri: bitti",
+       Bekle = @("Denetim   : /disk/denetim.kayit, acilis 6", "[ORTA] MD-S01 acilis 3", "[ORTA] MD-Y02 p x5", "[YUKSEK] MD-Y04 s", "ozet: 31 satir, 6 acilis, 2 eslesen; 3 yuksek, 3 orta, 0 dusuk, 0 bilgi", "rs +denetim: bitti, cikis 1", "[DUSUK] MD-Y01 t x1", "Midas: /disk/..x icin", "fs.mevcut: /disk/..y: gecersiz deger", "seri satiri: bitti",
+                 "[ORTA] MD-A01 10.0.2.2 x3`n  yer: satir 15, satir 16`n", "[YUKSEK] MD-A02 10.0.2.2`n  yer: satir 19`n", "[YUKSEK] MD-A03 10.0.2.4`n  yer: satir 22`n",
+                 "NOT:MD-A01 10.0.2.2 x2", "NOT:MD-A01 10.0.2.2 x4", "NOT:MD-A01 10.0.2.2 x5", "NOT:MD-A01 10.0.2.3", "NOT:MD-A02 10.0.2.3", "NOT:MD-A01 10.0.2.6", "NOT:MD-A03 10.0.2.5", "NOT:MD-A03 /disk",
                  "NOT:MD-S02", "NOT:MD-Y01 q", "NOT:MD-Y01 r", "NOT:MD-Z", "NOT:MD-S01 acilis 1", "NOT:MD-S01 acilis 2", "NOT:Sayfa hatasi", "NOT:terminate:")
        SeriGirdi = (("root`rraiden", "bekle 1500", "+denetim midas /disk/hedef", "+denetim midas /disk/a|b|c", "+denetim midas /disk/$([char]0x202E)$([char]0x202E)x", "scarletquartz /disk/$([char]0x202E)$([char]0x202E)y", "ps") -join "`r$([char]1)") + "`r$([char]1)bitti`r"
        BekleSonra = { Denetim-Denetle (Join-Path $kok "build\test\midz.img") } }

@@ -8,6 +8,7 @@ ALAN = 14
 YER_AZAMI = 8
 ZORLAMA_ESIK = 5
 PAROLA_ESIK = 3
+ESLEME_ESIK = 3
 DERECELER = ["YUKSEK", "ORTA", "DUSUK", "BILGI"]
 KURALLAR = {
     "MD-Z01": ["YUKSEK", "ozet zinciri kirik", "satir yazildiktan sonra degistirilmis ya da araya satir sokulmus", "disk yedegiyle karsilastirin, bu satirlara guvenmeyin"],
@@ -21,10 +22,14 @@ KURALLAR = {
     "MD-Y04": ["YUKSEK", "denetim kaydina mudahale girisimi", "bir surec kaydi yazmaya, silmeye ya da izinsiz okumaya calisti", "sureci hemen inceleyin"],
     "MD-S01": ["ORTA", "yinelenen yanlis root parolasi", "ayni acilista esigin ustunde yanlis deneme", "parolayi degistirin"],
     "MD-S02": ["YUKSEK", "yanlis denemelerden sonra root girisi", "parola tahmin edilmis olabilir", "parolayi degistirin, oturumda yapilanlara bakin"],
-    "MD-S03": ["DUSUK", "bu program coktu", "bellek hatasi bir saldirinin izi olabilir", "cokme adresini ve girdiyi inceleyin"]
+    "MD-S03": ["DUSUK", "bu program coktu", "bellek hatasi bir saldirinin izi olabilir", "cokme adresini ve girdiyi inceleyin"],
+    "MD-A01": ["ORTA", "yinelenen yanlis AirBlade esleme kodu", "bu adres bir AirBlade oturumunda esigin ustunde yanlis kod girdi", "adresin kime ait oldugunu dogrulayin, eslemeyi yalniz guvendiginiz agda acin"],
+    "MD-A02": ["YUKSEK", "yanlis kodlardan sonra AirBlade eslemesi", "kod tahmin edilmis ya da ekrandan gorulmus olabilir", "eslenen cihazi dogrulayin, AirBlade'i kapatip yeniden acin"],
+    "MD-A03": ["YUKSEK", "kilitli AirBlade eslemesine deneme", "esleme yanlis kodlarla kilitlendi, adres denemeyi surdurdu", "adresi engelleyin, agdaki cihazlari gozden gecirin"]
 }
 BULGULAR = []
 ADAYLAR = []
+AB_OTURUMLAR = []
 ONCEKI = SIFIR
 SON_SIRA = 0
 SATIR_SAYISI = 0
@@ -75,6 +80,34 @@ fn parola_kapat():
     if YANLIS >= PAROLA_ESIK:
         bulgu("MD-S01", "acilis " + str(YANLIS_ACILIS), YANLIS_YER)
     YANLIS = 0
+fn ab_bul(ab_anahtar, ab_ip):
+    for ab_kayit in AB_OTURUMLAR:
+        if ab_kayit["oturum"] == ab_anahtar and ab_kayit["ip"] == ab_ip:
+            return ab_kayit
+    return nil
+fn airblade_isle(ab_anahtar, ek, adet, yer):
+    ab_parca = ek.split(" ")
+    if ab_parca.len() < 2:
+        return nil
+    ab_ip = ab_parca[0]
+    ab_olay = ek[ab_ip.len() + 1..ek.len()]
+    if ab_olay == "kilitliyken deneme":
+        bulgu("MD-A03", temiz(ab_ip), yer)
+        return nil
+    ab_oturum = ab_bul(ab_anahtar, ab_ip)
+    if ab_olay == "eslendi":
+        if ab_oturum != nil:
+            if ab_oturum["yanlis"] >= ESLEME_ESIK:
+                bulgu("MD-A02", temiz(ab_ip), yer)
+        return nil
+    if ab_olay != "yanlis kod" and ab_olay != "yanlis kod, kod yenilendi":
+        return nil
+    if ab_oturum == nil:
+        ab_oturum = {"oturum": ab_anahtar, "ip": ab_ip, "yanlis": 0, "yerler": []}
+        AB_OTURUMLAR.push(ab_oturum)
+    ab_oturum["yanlis"] = ab_oturum["yanlis"] + adet
+    if ab_oturum["yerler"].len() < YER_AZAMI:
+        ab_oturum["yerler"].push(yer)
 fn olay_isle(alan, yer):
     olay = alan[3]
     tekrar = sayi(alan[6])
@@ -103,6 +136,8 @@ fn olay_isle(alan, yer):
     if olay == "sinama" and eslesir(ek, alan[11]):
         ESLESEN = ESLESEN + 1
         bulgu("MD-Y03", temiz(ad), yer)
+    if olay == "uygulama" and ad == "airblade" and alan[11] == "0":
+        airblade_isle(alan[2] + "/" + alan[7], ek, tekrar, yer)
     if olay == "cokme" and ad != "" and ad == HEDEF_TABAN:
         ESLESEN = ESLESEN + 1
         bulgu("MD-S03", temiz(ad), yer)
@@ -140,6 +175,10 @@ fn incele(metin):
             kod = "MD-Y02"
         for yer in aday["yerler"]:
             bulgu(kod, temiz(aday["ad"]) + " x" + str(aday["adet"]), yer)
+    for ab in AB_OTURUMLAR:
+        if ab["yanlis"] >= ESLEME_ESIK:
+            for yer in ab["yerler"]:
+                bulgu("MD-A01", temiz(ab["ip"]) + " x" + str(ab["yanlis"]), yer)
 fn kayit_oku():
     deneme = 0
     son_hata = ""

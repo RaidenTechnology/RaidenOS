@@ -438,7 +438,9 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       kaydı salt okur, zinciri ve sırayı doğrular, yolla eşleşen izleri raporlar. Kurallar: MD-Z01..Z05
       kayıt bütünlüğü (kırık zincir, atlayan sıra, çözülemeyen satır, yeniden başlayan zincir, kayıp),
       MD-Y01..Y04 yola yönelik (reddedilen erişim, yinelenen deneme, sınama, kayda müdahale),
-      MD-S01..S03 oturum ve süreç (yanlış parola, yanlış denemelerden sonra giriş, çökme). Çıkış 0 temiz
+      MD-S01..S03 oturum ve süreç (yanlış parola, yanlış denemelerden sonra giriş, çökme),
+      MD-A01..A03 AirBlade eşleme (bir oturumda aynı adresten 3 ya da daha çok yanlış kod, bu yanlış
+      kodlardan sonra eşleme, kilitliyken deneme; oturum açılış ve süreç kimliğiyle ayrılır). Çıkış 0 temiz
       ya da yalnız bilgi, 1 bulgu, 2 kullanım hatası. Rapor "saldırı olmadı" demez: "bu kayıtlarda iz
       yok" der ve kapsamı yazar. `mid*` senaryoları gerçek kaydı, bozulmuş kaydı, dolu diski, kuyruk
       taşmasını ve zinciri elle kurulmuş kaydı sınar; karar dalları mutasyon sınamasıyla doğrulandı
