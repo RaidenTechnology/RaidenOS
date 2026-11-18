@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -62,6 +63,46 @@ public final class Sinama {
 
     private static String son(List<String> l) {
         return l.get(l.size() - 1);
+    }
+
+    static final class SahteKanal implements Yoklayici.Kanal {
+        final List<String> raporlar = new ArrayList<>();
+        private final String[] cevaplar;
+        IOException sonra;
+
+        SahteKanal(String... cevaplar) {
+            this.cevaplar = cevaplar;
+        }
+
+        @Override
+        public Protokol.Komut yokla(String rapor) throws IOException {
+            int i = raporlar.size();
+            raporlar.add(rapor);
+            if (i >= cevaplar.length) {
+                if (sonra != null) throw sonra;
+                throw new AssertionError("fazla istek");
+            }
+            if (cevaplar[i] == null) throw new IOException("ag koptu");
+            return Protokol.komut(cevaplar[i]);
+        }
+    }
+
+    static final class SahteCihaz implements Yoklayici.Cihaz {
+        final char[] deger = {'0', '1', 'x'};
+        final List<Integer> uygulanan = new ArrayList<>();
+        String sonuc = Protokol.TAMAM;
+
+        @Override
+        public char[] durum() {
+            return deger.clone();
+        }
+
+        @Override
+        public String uygula(Protokol.Komut k) {
+            uygulanan.add(k.sira);
+            if (Protokol.TAMAM.equals(sonuc)) deger[Protokol.sira(k.ad)] = k.ac ? '1' : '0';
+            return sonuc;
+        }
     }
 
     static void birim() {
@@ -127,6 +168,60 @@ public final class Sinama {
             sart(Protokol.temiz("America/Argentina/Buenos_Aires", "_/+-", "UTC").equals("America/Argentina/Buenos_Aires") && Protokol.temiz("a/b", "-", "UTC").equals("ab"), "saat");
             sart(Protokol.temiz("abcdefghijabcdefghijabcdefghijabcdefghijXYZ", "", "x").length() == 40 && Protokol.temiz("a ", " ", "yy").equals("yy"), "boy");
             sart(Protokol.sinirla(0, 1, 16384) == 1 && Protokol.sinirla(99999, 1, 16384) == 16384 && Protokol.sinirla(-5, 0, 100) == 0 && Protokol.sinirla(1L << 40, 128, 1048576) == 1048576, "sinir");
+        });
+        dene("u14 bos tur", () -> {
+            SahteKanal k = new SahteKanal("{\"sira\":0}");
+            SahteCihaz c = new SahteCihaz();
+            Yoklayici y = new Yoklayici();
+            sart(y.tur(k, c) == null && c.uygulanan.isEmpty() && !y.onayBekliyor(), "bos");
+            sart(k.raporlar.equals(Arrays.asList("fener=0&sessiz=1&rahatsiz=x")), k.raporlar.toString());
+        });
+        dene("u15 komut ve onay", () -> {
+            SahteKanal k = new SahteKanal("{\"sira\":5,\"ad\":\"fener\",\"ac\":true}", "{\"sira\":0}");
+            SahteCihaz c = new SahteCihaz();
+            Yoklayici y = new Yoklayici();
+            Yoklayici.Tur t = y.tur(k, c);
+            sart(t != null && t.komut.sira == 5 && Protokol.TAMAM.equals(t.sonuc) && t.onayHatasi == null && !y.onayBekliyor(), "tur");
+            sart(c.uygulanan.equals(Arrays.asList(5)), "uygulanan " + c.uygulanan);
+            sart(k.raporlar.get(1).equals("fener=1&sessiz=1&rahatsiz=x&sira=5&sonuc=tamam"), k.raporlar.get(1));
+        });
+        dene("u16 onay kaybi", () -> {
+            SahteKanal k = new SahteKanal("{\"sira\":7,\"ad\":\"sessiz\",\"ac\":false}", null, "{\"sira\":0}");
+            SahteCihaz c = new SahteCihaz();
+            c.sonuc = Protokol.OLMADI;
+            Yoklayici y = new Yoklayici();
+            Yoklayici.Tur t = y.tur(k, c);
+            sart(t != null && t.onayHatasi != null && y.onayBekliyor(), "onay hatasi");
+            sart(y.tur(k, c) == null && !y.onayBekliyor(), "ikinci tur");
+            sart(c.uygulanan.equals(Arrays.asList(7)), "iki kez uygulandi " + c.uygulanan);
+            sart(k.raporlar.get(2).endsWith("&sira=7&sonuc=olmadi"), k.raporlar.get(2));
+        });
+        dene("u17 ilk istek hatasi", () -> {
+            SahteKanal k = new SahteKanal((String) null);
+            SahteCihaz c = new SahteCihaz();
+            Yoklayici y = new Yoklayici();
+            try {
+                y.tur(k, c);
+                throw new AssertionError("hata yutuldu");
+            } catch (IOException e) {
+                sart(c.uygulanan.isEmpty() && !y.onayBekliyor(), "durum");
+            }
+        });
+        dene("u18 onay cevabinda yeni komut", () -> {
+            SahteKanal k = new SahteKanal("{\"sira\":1,\"ad\":\"fener\",\"ac\":true}", "{\"sira\":2,\"ad\":\"fener\",\"ac\":false}", "{\"sira\":2,\"ad\":\"fener\",\"ac\":false}", "{\"sira\":0}");
+            SahteCihaz c = new SahteCihaz();
+            Yoklayici y = new Yoklayici();
+            sart(y.tur(k, c).komut.sira == 1 && c.uygulanan.equals(Arrays.asList(1)), "ilk");
+            sart(y.tur(k, c).komut.sira == 2 && c.uygulanan.equals(Arrays.asList(1, 2)), "ikinci " + c.uygulanan);
+            sart(k.raporlar.get(2).equals("fener=1&sessiz=1&rahatsiz=x") && k.raporlar.get(3).endsWith("&sira=2&sonuc=tamam"), k.raporlar.toString());
+        });
+        dene("u19 eslemenin bitmesi", () -> {
+            SahteKanal k = new SahteKanal("{\"sira\":3,\"ad\":\"rahatsiz\",\"ac\":true}");
+            k.sonra = new Baglanti.EslemeHatasi(401);
+            SahteCihaz c = new SahteCihaz();
+            c.sonuc = Protokol.REDDETTI;
+            Yoklayici.Tur t = new Yoklayici().tur(k, c);
+            sart(t != null && t.onayHatasi instanceof Baglanti.EslemeHatasi && Protokol.REDDETTI.equals(t.sonuc), "esleme hatasi");
         });
     }
 

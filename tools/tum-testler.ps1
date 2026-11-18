@@ -303,7 +303,7 @@ $senaryolar = @(
     @{ Ad = "yardimci";  Test = "";          Bellek = "512M"; Sure = 150; AirbladeIstemci = 18095; AirbladeKip = "java"
        QemuEk = @("-cpu", "max", "-netdev", "user,id=n0,hostfwd=tcp:127.0.0.1:18095-:8443", "-device", "virtio-net-pci,netdev=n0")
        Bekle = $ozellik_bekle + @("airblade: el sikisma reddedildi", "airblade: istek 4 POST /ozellik -> 200", "NOT:airblade: istek 5 POST")
-       BekleSonra = { Ozellik-Denetle @("10.0.2.2 tls reddedildi") "birim: 13/13 tamam[\s\S]*istemci: 13/13 tamam" }
+       BekleSonra = { Ozellik-Denetle @("10.0.2.2 tls reddedildi") "birim: 19/19 tamam[\s\S]*istemci: 13/13 tamam" }
        SeriGirdi = $ozellik_girdi }
     @{ Ad = "tab";      Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("tamamlama oz sinama: 26 durum dogru", "raiden# sha256 /prog/zayif_hedef ", "  /prog/zayif_hedef", "  C++:", "raiden# ls /prog/", "tcp_sinama", "  /veri/ab", "C++ ve ELF, halka 3'te calisiyor", "kala`b `b`b `b`b `b`b `bz yaz /veri/c UC", "  /veri/c", "7006652", "seri satiri: bitti", "NOT:Panik")
        SeriGirdi = (("sha`t/prog/zayif_h`t", "p`t`t`t`t", "ls /pr`t", "+yaz yaz /veri/a BIR", "+yaz yaz /veri/ab IKI", "sha256 /veri/a`t", "calistir cpp_s`t bir iki",
@@ -1314,7 +1314,7 @@ function AirbladeIstemci-Baslat([int]$port, [string]$kip = "pano") {
         $s = Join-Path $kok "build\test\java"
         $a = Join-Path $kok "android\airblade-yardimci"
         Remove-Item $s -Recurse -Force -ErrorAction SilentlyContinue
-        & javac -encoding UTF-8 -d $s (Join-Path $a "src\os\raiden\airblade\Protokol.java") (Join-Path $a "src\os\raiden\airblade\Baglanti.java") (Join-Path $a "sinama\os\raiden\airblade\Sinama.java") 2>&1 | Out-Null
+        & javac -encoding UTF-8 -d $s (Join-Path $a "src\os\raiden\airblade\Protokol.java") (Join-Path $a "src\os\raiden\airblade\Baglanti.java") (Join-Path $a "src\os\raiden\airblade\Yoklayici.java") (Join-Path $a "sinama\os\raiden\airblade\Sinama.java") 2>&1 | Out-Null
         $p = Start-Process -FilePath java -ArgumentList "-cp `"$s`" os.raiden.airblade.Sinama $port `"$seri`" `"$g`"" -WindowStyle Hidden -PassThru
     } else {
         $p = Start-Process -FilePath python -ArgumentList "`"$(Join-Path $PSScriptRoot 'airblade-istemci.py')`" $port `"$seri`" `"$g`" $kip" -WindowStyle Hidden -PassThru

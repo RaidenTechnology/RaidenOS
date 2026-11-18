@@ -1,5 +1,6 @@
 package os.raiden.airblade;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.content.Intent;
@@ -27,46 +28,25 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import java.io.IOException;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
-public final class AnaEtkinlik extends Activity {
+public final class AnaEtkinlik extends Activity implements Merkez.Dinleyici {
 
     private static final int ZEMIN = 0xFF0A0913, KART = 0xFF131122, CIZGI = 0xFF2F2950, YAZI = 0xFFE6EEFA, SOLUK = 0xFF8699BA, VURGU = 0xFFFF2D4B, CAMGOBEGI = 0xFF7FF5FF, UYARI = 0xFFFF8A9A;
-    private static final long YOKLAMA_MS = 2000;
-    private static final int GECMIS_AZAMI = 30;
 
-    private static Baglanti baglanti;
-    private static Protokol.Makine makine;
-    private static String gorulenIz;
-    private static volatile int onaySira;
-    private static volatile String onaySonuc;
-    private static final List<String> GECMIS = new ArrayList<>();
-
-    private final ExecutorService is = Executors.newSingleThreadExecutor();
     private final Handler ana = new Handler(Looper.getMainLooper());
+    private Merkez m;
     private Ozellikler oz;
     private LinearLayout eslemeKart, kodBolumu, ozellikKart;
     private EditText adres, kod;
     private TextView durum, iz, gecmis;
     private final Switch[] anahtar = new Switch[Protokol.ADLAR.length];
     private final TextView[] aciklama = new TextView[Protokol.ADLAR.length];
+    private Switch arka;
     private Button erisim;
-    private boolean onde, yoklamada;
-
-    private final Runnable yoklayici = new Runnable() {
-        @Override
-        public void run() {
-            yokla();
-            if (onde) ana.postDelayed(this, YOKLAMA_MS);
-        }
-    };
 
     private int dp(float v) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
@@ -133,7 +113,8 @@ public final class AnaEtkinlik extends Activity {
     @SuppressWarnings("deprecation")
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        oz = new Ozellikler(this);
+        m = Merkez.al(this);
+        oz = m.oz;
         ScrollView kaydir = new ScrollView(this);
         kaydir.setBackgroundColor(ZEMIN);
         kaydir.setFillViewport(true);
@@ -185,8 +166,7 @@ public final class AnaEtkinlik extends Activity {
             anahtar[i].setOnCheckedChangeListener((s, acik) -> {
                 if (acik != oz.izinli(n)) {
                     oz.izin(n, acik);
-                    olay(Ozellikler.GORUNEN[n] + (acik ? ": RaidenOS'a izin verildi" : ": izin geri alındı"));
-                    guncelle();
+                    m.olay(Ozellikler.GORUNEN[n] + (acik ? ": RaidenOS'a izin verildi" : ": izin geri alındı"));
                 }
             });
             ozellikKart.addView(anahtar[i]);
@@ -195,7 +175,20 @@ public final class AnaEtkinlik extends Activity {
         }
         erisim = dugme("Rahatsız Etmeyin erişimini aç", v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)));
         ozellikKart.addView(erisim);
-        ozellikKart.addView(dugme("Bağlantıyı kes", v -> kes("Bağlantı kesildi.")));
+        arka = new Switch(this);
+        arka.setText("Uygulama kapalıyken de dinle");
+        arka.setTextColor(YAZI);
+        arka.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        arka.setPadding(0, dp(16), 0, 0);
+        arka.setOnCheckedChangeListener((s, acik) -> {
+            if (acik == m.arka()) return;
+            if (acik && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 1);
+            m.arka(acik);
+        });
+        ozellikKart.addView(arka);
+        ozellikKart.addView(yazi("Açıkken bildirim çubuğunda kalıcı bir bildirim durur ve telefon uyurken de RaidenOS " + Merkez.ARKA_MS / 1000 + " saniyede bir yoklanır; pil harcar.", 13, SOLUK));
+        ozellikKart.addView(dugme("Bağlantıyı kes", v -> m.kes("Bağlantı kesildi.")));
         kok.addView(ozellikKart);
         LinearLayout gecmisKart = kart();
         gecmisKart.addView(yazi("Olaylar", 18, YAZI));
@@ -209,43 +202,34 @@ public final class AnaEtkinlik extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        onde = true;
-        guncelle();
-        ana.post(yoklayici);
+        m.dinle(this);
+        degisti();
+        m.onPlan(true);
     }
 
     @Override
     protected void onPause() {
-        onde = false;
-        ana.removeCallbacks(yoklayici);
+        m.onPlan(false);
+        m.birak(this);
         super.onPause();
     }
 
     @Override
-    protected void onDestroy() {
-        is.shutdownNow();
-        oz.kapat();
-        super.onDestroy();
-    }
-
-    private void olay(String s) {
-        GECMIS.add(0, new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date()) + "  " + s);
-        while (GECMIS.size() > GECMIS_AZAMI) GECMIS.remove(GECMIS.size() - 1);
-        if (gecmis != null) gecmis.setText(String.join("\n", GECMIS));
-    }
-
-    private void guncelle() {
-        boolean eslendi = baglanti != null;
+    public void degisti() {
+        boolean eslendi = m.eslendi();
+        String gorulenIz = m.gorulenIz();
         eslemeKart.setVisibility(eslendi ? View.GONE : View.VISIBLE);
         ozellikKart.setVisibility(eslendi ? View.VISIBLE : View.GONE);
-        kodBolumu.setVisibility(gorulenIz != null ? View.VISIBLE : View.GONE);
-        if (gorulenIz != null) {
+        kodBolumu.setVisibility(gorulenIz != null && !eslendi ? View.VISIBLE : View.GONE);
+        if (gorulenIz != null && !eslendi) {
             iz.setText("Sunucu parmak izi (SHA-256):\n" + gorulenIz.replaceAll("((?:[0-9A-F]{2}:){8})", "$1\n")
                     + "\n\nRaidenOS terminalindeki “airblade: parmak izi” satırıyla birebir aynıysa kodu gir. Farklıysa eşleme; ağda araya giren biri olabilir.");
         } else {
             iz.setText("");
         }
-        if (eslendi) durum.setText("Eşlendi: " + makine.baslik());
+        durum.setText(m.not());
+        durum.setTextColor(m.notHata() ? UYARI : CAMGOBEGI);
+        arka.setChecked(m.arka());
         boolean erisimVar = oz.destek(Ozellikler.SESSIZ);
         erisim.setVisibility(erisimVar ? View.GONE : View.VISIBLE);
         for (int i = 0; i < anahtar.length; i++) {
@@ -255,139 +239,63 @@ public final class AnaEtkinlik extends Activity {
             aciklama[i].setText(n == null ? "RaidenOS açıp kapatabilir." : n);
             aciklama[i].setTextColor(n == null ? CAMGOBEGI : SOLUK);
         }
-        gecmis.setText(String.join("\n", GECMIS));
-    }
-
-    private void hata(String s) {
-        durum.setText(s);
-        durum.setTextColor(UYARI);
-    }
-
-    private void bilgi(String s) {
-        durum.setText(s);
-        durum.setTextColor(CAMGOBEGI);
+        gecmis.setText(m.gecmis());
     }
 
     private void baglan() {
-        Protokol.Makine m = Protokol.makine(adres.getText().toString());
-        if (m == null) {
-            hata("Adres geçersiz. Örnek: 192.168.1.20 ya da 192.168.1.20:8443");
+        Protokol.Makine mk = Protokol.makine(adres.getText().toString());
+        if (mk == null) {
+            m.not("Adres geçersiz. Örnek: 192.168.1.20 ya da 192.168.1.20:8443", true);
             return;
         }
-        bilgi("Bağlanılıyor…");
-        is.submit(() -> {
+        m.not("Bağlanılıyor…", false);
+        m.calistir(() -> {
             try {
-                String g = new Baglanti(m, null).parmakIzi();
+                String g = new Baglanti(mk, null).parmakIzi();
                 ana.post(() -> {
-                    makine = m;
-                    gorulenIz = g;
-                    bilgi("Parmak izini karşılaştır, sonra kodu gir.");
-                    guncelle();
+                    m.sunucu(mk, g);
+                    m.not("Parmak izini karşılaştır, sonra kodu gir.", false);
                     kod.requestFocus();
                 });
             } catch (IOException h) {
-                ana.post(() -> hata("Bağlanılamadı: " + h.getMessage()));
+                ana.post(() -> m.not("Bağlanılamadı: " + h.getMessage(), true));
             }
         });
     }
 
     private void esle() {
         String k = kod.getText().toString();
-        if (!Protokol.kodDogru(k) || makine == null || gorulenIz == null) {
-            hata("Kod 6 haneli olmalı.");
+        Protokol.Makine mk = m.makine();
+        String g = m.gorulenIz();
+        if (!Protokol.kodDogru(k) || mk == null || g == null) {
+            m.not("Kod 6 haneli olmalı.", true);
             return;
         }
-        Protokol.Makine m = makine;
-        String g = gorulenIz;
         String form = cihazFormu();
-        bilgi("Eşleniyor…");
-        is.submit(() -> {
-            Baglanti b = new Baglanti(m, g);
+        m.not("Eşleniyor…", false);
+        m.calistir(() -> {
+            Baglanti b = new Baglanti(mk, g);
             try {
                 b.esle(k);
                 b.cihaz(form);
                 ana.post(() -> {
-                    baglanti = b;
-                    onaySira = 0;
-                    onaySonuc = null;
                     kod.setText("");
-                    olay("Eşlendi: " + m.baslik());
-                    guncelle();
+                    m.eslendi(b);
                 });
             } catch (Baglanti.EslemeHatasi h) {
                 String s = h.kod == 403 ? "Kod yanlış. Üç yanlıştan sonra RaidenOS yeni kod gösterir." : h.kod == 423 ? "Eşleme kilitlendi. RaidenOS'ta AirBlade'i yeniden başlat."
                         : h.kod == 409 ? "Bu AirBlade başka bir cihazla eşlendi." : "Eşleme reddedildi (" + h.kod + ").";
-                ana.post(() -> hata(s));
+                ana.post(() -> m.not(s, true));
             } catch (Baglanti.IzHatasi h) {
-                ana.post(() -> {
-                    gorulenIz = null;
-                    guncelle();
-                    hata("Parmak izi değişti! Eşleme durduruldu.");
-                });
+                ana.post(() -> m.kes("Parmak izi değişti! Eşleme durduruldu."));
             } catch (IOException h) {
-                ana.post(() -> hata("Eşlenemedi: " + h.getMessage()));
+                ana.post(() -> m.not("Eşlenemedi: " + h.getMessage(), true));
             }
-        });
-    }
-
-    private void kes(String neden) {
-        baglanti = null;
-        gorulenIz = null;
-        onaySira = 0;
-        onaySonuc = null;
-        olay(neden);
-        hata(neden);
-        guncelle();
-    }
-
-    private void yokla() {
-        final Baglanti b = baglanti;
-        if (b == null || yoklamada) return;
-        yoklamada = true;
-        is.submit(() -> {
-            String sorun = null;
-            boolean bitti = false;
-            try {
-                Protokol.Komut k = b.yokla(Protokol.rapor(oz.durum(), onaySira, onaySonuc));
-                onaySira = 0;
-                onaySonuc = null;
-                if (!k.bos()) {
-                    String s = oz.uygula(k);
-                    onaySira = k.sira;
-                    onaySonuc = s;
-                    int i = Protokol.sira(k.ad);
-                    String ad = i < 0 ? k.ad : Ozellikler.GORUNEN[i];
-                    String olay = ad + (k.ac ? " açma" : " kapatma") + " isteği: " + (Protokol.TAMAM.equals(s) ? "uygulandı" : Protokol.OLMADI.equals(s) ? "uygulanamadı" : "reddedildi");
-                    ana.post(() -> olay(olay));
-                    b.yokla(Protokol.rapor(oz.durum(), onaySira, onaySonuc));
-                    onaySira = 0;
-                    onaySonuc = null;
-                }
-            } catch (Baglanti.EslemeHatasi h) {
-                bitti = true;
-                sorun = "Eşleme sona erdi: AirBlade kapandı ya da yeniden başladı.";
-            } catch (Baglanti.IzHatasi h) {
-                bitti = true;
-                sorun = "Parmak izi değişti! Bağlantı kesildi.";
-            } catch (IOException h) {
-                sorun = "RaidenOS'a ulaşılamıyor, yeniden deneniyor…";
-            }
-            final String s = sorun;
-            final boolean kapat = bitti;
-            ana.post(() -> {
-                yoklamada = false;
-                if (kapat && baglanti == b) kes(s);
-                else if (s != null) hata(s);
-                else if (baglanti != null) {
-                    bilgi("Eşlendi: " + makine.baslik());
-                    guncelle();
-                }
-            });
         });
     }
 
     private String cihazFormu() {
-        DisplayMetrics m = getResources().getDisplayMetrics();
+        DisplayMetrics ekran = getResources().getDisplayMetrics();
         Configuration c = getResources().getConfiguration();
         PackageManager pm = getPackageManager();
         ActivityManager.MemoryInfo bellek = new ActivityManager.MemoryInfo();
@@ -398,8 +306,8 @@ public final class AnaEtkinlik extends Activity {
         List<String> f = new ArrayList<>();
         String[] sabit = {"tur", c.smallestScreenWidthDp >= 600 ? "tablet" : "telefon", "sistem", Protokol.temiz("Android " + Build.VERSION.RELEASE, " ._()-", "Android"),
             "tarayici", "AirBlade 1", "dil", Protokol.temiz(Locale.getDefault().toLanguageTag(), "-", "und"), "saat", Protokol.temiz(TimeZone.getDefault().getID(), "_/+-", "UTC"),
-            "en", Integer.toString(Protokol.sinirla(m.widthPixels, 1, 16384)), "boy", Integer.toString(Protokol.sinirla(m.heightPixels, 1, 16384)),
-            "oran", Integer.toString(Protokol.sinirla(Math.round(m.density * 100), 25, 1000)), "dokunma", Integer.toString(dokunma),
+            "en", Integer.toString(Protokol.sinirla(ekran.widthPixels, 1, 16384)), "boy", Integer.toString(Protokol.sinirla(ekran.heightPixels, 1, 16384)),
+            "oran", Integer.toString(Protokol.sinirla(Math.round(ekran.density * 100), 25, 1000)), "dokunma", Integer.toString(dokunma),
             "cekirdek", Integer.toString(Protokol.sinirla(Runtime.getRuntime().availableProcessors(), 1, 1024)), "bellek", Integer.toString(Protokol.sinirla(bellek.totalMem >> 20, 128, 1048576))};
         for (String s : sabit) f.add(s);
         int p = pil == null ? -1 : pil.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);

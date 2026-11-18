@@ -27,7 +27,7 @@ function Kos([string]$ad, [string[]]$arg) {
 
 Remove-Item $is -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $is, "$is\gen", "$is\sinif", "$is\dex", "$is\birim" | Out-Null
-$saf = @("Protokol.java", "Baglanti.java") | ForEach-Object { Join-Path $kaynak "src\os\raiden\airblade\$_" }
+$saf = @("Protokol.java", "Baglanti.java", "Yoklayici.java") | ForEach-Object { Join-Path $kaynak "src\os\raiden\airblade\$_" }
 
 # Birim sinamasi: Android kutuphanesi gerekmeyen siniflar.
 Kos "javac" (@("-encoding", "UTF-8", "-Xlint:all", "-Werror", "-d", "$is\birim") + $saf + @((Join-Path $kaynak "sinama\os\raiden\airblade\Sinama.java")))

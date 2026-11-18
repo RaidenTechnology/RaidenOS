@@ -10,7 +10,7 @@ import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
 
-final class Ozellikler {
+final class Ozellikler implements Yoklayici.Cihaz {
 
     static final int FENER = 0, SESSIZ = 1, RAHATSIZ = 2;
     static final String[] GORUNEN = {"El feneri", "Sessiz zil", "Rahatsız Etmeyin"};
@@ -49,10 +49,6 @@ final class Ozellikler {
         }
     };
 
-    void kapat() {
-        if (fenerKimlik != null) kamera.unregisterTorchCallback(izleyici);
-    }
-
     boolean izinli(int i) {
         return ayar.getBoolean("izin_" + Protokol.ADLAR[i], false);
     }
@@ -79,13 +75,15 @@ final class Ozellikler {
         }
     }
 
-    char[] durum() {
+    @Override
+    public char[] durum() {
         char[] d = new char[Protokol.ADLAR.length];
         for (int i = 0; i < d.length; i++) d[i] = izinli(i) && destek(i) ? (acik(i) ? Protokol.ACIK : Protokol.KAPALI) : Protokol.YOK;
         return d;
     }
 
-    String uygula(Protokol.Komut k) {
+    @Override
+    public String uygula(Protokol.Komut k) {
         int i = Protokol.sira(k.ad);
         if (i < 0 || !izinli(i)) return Protokol.REDDETTI;
         if (!destek(i)) return Protokol.OLMADI;

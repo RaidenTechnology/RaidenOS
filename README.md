@@ -552,7 +552,12 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       `ozellik` senaryosu: Python istemcisi yardımcı uygulamanın yerine geçip terminalden yazılan istekleri karşılar;
       `yardimci` senaryosu aynı akışı uygulamanın kendi `Protokol`/`Baglanti` sınıflarıyla (masaüstü JDK, TLS 1.3)
       koşar, parmak izi sabitlemesini (yanlış izle el sıkışma reddedilir) de sınar
-- [ ] AirBlade yardımcı uygulaması: arka planda çalışma (ön plan hizmeti), iOS sürümü
+- [x] AirBlade yardımcı uygulaması arka planda: "Uygulama kapalıyken de dinle" anahtarı açıksa eşleme süresince
+      ön plan hizmeti (`connectedDevice` türü, kalıcı bildirim, bildirimden "Bağlantıyı kes") ve kısmi uyanık kilit
+      tutulur; uygulama ekrandayken 2, değilken 5 saniyede bir yoklanır. Eşleme bitince hizmet kendini durdurur,
+      süreç ölürse yeniden başlamaz (belirteç yalnızca bellekte). Yoklama turu (`Yoklayici`) Android'den bağımsızdır:
+      komut uygulanıp onay isteği ağda kaybolursa onay sonraki rapora biner, komut ikinci kez uygulanmaz
+- [ ] AirBlade yardımcı uygulaması: iOS sürümü
 - [ ] Dosya gezgini (explorer); kalıcı diske dayanır
 
 ## Derleme ve çalıştırma
