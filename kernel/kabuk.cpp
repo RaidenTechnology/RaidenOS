@@ -98,7 +98,7 @@ void yardim()
     seri::yaz("  ag                  adres, ARP tablosu, sayaclar\n");
     seri::yaz("  ping <ip> [adet]    yanki istegi (1-100, varsayilan 4)\n");
     seri::yaz("  programlar          gomulu kullanici programlari\n");
-    seri::yaz("  calistir [+ag] [+tara] [+yaz] [+yakala] [+sina] [+denetim] [+ekran] [+dinle] <program> [arg]  halka 3'te surec; izinler + ile verilir\n");
+    seri::yaz("  calistir [-o] [+ag] [+tara] [+yaz] [+yakala] [+sina] [+denetim] [+ekran] [+dinle] <program> [arg]  halka 3'te surec; izinler + ile verilir, -o on planda\n");
     seri::yaz("  rs [+ag] [+tara] [+yaz] [+yakala] [+sina] [dosya.rai]  RaidenScript: dosya yoksa etkilesimli; terminal ona gecer\n");
     seri::yaz("  ls cat hexdump mkdir rm yaz duzenle  /bin'deki RaidenScript araclari; yazan: +yaz rm /veri/a\n");
     seri::yaz("  sha256 strings entropi elf  dosya inceleme; programlar /prog altinda\n");
@@ -184,14 +184,25 @@ void calistir_komutu(int n, char* const* s)
 {
     int i = 1;
     uint32_t yetenek = 0;
-    bool iyi = true;
-    for (; i < n && s[i][0] == '+'; i++) iyi = yetenek_coz(s[i], yetenek) && iyi;
+    bool iyi = true, on = false;
+    for (; i < n && (s[i][0] == '+' || ayni(s[i], "-o")); i++) {
+        if (s[i][0] == '+') {
+            iyi = yetenek_coz(s[i], yetenek) && iyi;
+        } else {
+            iyi = iyi && !on;
+            on = true;
+        }
+    }
     if (!iyi || i >= n) {
-        seri::yaz("kullanim: calistir [+ag] [+tara] [+yaz] [+yakala] [+sina] [+denetim] [+ekran] [+dinle] <program> [argumanlar]; liste icin: programlar\n");
+        seri::yaz("kullanim: calistir [-o] [+ag] [+tara] [+yaz] [+yakala] [+sina] [+denetim] [+ekran] [+dinle] <program> [argumanlar]; -o: on planda, terminal girdisi programa gider; liste icin: programlar\n");
         return;
     }
     if (!izin_verilebilir(yetenek)) return;
-    const uint64_t k = surec::baslat(s[i], yetenek, n - i - 1, s + i + 1);
+    if (on && surec::on_plan_kimlik()) {
+        seri::yaz("calistir: on planda zaten bir surec var\n");
+        return;
+    }
+    const uint64_t k = on ? surec::baslat_on_plan(s[i], yetenek, n - i - 1, s + i + 1) : surec::baslat(s[i], yetenek, n - i - 1, s + i + 1);
     if (!k) {
         seri::yaz("calistir: program yok ya da yer kalmadi\n");
         return;

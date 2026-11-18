@@ -534,8 +534,25 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       panodaki "Bu cihaz" bölümüne ve denetim kaydına (`cihaz telefon, Android 14, Chrome 131`) yazar. Bilgi
       cihazın kendi beyanıdır, doğrulanamaz; katı ayrıştırıcı (`cihaz_ham.hpp`) bilinmeyen ya da yinelenen alanı,
       alan başına izinli karakter dışını ve aralık dışı sayıyı tümüyle reddeder (`cihaz bilgisi bozuk`)
-- [ ] AirBlade: özellik açma/kapama. Tarayıcı telefonun ayarlarına erişemez; bunun için cihazda kurulu ve
-      kullanıcının izin verdiği bir yardımcı uygulama gerekir (eşleme belirteciyle AirBlade'e bağlanır)
+- [x] AirBlade özellik açma/kapama ve Android yardımcı uygulaması: `calistir -o +dinle airblade` AirBlade'i ön
+      planda açar (`-o`: terminal girdisi programa gider; `satir_oku` artık isteğe bağlı zaman aşımı alır).
+      Terminalde `ozellikler`, `fener|sessiz|rahatsiz ac|kapat`, `cik` (ya da Ctrl+D) yazılır. Tarayıcı telefonun
+      ayarlarına erişemediği için bu iş `android/airblade-yardimci` uygulamasıyla yapılır: kullanıcı adresi girer,
+      uygulama sunucu sertifikasının SHA-256 parmak izini gösterir (terminaldekiyle karşılaştırılır, sonra o
+      bağlantı için sabitlenir), 6 haneli kodla eşlenir, cihaz bilgisini yollar ve 2 saniyede bir `POST /ozellik`
+      ile durumunu bildirir (`fener=0&sessiz=1&rahatsiz=x`; `x` = cihazda yok ya da telefon sahibi izin vermedi).
+      Cevap bekleyen isteği taşır (`{"sira":1,"ad":"fener","ac":true}`); uygulama uygular ve sonraki raporda
+      `sira=1&sonuc=tamam|olmadi|reddetti` ile onaylar. Telefon sahibi her özellik için "RaidenOS değiştirebilsin"
+      anahtarını ayrı açar; kapalı özelliğe gelen istek reddedilir. Sessiz zil ve Rahatsız Etmeyin, Android'in
+      "Rahatsız Etmeyin erişimi" iznini ister; Wi-Fi/Bluetooth Android 10'dan beri sıradan uygulamalarca açılıp
+      kapatılamadığı için listede yok. Kurallar `user/rt/ozellik_ham.hpp`'de: katı rapor ayrıştırıcı, tek bekleyen
+      istek (yenisi eskisinin yerine geçer), eski sıranın onayı `ozellik eski onay` olarak yazılır, istek ve
+      sonuçlar denetim kaydına düşer (`fener ac istendi`, `10.0.2.2 fener acildi`). Uygulama Gradle'sız derlenir:
+      `tools/android-derle.ps1` (aapt2, javac, d8, zipalign, apksigner; önce protokol sınıflarının birim sınaması).
+      `ozellik` senaryosu: Python istemcisi yardımcı uygulamanın yerine geçip terminalden yazılan istekleri karşılar;
+      `yardimci` senaryosu aynı akışı uygulamanın kendi `Protokol`/`Baglanti` sınıflarıyla (masaüstü JDK, TLS 1.3)
+      koşar, parmak izi sabitlemesini (yanlış izle el sıkışma reddedilir) de sınar
+- [ ] AirBlade yardımcı uygulaması: arka planda çalışma (ön plan hizmeti), iOS sürümü
 - [ ] Dosya gezgini (explorer); kalıcı diske dayanır
 
 ## Derleme ve çalıştırma
@@ -556,7 +573,14 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv
 ./tools/rs-beklenen.ps1  # betiklerin beklenen çıktısını yerli g++ derlemesinden üretir
+./tools/android-derle.ps1  # AirBlade Android yardımcı uygulaması: build/android/airblade-yardimci.apk
+                           # (Android SDK platforms;android-35 + build-tools;35.0.0, JDK 17; Gradle gerekmez)
 ```
+
+Yardımcı uygulamayı telefona kurmak için telefonda "Geliştirici seçenekleri → USB hata ayıklama" açılır ve
+`adb install build/android/airblade-yardimci.apk` çalıştırılır. Telefon ile bilgisayar aynı ağda olmalıdır:
+`./run.ps1 -AirBlade` bilgisayarın 8443 portunu konuğa yönlendirir (Windows güvenlik duvarı bir kez izin
+sorabilir), uygulamaya bilgisayarın yerel adresi (`ipconfig`, ör. 192.168.1.20) girilir.
 
 Windows 11, ön planda olmayan QEMU'nun 1 ms zamanlayıcı isteğini birkaç saniye
 sonra yok sayar ve misafirdeki 1000 Hz tik ~65 Hz'e düşer. `run.ps1` ve

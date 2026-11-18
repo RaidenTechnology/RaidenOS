@@ -18,7 +18,7 @@ inline long cagri(long no, uint64_t a = 0, uint64_t b = 0, uint64_t c = 0, uint6
     __builtin_unreachable();
 }
 inline long yaz(const void* veri, uint64_t boy) { return cagri(SYS_YAZ, reinterpret_cast<uint64_t>(veri), boy); }
-inline long satir_oku(void* tampon, uint64_t boy) { return cagri(SYS_SATIR_OKU, reinterpret_cast<uint64_t>(tampon), boy); }
+inline long satir_oku(void* tampon, uint64_t boy, uint64_t ms = 0) { return cagri(SYS_SATIR_OKU, reinterpret_cast<uint64_t>(tampon), boy, ms); }
 inline long uyu(uint64_t ms) { return cagri(SYS_UYU, ms); }
 inline uint64_t saat_ms() { return static_cast<uint64_t>(cagri(SYS_SAAT)); }
 inline uint64_t kimlik() { return static_cast<uint64_t>(cagri(SYS_KIMLIK)); }

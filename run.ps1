@@ -2,9 +2,11 @@
 #
 #   ./run.ps1                          # çözünürlük bu ekrana göre
 #   ./run.ps1 -Cozunurluk 1920x1080    # bu kutuya sığan en büyük mod
+#   ./run.ps1 -AirBlade                # bilgisayarın 8443'ü konuktaki AirBlade'e gider (aynı ağdaki telefon için)
 
 param(
-    [string]$Cozunurluk = ""
+    [string]$Cozunurluk = "",
+    [switch]$AirBlade
 )
 
 $ErrorActionPreference = "Stop"
@@ -56,7 +58,7 @@ try {
         # zoom-to-fit: pencere büyütülünce/küçültülünce görüntü oranını
         # koruyarak ölçeklenir.
         "-display", "gtk,zoom-to-fit=on",
-        "-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0",
+        "-netdev", $(if ($AirBlade) { "user,id=n0,hostfwd=tcp::8443-:8443" } else { "user,id=n0" }), "-device", "virtio-net-pci,netdev=n0",
         "-drive", "if=none,id=d0,format=raw,file=build/disk.img", "-device", "virtio-blk-pci,drive=d0",
         "-no-reboot"
     )

@@ -3,6 +3,7 @@
 #include "../rt/aktarim_ham.hpp"
 #include "../rt/cihaz_ham.hpp"
 #include "../rt/esleme_ham.hpp"
+#include "../rt/ozellik_ham.hpp"
 #include "../rt/tls_sunucu.hpp"
 
 using namespace raiden;
@@ -79,6 +80,8 @@ uint64_t baslangic, istek_sayisi;
 bool yazilabilir;
 uint64_t uzak;
 cihaz::Bilgi bagli;
+ozellik::Durum oz;
+bool sessiz_istek, terminal = true, cikis_istendi;
 
 void kayit(const char* olay, const char* ad = nullptr, int64_t boy = -1)
 {
@@ -521,6 +524,125 @@ uint16_t cihaz_al(int32_t s)
     return ileti(200, "Kaydedildi.");
 }
 
+void ozellik_listele()
+{
+    char m[160];
+    http::Yazici y{m, 0, sizeof m - 1, false};
+    ozellik::liste_yaz(y, oz);
+    m[y.n] = 0;
+    yaz("airblade: ozellikler ");
+    yaz(m);
+    yaz("\n");
+}
+
+void ozellik_kayit(const char* ad, const char* olay)
+{
+    char m[48];
+    http::Yazici y{m, 0, sizeof m - 1, false};
+    y.ekle(ad);
+    y.ekle(" ");
+    y.ekle(olay);
+    m[y.n] = 0;
+    kayit(m);
+    yaz("airblade: ");
+    yaz(m);
+    yaz("\n");
+}
+
+uint16_t ozellik_al(int32_t s)
+{
+    if (!koken_dogru()) return metin(403);
+    ozellik::Rapor r;
+    if (!ozellik::coz(ham + s, istek.govde_boy, r)) {
+        kayit("ozellik raporu bozuk");
+        yaz("airblade: ozellik raporu bozuk\n");
+        return ileti(400, "Özellik raporu geçersiz.");
+    }
+    const bool ilk = !oz.var;
+    const ozellik::Durum once = oz;
+    const ozellik::Sonuc sn = ozellik::isle(oz, r);
+    const char* ad = ozellik::ADLAR[oz.komut.ad];
+    switch (sn) {
+    case ozellik::S_TAMAM: ozellik_kayit(ad, oz.komut.ac ? "acildi" : "kapandi"); break;
+    case ozellik::S_OLMADI: ozellik_kayit(ad, oz.komut.ac ? "acilamadi" : "kapatilamadi"); break;
+    case ozellik::S_REDDETTI: ozellik_kayit(ad, "istegi reddedildi"); break;
+    case ozellik::S_ESKI:
+        kayit("ozellik eski onay");
+        yaz("airblade: ozellik eski onay\n");
+        break;
+    case ozellik::S_YOK: break;
+    }
+    bool degisti = ilk;
+    for (uint32_t i = 0; i < ozellik::OZELLIK_SAYISI; i++) degisti = degisti || once.deger[i] != oz.deger[i];
+    if (degisti) ozellik_listele();
+    sessiz_istek = !degisti && sn == ozellik::S_YOK;
+    http::Yazici y{sayfa, 0, sizeof sayfa, false};
+    ozellik::cevap_yaz(y, oz);
+    return yolla(200, JSON, sayfa, y.n);
+}
+
+void terminal_isle(const char* s, uint32_t n)
+{
+    uint8_t ad = 0;
+    bool ac = false;
+    switch (ozellik::satir_coz(s, n, ad, ac)) {
+    case ozellik::K_BOS: return;
+    case ozellik::K_LISTE:
+        ozellik_listele();
+        return;
+    case ozellik::K_CIK:
+        cikis_istendi = true;
+        return;
+    case ozellik::K_YANLIS:
+        yaz("airblade: komutlar: ozellikler, fener|sessiz|rahatsiz ac|kapat, cik\n");
+        return;
+    case ozellik::K_DEGISTIR: break;
+    }
+    const char* adi = ozellik::ADLAR[ad];
+    switch (ozellik::iste(oz, ad, ac)) {
+    case ozellik::I_BAGLI_DEGIL:
+        yaz("airblade: yardimci uygulama bagli degil\n");
+        return;
+    case ozellik::I_DESTEK_YOK:
+        yaz("airblade: ");
+        yaz(adi);
+        yaz(" bu cihazda yok ya da izin verilmedi\n");
+        return;
+    case ozellik::I_ZATEN:
+        yaz("airblade: ");
+        yaz(adi);
+        yaz(ac ? " zaten acik\n" : " zaten kapali\n");
+        return;
+    case ozellik::I_YERINE:
+        yaz("airblade: bekleyen istegin yerine geciyor\n");
+        break;
+    case ozellik::I_TAMAM: break;
+    }
+    const uint64_t u = uzak;
+    uzak = 0;
+    ozellik_kayit(adi, ac ? "ac istendi" : "kapat istendi");
+    uzak = u;
+}
+
+void terminal_oku()
+{
+    static char satir[256];
+    static bool tasan;
+    while (terminal && !cikis_istendi) {
+        const long n = satir_oku(satir, sizeof satir, 1);
+        if (n == HATA_ZAMAN_ASIMI) return;
+        if (n <= 0) {
+            terminal = false;
+            if (!n) cikis_istendi = true;
+            return;
+        }
+        const bool tam = satir[n - 1] == '\n';
+        if (!tasan && tam) terminal_isle(satir, static_cast<uint32_t>(n));
+        else if (tam) yaz("airblade: satir cok uzun\n");
+        tasan = !tam;
+    }
+}
+
 uint16_t yetkisiz(const char* yol)
 {
     kayit("eslenmeden", yol);
@@ -543,6 +665,10 @@ uint16_t isle(int32_t s)
     if (ayni(yol, "/cihaz")) {
         if (get) return metin(405, "Allow: POST\r\n");
         return yetkili ? cihaz_al(s) : yetkisiz(yol);
+    }
+    if (ayni(yol, "/ozellik")) {
+        if (get) return metin(405, "Allow: POST\r\n");
+        return yetkili ? ozellik_al(s) : yetkisiz(yol);
     }
     if (const char* ad = onek(yol, "/yukle/")) {
         if (get) return metin(405, "Allow: POST\r\n");
@@ -594,7 +720,9 @@ void hizmet(long t)
     const int32_t s = istek_oku();
     if (!s) return;
     istek_sayisi++;
+    sessiz_istek = false;
     const uint16_t kod = isle(s);
+    if (sessiz_istek) return;
     yaz("airblade: istek ");
     yaz_sayi(istek_sayisi);
     if (s > 0) {
@@ -650,9 +778,11 @@ extern "C" long ana(long argc, char** argv)
     yaz("\nairblade: 8443 dinleniyor\n");
     kayit(yazilabilir ? "acildi, yukleme acik" : "acildi, yukleme kapali");
     baslangic = saat_ms();
-    for (long i = 0; adet < 0 || i < adet;) {
+    for (long i = 0; (adet < 0 || i < adet) && !cikis_istendi;) {
+        terminal_oku();
+        if (cikis_istendi) break;
         uint64_t uc = 0;
-        const long t = tcp_kabul(d, 60000, &uc);
+        const long t = tcp_kabul(d, terminal ? 200 : 60000, &uc);
         if (t == HATA_ZAMAN_ASIMI) continue;
         if (t < 0) return 4;
         i++;
@@ -666,6 +796,7 @@ extern "C" long ana(long argc, char** argv)
     kayit("kapandi");
     kripto::sil(&es, sizeof es);
     kripto::sil(&bagli, sizeof bagli);
+    kripto::sil(&oz, sizeof oz);
     kripto::sil(gizli, sizeof gizli);
     yaz("airblade: bitti\n");
     return 0;

@@ -2,6 +2,7 @@
 #include "../rt/aktarim_ham.hpp"
 #include "../rt/cihaz_ham.hpp"
 #include "../rt/esleme_ham.hpp"
+#include "../rt/ozellik_ham.hpp"
 
 using namespace raiden;
 
@@ -382,6 +383,71 @@ void cihaz_sina()
     dene(ayni(cihaz::tur_adi(cihaz::TUR_TABLET), "tablet") && ayni(cihaz::tur_adi(cihaz::TUR_TELEFON), "telefon") && ayni(cihaz::tur_adi(cihaz::TUR_YOK), "?"), "cihaz tur adi");
 }
 
+ozellik::Rapor orp;
+ozellik::Durum od;
+
+bool oz(const char* s)
+{
+    orp = {};
+    return ozellik::coz(s, static_cast<uint32_t>(uzunluk(s)), orp);
+}
+
+bool oz_ek(const char* ek)
+{
+    uint32_t n = ekle(0, "fener=0&sessiz=0&rahatsiz=0");
+    n = ekle(n, ek);
+    tampon[n] = 0;
+    return oz(tampon);
+}
+
+ozellik::Satir sc(const char* s, uint8_t& ad, bool& ac) { return ozellik::satir_coz(s, static_cast<uint32_t>(uzunluk(s)), ad, ac); }
+
+void ozellik_sina()
+{
+    using namespace ozellik;
+    dene(oz("fener=0&sessiz=1&rahatsiz=x") && orp.deger[O_FENER] == D_KAPALI && orp.deger[O_SESSIZ] == D_ACIK && orp.deger[O_RAHATSIZ] == D_YOK && !orp.sira && orp.sonuc == S_YOK, "ozellik rapor");
+    dene(oz("rahatsiz=1&sira=7&fener=1&sonuc=tamam&sessiz=0") && orp.sira == 7 && orp.sonuc == S_TAMAM && orp.deger[O_RAHATSIZ] == D_ACIK && orp.deger[O_FENER] == D_ACIK, "ozellik sira");
+    dene(oz_ek("&sira=999999999&sonuc=olmadi") && orp.sira == 999999999 && orp.sonuc == S_OLMADI && oz_ek("&sonuc=reddetti&sira=1") && orp.sonuc == S_REDDETTI && orp.sira == 1, "ozellik sonuc");
+    dene(!oz("") && !oz("fener=0&sessiz=0") && !oz_ek("&") && !oz("fener=0&sessiz=0&rahatsiz") && !oz("&fener=0&sessiz=0&rahatsiz=0"), "ozellik eksik");
+    dene(!oz_ek("&fener=1") && !oz_ek("&x=1") && !oz_ek("&=1") && !oz("Fener=0&sessiz=0&rahatsiz=0") && !oz("fene=0&sessiz=0&rahatsiz=0") && !oz("fenerr=0&sessiz=0&rahatsiz=0"), "ozellik anahtar");
+    dene(!oz("fener=2&sessiz=0&rahatsiz=0") && !oz("fener=&sessiz=0&rahatsiz=0") && !oz("fener=00&sessiz=0&rahatsiz=0") && !oz("fener=X&sessiz=0&rahatsiz=0") && !oz("fener=%31&sessiz=0&rahatsiz=0"), "ozellik deger");
+    dene(!oz_ek("&sira=1") && !oz_ek("&sonuc=tamam") && !oz_ek("&sira=0&sonuc=tamam") && !oz_ek("&sira=01&sonuc=tamam") && !oz_ek("&sira=1234567890&sonuc=tamam") && !oz_ek("&sira=1a&sonuc=tamam") && !oz_ek("&sira=&sonuc=tamam"), "ozellik sira yanlis");
+    dene(!oz_ek("&sira=1&sonuc=Tamam") && !oz_ek("&sira=1&sonuc=") && !oz_ek("&sira=1&sira=1&sonuc=tamam") && !oz_ek("&sira=1&sonuc=tamam&sonuc=tamam") && !oz_ek("&sira=1&sonuc=olmadi&sonuc=tamam"), "ozellik sonuc yanlis");
+    Rapor k{};
+    k.sira = 5;
+    dene(!coz("fener=1", 7, k) && k.sira == 5, "ozellik bozulmaz");
+    dene(iste(od, O_FENER, true) == I_BAGLI_DEGIL && !od.bekliyor && !od.sira, "ozellik bagli degil");
+    dene(yazdi([](http::Yazici& y) { liste_yaz(y, od); }, "fener bilinmiyor, sessiz bilinmiyor, rahatsiz bilinmiyor"), "ozellik liste bos");
+    oz("fener=0&sessiz=1&rahatsiz=x");
+    dene(isle(od, orp) == S_YOK && od.var && od.deger[O_SESSIZ] == D_ACIK && !od.bekliyor, "ozellik ilk rapor");
+    dene(yazdi([](http::Yazici& y) { liste_yaz(y, od); }, "fener kapali, sessiz acik, rahatsiz yok"), "ozellik liste");
+    dene(iste(od, O_RAHATSIZ, true) == I_DESTEK_YOK && iste(od, O_RAHATSIZ, false) == I_DESTEK_YOK && iste(od, O_SESSIZ, true) == I_ZATEN && iste(od, O_FENER, false) == I_ZATEN && !od.bekliyor && !od.sira, "ozellik ret");
+    dene(yazdi([](http::Yazici& y) { cevap_yaz(y, od); }, "{\"sira\":0}"), "ozellik cevap bos");
+    dene(iste(od, O_FENER, true) == I_TAMAM && od.bekliyor && od.komut.sira == 1 && od.komut.ad == O_FENER && od.komut.ac, "ozellik istek");
+    dene(yazdi([](http::Yazici& y) { cevap_yaz(y, od); }, "{\"sira\":1,\"ad\":\"fener\",\"ac\":true}"), "ozellik cevap");
+    dene(iste(od, O_SESSIZ, true) == I_YERINE && od.komut.sira == 2 && od.komut.ad == O_SESSIZ && od.komut.ac, "ozellik bekleyen zaten degil");
+    dene(iste(od, O_SESSIZ, false) == I_YERINE && od.komut.sira == 3 && !od.komut.ac, "ozellik yerine");
+    dene(yazdi([](http::Yazici& y) { cevap_yaz(y, od); }, "{\"sira\":3,\"ad\":\"sessiz\",\"ac\":false}"), "ozellik cevap kapat");
+    oz("fener=1&sessiz=1&rahatsiz=x&sira=2&sonuc=tamam");
+    dene(isle(od, orp) == S_ESKI && od.bekliyor && od.deger[O_FENER] == D_ACIK, "ozellik eski onay");
+    oz("fener=1&sessiz=1&rahatsiz=x");
+    dene(isle(od, orp) == S_YOK && od.bekliyor, "ozellik onaysiz rapor");
+    oz("fener=1&sessiz=0&rahatsiz=x&sira=3&sonuc=tamam");
+    dene(isle(od, orp) == S_TAMAM && !od.bekliyor && od.deger[O_SESSIZ] == D_KAPALI, "ozellik onay");
+    dene(isle(od, orp) == S_ESKI && !od.bekliyor, "ozellik ikinci onay");
+    dene(iste(od, O_FENER, false) == I_TAMAM && od.komut.sira == 4, "ozellik sira artar");
+    oz("fener=1&sessiz=0&rahatsiz=0&sira=4&sonuc=reddetti");
+    dene(isle(od, orp) == S_REDDETTI && !od.bekliyor && od.deger[O_RAHATSIZ] == D_KAPALI, "ozellik reddetti");
+    uint8_t ad = 9;
+    bool ac = false;
+    dene(sc("fener ac\n", ad, ac) == K_DEGISTIR && ad == O_FENER && ac && sc("  rahatsiz   kapat  \n", ad, ac) == K_DEGISTIR && ad == O_RAHATSIZ && !ac, "ozellik satir");
+    dene(sc("sessiz ac", ad, ac) == K_DEGISTIR && ad == O_SESSIZ && sc("\n", ad, ac) == K_BOS && sc("   \n", ad, ac) == K_BOS && sc("", ad, ac) == K_BOS, "ozellik satir bos");
+    dene(sc("ozellikler\n", ad, ac) == K_LISTE && sc(" cik \n", ad, ac) == K_CIK && sc("ozellik\n", ad, ac) == K_YANLIS && sc("cikk\n", ad, ac) == K_YANLIS, "ozellik satir komut");
+    ad = 9;
+    dene(sc("fener\n", ad, ac) == K_YANLIS && sc("fener \n", ad, ac) == K_YANLIS && sc("fener a\n", ad, ac) == K_YANLIS && sc("fener acik\n", ad, ac) == K_YANLIS && sc("fener ac x\n", ad, ac) == K_YANLIS && ad == 9, "ozellik satir yanlis");
+    dene(sc("wifi ac\n", ad, ac) == K_YANLIS && sc("Fener ac\n", ad, ac) == K_YANLIS && sc("fenerac\n", ad, ac) == K_YANLIS && sc("fener\tac\n", ad, ac) == K_YANLIS && ad == 9, "ozellik satir ad");
+}
+
 }
 
 extern "C" long ana(long, char**)
@@ -392,6 +458,7 @@ extern "C" long ana(long, char**)
     esleme_sina();
     aktarim_sina();
     cihaz_sina();
+    ozellik_sina();
     if (ilk_hata) {
         yaz("http_sinama: HATA ");
         yaz(ilk_hata);

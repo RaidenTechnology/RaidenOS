@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # AirBlade panosunu konuktaki sunucuya karsi uctan uca sinar (tum-testler.ps1 'airblade').
-#     python airblade-istemci.py <port> <seri.log> <gunluk> [aktarim1|aktarim2]
-# aktarim1: bos FAT32 diskte +yaz ile yukleme/indirme; aktarim2: ayni diskle yeniden acilis, +yaz yok.
+#     python airblade-istemci.py <port> <seri.log> <gunluk> [aktarim1|aktarim2|ozellik]
+# aktarim1: bos FAT32 diskte +yaz ile yukleme/indirme; aktarim2: ayni diskle yeniden acilis, +yaz yok;
+# ozellik: on planda calisan AirBlade'e terminalden yazilan ozellik isteklerini yardimci uygulama gibi karsilar.
 # Parmak izini ve esleme kodunu seri.log'dan okur: ekrana bakan kullanicinin yerine gecer.
 # Yalnizca 127.0.0.1'e (QEMU hostfwd) baglanir.
 import hashlib
@@ -480,13 +481,98 @@ def aktarim2(o):
     dene('b13 duz http', duz_http)
 
 
+YARDIMCI = 'tur=telefon&sistem=Android%2014&tarayici=AirBlade%201&dil=tr-TR&saat=Europe%2FIstanbul&en=1080&boy=2400&oran=275&dokunma=5'
+OZELLIK_PLANI = [('fener', True, 'tamam', 1), ('sessiz', False, 'olmadi', 2), ('sessiz', False, 'reddetti', 4)]
+
+
+def ozellik(o):
+    # Android yardimci uygulamasinin yerine gecer: esler, durumunu yollar, terminalden gelen istekleri
+    # plana gore uygular (tamam), uygulayamaz (olmadi) ya da kullanici reddeder (reddetti).
+    import json
+    d = {'durum': {'fener': '0', 'sessiz': '1', 'rahatsiz': 'x'}, 'onay': '', 'gorulen': []}
+
+    def govde():
+        return ('&'.join('%s=%s' % (a, d['durum'][a]) for a in ('fener', 'sessiz', 'rahatsiz')) + d['onay']).encode()
+
+    def yokla():
+        kod, alan, g = o.istek('POST', '/ozellik', govde(), cerez=d['c'])
+        kod_bekle(kod, alan, g, 200)
+        if alan['content-type'] != ['application/json']:
+            raise ValueError('json')
+        d['onay'] = ''
+        return json.loads(g)
+
+    def esle():
+        bekle_seri(r'airblade: yardimci uygulama bagli degil', 1, 30)
+        d['c'] = esles(o, 1)
+
+    def cihaz():
+        kod_bekle(*o.istek('POST', '/cihaz', YARDIMCI.encode(), cerez=d['c']), 200, 'Kaydedildi')
+
+    def ilk():
+        j = yokla()
+        if j != {'sira': 0}:
+            raise ValueError('ilk cevap: %r' % j)
+        bekle_seri(r'airblade: ozellikler fener kapali, sessiz acik, rahatsiz yok', 1, 10)
+
+    def komut(i):
+        def f():
+            if i == 2:
+                bekle_seri(r'airblade: bekleyen istegin yerine geciyor', 1, 40)
+            ad, ac, sonuc, sira = OZELLIK_PLANI[i]
+            bitis = time.time() + 40
+            while True:
+                j = yokla()
+                if j['sira']:
+                    break
+                if time.time() > bitis:
+                    raise TimeoutError('komut gelmedi')
+                time.sleep(0.5)
+            if j != {'sira': sira, 'ad': ad, 'ac': ac}:
+                raise ValueError('komut: %r' % j)
+            if sonuc == 'tamam':
+                d['durum'][ad] = '1' if ac else '0'
+            d['onay'] = '&sira=%d&sonuc=%s' % (sira, sonuc)
+            j = yokla()
+            if j != {'sira': 0}:
+                raise ValueError('onaydan sonra: %r' % j)
+            olay = {'tamam': ad + (' acildi' if ac else ' kapandi'), 'olmadi': ad + (' acilamadi' if ac else ' kapatilamadi'), 'reddetti': ad + ' istegi reddedildi'}[sonuc]
+            bekle_seri(r'airblade: ' + olay, 1, 10)
+        return f
+
+    def eski():
+        d['onay'] = '&sira=1&sonuc=tamam'
+        if yokla() != {'sira': 0}:
+            raise ValueError('eski onay cevabi')
+        bekle_seri(r'airblade: ozellik eski onay', 1, 10)
+
+    def rapor(g, beklenen, icerik=None, cerez=True, koken='dogru'):
+        def f():
+            kod, alan, h = o.istek('POST', '/ozellik', g.encode(), cerez=d['c'] if cerez else None, koken=koken)
+            kod_bekle(kod, alan, h, beklenen, icerik)
+        return f
+
+    dene('o1 esleme', esle)
+    dene('o2 cihaz', cihaz)
+    dene('o3 ilk rapor', ilk)
+    dene('o4 fener ac, tamam', komut(0))
+    dene('o5 sessiz kapat, olmadi', komut(1))
+    dene('o6 yerine gecen istek, reddetti', komut(2))
+    dene('o7 eski onay', eski)
+    dene('o8 bozuk rapor', rapor('fener=1', 400, 'Özellik raporu geçersiz'))
+    dene('o9 GET /ozellik', lambda: kod_bekle(*o.istek('GET', '/ozellik', cerez=d['c']), 405))
+    dene('o10 eslenmeden', rapor('fener=0&sessiz=0&rahatsiz=0', 401, cerez=False))
+    dene('o11 kokensiz', rapor('fener=0&sessiz=0&rahatsiz=0', 403, koken=None))
+    dene('o12 son durum', lambda: bekle_seri(r'airblade: ozellikler fener acik, sessiz acik, rahatsiz yok', 2, 60))
+
+
 def main():
     o = Oturum()
     try:
         o.iz = bekle_seri(r'airblade: parmak izi ([0-9A-F:]{95})', 1, 90)[-1]
         bekle_seri(r'airblade: 8443 dinleniyor', 1, 10)
         if KIP != 'pano':
-            {'aktarim1': aktarim1, 'aktarim2': aktarim2}[KIP](o)
+            {'aktarim1': aktarim1, 'aktarim2': aktarim2, 'ozellik': ozellik}[KIP](o)
             bekle_seri(r'airblade: bitti', 1, 30)
             raise StopIteration
         ilk_tur(o)

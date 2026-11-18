@@ -427,9 +427,9 @@ uint64_t on_plan;
 char girdi[GIRDI_BOY];
 uint32_t girdi_bas, girdi_adet;
 volatile bool girdi_bitti;
-uint64_t satir_oku_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
+uint64_t satir_oku_cagrisi(Surec& s, uint64_t adres, uint64_t boy, uint64_t ms)
 {
-    if (!boy || boy > YAZ_AZAMI) return HATA_DEGER;
+    if (!boy || boy > YAZ_AZAMI || ms > UYU_AZAMI_MS) return HATA_DEGER;
     if (!kullanici_yazilir(s.kok, adres, boy)) return HATA_ADRES;
     if (s.sinanan) {
         const SinamaTamponu& t = tampon(s);
@@ -440,6 +440,7 @@ uint64_t satir_oku_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
         return n;
     }
     if (s.kimlik != on_plan) return HATA_IZIN;
+    const uint64_t bitis = ms ? cpu::tsc() + ms * (zaman::tsc_hz() / 1000) : 0;
     for (;;) {
         uint8_t parca[AG_PARCA];
         uint32_t n = 0;
@@ -462,7 +463,10 @@ uint64_t satir_oku_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
         }
         if (girdi_bitti) return 0;
         if (s.oldur) return hata(abi::HATA_KESILDI);
-        gorev::uyu(cpu::tsc() + GIRDI_KONTROL_MS * (zaman::tsc_hz() / 1000));
+        const uint64_t simdi = cpu::tsc();
+        if (bitis && simdi >= bitis) return hata(abi::HATA_ZAMAN_ASIMI);
+        const uint64_t uyan = simdi + GIRDI_KONTROL_MS * (zaman::tsc_hz() / 1000);
+        gorev::uyu(bitis && bitis < uyan ? bitis : uyan);
     }
 }
 uint64_t uyu_cagrisi(Surec& s, uint64_t ms)
@@ -1015,7 +1019,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_PENCERE_AC: sonuc = ekran_izni ? pencere_ac_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_PENCERE_CIZ: sonuc = ekran_izni ? pencere_ciz_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_PENCERE_KAPAT: sonuc = ekran_izni ? pencere_kapat_cagrisi(s, a1) : HATA_IZIN; break;
-    case abi::SYS_SATIR_OKU: sonuc = satir_oku_cagrisi(s, a1, a2); break;
+    case abi::SYS_SATIR_OKU: sonuc = satir_oku_cagrisi(s, a1, a2, a3); break;
     case abi::SYS_DOSYA_AC: sonuc = a3 == abi::KIP_OKU || yaz_izni ? dosya_ac_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
     case abi::SYS_DOSYA_OKU: sonuc = dosya_oku_cagrisi(s, a1, a2, a3); break;
     case abi::SYS_DOSYA_YAZ: sonuc = dosya_yaz_cagrisi(s, a1, a2, a3); break;

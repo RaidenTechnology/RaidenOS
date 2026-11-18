@@ -33,6 +33,26 @@ $acilislar_farkli = {
     Set-Content $dosya $m.Groups[1].Value
 }
 
+# AirBlade ozellik senaryolarinin ortak terminal girdisi, beklenen satirlari ve denetim kaydi
+# (ozellik: Python istemcisi, yardimci: Android uygulamasinin Java protokol siniflari).
+$ozellik_girdi = "calistir -o -o airblade`r$([char]1)calistir -o +dinle airblade`r" + "$([char]2)" * 2 + "fener ac`rozellikler`rbilmem`r" + "$([char]2)" * 6 +
+                 "rahatsiz ac`rsessiz ac`rfener ac`r" + "$([char]2)" * 4 + "sessiz kapat`r" + "$([char]2)" * 4 + "fener kapat`rsessiz kapat`r" + "$([char]2)" * 5 +
+                 "ozellikler`r" + "$([char]2)" * 2 + "cik`r$([char]1)calistir -o +dinle airblade`r" + "$([char]2)" * 2 + "$([char]4)$([char]1)ps`rdenetim`rbekle 2000`rbitti`r"
+$ozellik_bekle = @("airblade: yardimci uygulama bagli degil", "airblade: ozellikler fener bilinmiyor, sessiz bilinmiyor, rahatsiz bilinmiyor",
+                   "airblade: komutlar: ozellikler, fener|sessiz|rahatsiz ac|kapat, cik", "airblade: rahatsiz bu cihazda yok ya da izin verilmedi",
+                   "airblade: sessiz zaten acik", "airblade: fener ac istendi", "airblade: cihaz telefon, Android 14, AirBlade 1,", "airblade: bitti",
+                   "airblade +dinle: bitti, cikis 0", "kullanim: calistir [-o]", "seri satiri: bitti", "NOT:satir cok uzun", "NOT:Panik")
+$ozellik_denetim = @("acildi, yukleme kapali", "10.0.2.2 eslendi", "10.0.2.2 cihaz telefon, Android 14, AirBlade 1", "fener ac istendi", "10.0.2.2 fener acildi",
+                     "sessiz kapat istendi", "10.0.2.2 sessiz kapatilamadi", "fener kapat istendi", "sessiz kapat istendi", "10.0.2.2 sessiz istegi reddedildi",
+                     "10.0.2.2 ozellik eski onay", "10.0.2.2 ozellik raporu bozuk", "10.0.2.2 eslenmeden /ozellik")
+function Ozellik-Denetle([string[]]$ek, [string]$istemci) {
+    Denetim-Karsilastir "airblade" @(($ozellik_denetim + $ek + @("kapandi", "acildi, yukleme kapali", "kapandi")) | ForEach-Object { "uygulama surec N (airblade) $_" })
+    if (([regex]::Matches((Get-Content (Join-Path $kok "build\test\seri.log") -Raw), "airblade: bitti")).Count -ne 2) { "Ctrl+D ile ikinci AirBlade kapanmadi" }
+    $g = Join-Path $kok "build\test\airblade-istemci.log"
+    $t = if (Test-Path $g) { Get-Content $g -Raw -Encoding UTF8 } else { "" }
+    if ($t -notmatch $istemci) { "airblade istemcisi: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|istemci:|birim:" }) -join " / ") }
+}
+
 # Ad, -Test değeri, bellek, beklenen metin (hepsi aynı çıktıda geçmeli).
 $senaryolar = @(
     @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "Disk      : virtio-blk yok", "fat32 oz sinama: agac", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "elf oz sinama:", "elf oz sinama:", "surec oz sinama:", "udp oz sinama:", "rastgele oz sinama:", "Rastgele  : ChaCha20; kaynak zamanlama (zayif)", "yakala oz sinama:", "SMP       : 4 cekirdek, BSP apic 0; 3 AP uyandi; trambolin @", "tlb oz sinama: AP eslemeyi onbellege aldi, BSP adresi tasidi; vurustan sonra AP yeni sayfayi gordu; kilit bekleyen AP de yanitladi", "kilit oz sinama: 4 cekirdek ayni anda: 20000 kilitli artirma, kayip yok; pmm 4 x 2000 ayir/birak, cakisma yok, bos sayfa geri dondu (", "smp oz sinama: 3 AP ayakta; APIC kimligi, CR0/CR3/CR4, EFER ve PAT BSP ile ayni; her birinin kendi GS blogu ve TSS'i var, 3 AP kendi tikini sayiyor", "gorev dagitimi oz sinama: 3 AP'de gorev kendi cekirdeginde calisti, BSP uyurken ilerledi; ilk AP'de 3 inatci gorev onlendi; AP'de 10 x 5 ms uyku; tik kapaliyken durtme IPI'si yeni gorevi baslatti ve uyuyani uyandirdi; donen halkaya 200 gorev kondu, hepsi calisti; yiginlar geri dondu (", "Cekirdek bekliyor") }
@@ -182,9 +202,9 @@ $senaryolar = @(
            if ($t -notmatch "istemci: 14/14 tamam") { "tls istemcisi: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|istemci:" }) -join " / ") }
        }
        SeriGirdi = "calistir tls_sinama sun 1`rbekle 1500`rcalistir +dinle tls_sinama sun 14`rbekle 40000`rps`rbitti`r" }
-    # HTTP cozucu, form, cevap yazici ve esleme kurallari (deneme haklari, belirtec) icin birim sinamasi.
+    # HTTP cozucu, form, cevap yazici, esleme kurallari (deneme haklari, belirtec) ve ozellik raporu/komut kuyrugu icin birim sinamasi.
     @{ Ad = "http";      Test = "";          Bellek = "512M"; Sure = 60
-       Bekle = @("http_sinama: 169 durum dogru", "http_sinama: bitti, cikis 0", "seri satiri: bitti", "NOT:HATA", "NOT:Panik")
+       Bekle = @("http_sinama: 200 durum dogru", "http_sinama: bitti, cikis 0", "seri satiri: bitti", "NOT:HATA", "NOT:Panik")
        SeriGirdi = "calistir http_sinama`rbekle 3000`rps`rbitti`r" }
     # AirBlade panosu: tools/airblade-istemci.py TLS uzerinden 32 baglantiyla sayfalari, bozuk istekleri, koken
     # denetimini, yanlis kodlari, kod yenilemeyi ve eslemeyi; ikinci calistirmada 9 hatada kilitlenmeyi sinar.
@@ -270,6 +290,21 @@ $senaryolar = @(
            if ($t -notmatch "istemci: 13/13 tamam") { "airblade istemcisi: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|istemci:" }) -join " / ") }
        }
        SeriGirdi = "calistir +dinle airblade 18`r$([char]2)bekle 40000`rps`rdenetim`rbekle 2000`rbitti`r" }
+    # AirBlade ozellik acma/kapama: calistir -o ile on planda acilan AirBlade terminal satirlarini okur. Istemci Android
+    # yardimci uygulamasinin yerine gecer: esler, ozellik durumunu yollar, gelen istegi uygular, uygulayamaz ya da reddeder.
+    # Terminal tarafi: eslenmeden istek, desteklenmeyen ozellik, zaten acik, bekleyen istegin yerine gecme, cik.
+    @{ Ad = "ozellik";   Test = "";          Bellek = "512M"; Sure = 150; AirbladeIstemci = 18094; AirbladeKip = "ozellik"
+       QemuEk = @("-cpu", "max", "-netdev", "user,id=n0,hostfwd=tcp:127.0.0.1:18094-:8443", "-device", "virtio-net-pci,netdev=n0")
+       Bekle = $ozellik_bekle + @("NOT:el sikisma reddedildi", "airblade: istek 3 POST /ozellik -> 200", "NOT:airblade: istek 4 POST")
+       BekleSonra = { Ozellik-Denetle @() "istemci: 12/12 tamam" }
+       SeriGirdi = $ozellik_girdi }
+    # Ayni akis, istemci Android uygulamasinin kendi Protokol/Baglanti siniflari (masaustu JDK, TLS 1.3): birim
+    # sinamasi, parmak izini sabitleme (yanlis izle el sikisma reddedilir), eslenmeden 401.
+    @{ Ad = "yardimci";  Test = "";          Bellek = "512M"; Sure = 150; AirbladeIstemci = 18095; AirbladeKip = "java"
+       QemuEk = @("-cpu", "max", "-netdev", "user,id=n0,hostfwd=tcp:127.0.0.1:18095-:8443", "-device", "virtio-net-pci,netdev=n0")
+       Bekle = $ozellik_bekle + @("airblade: el sikisma reddedildi", "airblade: istek 4 POST /ozellik -> 200", "NOT:airblade: istek 5 POST")
+       BekleSonra = { Ozellik-Denetle @("10.0.2.2 tls reddedildi") "birim: 13/13 tamam[\s\S]*istemci: 13/13 tamam" }
+       SeriGirdi = $ozellik_girdi }
     @{ Ad = "tab";      Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("tamamlama oz sinama: 26 durum dogru", "raiden# sha256 /prog/zayif_hedef ", "  /prog/zayif_hedef", "  C++:", "raiden# ls /prog/", "tcp_sinama", "  /veri/ab", "C++ ve ELF, halka 3'te calisiyor", "kala`b `b`b `b`b `b`b `bz yaz /veri/c UC", "  /veri/c", "7006652", "seri satiri: bitti", "NOT:Panik")
        SeriGirdi = (("sha`t/prog/zayif_h`t", "p`t`t`t`t", "ls /pr`t", "+yaz yaz /veri/a BIR", "+yaz yaz /veri/ab IKI", "sha256 /veri/a`t", "calistir cpp_s`t bir iki",
                      "+ya`t`t yaz /veri/c UC", "sha256 /veri/c") -join "`r$([char]1)") + "`r$([char]1)rs`r$([char]2)pr`tint(1234 * 5678)`r.cik`r$([char]1)bitti`r" }
@@ -1275,7 +1310,15 @@ function AirbladeIstemci-Baslat([int]$port, [string]$kip = "pano") {
     $g = Join-Path $kok "build\test\airblade-istemci.log"
     Remove-Item $g -ErrorAction SilentlyContinue
     $seri = Join-Path $kok "build\test\seri.log"
-    $p = Start-Process -FilePath python -ArgumentList "`"$(Join-Path $PSScriptRoot 'airblade-istemci.py')`" $port `"$seri`" `"$g`" $kip" -WindowStyle Hidden -PassThru
+    if ($kip -eq "java") {
+        $s = Join-Path $kok "build\test\java"
+        $a = Join-Path $kok "android\airblade-yardimci"
+        Remove-Item $s -Recurse -Force -ErrorAction SilentlyContinue
+        & javac -encoding UTF-8 -d $s (Join-Path $a "src\os\raiden\airblade\Protokol.java") (Join-Path $a "src\os\raiden\airblade\Baglanti.java") (Join-Path $a "sinama\os\raiden\airblade\Sinama.java") 2>&1 | Out-Null
+        $p = Start-Process -FilePath java -ArgumentList "-cp `"$s`" os.raiden.airblade.Sinama $port `"$seri`" `"$g`"" -WindowStyle Hidden -PassThru
+    } else {
+        $p = Start-Process -FilePath python -ArgumentList "`"$(Join-Path $PSScriptRoot 'airblade-istemci.py')`" $port `"$seri`" `"$g`" $kip" -WindowStyle Hidden -PassThru
+    }
     $p | Add-Member -MemberType ScriptMethod -Name Stop -Value { if (-not $this.HasExited) { $this.Kill() } }
     $p
 }
