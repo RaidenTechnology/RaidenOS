@@ -565,12 +565,17 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       komut uygulanıp onay isteği ağda kaybolursa onay sonraki rapora biner, komut ikinci kez uygulanmaz
 - [ ] AirBlade yardımcı uygulaması: iOS sürümü
 - [x] Dosya gezgini, ilk dilim: `calistir +ekran gezgin [dizin]` (varsayılan `/`). Önce dizinler, sonra dosyalar ad
-      sırasıyla; dizinin başında `..`. Tık seçer, seçiliye ikinci tık açar (dizine girer; dosyanın yolunu ve boyunu
-      yazar); tekerlek üçer satır kaydırır. Klavye: oklar, Page Up/Down, Home/End, Enter açar, Backspace üst dizine
+      sırasıyla; dizinin başında `..`. Tık seçer, seçiliye ikinci tık açar (dizine girer; dosyayı önizler); tekerlek üçer satır kaydırır. Klavye: oklar, Page Up/Down, Home/End, Enter açar, Backspace üst dizine
       çıkar (geldiği dizini seçili bırakır), Esc kapatır. Üstte yol, altta seçilinin boyu ve sırası, sağda kaydırma
       çubuğu. Yazı tipi çekirdeğinkinin aynısıdır (Türkçe harfler dahil), iki kat büyütülür. `gezgin` senaryosu
       gerçek fare/klavye olaylarıyla dolaşır ve pencere piksellerini denetler
-- [ ] Dosya gezgini, sonraki dilimler: dosya önizleme, kopyalama/silme/yeniden adlandırma (`+yaz`), masaüstünden açma
+- [x] Dosya gezgininde önizleme: dosya açılınca ilk 16 KB'si aynı pencerede gösterilir. Geçerli UTF-8 ve denetim
+      karakteri içermeyen (sekme, satır sonu dışında) içerik metindir: satırlar 38 harfte sarılır, Türkçe harfler
+      çizilir; 16 KB sınırında yarım kalan çok baytlı harf kırpılır. Gerisi ikilidir: satır başına 8 bayt, onaltılık
+      konum, baytlar ve yazdırılabilir karakterler. Oklar, Page Up/Down, Home/End ve tekerlek kaydırır; Esc,
+      Backspace ya da Enter listeye döner (seçim ve kaydırma korunur). Okunamayan dosyada (`denetim.kayit` gibi)
+      hata durum çubuğuna yazılır, liste açık kalır. Gezgin çıktı satırlarını tek yazmayla basar
+- [ ] Dosya gezgini, sonraki dilimler: kopyalama/silme/yeniden adlandırma (`+yaz`), masaüstünden açma
 
 ## Derleme ve çalıştırma
 
