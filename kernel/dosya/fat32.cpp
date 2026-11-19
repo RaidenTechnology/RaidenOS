@@ -114,6 +114,7 @@ int bagla()
 int bul(const char* y, Girdi& g) { return fat32_bul(birim, y, m(y), &g); }
 int olustur(const char* y, bool d, Girdi& g) { return fat32_olustur(birim, y, m(y), d, &g); }
 int sil(const char* y) { return fat32_sil(birim, y, m(y)); }
+int adlandir(const char* y, const char* ad) { return fat32_adlandir(birim, y, m(y), ad, m(ad)); }
 bool ayni_ad(const Girdi& g, const char* ad)
 {
     uint64_t i = 0;
@@ -199,6 +200,24 @@ void temel_sinama()
     sina(fat32_dizin_oku(birim, "/d/e", 4, 0, &h) == 1 && ayni_ad(h, "f") && h.boy == 600, "alt dizin listesi");
     sina(fat32_dizin_oku(birim, "/d/e", 4, 1, &h) == 0, "liste bitmedi");
     sina(fat32_dizin_oku(birim, "/oz.dat", 7, 0, &h) == abi::HATA_DIZIN_DEGIL, "dosya listelendi");
+    sina(adlandir("/d/e/f", "g") == 0 && bul("/d/e/f", h) == abi::HATA_YOK, "adlandirilan eski adla bulundu");
+    sina(bagla() == 0 && bul("/d/e/g", h) == 0 && h.boy == 600 && h.ilk_kume == g.ilk_kume && ayni_ad(h, "g"), "adlandirma kalici degil");
+    sina(fat32_oku(birim, &h, 0, kucuk, 3) == 3 && kucuk[0] == desen(0) && kucuk[2] == desen(2), "adlandirilan veri bozuldu");
+    const char* const tr_ad = "Yeni Adı Uzun Türkçe ğüşöçİ.dosya";
+    sina(adlandir("/d/e/g", tr_ad) == 0 && fat32_dizin_oku(birim, "/d/e", 4, 0, &h) == 1 && ayni_ad(h, tr_ad) && h.boy == 600, "uzun ada adlandirilamadi");
+    sina(fat32_dizin_oku(birim, "/d/e", 4, 1, &h) == 0, "eski girdi kaldi");
+    sina(adlandir("/d/e", "e2") == 0 && bagla() == 0 && fat32_dizin_oku(birim, "/d/e2", 5, 0, &h) == 1 && ayni_ad(h, tr_ad), "dizin adlandirilamadi");
+    sina(adlandir("/d/e2", "e") == 0 && adlandir("/d/e/Yeni Adı Uzun Türkçe ğüşöçİ.dosya", "f") == 0 && bul("/d/e/f", h) == 0 && h.boy == 600, "geri adlandirilamadi");
+    sina(adlandir("/oz.dat", "OZ.DAT") == 0 && bul("/oz.dat", h) == 0 && ayni_ad(h, "OZ.DAT") && h.boy == sizeof tampon, "harf degisikligi");
+    sina(adlandir("/OZ.DAT", "oz.dat") == 0 && adlandir("/oz.dat", "d") == abi::HATA_VAR && adlandir("/oz.dat", "D") == abi::HATA_VAR, "var olana adlandirildi");
+    sina(adlandir("/yok", "x") == abi::HATA_YOK && adlandir("/", "x") == abi::HATA_IZIN && adlandir("/oz.dat", "a/b") == abi::HATA_DEGER && adlandir("/oz.dat", "..") == abi::HATA_DEGER, "yanlis adlandirma");
+    const char* const r_bir = "/r/uzun bir dosya adi numara bir.txt";
+    const char* const r_iki = "/r/uzun bir dosya adi numara iki.txt";
+    sina(olustur("/r", true, h) == 0 && olustur(r_bir, false, h) == 0, "tekrar dizini");
+    const uint32_t r_bos = fat_say().bos;
+    for (int i = 0; i < 40; i++) sina(adlandir(i % 2 ? r_iki : r_bir, (i % 2 ? r_bir : r_iki) + 3) == 0, "tekrarli adlandirma");
+    sina(fat_say().bos == r_bos && fat32_dizin_oku(birim, "/r", 2, 1, &h) == 0, "adlandirma dizin girdisi sizdirdi");
+    sina(sil(r_bir) == 0 && sil("/r") == 0, "tekrar dizini silinemedi");
     sina(sil("/yok") == abi::HATA_YOK && sil("/") == abi::HATA_IZIN, "yanlis silme");
     sina(bul("/oz.dat", g) == 0 && fat32_kirp(birim, &g) == 0, "kirpilamadi");
     sina(bagla() == 0 && bul("/oz.dat", g) == 0 && g.boy == 0 && g.ilk_kume == 0, "kirpma kalici degil");

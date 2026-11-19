@@ -268,6 +268,19 @@ long disk_sil(const char* alt, uint64_t n)
     kirli = true;
     return bosalt_gerekirse();
 }
+long disk_adlandir(const char* alt, uint64_t n, const char* ad, uint64_t ad_boy)
+{
+    kilit::SiraliBolge sira(birim_sirasi);
+    fat32::Girdi g;
+    if (const long r = fat32::fat32_bul(birim, alt, n, &g)) return r;
+    {
+        cpu::KesmesizBolge bolge;
+        if (fat_acik_bul(g) >= 0) return abi::HATA_MESGUL;
+    }
+    if (const long r = fat32::fat32_adlandir(birim, alt, n, ad, ad_boy)) return r;
+    kirli = true;
+    return bosalt_gerekirse();
+}
 long disk_dizin_olustur(const char* alt, uint64_t n)
 {
     kilit::SiraliBolge sira(birim_sirasi);
@@ -405,6 +418,28 @@ long sil(const char* yol, uint64_t boy)
     }
     veriyi_birak(d);
     d.dolu = false;
+    return 0;
+}
+long adlandir(const char* yol, uint64_t boy, const char* ad, uint64_t ad_boy)
+{
+    if (!ad_gecerli(ad, ad_boy)) return abi::HATA_DEGER;
+    for (uint64_t i = 0; i < ad_boy; i++)
+        if (ad[i] == '/') return abi::HATA_DEGER;
+    const char* alt;
+    uint64_t alt_boy;
+    if (disk_yolu(yol, boy, alt, alt_boy)) return alt_boy > 1 ? disk_adlandir(alt, alt_boy, ad, ad_boy) : abi::HATA_IZIN;
+    cpu::KesmesizBolge bolge;
+    Cozum c;
+    if (const long r = coz(yol, boy, c)) return r;
+    if (c.dugum < 0) return abi::HATA_YOK;
+    if (c.ust <= 0) return abi::HATA_IZIN;
+    Dugum& d = tablo[c.dugum];
+    if (d.salt_okunur) return abi::HATA_IZIN;
+    if (d.okuyan || d.yaziliyor) return abi::HATA_MESGUL;
+    const int v = ara(c.ust, ad, ad_boy);
+    if (v >= 0 && v != c.dugum) return abi::HATA_VAR;
+    d.ad_boy = static_cast<uint8_t>(ad_boy);
+    for (uint64_t i = 0; i < abi::AD_AZAMI; i++) d.ad[i] = i < ad_boy ? ad[i] : 0;
     return 0;
 }
 long dizin_olustur(const char* yol, uint64_t boy)
@@ -569,6 +604,15 @@ void oz_sinama()
     sina(dizin_oku("/veri/d/", metin("/veri/d/"), 0, g) == 1 && g.ad[0] == 'a' && !g.ad[1], "liste yanlis");
     sina(dizin_oku("/veri/d", metin("/veri/d"), 1, g) == 0, "liste bitmedi");
     sina(dizin_oku("/veri/oz", metin("/veri/oz"), 0, g) == abi::HATA_DIZIN_DEGIL, "dosya listelendi");
+    const auto adlandir_m = [&metin](const char* y, const char* ad) { return adlandir(y, metin(y), ad, metin(ad)); };
+    sina(adlandir_m("/veri/d/a", "") == abi::HATA_DEGER && adlandir_m("/veri/d/a", "..") == abi::HATA_DEGER && adlandir_m("/veri/d/a", "x/y") == abi::HATA_DEGER, "bozuk ad kabul edildi");
+    sina(adlandir_m("/veri/d/yok", "b") == abi::HATA_YOK && adlandir_m("/veri", "v") == abi::HATA_IZIN && adlandir_m("/", "v") == abi::HATA_IZIN, "adlandirma siniri yanlis");
+    sina(adlandir_m("/veri/d/a", "oz") == 0 && adlandir_m("/veri/d", "oz") == abi::HATA_VAR, "adlandirma yanlis");
+    sina(ac_m("/veri/d/a", abi::KIP_OKU) == abi::HATA_YOK && dizin_oku("/veri/d", metin("/veri/d"), 0, g) == 1 && g.ad[0] == 'o' && g.ad[1] == 'z' && !g.ad[2], "eski ad kaldi");
+    const long ad_o = ac_m("/veri/d/oz", abi::KIP_OKU);
+    sina(ad_o > 0 && adlandir_m("/veri/d/oz", "b") == abi::HATA_MESGUL, "acik dosya adlandirildi");
+    kapat(static_cast<int>(ad_o), abi::KIP_OKU);
+    sina(adlandir_m("/veri/d/oz", "oz") == 0 && adlandir_m("/veri/d/oz", "a") == 0 && adlandir_m("/betik/sayilar.rai", "s") == abi::HATA_IZIN, "adlandirma yanlis");
     sina(sil_m("/veri/d/a") == 0 && sil_m("/veri/d") == 0 && sil_m("/veri/oz") == 0, "silinemedi");
     sina(sil_m("/veri/oz") == abi::HATA_YOK, "iki kez silindi");
     int gomulu = 0;

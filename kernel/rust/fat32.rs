@@ -936,6 +936,33 @@ impl Birim {
         }
         Ok(())
     }
+    fn adlandir(&mut self, yol: &[u8], yeni: &[u8]) -> Sonuc<()> {
+        self.yazilabilir()?;
+        if !ad_gecerli(yeni) {
+            return Err(DEGER);
+        }
+        let c = self.coz(yol)?;
+        if c.ad_son == 0 {
+            return Err(IZIN);
+        }
+        let b = c.bulunan.ok_or(YOK)?;
+        if b.nitelik & NIT_SALT != 0 {
+            return Err(IZIN);
+        }
+        if let Some(v) = self.ara(c.ust, yeni)? {
+            if v.slot != b.slot {
+                return Err(VAR);
+            }
+        }
+        let mut g = self.girdi_yaz(c.ust, yeni, b.nitelik, b.ilk_kume)?;
+        g.boy = if b.nitelik & NIT_DIZIN != 0 { 0 } else { b.boy };
+        self.girdi_guncelle(&g)?;
+        self.slot_isaretle(c.ust, b.slot, SILINMIS)?;
+        for s in b.bas_slot..b.slot {
+            self.slot_isaretle(c.ust, s, SILINMIS)?;
+        }
+        Ok(())
+    }
     fn girdi_bulunandan(&self, b: &Bulunan) -> Girdi {
         Girdi {
             lba: b.lba,
@@ -1127,6 +1154,10 @@ pub unsafe extern "C" fn fat32_olustur(b: *mut Birim, yol: *const u8, n: u64, di
 #[no_mangle]
 pub unsafe extern "C" fn fat32_sil(b: *mut Birim, yol: *const u8, n: u64) -> i32 {
     kod((*b).sil(yol_al(yol, n)))
+}
+#[no_mangle]
+pub unsafe extern "C" fn fat32_adlandir(b: *mut Birim, yol: *const u8, n: u64, ad: *const u8, ad_n: u64) -> i32 {
+    kod((*b).adlandir(yol_al(yol, n), yol_al(ad, ad_n)))
 }
 #[no_mangle]
 pub unsafe extern "C" fn fat32_oku(b: *mut Birim, g: *mut Girdi, konum: u64, hedef: *mut u8, n: u64) -> i64 {

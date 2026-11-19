@@ -39,6 +39,7 @@ inline long dosya_yaz(long t, const void* veri, uint64_t boy) { return cagri(SYS
 inline long dosya_kapat(long t) { return cagri(SYS_DOSYA_KAPAT, static_cast<uint64_t>(t)); }
 inline long dosya_konum(long t, uint64_t konum) { return cagri(SYS_DOSYA_KONUM, static_cast<uint64_t>(t), konum); }
 inline long dosya_sil(const char* yol, uint64_t boy) { return cagri(SYS_DOSYA_SIL, reinterpret_cast<uint64_t>(yol), boy); }
+inline long dosya_adlandir(const char* yol, uint64_t boy, const char* ad, uint64_t ad_boy) { return cagri(SYS_DOSYA_ADLANDIR, reinterpret_cast<uint64_t>(yol), boy, reinterpret_cast<uint64_t>(ad), ad_boy); }
 inline long dizin_olustur(const char* yol, uint64_t boy) { return cagri(SYS_DIZIN_OLUSTUR, reinterpret_cast<uint64_t>(yol), boy); }
 inline long dizin_oku(const char* yol, uint64_t boy, uint64_t sira, DizinGirdisi* g) { return cagri(SYS_DIZIN_OKU, reinterpret_cast<uint64_t>(yol), boy, sira, reinterpret_cast<uint64_t>(g)); }
 inline long dosya_bilgi(const char* yol, uint64_t boy, DizinGirdisi* g) { return cagri(SYS_DOSYA_BILGI, reinterpret_cast<uint64_t>(yol), boy, reinterpret_cast<uint64_t>(g)); }

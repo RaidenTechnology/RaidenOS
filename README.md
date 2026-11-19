@@ -580,7 +580,13 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       KB'lık parçalarla yapılır, yazma yarıda kalırsa yarım hedef silinir; bitince yeni dosya seçili gelir. Delete
       onay ister (`e` siler, başka tuş ya da tık iptal eder); boş olmayan dizin silinmez, `..` için onay sorulmaz.
       `+yaz` yoksa çekirdek reddeder, hata durum çubuğuna yazılır
-- [ ] Dosya gezgini, sonraki dilimler: yeniden adlandırma (çekirdekte taşıma çağrısı gerekir), masaüstünden açma
+- [x] Yeniden adlandırma: yeni çağrı `dosya_adlandir(yol, boy, ad, ad_boy)` (ABI sonuna eklendi, `+yaz` ister) aynı
+      dizin içinde ad değiştirir. FAT32'de yeni ad önce yazılır (uzun ad girdileriyle, boy ve küme zinciri korunur),
+      sonra eski girdi silinir; kesintide dosya kaybolmaz. Yalnız büyük/küçük harf değişikliği olur; başka girdinin
+      adı (harf duyarsız) `HATA_VAR`. Salt okunur, açık (`HATA_MESGUL`), kök altındaki sistem dizinleri ve denetim
+      kaydı adlandırılamaz; denetim kaydı denemesi kayda geçer. Gezginde `r`: durum çubuğu ad girişine döner (ad
+      hazır gelir, Türkçe Q harfleri UTF-8 olarak eklenir), Enter uygular, Esc vazgeçer
+- [ ] Dosya gezgini, sonraki dilimler: başka dizine taşıma, masaüstünden açma
 
 ## Derleme ve çalıştırma
 

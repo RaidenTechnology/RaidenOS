@@ -44,6 +44,7 @@ void izinsiz()
     gerekli(ac("bozuk", KIP_YAZ) == HATA_IZIN);
     gerekli(sil("/veri") == HATA_IZIN);
     gerekli(dizin("/veri/izinsiz") == HATA_IZIN);
+    gerekli(dosya_adlandir("/veri/izinsiz", 13, "x", 1) == HATA_IZIN);
     gerekli(dosya_ac(reinterpret_cast<const char*>(0xFFFF800000000000), 6, KIP_YAZ) == HATA_IZIN);
     gerekli(dosya_sil("/veri", 100000) == HATA_IZIN);
     gerekli(ac("/yok", KIP_OKU) == HATA_YOK);
@@ -126,6 +127,14 @@ void yazma()
     gerekli(dosya_kapat(t) == 0);
     DizinGirdisi g;
     gerekli(dosya_bilgi("/veri/a", 7, &g) == 0 && g.boy == 0);
+    constexpr uint64_t CEKIRDEK_ADRES = 0xFFFF800000000000;
+    gerekli(dosya_adlandir("/veri/a", 7, "b", 0) == HATA_DEGER && dosya_adlandir("/veri/a", 7, reinterpret_cast<const char*>(buyuk), AD_AZAMI) == HATA_DEGER);
+    gerekli(dosya_adlandir("/veri/a", 7, reinterpret_cast<const char*>(buyuk), 4096) == HATA_DEGER);
+    gerekli(dosya_adlandir("/veri/a", 7, "a\0b", 3) == HATA_DEGER && dosya_adlandir("/veri/a", 7, "x/y", 3) == HATA_DEGER);
+    gerekli(dosya_adlandir("/veri/a", 7, reinterpret_cast<const char*>(CEKIRDEK_ADRES), 1) == HATA_ADRES);
+    gerekli(dosya_adlandir(reinterpret_cast<const char*>(CEKIRDEK_ADRES), 7, "b", 1) == HATA_ADRES);
+    gerekli(dosya_adlandir("/veri/a", 7, "b", 1) == 0 && dosya_bilgi("/veri/b", 7, &g) == 0 && ac("/veri/a", KIP_OKU) == HATA_YOK);
+    gerekli(dosya_adlandir("/veri/b", 7, "a", 1) == 0 && dosya_bilgi("/veri/a", 7, &g) == 0);
     gerekli(sil("/veri/a") == 0 && sil("/veri/a") == HATA_YOK);
     gerekli(dizin("/veri/d") == 0 && dizin("/veri/d") == HATA_VAR && dizin("/veri/y/z") == HATA_YOK);
     t = ac("/veri/d/\xC4\x9F.txt", KIP_YAZ);

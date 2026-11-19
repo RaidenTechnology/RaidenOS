@@ -31,7 +31,9 @@ bool onizleme, ikili, kesik;
 char baslik[YOL_AZAMI];
 char rapor[YOL_AZAMI + 128];
 char pano[YOL_AZAMI];
-bool onay;
+bool onay, adlandirma;
+char yeni_ad[AD_AZAMI];
+uint32_t yeni_n;
 uint32_t rapor_n;
 
 uint32_t utf8(const char*& s)
@@ -243,6 +245,10 @@ void durum_kur()
         return;
     }
     const DizinGirdisi& g = girdiler[secili];
+    if (adlandirma) {
+        ekle(durum, ekle(durum, ekle(durum, 0, sizeof durum, "yeni ad: "), sizeof durum, yeni_ad), sizeof durum, "_");
+        return;
+    }
     if (onay) {
         ekle(durum, ekle(durum, ekle(durum, 0, sizeof durum, "silinsin mi: "), sizeof durum, g.ad), sizeof durum, " (e/h)");
         return;
@@ -588,6 +594,76 @@ void sil_onayla(bool evet)
     }
     sec(eski);
 }
+void adlandir_basla()
+{
+    if (!adet || ust_mu(girdiler[secili])) return;
+    yeni_n = ekle(yeni_ad, 0, sizeof yeni_ad, girdiler[secili].ad);
+    adlandirma = true;
+    durum_kur();
+}
+void adlandir_bitir()
+{
+    adlandirma = false;
+    const DizinGirdisi& g = girdiler[secili];
+    char tam[YOL_AZAMI], neden[2 * AD_AZAMI + 4];
+    ekle(neden, ekle(neden, ekle(neden, 0, sizeof neden, g.ad), sizeof neden, " -> "), sizeof neden, yeni_ad);
+    const uint32_t n = birlestir(tam, g.ad);
+    if (!n) {
+        hata(neden, HATA_DEGER);
+        return;
+    }
+    if (const long h = dosya_adlandir(tam, n, yeni_ad, yeni_n)) {
+        hata(neden, h);
+        return;
+    }
+    r_ekle("gezgin: adlandirildi ");
+    r_ekle(tam);
+    r_ekle(" -> ");
+    r_ekle(yeni_ad);
+    r_bitir();
+    if (const long e = yukle(yol)) {
+        hata(yol, e);
+        return;
+    }
+    ada_git(yeni_ad);
+}
+void adlandir_tusu(const PencereOlayi& o)
+{
+    const uint32_t k = static_cast<uint32_t>(o.deger);
+    if (k == '\n') {
+        adlandir_bitir();
+        return;
+    }
+    if (k == 0x1B) {
+        adlandirma = false;
+        r_ekle("gezgin: adlandirma iptal");
+        r_bitir();
+        durum_kur();
+        return;
+    }
+    if (k == '\b') {
+        while (yeni_n && (static_cast<uint8_t>(yeni_ad[yeni_n - 1]) & 0xC0) == 0x80) yeni_n--;
+        if (yeni_n) yeni_n--;
+        yeni_ad[yeni_n] = 0;
+    } else if (k >= 0x20 && k != 0x7F && k != '/' && k < 0x10000) {
+        char b[3];
+        const uint32_t u = k < 0x80 ? 1 : k < 0x800 ? 2 : 3;
+        if (u == 1) b[0] = static_cast<char>(k);
+        else if (u == 2) {
+            b[0] = static_cast<char>(0xC0 | k >> 6);
+            b[1] = static_cast<char>(0x80 | (k & 0x3F));
+        } else {
+            b[0] = static_cast<char>(0xE0 | k >> 12);
+            b[1] = static_cast<char>(0x80 | (k >> 6 & 0x3F));
+            b[2] = static_cast<char>(0x80 | (k & 0x3F));
+        }
+        if (yeni_n + u < AD_AZAMI) {
+            for (uint32_t i = 0; i < u; i++) yeni_ad[yeni_n++] = b[i];
+            yeni_ad[yeni_n] = 0;
+        }
+    }
+    durum_kur();
+}
 void ac()
 {
     if (!adet) return;
@@ -628,6 +704,10 @@ bool tus(const PencereOlayi& o)
         sil_onayla((o.deger | 0x20) == 'e');
         return true;
     }
+    if (adlandirma) {
+        adlandir_tusu(o);
+        return true;
+    }
     switch (o.tus) {
     case TUS_YUKARI: sec(static_cast<long>(secili) - 1); return true;
     case TUS_ASAGI: sec(static_cast<long>(secili) + 1); return true;
@@ -640,6 +720,7 @@ bool tus(const PencereOlayi& o)
     }
     if ((o.deger | 0x20) == 'c') kopyala();
     else if ((o.deger | 0x20) == 'v') yapistir();
+    else if ((o.deger | 0x20) == 'r') adlandir_basla();
     else if (o.deger == '\n') ac();
     else if (o.deger == '\b') yukari();
     else if (o.deger == 0x1B) return false;
@@ -652,6 +733,7 @@ void tik(const PencereOlayi& o)
         sil_onayla(false);
         return;
     }
+    if (adlandirma) return;
     const uint32_t r = static_cast<uint32_t>(o.y) / SY;
     if (r < 1 || r > LISTE) return;
     const uint32_t i = ust + r - 1;

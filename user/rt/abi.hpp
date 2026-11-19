@@ -44,6 +44,7 @@ enum Cagri : long {
     SYS_TCP_DINLE_KAPAT,
     SYS_DENETIM_EKLE,
     SYS_PENCERE_OLAY,
+    SYS_DOSYA_ADLANDIR,
 };
 enum RastgeleKaynak : long { RASTGELE_ZAYIF = 0, RASTGELE_RDRAND = 1, RASTGELE_RDSEED = 2 };
 enum Yetenek : unsigned {
