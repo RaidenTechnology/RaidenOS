@@ -43,6 +43,7 @@ enum Cagri : long {
     SYS_TCP_KABUL,
     SYS_TCP_DINLE_KAPAT,
     SYS_DENETIM_EKLE,
+    SYS_PENCERE_OLAY,
 };
 enum RastgeleKaynak : long { RASTGELE_ZAYIF = 0, RASTGELE_RDRAND = 1, RASTGELE_RDSEED = 2 };
 enum Yetenek : unsigned {
@@ -125,7 +126,16 @@ struct SinamaSonucu {
     char cikti[SINAMA_CIKTI];
 };
 constexpr unsigned long DENETIM_METIN_AZAMI = 128, DENETIM_JETON_AZAMI = 16, DENETIM_JETON_MS = 250;
-constexpr unsigned long PENCERE_SUREC_AZAMI = 2, PENCERE_KENAR_AZAMI = 1024;
+constexpr unsigned long PENCERE_SUREC_AZAMI = 2, PENCERE_KENAR_AZAMI = 1024, PENCERE_OLAY_AZAMI = 16, PENCERE_BEKLE_AZAMI_MS = 60000;
+enum OlayTuru : unsigned { OLAY_TIK = 1, OLAY_TEKERLEK = 2, OLAY_TUS = 3 };
+enum OlayDugme : unsigned { DUGME_SOL = 1, DUGME_SAG = 2, DUGME_ORTA = 4 };
+enum OlayTus : unsigned { TUS_YUKARI = 0x148, TUS_SOL = 0x14B, TUS_SAG = 0x14D, TUS_ASAGI = 0x150, TUS_SIL = 0x153 };
+struct PencereOlayi {
+    unsigned tur;
+    int x, y;
+    int deger;
+    unsigned tus, degistirici;
+};
 constexpr unsigned long OBEK_TABAN = 0x10000000000, OBEK_PARCA_AZAMI = 64ul * 1024 * 1024;
 
 }

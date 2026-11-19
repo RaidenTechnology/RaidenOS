@@ -475,6 +475,12 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       Pencere sahibine bağlıdır: başka sürecin ya da çekirdeğin penceresine çizilemez, kapatılamaz. Süreç bitince ya da
       öldürülünce pencereleri kapanır; kullanıcı `x` ile kapatırsa sonraki çizimler tanıtıcı hatası alır. Başlıktaki
       denetim karakterleri `?` olur. `pencere` listesi sahibi `surec N` diye gösterir.
+- [x] Süreç pencerelerine girdi: `pencere_olay(t, &olay, ms)` en çok `ms` bekleyip sıradaki olayı verir. Gövdenin
+      içerik alanına tık (`OLAY_TIK`; sol, sağ, orta düğme), imleç içerik üstündeyken tekerlek (`OLAY_TEKERLEK`,
+      artı aşağı) ve pencere öndeyken klavye (`OLAY_TUS`: karakter, tuş kodu, değiştiriciler) sürece iletilir;
+      koordinatlar içerik alanının sol üstüne göredir. Klavye öndeki pencereye gider: süreç penceresi öndeyse tuşlar
+      kabuğa gitmez, terminale tıklayınca geri döner (seri girdi her zaman kabuğa gider). Pencere başına 16 olaylık
+      halka; doluysa yeni olay atılır. Başlık, iç boşluk ve görev çubuğu olay üretmez; sağ tık pencereyi öne getirmez.
 - [x] TCP sunucu tarafı (`+dinle`, yalnızca root verir): `tcp_dinle`, `tcp_kabul`, `tcp_dinle_kapat`. Dinleyici
       başına en çok 2 bekleyen bağlantı; doluysa en eski yarım bağlantı atılır, kurulmuş ama alınmamış varsa yeni
       SYN sessizce düşer (SYN selinde tablo dolmaz). SYN-ACK 1 s, 2 s aralıkla yinelenir, sonra yarım bağlantı silinir.
@@ -558,7 +564,13 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       süreç ölürse yeniden başlamaz (belirteç yalnızca bellekte). Yoklama turu (`Yoklayici`) Android'den bağımsızdır:
       komut uygulanıp onay isteği ağda kaybolursa onay sonraki rapora biner, komut ikinci kez uygulanmaz
 - [ ] AirBlade yardımcı uygulaması: iOS sürümü
-- [ ] Dosya gezgini (explorer); kalıcı diske dayanır
+- [x] Dosya gezgini, ilk dilim: `calistir +ekran gezgin [dizin]` (varsayılan `/`). Önce dizinler, sonra dosyalar ad
+      sırasıyla; dizinin başında `..`. Tık seçer, seçiliye ikinci tık açar (dizine girer; dosyanın yolunu ve boyunu
+      yazar); tekerlek üçer satır kaydırır. Klavye: oklar, Page Up/Down, Home/End, Enter açar, Backspace üst dizine
+      çıkar (geldiği dizini seçili bırakır), Esc kapatır. Üstte yol, altta seçilinin boyu ve sırası, sağda kaydırma
+      çubuğu. Yazı tipi çekirdeğinkinin aynısıdır (Türkçe harfler dahil), iki kat büyütülür. `gezgin` senaryosu
+      gerçek fare/klavye olaylarıyla dolaşır ve pencere piksellerini denetler
+- [ ] Dosya gezgini, sonraki dilimler: dosya önizleme, kopyalama/silme/yeniden adlandırma (`+yaz`), masaüstünden açma
 
 ## Derleme ve çalıştırma
 

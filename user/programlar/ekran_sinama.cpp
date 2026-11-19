@@ -16,6 +16,8 @@ long izinsiz()
     if (pencere_ac(ad, 5, G, V) != HATA_IZIN) return 21;
     if (pencere_ciz(1, 0, 0, 1, 1, resim) != HATA_IZIN) return 22;
     if (pencere_kapat(1) != HATA_IZIN) return 23;
+    PencereOlayi o;
+    if (pencere_olay(1, &o, 0) != HATA_IZIN) return 29;
     yaz("ekran_sinama: izin yok dogru\n");
     return 0;
 }
@@ -58,11 +60,32 @@ long izinli(bool kal)
     return 0;
 }
 
+long olay_bekle()
+{
+    if (yetenekler() != YET_EKRAN) return 30;
+    const long a = pencere_ac(ad, 5, G, V);
+    if (a <= 0) return 31;
+    PencereOlayi o;
+    if (pencere_olay(a, &o, PENCERE_BEKLE_AZAMI_MS + 1) != HATA_DEGER) return 32;
+    if (pencere_olay(a, reinterpret_cast<PencereOlayi*>(CEKIRDEK), 0) != HATA_ADRES) return 33;
+    if (pencere_olay(1, &o, 0) != HATA_TANITICI || pencere_olay(-1, &o, 0) != HATA_TANITICI || pencere_olay(a + (1l << 32), &o, 0) != HATA_TANITICI) return 34;
+    if (pencere_olay(1, &o, PENCERE_BEKLE_AZAMI_MS + 1) != HATA_TANITICI || pencere_olay(1, reinterpret_cast<PencereOlayi*>(CEKIRDEK), 0) != HATA_TANITICI) return 37;
+    const uint64_t once = saat_ms();
+    if (pencere_olay(a, &o, 0) != 0 || pencere_olay(a, &o, 200) != 0 || saat_ms() - once < 150) return 35;
+    yaz("ekran_sinama: olay bekliyor, pencere ");
+    yaz_sayi(static_cast<uint64_t>(a));
+    yaz("\n");
+    if (pencere_olay(a, &o, PENCERE_BEKLE_AZAMI_MS) != HATA_TANITICI) return 36;
+    yaz("ekran_sinama: pencere kapaninca bekleme bitti\n");
+    return 0;
+}
+
 }
 
 extern "C" long ana(long argc, char** argv)
 {
     if (argc != 2) return 1;
     if (ayni(argv[1], "yok")) return izinsiz();
+    if (ayni(argv[1], "olay")) return olay_bekle();
     return izinli(ayni(argv[1], "kal"));
 }

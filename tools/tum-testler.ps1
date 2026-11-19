@@ -111,7 +111,7 @@ $senaryolar = @(
     # Pencere yöneticisi: masaüstü bellek tamponuna çizilir, birleştirici kirli karoları ekrana basar.
     # [char]6 ... [char]6 arası QEMU monitör komutudur (fare düğmesi ve hareketi seri satırların arasına girer).
     @{ Ad = "pencere";   Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 60
-       Bekle = @("pencere oz sinama: 118 durum dogru", "Pencere   : birlestirici acik, 40x25 karo, gorev cubugu", "pencere 1: terminal 722,118 540x666 kalici odak", "pencere 2: sistem 554,379 220x90 odak", "pencere 3: sistem 578,403 220x90 odak",
+       Bekle = @("pencere oz sinama: 130 durum dogru", "Pencere   : birlestirici acik, 40x25 karo, gorev cubugu", "pencere 1: terminal 722,118 540x666 kalici odak", "pencere 2: sistem 554,379 220x90 odak", "pencere 3: sistem 578,403 220x90 odak",
                  "pencere 2: sistem 10,300 220x90`n", "pencere 3: sistem 10,500 220x90 odak", "pencere 2: sistem 10,300 220x90 odak", "pencere 3 kapandi", "pencere: 9 yok", "pencere: 3 yok", "pencere: 1 kapatilamaz",
                  "pencere 4: sistem 602,427 220x90 odak", "pencere 4: sistem 1264,764 220x90 odak", "pencere 4: sistem -204,0 220x90 odak", "kullanim: pencere [ac", "pencere 1: terminal 700,100 540x666 kalici`n", "seri satiri: bitti", "NOT:Panik")
        EkranPiksel = @(@(10, 300, 48, 22, 28), @(13, 325, 18, 18, 30), @(12, 502, 10, 10, 18), @(0, 0, 150, 20, 32), @(10, 60, 18, 18, 30), @(16, 0, 91, 1, 8), @(18, 328, 112, 112, 124), @(219, 311, 240, 230, 230),
@@ -134,13 +134,26 @@ $senaryolar = @(
        SeriGirdi = "pencere ac`r$([char]1)pencere`r$([char]1)bitti`r" }
     # Halka 3 programi +ekran izniyle kendi penceresine cizer; cikinca ya da oldurulunce penceresi kapanir.
     @{ Ad = "ekran";     Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 90
-       Bekle = @("pencere oz sinama: 118 durum dogru", "ekran_sinama: izin yok dogru", "raiden# pencere`npencere 1: terminal 722,118 540x666 kalici`npencere 2: sistem 554,379 220x90 odak`nraiden# ps`n", "ekran_sinama: bitti, cikis 0", "ekran_sinama +ekran: bitti, cikis 0",
+       Bekle = @("pencere oz sinama: 130 durum dogru", "ekran_sinama: izin yok dogru", "raiden# pencere`npencere 1: terminal 722,118 540x666 kalici`npencere 2: sistem 554,379 220x90 odak`nraiden# ps`n", "ekran_sinama: bitti, cikis 0", "ekran_sinama +ekran: bitti, cikis 0",
                  "pencere 5: ciz?[31m 650,431 172x130 surec ", "(ekran_sinama): sonlandirildi`nraiden# pencere`npencere 1: terminal 722,118 540x666 kalici`npencere 2: sistem 554,379 220x90 odak`n", "pencere 7: ciz?[31m 698,479 172x130 surec ",
-                 "ekran_sinama +ekran: olduruldu", "ekran_sinama +ekran: calisiyor", "seri satiri: bitti", "NOT:$([char]27)[31m", "NOT:Panik")
+                 "ekran_sinama +ekran: olduruldu", "ekran_sinama +ekran: calisiyor", "ekran_sinama: olay bekliyor, pencere 9", "ekran_sinama: pencere kapaninca bekleme bitti",
+                 "seri satiri: bitti", "NOT:$([char]27)[31m", "NOT:Panik", "NOT:ekran_sinama +ekran: bitti, cikis 3")
        EkranPiksel = @(@(704, 503, 0, 0, 64), @(863, 503, 255, 0, 64), @(704, 602, 0, 255, 64), @(853, 592, 238, 229, 64), @(859, 598, 255, 255, 255), @(863, 602, 255, 255, 255),
                        @(864, 598, 18, 18, 30), @(703, 503, 18, 18, 30), @(704, 502, 18, 18, 30))
        SeriGirdi = "pencere ac`rcalistir ekran_sinama yok`rbekle 1500`rcalistir +ekran ekran_sinama cik`rbekle 2000`rpencere`rps`rcalistir +ekran ekran_sinama kal`rbekle 2000`rpencere`r" +
-                   "oldur ekran_sinama`rpencere`rcalistir +ekran ekran_sinama kal`rbekle 2000`rpencere`rps`rbitti`r" }
+                   "oldur ekran_sinama`rpencere`rcalistir +ekran ekran_sinama kal`rbekle 2000`rpencere`rps`rcalistir +ekran ekran_sinama olay`rbekle 1500`rpencere kapat 9`rbekle 1000`rbitti`r" }
+    # Dosya gezgini: +ekran izniyle /disk'i dolasir; govde tiklamasi, tekerlek ve ondeki pencereye giden klavye olaylari surece iletilir.
+    @{ Ad = "gezgin";    Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 120
+       Hazirla = { $i = Join-Path $kok "build\test\gezgin.img"; Fat32-Bicimle $i 128 2; Fat32-DizinKoy $i "" "belgeler"; Fat32-DizinKoy $i "belgeler" "alt"
+                   Fat32-DosyaKoy $i "not.txt" ([Text.Encoding]::ASCII.GetBytes("abcdefghijklmnopqrstuvwxyz0123")) "belgeler"; Fat32-DizinKoy $i "" "cok"
+                   foreach ($k in 1..15) { Fat32-DosyaKoy $i ("dosya{0:D2}" -f $k) (New-Object byte[] ($k * 100)) "cok" }
+                   Fat32-DosyaKoy $i "b.bin" (New-Object byte[] 5000); Fat32-DosyaKoy $i "$([char]0xC7)ay A$([char]0x11F)ac$([char]0x131).txt" (New-Object byte[] 2000) }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/gezgin.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("pencere oz sinama: 130 durum dogru", "gezgin: pencere: izin yok", "gezgin: /yok: dosya yok", "gezgin: /disk/belgeler 2 girdi", "gezgin: /disk/belgeler/not.txt 30 bayt",
+                 "gezgin: /disk/cok 15 girdi", "gezgin: /disk/cok/dosya04 400 bayt", "gezgin: pencere kapatildi", "gezgin: / 5 girdi", "gezgin: cikildi",
+                 "gezgin +ekran: bitti, cikis 1`n", "gezgin +ekran: bitti, cikis 0`n", "gezgin +ekran: calisiyor`n", "seri satiri: bitti", "NOT:Panik", "NOT:gezgin: olay")
+       EkranPiksel = @(@(107, 126, 48, 22, 28), @(107, 150, 18, 18, 30), @(107, 174, 150, 20, 32), @(107, 222, 23, 23, 31), @(107, 438, 26, 14, 22), @(583, 210, 90, 48, 64), @(583, 190, 18, 18, 30), @(583, 425, 18, 18, 30))
+       SeriGirdi = "calistir gezgin /disk`r$([char]1)bekle 1000`r$([char]1)calistir +ekran gezgin /yok`r$([char]1)bekle 1000`r$([char]1)calistir +ekran gezgin /disk/belgeler`r$([char]1)bekle 1500`r$([char]1)$([char]6)mouse_move 260 -150$([char]6)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)bekle 800`r$([char]1)calistir +ekran gezgin /disk`r$([char]1)bekle 1500`r$([char]1)pencere`r$([char]1)pencere tasi 3 100 100`r$([char]1)$([char]6)mouse_move -700 -66$([char]6)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)bekle 300`r$([char]1)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)bekle 800`r$([char]1)$([char]6)sendkey down$([char]6)$([char]6)sendkey down$([char]6)$([char]6)sendkey ret$([char]6)bekle 500`r$([char]1)$([char]6)sendkey backspace$([char]6)bekle 800`r$([char]1)$([char]6)sendkey down$([char]6)$([char]6)sendkey ret$([char]6)bekle 800`r$([char]1)$([char]6)mouse_move 0 0 -1$([char]6)bekle 300`r$([char]1)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)bekle 300`r$([char]1)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)bekle 500`r$([char]1)calistir +ekran gezgin /`r$([char]1)bekle 1500`r$([char]1)$([char]6)sendkey esc$([char]6)bekle 800`r$([char]1)ps`r$([char]1)$([char]6)mouse_move 400 300$([char]6)bekle 800`r$([char]1)bitti`r" }
     @{ Ad = "dinle";     Test = "";          Bellek = "512M"; Sure = 120; Istemci = 18090
        QemuEk = @("-netdev", "user,id=n0,hostfwd=tcp:127.0.0.1:18090-:8080", "-device", "virtio-net-pci,netdev=n0")
        Bekle = @("tcp oz sinama: 21 durum dogru", "dinle_sinama: izin yok dogru", "dinle_sinama: bitti, cikis 0", "dinle_sinama: 8080 dinleniyor",
@@ -761,7 +774,7 @@ $senaryolar = @(
            $b = & $bolum "scarletquartz /bin"
            if (-not $b -or $b -cnotmatch "ozet: \d+ dosya, 0 atlandi; 0 yuksek, 0 orta") { "/bin oz taramasi temiz degil" }
            $b = & $bolum "scarletquartz /prog"
-           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 22 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
+           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 23 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
            # Cikis kodu: bulgu 1, kullanim ve yol hatasi 2, temiz 0. Tarama sirasi ps listesinde.
            if ($seri -cnotmatch "rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 0\n") { "cikis kodlari yanlis" }
            # Terminalden gelen yol da yon karakterini tasiyamaz.

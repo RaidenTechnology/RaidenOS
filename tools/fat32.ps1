@@ -296,12 +296,15 @@ function Fat32-DizinKoy([string]$yol, [string]$ust, [string]$ad) {
 
 function Fat32-GirdiYaz($v, [uint32]$dizin, [string]$ad, [string]$kisa_ad, [uint32]$ilk, [uint32]$boy, [byte]$nit) {
     $o = Fat32-Lba $v $dizin
-    while ($v.D[$o] -ne 0) { $o += 32 }
+    $son = $o + $v.KumeBayt
+    while ($o -lt $son -and $v.D[$o] -ne 0) { $o += 32 }
     $kisa = [Text.Encoding]::ASCII.GetBytes($kisa_ad)
     $t = 0
     foreach ($c in $kisa) { $t = ((($t -band 1) * 128 + ($t -shr 1)) + $c) -band 255 }
     $birim = $ad.ToCharArray()
     $parca = [int][Math]::Ceiling($birim.Length / 13)
+    # Dizin tek kumedir; tasan girdi sonraki kumeyi ezerdi.
+    if ($o + 32 * ($parca + 1) -gt $son) { throw "dizin kumesi dolu: $ad" }
     $yer = 1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30
     for ($p = $parca; $p -ge 1; $p--) {
         $e = New-Object byte[] 32

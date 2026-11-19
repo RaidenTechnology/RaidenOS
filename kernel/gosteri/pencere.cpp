@@ -34,6 +34,8 @@ struct Pencere {
     bool kalici = false;
     uint64_t sahip = 0;
     char baslik[BASLIK_AZAMI] = {};
+    abi::PencereOlayi olay[abi::PENCERE_OLAY_AZAMI] = {};
+    uint32_t olay_bas = 0, olay_adet = 0;
 };
 struct Sahne {
     volatile uint32_t* hedef = nullptr;
@@ -334,7 +336,30 @@ void yerlestir(const Sahne& s, Pencere& t, uint32_t ozellik, int32_t ic_x, int32
     t.x = static_cast<int32_t>((s.g - t.g) / 2) + kayma;
     t.y = static_cast<int32_t>((s.v - t.v) / 2) + kayma;
 }
-uint32_t fare_isle(Sahne& s, int32_t dx, int32_t dy, bool basili, bool basildi)
+bool icerikte(const Sahne& s, const Pencere& w, int32_t x, int32_t y, int32_t& cx, int32_t& cy)
+{
+    const int32_t ox = static_cast<int32_t>(s.kenar + s.ic), oy = static_cast<int32_t>(s.kenar + s.baslik_y + s.ic);
+    cx = x - w.x - ox;
+    cy = y - w.y - oy;
+    return cx >= 0 && cy >= 0 && cx < static_cast<int32_t>(w.g) - 2 * ox && cy < static_cast<int32_t>(w.v) - oy - ox;
+}
+bool olay_koy(Pencere& w, uint32_t tur, int32_t x, int32_t y, int32_t deger, uint32_t tus = 0, uint32_t degistirici = 0)
+{
+    if (!w.sahip || w.olay_adet == abi::PENCERE_OLAY_AZAMI) return false;
+    w.olay[(w.olay_bas + w.olay_adet++) % abi::PENCERE_OLAY_AZAMI] = {tur, x, y, deger, tus, degistirici};
+    return true;
+}
+Pencere* noktadaki(Sahne& s, int32_t x, int32_t y, Bolge& b)
+{
+    if (cubukta(s, y)) return nullptr;
+    for (uint32_t i = s.adet; i-- > 0;) {
+        Pencere& w = s.pencereler[s.sira[i]];
+        b = isabet(s, w, x, y);
+        if (b != DISARI) return &w;
+    }
+    return nullptr;
+}
+uint32_t fare_isle(Sahne& s, int32_t dx, int32_t dy, bool basili, uint8_t basilan, int32_t tekerlek = 0)
 {
     const int32_t x = sinirla(static_cast<int64_t>(s.ix) + dx, 0, static_cast<int64_t>(s.g) - 1);
     const int32_t y = sinirla(static_cast<int64_t>(s.iy) + dy, 0, static_cast<int64_t>(s.v) - 1);
@@ -345,25 +370,30 @@ uint32_t fare_isle(Sahne& s, int32_t dx, int32_t dy, bool basili, bool basildi)
         imleci_kirlet(s);
     }
     uint32_t kapanacak = 0;
-    if (basildi) {
+    Bolge b = DISARI;
+    int32_t cx, cy;
+    if (tekerlek)
+        if (Pencere* w = noktadaki(s, s.ix, s.iy, b); w && icerikte(s, *w, s.ix, s.iy, cx, cy)) olay_koy(*w, abi::OLAY_TEKERLEK, cx, cy, tekerlek);
+    if (basilan & fare::SOL) {
         s.suruklenen = 0;
         if (cubukta(s, s.iy)) {
             const uint32_t no = cubuk_isabet(s, s.ix);
             if (no) one_al_ic(s, no);
-        } else for (uint32_t i = s.adet; i-- > 0;) {
-            const Pencere& w = s.pencereler[s.sira[i]];
-            const Bolge b = isabet(s, w, s.ix, s.iy);
-            if (b == DISARI) continue;
-            const uint32_t no = w.no;
-            one_al_ic(s, no);
-            if (b == KAPAT) {
-                kapanacak = no;
-            } else if (b == BASLIK) {
-                s.suruklenen = no;
-                s.tutma_x = s.ix - w.x;
-                s.tutma_y = s.iy - w.y;
+        }
+    }
+    if (basilan) {
+        if (Pencere* w = noktadaki(s, s.ix, s.iy, b)) {
+            if (icerikte(s, *w, s.ix, s.iy, cx, cy)) olay_koy(*w, abi::OLAY_TIK, cx, cy, basilan);
+            if (basilan & fare::SOL) {
+                one_al_ic(s, w->no);
+                if (b == KAPAT) {
+                    kapanacak = w->no;
+                } else if (b == BASLIK) {
+                    s.suruklenen = w->no;
+                    s.tutma_x = s.ix - w->x;
+                    s.tutma_y = s.iy - w->y;
+                }
             }
-            break;
         }
     }
     if (!basili) s.suruklenen = 0;
@@ -415,6 +445,24 @@ uint32_t sahibin_ilki(const Sahne& s, uint64_t sahip)
         if (s.pencereler[s.sira[i]].sahip == sahip) return s.pencereler[s.sira[i]].no;
     return 0;
 }
+bool tus_ilet_ic(Sahne& s, uint32_t karakter, uint32_t tus, uint32_t degistirici)
+{
+    if (!s.adet) return false;
+    Pencere& w = s.pencereler[s.sira[s.adet - 1]];
+    if (!w.sahip) return false;
+    olay_koy(w, abi::OLAY_TUS, 0, 0, static_cast<int32_t>(karakter), tus, degistirici);
+    return true;
+}
+int32_t olay_al_ic(Sahne& s, uint32_t no, uint64_t sahip, abi::PencereOlayi& o)
+{
+    Pencere* w = sahibinki(s, no, sahip);
+    if (!w) return -1;
+    if (!w->olay_adet) return 0;
+    o = w->olay[w->olay_bas];
+    w->olay_bas = (w->olay_bas + 1) % abi::PENCERE_OLAY_AZAMI;
+    w->olay_adet--;
+    return 1;
+}
 uint32_t sahip_sayisi_ic(const Sahne& s, uint64_t sahip)
 {
     uint32_t n = 0;
@@ -441,11 +489,12 @@ void birlestirici_gorevi(void*)
             int32_t dx, dy;
             uint8_t basilan;
             fare::birikim(dx, dy);
+            const int32_t dz = fare::tekerlek();
             const uint8_t dugme = fare::dugmeler(basilan);
             uint32_t kapanacak;
             {
                 kilit::KilitliBolge bolge(pencere_kilidi);
-                kapanacak = fare_isle(sahne, dx, dy, dugme & fare::SOL, basilan & fare::SOL);
+                kapanacak = fare_isle(sahne, dx, dy, dugme & fare::SOL, basilan, dz);
             }
             if (kapanacak) kapat(kapanacak);
         }
@@ -653,6 +702,17 @@ void sahibinkileri_kapat(uint64_t sahip)
         if (!p) return;
         obek::birak(p);
     }
+}
+bool tus_ilet(uint32_t karakter, uint32_t tus, uint32_t degistirici)
+{
+    if (!etkin_mi) return false;
+    kilit::KilitliBolge bolge(pencere_kilidi);
+    return tus_ilet_ic(sahne, karakter, tus, degistirici);
+}
+int32_t olay_al(uint32_t no, uint64_t sahip, abi::PencereOlayi& o)
+{
+    kilit::KilitliBolge bolge(pencere_kilidi);
+    return olay_al_ic(sahne, no, sahip, o);
 }
 uint32_t sahip_sayisi(uint64_t sahip)
 {
@@ -984,7 +1044,65 @@ void oz_sinama()
     sina(!sahip_kapat_ic(s, sa, 9) && !sahip_kapat_ic(s, sc, 0) && bul(s, sa) && bul(s, sc), "baskasinin penceresi kapatilmaz");
     sina(sahip_kapat_ic(s, sb, 9) && !bul(s, sb) && !sahibin_ilki(s, 9) && bul(s, sa), "sahibi penceresini kapatir");
     dogrula(s, tampon, "sahibince kapanan pencere");
+    abi::PencereOlayi o{};
+    const auto olay = [&](uint32_t no, uint32_t tur, int32_t x, int32_t y, int32_t deger) {
+        return olay_al_ic(s, no, 7, o) == 1 && o.tur == tur && o.x == x && o.y == y && o.deger == deger;
+    };
+    const auto bos = [&](uint32_t no) { return olay_al_ic(s, no, 7, o) == 0; };
+    sina(tasi_ic(s, sc, 66, 10) && yeri(sc, 66, 10) && bos(sa), "olaysiz pencere");
+    imleci_gotur(12, 28);
+    sina(fare_isle(s, 0, 0, true, fare::SOL) == 0 && ust() == sa && olay(sa, abi::OLAY_TIK, 2, 2, fare::SOL) && bos(sa), "govde tiklamasi surece olay olur");
+    fare_isle(s, 0, 0, false, false);
+    imleci_gotur(12, 5);
+    fare_isle(s, 0, 0, true, fare::SOL);
+    fare_isle(s, 0, 0, false, false);
+    constexpr int32_t kenarlar[3][2] = {{6, 28}, {58, 35}, {57, 36}};
+    for (const auto& n : kenarlar) {
+        imleci_gotur(n[0], n[1]);
+        fare_isle(s, 0, 0, true, fare::SOL);
+        fare_isle(s, 0, 0, false, false);
+    }
+    imleci_gotur(57, 35);
+    fare_isle(s, 0, 0, true, fare::SOL);
+    fare_isle(s, 0, 0, false, false);
+    sina(olay(sa, abi::OLAY_TIK, 47, 9, fare::SOL) && bos(sa), "baslik ve ic bosluk olay degildir, icerik kosesi olaydir");
+    one_al_ic(s, sc);
+    imleci_gotur(12, 28);
+    sina(fare_isle(s, 0, 0, false, fare::SAG) == 0 && ust() == sc && olay(sa, abi::OLAY_TIK, 2, 2, fare::SAG), "sag tik one almaz, olay olur");
+    bul(s, sa)->sahip = 0;
+    imleci_gotur(12, 28);
+    fare_isle(s, 0, 0, false, fare::SAG);
+    imleci_gotur(14, 30);
+    fare_isle(s, 0, 0, false, 0, 1);
+    const bool sahipsiz_bos = bul(s, sa)->olay_adet == 0;
+    bul(s, sa)->sahip = 7;
+    sina(sahipsiz_bos && ust() == sc && bos(sa), "sahipsiz pencereye olay yazilmaz");
+    imleci_gotur(14, 30);
+    fare_isle(s, 0, 0, false, 0, -2);
+    imleci_gotur(14, 5);
+    fare_isle(s, 0, 0, false, 0, 3);
+    imleci_gotur(14, 60);
+    fare_isle(s, 0, 0, false, 0, 3);
+    imleci_gotur(14, 31);
+    sina(fare_isle(s, 0, 0, false, 0, 1) == 0 && ust() == sc && olay(sa, abi::OLAY_TEKERLEK, 4, 4, -2) && olay(sa, abi::OLAY_TEKERLEK, 4, 5, 1) && bos(sa), "tekerlek yalniz icerikte olay olur");
+    sina(!tus_ilet_ic(s, 'a', 0x1E, 0) && bul(s, sc)->olay_adet == 0 && bos(sa), "tus sahipsiz ondeki pencereye gitmez");
+    one_al_ic(s, sa);
+    sina(tus_ilet_ic(s, 'a', 0x1E, 1) && olay_al_ic(s, sa, 7, o) == 1 && o.tur == abi::OLAY_TUS && o.deger == 'a' && o.tus == 0x1E && o.degistirici == 1 && bos(sa), "tus ondeki surece gider");
+    for (uint32_t i = 0; i <= abi::PENCERE_OLAY_AZAMI; i++) tus_ilet_ic(s, i, 0, 0);
+    bool sirali = bul(s, sa)->olay_adet == abi::PENCERE_OLAY_AZAMI;
+    for (uint32_t i = 0; i < 3; i++) sirali = sirali && olay(sa, abi::OLAY_TUS, 0, 0, static_cast<int32_t>(i));
+    for (uint32_t i = 0; i < 4; i++) tus_ilet_ic(s, 100 + i, 0, 0);
+    for (uint32_t i = 3; i < abi::PENCERE_OLAY_AZAMI; i++) sirali = sirali && olay(sa, abi::OLAY_TUS, 0, 0, static_cast<int32_t>(i));
+    for (uint32_t i = 0; i < 3; i++) sirali = sirali && olay(sa, abi::OLAY_TUS, 0, 0, static_cast<int32_t>(100 + i));
+    sina(sirali && bos(sa), "dolu kuyruk yeniyi atar, sira halkada korunur");
+    sina(olay_al_ic(s, sa, 9, o) == -1 && olay_al_ic(s, 99, 7, o) == -1 && olay_al_ic(s, sc, 0, o) == -1, "baskasinin olayi okunmaz");
+    tus_ilet_ic(s, 'z', 0, 0);
+    cikar(s, sa);
+    const uint32_t sd = pencere_koy(0, 4, 2, PG, PV);
+    bul(s, sd)->sahip = 7;
+    sina(bos(sd), "kapanan pencerenin olaylari yeni pencereye kalmaz");
     while (s.adet) cikar(s, ust());
+    sina(!tus_ilet_ic(s, 'a', 0x1E, 0), "pencere yokken tus kabuga kalir");
     obek::birak(bellek);
     seri::yaz("pencere oz sinama: ");
     seri::yaz_sayi(sinanan);

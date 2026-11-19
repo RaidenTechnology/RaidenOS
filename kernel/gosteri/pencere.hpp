@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#include "../../user/rt/abi.hpp"
 
 namespace pencere {
 
@@ -33,6 +34,8 @@ bool ciz(uint32_t no, uint64_t sahip, uint32_t x, uint32_t y, const uint32_t* rg
 bool sahip_kapat(uint32_t no, uint64_t sahip);
 void sahibinkileri_kapat(uint64_t sahip);
 uint32_t sahip_sayisi(uint64_t sahip);
+bool tus_ilet(uint32_t karakter, uint32_t tus, uint32_t degistirici);
+int32_t olay_al(uint32_t no, uint64_t sahip, abi::PencereOlayi& o);
 bool kapat(uint32_t no);
 bool tasi(uint32_t no, int32_t x, int32_t y);
 bool one_al(uint32_t no);

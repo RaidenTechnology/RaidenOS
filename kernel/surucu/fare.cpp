@@ -34,7 +34,7 @@ Cozucu cozucu;
 Olay halka[HALKA];
 volatile uint32_t bas = 0, son = 0;
 volatile uint64_t kayip_sayisi = 0;
-int32_t birikim_x = 0, birikim_y = 0;
+int32_t birikim_x = 0, birikim_y = 0, birikim_z = 0;
 uint8_t dugme_durumu = 0, dugme_basilan = 0;
 bool kurulu = false;
 bool bayt_isle(Cozucu& c, uint8_t bayt, uint64_t simdi, Olay& o)
@@ -81,6 +81,7 @@ void isleyici(kesme::Cerceve&)
             halkaya_koy(o);
             __atomic_fetch_add(&birikim_x, o.dx, __ATOMIC_RELAXED);
             __atomic_fetch_add(&birikim_y, o.dy, __ATOMIC_RELAXED);
+            __atomic_fetch_add(&birikim_z, o.tekerlek, __ATOMIC_RELAXED);
             dugme_isle(o.dugmeler);
         }
     }
@@ -164,6 +165,10 @@ void birikim(int32_t& dx, int32_t& dy)
 {
     dx = __atomic_exchange_n(&birikim_x, 0, __ATOMIC_RELAXED);
     dy = __atomic_exchange_n(&birikim_y, 0, __ATOMIC_RELAXED);
+}
+int32_t tekerlek()
+{
+    return __atomic_exchange_n(&birikim_z, 0, __ATOMIC_RELAXED);
 }
 uint8_t dugmeler(uint8_t& basilan)
 {

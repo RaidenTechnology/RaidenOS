@@ -200,7 +200,8 @@ void yaz_kod_noktasi(uint32_t k)
 uint32_t girdi_al(const char*& kaynak)
 {
     klavye::Olay o;
-    while (klavye::oku(o))
+    while (klavye::oku(o)) {
+        if (o.basildi && pencere::tus_ilet(o.karakter, o.tus, o.degistirici)) continue;
         if (o.basildi && o.karakter) {
             kaynak = "klavye";
             if (o.degistirici & klavye::CTRL) {
@@ -209,6 +210,7 @@ uint32_t girdi_al(const char*& kaynak)
             }
             return o.karakter;
         }
+    }
     uint32_t k;
     if (seri::oku(k)) {
         kaynak = "seri";

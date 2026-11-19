@@ -611,6 +611,27 @@ uint64_t pencere_kapat_cagrisi(Surec& s, uint64_t no)
 {
     return no <= 0xFFFFFFFF && pencere::sahip_kapat(static_cast<uint32_t>(no), s.kimlik) ? 0 : HATA_TANITICI;
 }
+uint64_t pencere_olay_cagrisi(Surec& s, uint64_t no, uint64_t adres, uint64_t ms)
+{
+    if (no > 0xFFFFFFFF || !pencere::sahibi_mi(static_cast<uint32_t>(no), s.kimlik)) return HATA_TANITICI;
+    if (ms > abi::PENCERE_BEKLE_AZAMI_MS) return HATA_DEGER;
+    if (!kullanici_yazilir(s.kok, adres, sizeof(abi::PencereOlayi))) return HATA_ADRES;
+    const uint64_t bitis = cpu::tsc() + ms * (zaman::tsc_hz() / 1000);
+    for (;;) {
+        abi::PencereOlayi o;
+        const int32_t r = pencere::olay_al(static_cast<uint32_t>(no), s.kimlik, o);
+        if (r < 0) return HATA_TANITICI;
+        if (r) {
+            kullaniciya_ver(s.kok, adres, reinterpret_cast<const uint8_t*>(&o), sizeof o);
+            return 1;
+        }
+        if (s.oldur) return hata(abi::HATA_KESILDI);
+        const uint64_t simdi = cpu::tsc();
+        if (simdi >= bitis) return 0;
+        const uint64_t uyan = simdi + GIRDI_KONTROL_MS * (zaman::tsc_hz() / 1000);
+        gorev::uyu(bitis < uyan ? bitis : uyan);
+    }
+}
 uint64_t rastgele_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
 {
     if (boy > YAZ_AZAMI) return HATA_DEGER;
@@ -1019,6 +1040,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_PENCERE_AC: sonuc = ekran_izni ? pencere_ac_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_PENCERE_CIZ: sonuc = ekran_izni ? pencere_ciz_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_PENCERE_KAPAT: sonuc = ekran_izni ? pencere_kapat_cagrisi(s, a1) : HATA_IZIN; break;
+    case abi::SYS_PENCERE_OLAY: sonuc = ekran_izni ? pencere_olay_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
     case abi::SYS_SATIR_OKU: sonuc = satir_oku_cagrisi(s, a1, a2, a3); break;
     case abi::SYS_DOSYA_AC: sonuc = a3 == abi::KIP_OKU || yaz_izni ? dosya_ac_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
     case abi::SYS_DOSYA_OKU: sonuc = dosya_oku_cagrisi(s, a1, a2, a3); break;
