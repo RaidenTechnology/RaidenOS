@@ -115,6 +115,7 @@ int bul(const char* y, Girdi& g) { return fat32_bul(birim, y, m(y), &g); }
 int olustur(const char* y, bool d, Girdi& g) { return fat32_olustur(birim, y, m(y), d, &g); }
 int sil(const char* y) { return fat32_sil(birim, y, m(y)); }
 int adlandir(const char* y, const char* ad) { return fat32_adlandir(birim, y, m(y), ad, m(ad)); }
+int tasi(const char* y, const char* h) { return fat32_tasi(birim, y, m(y), h, m(h)); }
 bool ayni_ad(const Girdi& g, const char* ad)
 {
     uint64_t i = 0;
@@ -149,6 +150,16 @@ FatDurum fat_say()
         }
     }
     return d;
+}
+uint32_t ust_girdisi(uint32_t kume)
+{
+    uint8_t bpb[SEKTOR], s[SEKTOR];
+    sina(d_oku(nullptr, 0, bpb), "bpb okunamadi");
+    const uint32_t ayrilmis = bpb[14] | bpb[15] << 8;
+    const uint32_t fat_boy = bpb[36] | bpb[37] << 8 | bpb[38] << 16 | static_cast<uint32_t>(bpb[39]) << 24;
+    sina(d_oku(nullptr, ayrilmis + bpb[16] * fat_boy + (kume - 2) * bpb[13], s), "dizin kumesi okunamadi");
+    sina(s[32] == '.' && s[33] == '.' && s[32 + 11] == 0x10, ".. girdisi yok");
+    return static_cast<uint32_t>(s[32 + 20] | s[32 + 21] << 8) << 16 | s[32 + 26] | s[32 + 27] << 8;
 }
 void temel_sinama()
 {
@@ -211,6 +222,20 @@ void temel_sinama()
     sina(adlandir("/oz.dat", "OZ.DAT") == 0 && bul("/oz.dat", h) == 0 && ayni_ad(h, "OZ.DAT") && h.boy == sizeof tampon, "harf degisikligi");
     sina(adlandir("/OZ.DAT", "oz.dat") == 0 && adlandir("/oz.dat", "d") == abi::HATA_VAR && adlandir("/oz.dat", "D") == abi::HATA_VAR, "var olana adlandirildi");
     sina(adlandir("/yok", "x") == abi::HATA_YOK && adlandir("/", "x") == abi::HATA_IZIN && adlandir("/oz.dat", "a/b") == abi::HATA_DEGER && adlandir("/oz.dat", "..") == abi::HATA_DEGER, "yanlis adlandirma");
+    sina(tasi("/d/e/f", "/f2") == 0 && bul("/d/e/f", h) == abi::HATA_YOK && bagla() == 0 && bul("/f2", h) == 0 && h.boy == 600 && h.ilk_kume == g.ilk_kume, "dosya tasinamadi");
+    sina(fat32_oku(birim, &h, 0, kucuk, 3) == 3 && kucuk[0] == desen(0) && kucuk[2] == desen(2), "tasinan veri bozuldu");
+    sina(tasi("/f2", "/d/e/f") == 0 && bul("/f2", h) == abi::HATA_YOK && bul("/d/e/f", h) == 0 && h.boy == 600, "geri tasinamadi");
+    sina(tasi("/oz.dat", "/d") == abi::HATA_VAR && tasi("/oz.dat", "/D/E") == abi::HATA_VAR && tasi("/oz.dat", "/") == abi::HATA_VAR && tasi("/", "/x") == abi::HATA_IZIN, "tasima siniri yanlis");
+    sina(tasi("/yok", "/x") == abi::HATA_YOK && tasi("/oz.dat", "/yok/x") == abi::HATA_YOK && tasi("/oz.dat", "/oz.dat/x") == abi::HATA_DIZIN_DEGIL && tasi("/oz.dat", "/a/../b") == abi::HATA_DEGER, "tasima hedefi yanlis");
+    sina(tasi("/d", "/d/e/d") == abi::HATA_DEGER && tasi("/d", "/d/x") == abi::HATA_DEGER && tasi("/oz.dat", "/OZ.DAT") == 0 && tasi("/OZ.DAT", "/oz.dat") == 0, "tasima dongusu");
+    const uint32_t t_bos = fat_say().bos;
+    sina(olustur("/p", true, h) == 0 && olustur("/p/q", true, h) == 0 && olustur("/p/q/z", false, h) == 0 && fat32_ekle(birim, &h, tampon, 5) == 5, "tasima agaci");
+    sina(tasi("/p/q", "/q") == 0 && tasi("/p", "/q/p") == 0 && tasi("/q", "/q/p/x") == abi::HATA_DEGER, "tasinan dizinin ustu guncellenmedi");
+    sina(bagla() == 0 && bul("/q/p", h) == 0 && h.dizin && bul("/q/z", h) == 0 && h.boy == 5 && bul("/p", h) == abi::HATA_YOK, "dizin tasimasi kalici degil");
+    Girdi q;
+    sina(bul("/q", q) == 0 && bul("/q/p", h) == 0 && ust_girdisi(q.ilk_kume) == 0 && ust_girdisi(h.ilk_kume) == q.ilk_kume, ".. girdisi yanlis");
+    sina(olustur("/q/s", true, h) == 0 && olustur("/q/s/z", false, h) == 0 && tasi("/q/s/z", "/q/z") == abi::HATA_VAR && sil("/q/s/z") == 0 && sil("/q/s") == 0, "ayni yuvadaki hedef ezildi");
+    sina(tasi("/q/p", "/p") == 0 && sil("/q/z") == 0 && sil("/q") == 0 && sil("/p") == 0 && fat_say().bos == t_bos, "tasima alan sizdirdi");
     const char* const r_bir = "/r/uzun bir dosya adi numara bir.txt";
     const char* const r_iki = "/r/uzun bir dosya adi numara iki.txt";
     sina(olustur("/r", true, h) == 0 && olustur(r_bir, false, h) == 0, "tekrar dizini");

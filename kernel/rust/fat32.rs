@@ -946,22 +946,78 @@ impl Birim {
             return Err(IZIN);
         }
         let b = c.bulunan.ok_or(YOK)?;
+        let v = self.ara(c.ust, yeni)?;
+        self.yer_degistir(c.ust, &b, c.ust, yeni, v)
+    }
+    fn tasi(&mut self, yol: &[u8], hedef: &[u8]) -> Sonuc<()> {
+        self.yazilabilir()?;
+        let c = self.coz(yol)?;
+        if c.ad_son == 0 {
+            return Err(IZIN);
+        }
+        let b = c.bulunan.ok_or(YOK)?;
+        let h = self.coz(hedef)?;
+        if h.ad_son == 0 {
+            return Err(VAR);
+        }
+        if b.nitelik & NIT_DIZIN != 0 && h.ust != c.ust {
+            let mut d = h.ust;
+            let mut adim = 0u64;
+            while d != self.kok {
+                if d == b.ilk_kume {
+                    return Err(DEGER);
+                }
+                adim += 1;
+                if adim > self.kume_sayisi as u64 {
+                    return Err(GC);
+                }
+                d = self.ust_kume(d)?;
+            }
+        }
+        self.yer_degistir(c.ust, &b, h.ust, &hedef[h.ad_bas..h.ad_son], h.bulunan)
+    }
+    fn yer_degistir(&mut self, ust: u32, b: &Bulunan, hedef_ust: u32, ad: &[u8], var: Option<Bulunan>) -> Sonuc<()> {
         if b.nitelik & NIT_SALT != 0 {
             return Err(IZIN);
         }
-        if let Some(v) = self.ara(c.ust, yeni)? {
-            if v.slot != b.slot {
+        if let Some(v) = var {
+            if hedef_ust != ust || v.slot != b.slot {
                 return Err(VAR);
             }
         }
-        let mut g = self.girdi_yaz(c.ust, yeni, b.nitelik, b.ilk_kume)?;
-        g.boy = if b.nitelik & NIT_DIZIN != 0 { 0 } else { b.boy };
+        let dizin = b.nitelik & NIT_DIZIN != 0;
+        let mut g = self.girdi_yaz(hedef_ust, ad, b.nitelik, b.ilk_kume)?;
+        g.boy = if dizin { 0 } else { b.boy };
         self.girdi_guncelle(&g)?;
-        self.slot_isaretle(c.ust, b.slot, SILINMIS)?;
+        if dizin && hedef_ust != ust {
+            self.ust_yaz(b.ilk_kume, hedef_ust)?;
+        }
+        self.slot_isaretle(ust, b.slot, SILINMIS)?;
         for s in b.bas_slot..b.slot {
-            self.slot_isaretle(c.ust, s, SILINMIS)?;
+            self.slot_isaretle(ust, s, SILINMIS)?;
         }
         Ok(())
+    }
+    fn ust_kume(&mut self, d: u32) -> Sonuc<u32> {
+        if !self.gecerli(d) {
+            return Err(GC);
+        }
+        let mut t = [0u8; SEKTOR];
+        self.a.oku(self.kume_lba(d), &mut t)?;
+        let k = ((le16(&t, GIRDI + 20) as u32) << 16 | le16(&t, GIRDI + 26) as u32) & FAT_MASKE;
+        Ok(if k == 0 { self.kok } else { k })
+    }
+    fn ust_yaz(&mut self, d: u32, ust: u32) -> Sonuc<()> {
+        if !self.gecerli(d) {
+            return Err(GC);
+        }
+        let lba = self.kume_lba(d);
+        let mut t = [0u8; SEKTOR];
+        self.a.oku(lba, &mut t)?;
+        let k = if ust == self.kok { 0 } else { ust };
+        yaz16(&mut t, GIRDI + 20, (k >> 16) as u16);
+        yaz16(&mut t, GIRDI + 26, k as u16);
+        self.a.yaz(lba, &t)
     }
     fn girdi_bulunandan(&self, b: &Bulunan) -> Girdi {
         Girdi {
@@ -1158,6 +1214,10 @@ pub unsafe extern "C" fn fat32_sil(b: *mut Birim, yol: *const u8, n: u64) -> i32
 #[no_mangle]
 pub unsafe extern "C" fn fat32_adlandir(b: *mut Birim, yol: *const u8, n: u64, ad: *const u8, ad_n: u64) -> i32 {
     kod((*b).adlandir(yol_al(yol, n), yol_al(ad, ad_n)))
+}
+#[no_mangle]
+pub unsafe extern "C" fn fat32_tasi(b: *mut Birim, yol: *const u8, n: u64, hedef: *const u8, hedef_n: u64) -> i32 {
+    kod((*b).tasi(yol_al(yol, n), yol_al(hedef, hedef_n)))
 }
 #[no_mangle]
 pub unsafe extern "C" fn fat32_oku(b: *mut Birim, g: *mut Girdi, konum: u64, hedef: *mut u8, n: u64) -> i64 {

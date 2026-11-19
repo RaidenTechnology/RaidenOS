@@ -12,6 +12,7 @@ long oku(int dugum, uint64_t konum, uint8_t* hedef, uint64_t boy);
 long yaz(int dugum, const uint8_t* kaynak, uint64_t boy);
 long sil(const char* yol, uint64_t boy);
 long adlandir(const char* yol, uint64_t boy, const char* ad, uint64_t ad_boy);
+long tasi(const char* yol, uint64_t boy, const char* hedef, uint64_t hedef_boy);
 long dizin_olustur(const char* yol, uint64_t boy);
 long bilgi(const char* yol, uint64_t boy, abi::DizinGirdisi& g);
 long dizin_oku(const char* yol, uint64_t boy, uint64_t sira, abi::DizinGirdisi& g);

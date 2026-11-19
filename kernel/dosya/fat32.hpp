@@ -31,6 +31,7 @@ int fat32_dizin_oku(Birim* b, const char* yol, uint64_t n, uint64_t sira, Girdi*
 int fat32_olustur(Birim* b, const char* yol, uint64_t n, bool dizin, Girdi* g);
 int fat32_sil(Birim* b, const char* yol, uint64_t n);
 int fat32_adlandir(Birim* b, const char* yol, uint64_t n, const char* ad, uint64_t ad_n);
+int fat32_tasi(Birim* b, const char* yol, uint64_t n, const char* hedef, uint64_t hedef_n);
 int64_t fat32_oku(Birim* b, Girdi* g, uint64_t konum, uint8_t* hedef, uint64_t n);
 int64_t fat32_ekle(Birim* b, Girdi* g, const uint8_t* kaynak, uint64_t n);
 int fat32_kirp(Birim* b, Girdi* g);

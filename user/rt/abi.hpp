@@ -45,6 +45,7 @@ enum Cagri : long {
     SYS_DENETIM_EKLE,
     SYS_PENCERE_OLAY,
     SYS_DOSYA_ADLANDIR,
+    SYS_DOSYA_TASI,
 };
 enum RastgeleKaynak : long { RASTGELE_ZAYIF = 0, RASTGELE_RDRAND = 1, RASTGELE_RDSEED = 2 };
 enum Yetenek : unsigned {
@@ -67,6 +68,7 @@ enum Hata : long {
     HATA_ADRES = -14,
     HATA_MESGUL = -16,
     HATA_VAR = -17,
+    HATA_AYGIT = -18,
     HATA_DIZIN_DEGIL = -20,
     HATA_DIZIN = -21,
     HATA_DEGER = -22,

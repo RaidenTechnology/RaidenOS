@@ -281,6 +281,19 @@ long disk_adlandir(const char* alt, uint64_t n, const char* ad, uint64_t ad_boy)
     kirli = true;
     return bosalt_gerekirse();
 }
+long disk_tasi(const char* alt, uint64_t n, const char* hedef, uint64_t hedef_n)
+{
+    kilit::SiraliBolge sira(birim_sirasi);
+    fat32::Girdi g;
+    if (const long r = fat32::fat32_bul(birim, alt, n, &g)) return r;
+    {
+        cpu::KesmesizBolge bolge;
+        if (fat_acik_bul(g) >= 0) return abi::HATA_MESGUL;
+    }
+    if (const long r = fat32::fat32_tasi(birim, alt, n, hedef, hedef_n)) return r;
+    kirli = true;
+    return bosalt_gerekirse();
+}
 long disk_dizin_olustur(const char* alt, uint64_t n)
 {
     kilit::SiraliBolge sira(birim_sirasi);
@@ -440,6 +453,32 @@ long adlandir(const char* yol, uint64_t boy, const char* ad, uint64_t ad_boy)
     if (v >= 0 && v != c.dugum) return abi::HATA_VAR;
     d.ad_boy = static_cast<uint8_t>(ad_boy);
     for (uint64_t i = 0; i < abi::AD_AZAMI; i++) d.ad[i] = i < ad_boy ? ad[i] : 0;
+    return 0;
+}
+long tasi(const char* yol, uint64_t boy, const char* hedef, uint64_t hedef_boy)
+{
+    const char *alt, *h_alt;
+    uint64_t alt_boy, h_boy;
+    const bool disk = disk_yolu(yol, boy, alt, alt_boy), h_disk = disk_yolu(hedef, hedef_boy, h_alt, h_boy);
+    if (disk && alt_boy <= 1) return abi::HATA_IZIN;
+    if (disk != h_disk) return abi::HATA_AYGIT;
+    if (disk) return h_boy > 1 ? disk_tasi(alt, alt_boy, h_alt, h_boy) : abi::HATA_VAR;
+    cpu::KesmesizBolge bolge;
+    Cozum c, h;
+    if (const long r = coz(yol, boy, c)) return r;
+    if (c.dugum < 0) return abi::HATA_YOK;
+    if (c.ust <= 0) return abi::HATA_IZIN;
+    if (const long r = coz(hedef, hedef_boy, h)) return r;
+    if (h.ust < 0 || (h.dugum >= 0 && h.dugum != c.dugum)) return abi::HATA_VAR;
+    if (!h.ust) return abi::HATA_IZIN;
+    Dugum& d = tablo[c.dugum];
+    if (d.salt_okunur || tablo[h.ust].salt_okunur) return abi::HATA_IZIN;
+    if (d.okuyan || d.yaziliyor) return abi::HATA_MESGUL;
+    for (int u = h.ust; u > 0; u = tablo[u].ust)
+        if (u == c.dugum) return abi::HATA_DEGER;
+    d.ust = static_cast<int16_t>(h.ust);
+    d.ad_boy = static_cast<uint8_t>(h.ad_boy);
+    for (uint64_t i = 0; i < abi::AD_AZAMI; i++) d.ad[i] = i < h.ad_boy ? h.ad[i] : 0;
     return 0;
 }
 long dizin_olustur(const char* yol, uint64_t boy)
@@ -613,6 +652,19 @@ void oz_sinama()
     sina(ad_o > 0 && adlandir_m("/veri/d/oz", "b") == abi::HATA_MESGUL, "acik dosya adlandirildi");
     kapat(static_cast<int>(ad_o), abi::KIP_OKU);
     sina(adlandir_m("/veri/d/oz", "oz") == 0 && adlandir_m("/veri/d/oz", "a") == 0 && adlandir_m("/betik/sayilar.rai", "s") == abi::HATA_IZIN, "adlandirma yanlis");
+    const auto tasi_m = [&metin](const char* y, const char* h) { return tasi(y, metin(y), h, metin(h)); };
+    sina(tasi_m("/veri/d/a", "/veri/a") == 0 && ac_m("/veri/d/a", abi::KIP_OKU) == abi::HATA_YOK && dizin_oku("/veri/d", metin("/veri/d"), 0, g) == 0, "tasima yanlis");
+    sina(tasi_m("/veri/a", "/veri/oz") == abi::HATA_VAR && tasi_m("/veri/a", "/") == abi::HATA_VAR && tasi_m("/veri/a", "/a") == abi::HATA_IZIN && tasi_m("/veri", "/veri/d/v") == abi::HATA_IZIN && tasi_m("/yok/a", "/veri/b") == abi::HATA_YOK, "tasima siniri yanlis");
+    sina(tasi_m("/veri/a", "/yok/a") == abi::HATA_YOK && tasi_m("/veri/a", "/veri/oz/a") == abi::HATA_DIZIN_DEGIL && tasi_m("/veri/a", "/betik/a") == abi::HATA_IZIN && tasi_m("/betik/sayilar.rai", "/veri/s") == abi::HATA_IZIN && tasi_m("/veri/a", "/veri/x/../a") == abi::HATA_DEGER, "tasima hedefi yanlis");
+    sina(dizin_m("/veri/d/e") == 0 && tasi_m("/veri/d", "/veri/d/e/d") == abi::HATA_DEGER && tasi_m("/veri/d", "/veri/d/d") == abi::HATA_DEGER, "dizin kendi altina tasindi");
+    const long t_o = ac_m("/veri/oz", abi::KIP_OKU);
+    sina(t_o > 0 && tasi_m("/veri/oz", "/veri/d/e/oz") == abi::HATA_MESGUL, "acik dosya tasindi");
+    kapat(static_cast<int>(t_o), abi::KIP_OKU);
+    sina(tasi_m("/veri/oz", "/veri/d/e/oz") == 0 && tasi_m("/veri/d", "/veri/a2") == 0 && tasi_m("/veri/a2", "/veri/a2") == 0, "dizin tasinamadi");
+    const long t_b = ac_m("/veri/a2/e/oz", abi::KIP_OKU);
+    sina(t_b == t_o && uzunluk(static_cast<int>(t_b)) == 1000, "tasinan dizindeki dosya kayboldu");
+    kapat(static_cast<int>(t_b), abi::KIP_OKU);
+    sina(tasi_m("/veri/a2/e/oz", "/veri/oz") == 0 && tasi_m("/veri/a2", "/veri/d") == 0 && tasi_m("/veri/a", "/veri/d/a") == 0 && sil_m("/veri/d/e") == 0, "geri tasinamadi");
     sina(sil_m("/veri/d/a") == 0 && sil_m("/veri/d") == 0 && sil_m("/veri/oz") == 0, "silinemedi");
     sina(sil_m("/veri/oz") == abi::HATA_YOK, "iki kez silindi");
     int gomulu = 0;

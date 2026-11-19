@@ -45,6 +45,7 @@ void izinsiz()
     gerekli(sil("/veri") == HATA_IZIN);
     gerekli(dizin("/veri/izinsiz") == HATA_IZIN);
     gerekli(dosya_adlandir("/veri/izinsiz", 13, "x", 1) == HATA_IZIN);
+    gerekli(dosya_tasi("/veri/izinsiz", 13, "/veri/x", 7) == HATA_IZIN);
     gerekli(dosya_ac(reinterpret_cast<const char*>(0xFFFF800000000000), 6, KIP_YAZ) == HATA_IZIN);
     gerekli(dosya_sil("/veri", 100000) == HATA_IZIN);
     gerekli(ac("/yok", KIP_OKU) == HATA_YOK);
@@ -135,6 +136,11 @@ void yazma()
     gerekli(dosya_adlandir(reinterpret_cast<const char*>(CEKIRDEK_ADRES), 7, "b", 1) == HATA_ADRES);
     gerekli(dosya_adlandir("/veri/a", 7, "b", 1) == 0 && dosya_bilgi("/veri/b", 7, &g) == 0 && ac("/veri/a", KIP_OKU) == HATA_YOK);
     gerekli(dosya_adlandir("/veri/b", 7, "a", 1) == 0 && dosya_bilgi("/veri/a", 7, &g) == 0);
+    gerekli(dosya_tasi("/veri/a", 7, reinterpret_cast<const char*>(CEKIRDEK_ADRES), 7) == HATA_ADRES && dosya_tasi(reinterpret_cast<const char*>(CEKIRDEK_ADRES), 7, "/veri/b", 7) == HATA_ADRES);
+    gerekli(dosya_tasi("/veri/a", 7, "/veri/b", 0) == HATA_DEGER && dosya_tasi("/veri/a", 7, "veri/b", 6) == HATA_DEGER && dosya_tasi("/veri/a", 7, "/veri/b\0", 8) == HATA_DEGER);
+    gerekli(dizin("/veri/t") == 0 && dosya_tasi("/veri/a", 7, "/veri/t/a", 9) == 0 && dosya_bilgi("/veri/t/a", 9, &g) == 0 && ac("/veri/a", KIP_OKU) == HATA_YOK);
+    gerekli(dosya_tasi("/veri/t", 7, "/veri/t/a/x", 11) == HATA_DIZIN_DEGIL && dosya_tasi("/veri/t", 7, "/veri/t/u", 9) == HATA_DEGER && dosya_tasi("/veri/t", 7, "/betik/t", 8) == HATA_IZIN);
+    gerekli(dosya_tasi("/veri/t", 7, "/veri/u", 7) == 0 && dosya_tasi("/veri/u/a", 9, "/veri/a", 7) == 0 && sil("/veri/u") == 0);
     gerekli(sil("/veri/a") == 0 && sil("/veri/a") == HATA_YOK);
     gerekli(dizin("/veri/d") == 0 && dizin("/veri/d") == HATA_VAR && dizin("/veri/y/z") == HATA_YOK);
     t = ac("/veri/d/\xC4\x9F.txt", KIP_YAZ);
@@ -175,7 +181,7 @@ extern "C" long ana(long argc, char** argv)
     } else if (ayni(argv[1], "yaz")) {
         yazma();
     } else if (ayni(argv[1], "tut")) {
-        gerekli(ac("/veri/kilit", KIP_YAZ) >= 0);
+        gerekli(ac(argc > 2 ? argv[2] : "/veri/kilit", KIP_YAZ) >= 0);
         yaz("dosya_sinama: kilit tutuluyor\n");
         for (;;) uyu(1000);
     } else {

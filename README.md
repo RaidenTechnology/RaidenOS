@@ -586,7 +586,14 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       adı (harf duyarsız) `HATA_VAR`. Salt okunur, açık (`HATA_MESGUL`), kök altındaki sistem dizinleri ve denetim
       kaydı adlandırılamaz; denetim kaydı denemesi kayda geçer. Gezginde `r`: durum çubuğu ad girişine döner (ad
       hazır gelir, Türkçe Q harfleri UTF-8 olarak eklenir), Enter uygular, Esc vazgeçer
-- [ ] Dosya gezgini, sonraki dilimler: başka dizine taşıma, masaüstünden açma
+- [x] Başka dizine taşıma: yeni çağrı `dosya_tasi(yol, boy, hedef, hedef_boy)` (ABI sonuna eklendi, `+yaz` ister)
+      tam hedef yol alır, aynı aygıt içinde dosya ya da dizini taşır. FAT32'de adlandırmayla aynı sıra izlenir (önce
+      yeni girdi, sonra eski girdi silinir); taşınan dizinin `..` girdisi yeni üste çevrilir (kök için 0). Dizin
+      kendi altına taşınamaz (`HATA_DEGER`, `..` zinciri izlenerek denetlenir). RAM ile disk arası `HATA_AYGIT`
+      (yeni kod, "baska aygit") döner. Gezginde `x` keser (dizin de olur), `v` kesilmişi taşır; başka aygıta dosya
+      kopyalanıp kaynak silinir, kaynak silinemezse kopya geri alınır; dizin başka aygıta taşınmaz. `gezgintasi`
+      senaryosu son disk durumunu host tarafında fsck ve `..` denetimiyle doğrular
+- [ ] Dosya gezgini, sonraki dilim: masaüstünden açma
 
 ## Derleme ve çalıştırma
 

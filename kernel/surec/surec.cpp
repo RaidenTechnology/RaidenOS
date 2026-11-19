@@ -862,6 +862,19 @@ uint64_t dosya_adlandir_cagrisi(const Surec& s, uint64_t adres, uint64_t boy, ui
     }
     return static_cast<uint64_t>(dosya::adlandir(yol, boy, ad, ad_boy));
 }
+uint64_t dosya_tasi_cagrisi(const Surec& s, uint64_t adres, uint64_t boy, uint64_t h_adres, uint64_t h_boy)
+{
+    char yol[abi::YOL_AZAMI], hedef[abi::YOL_AZAMI];
+    if (const uint64_t h = yol_al(s, adres, boy, yol)) return h;
+    if (const uint64_t h = yol_al(s, h_adres, h_boy, hedef)) return h;
+    const bool kaynak_korunan = dosya::denetim_kaydi_mi(yol, boy);
+    if (kaynak_korunan || dosya::denetim_kaydi_mi(hedef, h_boy)) {
+        const char* const y = kaynak_korunan ? yol : hedef;
+        denetim::kaydet(denetim::Olay::DosyaReddi, s.kimlik, s.ad, abi::SYS_DOSYA_TASI, 0, y, static_cast<uint32_t>(kaynak_korunan ? boy : h_boy));
+        return HATA_IZIN;
+    }
+    return static_cast<uint64_t>(dosya::tasi(yol, boy, hedef, h_boy));
+}
 uint64_t dizin_olustur_cagrisi(const Surec& s, uint64_t adres, uint64_t boy)
 {
     char yol[abi::YOL_AZAMI];
@@ -911,7 +924,7 @@ uint64_t obek_buyut_cagrisi(Surec& s, uint64_t bayt)
 }
 void izin_reddini_kaydet(const Surec& s, uint64_t no, uint64_t a1, uint64_t a2)
 {
-    if (no == abi::SYS_DOSYA_AC || no == abi::SYS_DOSYA_SIL || no == abi::SYS_DIZIN_OLUSTUR || no == abi::SYS_DOSYA_ADLANDIR) {
+    if (no == abi::SYS_DOSYA_AC || no == abi::SYS_DOSYA_SIL || no == abi::SYS_DIZIN_OLUSTUR || no == abi::SYS_DOSYA_ADLANDIR || no == abi::SYS_DOSYA_TASI) {
         char yol[abi::YOL_AZAMI];
         const bool okundu = yol_al(s, a1, a2, yol) == 0;
         denetim::kaydet(denetim::Olay::DosyaReddi, s.kimlik, s.ad, no, 0, okundu ? yol : nullptr, okundu ? static_cast<uint32_t>(a2) : 0);
@@ -1062,6 +1075,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_DOSYA_KONUM: sonuc = dosya_konum_cagrisi(s, a1, a2); break;
     case abi::SYS_DOSYA_SIL: sonuc = yaz_izni ? dosya_sil_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_DOSYA_ADLANDIR: sonuc = yaz_izni ? dosya_adlandir_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
+    case abi::SYS_DOSYA_TASI: sonuc = yaz_izni ? dosya_tasi_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_DIZIN_OLUSTUR: sonuc = yaz_izni ? dizin_olustur_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_DIZIN_OKU: sonuc = dizin_oku_cagrisi(s, a1, a2, a3, a4); break;
     case abi::SYS_DOSYA_BILGI: sonuc = dosya_bilgi_cagrisi(s, a1, a2, a3); break;
