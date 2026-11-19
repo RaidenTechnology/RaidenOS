@@ -30,6 +30,8 @@ uint64_t dosya_boy;
 bool onizleme, ikili, kesik;
 char baslik[YOL_AZAMI];
 char rapor[YOL_AZAMI + 128];
+char pano[YOL_AZAMI];
+bool onay;
 uint32_t rapor_n;
 
 uint32_t utf8(const char*& s)
@@ -241,6 +243,10 @@ void durum_kur()
         return;
     }
     const DizinGirdisi& g = girdiler[secili];
+    if (onay) {
+        ekle(durum, ekle(durum, ekle(durum, 0, sizeof durum, "silinsin mi: "), sizeof durum, g.ad), sizeof durum, " (e/h)");
+        return;
+    }
     if (g.dizin) {
         n = ekle(durum, 0, sizeof durum, "dizin");
     } else {
@@ -444,6 +450,144 @@ void bak(long yeni)
     durum_kur();
 }
 
+void sec(long yeni)
+{
+    if (!adet) return;
+    secili = yeni < 0 ? 0 : yeni >= static_cast<long>(adet) ? adet - 1 : static_cast<uint32_t>(yeni);
+    gorunur_yap();
+    durum_kur();
+}
+bool ust_mu(const DizinGirdisi& g) { return g.ad[0] == '.' && g.ad[1] == '.' && !g.ad[2]; }
+void ada_git(const char* ad)
+{
+    for (uint32_t k = 0; k < adet; k++)
+        if (ayni(girdiler[k].ad, ad)) {
+            secili = k;
+            break;
+        }
+    gorunur_yap();
+    durum_kur();
+}
+void kopyala()
+{
+    if (!adet) return;
+    const DizinGirdisi& g = girdiler[secili];
+    if (g.dizin) {
+        hata(g.ad, HATA_DIZIN);
+        return;
+    }
+    if (!birlestir(pano, g.ad)) {
+        pano[0] = 0;
+        hata(g.ad, HATA_DEGER);
+        return;
+    }
+    r_ekle("gezgin: panoda ");
+    r_ekle(pano);
+    r_bitir();
+    ekle(durum, ekle(durum, 0, sizeof durum, "panoda: "), sizeof durum, g.ad);
+}
+void yapistir()
+{
+    if (!pano[0]) {
+        ekle(durum, 0, sizeof durum, "pano boş");
+        r_ekle("gezgin: pano bos");
+        r_bitir();
+        return;
+    }
+    const char* ad = pano;
+    for (const char* p = pano; *p; p++)
+        if (*p == '/') ad = p + 1;
+    char hedef[YOL_AZAMI];
+    const uint32_t n = birlestir(hedef, ad);
+    if (!n) {
+        hata(ad, HATA_DEGER);
+        return;
+    }
+    DizinGirdisi g;
+    if (dosya_bilgi(hedef, n, &g) == 0) {
+        hata(ad, HATA_VAR);
+        return;
+    }
+    const long k = dosya_ac(pano, uzunluk(pano), KIP_OKU);
+    if (k < 0) {
+        hata(ad, k);
+        return;
+    }
+    const long h = dosya_ac(hedef, n, KIP_YAZ);
+    if (h < 0) {
+        dosya_kapat(k);
+        hata(ad, h);
+        return;
+    }
+    uint64_t toplam = 0;
+    long r;
+    while ((r = dosya_oku(k, icerik, GIRIS_CIKIS_AZAMI)) > 0) {
+        const long y = dosya_yaz(h, icerik, static_cast<uint64_t>(r));
+        if (y != r) {
+            r = y < 0 ? y : HATA_YER;
+            break;
+        }
+        toplam += static_cast<uint64_t>(r);
+    }
+    dosya_kapat(k);
+    dosya_kapat(h);
+    if (r < 0) {
+        dosya_sil(hedef, n);
+        hata(ad, r);
+        return;
+    }
+    r_ekle("gezgin: kopyalandi ");
+    r_ekle(pano);
+    r_ekle(" -> ");
+    r_ekle(hedef);
+    r_ekle(" ");
+    r_sayi(toplam);
+    r_ekle(" bayt");
+    r_bitir();
+    char ad_kopya[AD_AZAMI];
+    ekle(ad_kopya, 0, sizeof ad_kopya, ad);
+    if (const long e = yukle(yol)) {
+        hata(yol, e);
+        return;
+    }
+    ada_git(ad_kopya);
+}
+void sil_sor()
+{
+    if (!adet || ust_mu(girdiler[secili])) return;
+    onay = true;
+    durum_kur();
+}
+void sil_onayla(bool evet)
+{
+    onay = false;
+    if (!evet) {
+        r_ekle("gezgin: silme iptal");
+        r_bitir();
+        durum_kur();
+        return;
+    }
+    const DizinGirdisi& g = girdiler[secili];
+    char tam[YOL_AZAMI];
+    const uint32_t n = birlestir(tam, g.ad);
+    if (!n) {
+        hata(g.ad, HATA_DEGER);
+        return;
+    }
+    if (const long h = dosya_sil(tam, n)) {
+        hata(g.ad, h);
+        return;
+    }
+    r_ekle("gezgin: silindi ");
+    r_ekle(tam);
+    r_bitir();
+    const uint32_t eski = secili;
+    if (const long e = yukle(yol)) {
+        hata(yol, e);
+        return;
+    }
+    sec(eski);
+}
 void ac()
 {
     if (!adet) return;
@@ -452,7 +596,7 @@ void ac()
         onizle();
         return;
     }
-    if (g.ad[0] == '.' && g.ad[1] == '.' && !g.ad[2]) {
+    if (ust_mu(g)) {
         yukari();
         return;
     }
@@ -462,13 +606,6 @@ void ac()
         return;
     }
     if (const long h = yukle(yeni)) hata(g.ad, h);
-}
-void sec(long yeni)
-{
-    if (!adet) return;
-    secili = yeni < 0 ? 0 : yeni >= static_cast<long>(adet) ? adet - 1 : static_cast<uint32_t>(yeni);
-    gorunur_yap();
-    durum_kur();
 }
 bool onizleme_tusu(const PencereOlayi& o)
 {
@@ -487,6 +624,10 @@ bool onizleme_tusu(const PencereOlayi& o)
 bool tus(const PencereOlayi& o)
 {
     if (onizleme) return onizleme_tusu(o);
+    if (onay) {
+        sil_onayla((o.deger | 0x20) == 'e');
+        return true;
+    }
     switch (o.tus) {
     case TUS_YUKARI: sec(static_cast<long>(secili) - 1); return true;
     case TUS_ASAGI: sec(static_cast<long>(secili) + 1); return true;
@@ -494,9 +635,12 @@ bool tus(const PencereOlayi& o)
     case TUS_SAYFA_ASAGI: sec(static_cast<long>(secili) + LISTE); return true;
     case TUS_BAS: sec(0); return true;
     case TUS_SON: sec(static_cast<long>(adet)); return true;
+    case TUS_SIL: sil_sor(); return true;
     default: break;
     }
-    if (o.deger == '\n') ac();
+    if ((o.deger | 0x20) == 'c') kopyala();
+    else if ((o.deger | 0x20) == 'v') yapistir();
+    else if (o.deger == '\n') ac();
     else if (o.deger == '\b') yukari();
     else if (o.deger == 0x1B) return false;
     return true;
@@ -504,6 +648,10 @@ bool tus(const PencereOlayi& o)
 void tik(const PencereOlayi& o)
 {
     if (onizleme) return;
+    if (onay) {
+        sil_onayla(false);
+        return;
+    }
     const uint32_t r = static_cast<uint32_t>(o.y) / SY;
     if (r < 1 || r > LISTE) return;
     const uint32_t i = ust + r - 1;

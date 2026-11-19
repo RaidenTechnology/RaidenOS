@@ -575,7 +575,12 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       konum, baytlar ve yazdırılabilir karakterler. Oklar, Page Up/Down, Home/End ve tekerlek kaydırır; Esc,
       Backspace ya da Enter listeye döner (seçim ve kaydırma korunur). Okunamayan dosyada (`denetim.kayit` gibi)
       hata durum çubuğuna yazılır, liste açık kalır. Gezgin çıktı satırlarını tek yazmayla basar
-- [ ] Dosya gezgini, sonraki dilimler: kopyalama/silme/yeniden adlandırma (`+yaz`), masaüstünden açma
+- [x] Dosya gezgininde kopyalama ve silme (`calistir +ekran +yaz gezgin`): `c` seçili dosyayı panoya alır (dizin
+      kopyalanmaz), `v` bulunulan dizine aynı adla yapıştırır; ad doluysa "zaten var" der, üzerine yazmaz. Kopya 4
+      KB'lık parçalarla yapılır, yazma yarıda kalırsa yarım hedef silinir; bitince yeni dosya seçili gelir. Delete
+      onay ister (`e` siler, başka tuş ya da tık iptal eder); boş olmayan dizin silinmez, `..` için onay sorulmaz.
+      `+yaz` yoksa çekirdek reddeder, hata durum çubuğuna yazılır
+- [ ] Dosya gezgini, sonraki dilimler: yeniden adlandırma (çekirdekte taşıma çağrısı gerekir), masaüstünden açma
 
 ## Derleme ve çalıştırma
 
