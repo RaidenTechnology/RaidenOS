@@ -215,6 +215,31 @@ $senaryolar = @(
                    "$([char]6)sendkey esc$([char]6)bekle 800`r$([char]1)ps`r$([char]1)root`r$(if ($env:RAIDEN_ROOT_PAROLA) { $env:RAIDEN_ROOT_PAROLA } else { 'raiden' })`r$([char]1)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)bekle 1500`r$([char]1)" +
                    "$([char]6)sendkey end$([char]6)$([char]6)sendkey up$([char]6)$([char]6)sendkey up$([char]6)$([char]6)sendkey ret$([char]6)bekle 800`r$([char]1)$([char]6)sendkey end$([char]6)$([char]6)sendkey delete$([char]6)$([char]6)sendkey e$([char]6)bekle 800`r$([char]1)" +
                    "pencere`r$([char]1)$([char]6)sendkey esc$([char]6)$([char]6)mouse_move 300 0$([char]6)bekle 800`r$([char]1)ps`r$([char]1)bitti`r" }
+    # Disk buyutme (run.ps1 -Disk): 64 MiB'lik dolu imaj yerinde 128 MiB'a buyutulur; eski dosyalar okunur,
+    # eski diske sigmayacak 4 MiB'lik dosya yazilir, imaj sonra ev sahibinde denetlenir.
+    @{ Ad = "diskbuyut"; Test = "";          Bellek = "512M"; Sure = 240
+       Hazirla = {
+           $i = Join-Path $kok "build\test\diskbuyut.img"
+           Fat32-Bicimle $i 64 1
+           $d = New-Object byte[] (60MB); (New-Object Random 3).NextBytes($d)
+           Fat32-DosyaKoy $i "dolgu.bin" $d
+           Fat32-DizinKoy $i "" "belgeler"; Fat32-DosyaKoy $i "not.txt" ([Text.Encoding]::ASCII.GetBytes("buyumeden once")) "belgeler"
+           Fat32-DizinKoy $i "" "betik"
+           Fat32-DosyaKoy $i "doldur.rai" ([Text.Encoding]::ASCII.GetBytes("include fs`ns = `"0123456789abcdef`"`ni = 0`nwhile i < 18:`n    s = s + s`n    i = i + 1`nfs.yaz(`"/disk/yeni.bin`", s)`nprint(`"yazildi `" + str(fs.boy(`"/disk/yeni.bin`")))`n")) "betik"
+           Fat32-Buyut $i 128
+       }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/diskbuyut.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("Disk      : virtio-blk, 262144 sektor (128 MiB)", "Disk      : FAT32, /disk baglandi", "buyumeden once", "yazildi 4194304", "seri satiri: bitti", "NOT:Panik", "NOT:hata", "NOT:Sayfa hatasi")
+       BekleSonra = {
+           $i = Join-Path $kok "build\test\diskbuyut.img"
+           foreach ($h in @(Fat32-Denetle $i)) { "denetim: $h" }
+           $y = Fat32-DosyaOku $i "/yeni.bin"
+           if ($null -eq $y -or $y.Length -ne 4MB -or [Text.Encoding]::ASCII.GetString($y, 4MB - 16, 16) -ne "0123456789abcdef") { "yeni.bin ev sahibinde okunamadi" }
+           $d = Fat32-DosyaOku $i "/dolgu.bin"
+           $o = New-Object byte[] (60MB); (New-Object Random 3).NextBytes($o)
+           if ($null -eq $d -or -not [Linq.Enumerable]::SequenceEqual([byte[]]$d, $o)) { "dolgu.bin bozuldu" }
+       }
+       SeriGirdi = "cat /disk/belgeler/not.txt`r$([char]1)rs +yaz /disk/betik/doldur.rai`r$([char]1)ls /disk`r$([char]1)bitti`r" }
     @{ Ad = "dinle";     Test = "";          Bellek = "512M"; Sure = 120; Istemci = 18090
        QemuEk = @("-netdev", "user,id=n0,hostfwd=tcp:127.0.0.1:18090-:8080", "-device", "virtio-net-pci,netdev=n0")
        Bekle = @("tcp oz sinama: 21 durum dogru", "dinle_sinama: izin yok dogru", "dinle_sinama: bitti, cikis 0", "dinle_sinama: 8080 dinleniyor",

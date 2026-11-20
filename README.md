@@ -315,7 +315,8 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       adlar. Yazma sırası veri → FAT zinciri → dizin girdisi: yazmalar kesilirse en kötü boşta
       küme kalır. Öz sınama her açılışta RAM'de 53 kesinti noktası ve 400 bozuk disk dener;
       `tools/fat32.ps1` ev sahibinde bağımsız biçimleyici ve fsck'tir.
-      `./run.ps1` `build/disk.img`'i (256 MiB) yoksa bir kez oluşturur. Sınırlar: tek birim,
+      `./run.ps1` `build/disk.img`'i yoksa oluşturur (varsayılan 256 MiB); `-Disk 2G` diski yerinde büyütür
+      (`Fat32-Buyut`: FAT genişler, veri bölgesi kayar, dosyalar korunur; `diskbuyut` senaryosu). Sınırlar: tek birim,
       tek sektör istekler, 4 GiB dosya, açık en çok 32 FAT dosyası, saat yok (tarih 1980),
       `..` ve yeniden adlandırma yok; boşaltma kapatmada, ölen sürecinki sonraki açmada
 - [ ] Kabuğun kendisi, `ps`, `oldur` hâlâ çekirdekte C++: taşınacak.
@@ -617,6 +618,9 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
                      # düşer, yazılan çekirdeğe gider (Ctrl-C kapatır);
                      # çözünürlük ekrana göre
 ./run.ps1 -Cozunurluk 1920x1080   # bu kutuya sığan en büyük mod
+./run.ps1 -Bellek 8G -Disk 2G -Cekirdek 8   # ayarlar ayarlar.json'a yazılır, sonraki açılışlarda da geçerli
+                     # (varsayılan 4G RAM, 256M disk, 4 çekirdek; disk küçültülmez, en çok 8 çekirdek)
+./run.ps1 -Ayarlar   # ayarları gösterir, QEMU'yu açmaz
 ./tools/boot-testi.ps1   # pencere açmadan başlatır, seri çıktıyı denetler,
                          # build/test/ekran.png'ye ekran görüntüsü alır
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;

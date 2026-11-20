@@ -57,6 +57,87 @@ function Fat32-Bicimle([string]$yol, [int]$mib, [int]$sek_kume) {
     } finally { $s.Close() }
 }
 
+function Fat32-TamOku($s, [byte[]]$tampon, [int]$n) {
+    $o = 0
+    while ($o -lt $n) {
+        $r = $s.Read($tampon, $o, $n - $o)
+        if ($r -le 0) { throw "disk imaji beklenenden kisa" }
+        $o += $r
+    }
+}
+
+# Yerinde buyutme: FAT yeni kume sayisina gore genisler, veri bolgesi sondan basa
+# kaydirilir. Kume numaralari veri bolgesinin basina gore oldugundan dizin girdileri
+# ve zincirler degismez. Imaj bellege okunmaz: 2 GiB ustu diskler de buyur.
+function Fat32-Buyut([string]$yol, [int64]$mib) {
+    $s = [IO.File]::Open($yol, "Open", "ReadWrite")
+    try {
+        $b = New-Object byte[] 512
+        $s.Position = 0
+        Fat32-TamOku $s $b 512
+        if ([BitConverter]::ToUInt16($b, 11) -ne 512 -or $b[510] -ne 0x55 -or $b[511] -ne 0xAA) { throw "bolumsuz FAT32 imaji degil: $yol" }
+        $ayrilmis = [int64][BitConverter]::ToUInt16($b, 14)
+        $adet = [int64]$b[16]
+        $sek_kume = [int64]$b[13]
+        $toplam = [int64][BitConverter]::ToUInt32($b, 32)
+        $fat_boy = [int64][BitConverter]::ToUInt32($b, 36)
+        $fsinfo = [int64][BitConverter]::ToUInt16($b, 48)
+        $yedek = [int64][BitConverter]::ToUInt16($b, 50)
+        $yeni_toplam = $mib * 2048
+        if ($yeni_toplam -le $toplam) { throw "disk kucultulemez: $([int64]($toplam / 2048)) MiB, istenen $mib MiB" }
+        if ($yeni_toplam -gt [uint32]::MaxValue) { throw "FAT32 en cok 2 TiB olabilir" }
+        $yeni_fat = $fat_boy
+        while ($true) {
+            $kume = [Math]::Floor(($yeni_toplam - $ayrilmis - $adet * $yeni_fat) / $sek_kume)
+            $gereken = [int64][Math]::Ceiling(($kume + 2) / 128)
+            if ($gereken -le $yeni_fat) { break }
+            $yeni_fat = $gereken
+        }
+        if ($kume -gt 0x0FFFFFF5) { throw "kume sayisi FAT32 sinirini asiyor ($kume)" }
+
+        $fat = New-Object byte[] ($yeni_fat * 512)
+        $s.Position = $ayrilmis * 512
+        Fat32-TamOku $s $fat ([int]($fat_boy * 512))
+        $eski_veri = ($ayrilmis + $adet * $fat_boy) * 512
+        $kayma = $adet * ($yeni_fat - $fat_boy) * 512
+        $son = $toplam * 512
+        $s.SetLength($yeni_toplam * 512)
+        if ($kayma) {
+            $parca = New-Object byte[] (4MB)
+            while ($son -gt $eski_veri) {
+                $n = [int][Math]::Min([int64]$parca.Length, $son - $eski_veri)
+                $son -= $n
+                $s.Position = $son
+                Fat32-TamOku $s $parca $n
+                $s.Position = $son + $kayma
+                $s.Write($parca, 0, $n)
+            }
+        }
+        for ($i = 0; $i -lt $adet; $i++) {
+            $s.Position = ($ayrilmis + $i * $yeni_fat) * 512
+            $s.Write($fat, 0, $fat.Length)
+        }
+
+        [Array]::Copy([BitConverter]::GetBytes([uint32]$yeni_toplam), 0, $b, 32, 4)
+        [Array]::Copy([BitConverter]::GetBytes([uint32]$yeni_fat), 0, $b, 36, 4)
+        foreach ($k in @(0, $yedek)) {
+            $s.Position = $k * 512
+            $s.Write($b, 0, 512)
+        }
+        $f = New-Object byte[] 512
+        foreach ($k in @($fsinfo, ($yedek + $fsinfo))) {
+            if ($fsinfo -eq 0 -or $fsinfo -ge $ayrilmis -or $k -ge $ayrilmis) { continue }
+            $s.Position = $k * 512
+            Fat32-TamOku $s $f 512
+            if ([BitConverter]::ToUInt32($f, 0) -ne 0x41615252) { continue }
+            [Array]::Copy([BitConverter]::GetBytes([uint32]::MaxValue), 0, $f, 488, 4)
+            $s.Position = $k * 512
+            $s.Write($f, 0, 512)
+        }
+        $s.Flush()
+    } finally { $s.Close() }
+}
+
 function Fat32-Ac([string]$yol) {
     $d = [IO.File]::ReadAllBytes($yol)
     $bas = 0

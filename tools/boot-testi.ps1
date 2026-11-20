@@ -55,8 +55,9 @@ $seri = Join-Path $test_klasoru "seri.log"
 $ekran = Join-Path $test_klasoru "ekran.png"
 Remove-Item $seri, $ekran -ErrorAction SilentlyContinue
 
-$port = 4455
-$seri_port = 4456
+# RAIDEN_PORT_TABANI: ikinci bir calisma agacindaki takimla ayni anda kosmak icin.
+$port = if ($env:RAIDEN_PORT_TABANI) { [int]$env:RAIDEN_PORT_TABANI } else { 4455 }
+$seri_port = $port + 1
 $seri_arg = if ($SeriGirdi) {
     "-chardev", "socket,id=seri0,host=127.0.0.1,port=$seri_port,server=on,wait=off,logfile=build/test/seri.log",
     "-serial", "chardev:seri0"
