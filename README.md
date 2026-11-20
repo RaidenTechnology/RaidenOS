@@ -655,7 +655,11 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       4 KB'lık halkaya yazılır; halka dolunca `yaz` okunana dek bekler (geri basınç, çıktı kaybolmaz). Süreç başına
       tek çocuk; üst süreç biterse çocuğu da öldürülür. `raidenidecalistir` senaryosu çıktıyı, çıkış kodunu, salt
       okunur dosyada reddi, Esc ile ve pencere kapanınca durdurmayı ve 1500 satırlık çıktının eksiksiz sırasını sınar
-- [ ] Dosya gezgini, sonraki dilim: yeni klasör oluşturma
+- [x] Dosya gezgininde yeni klasör (`calistir +ekran +yaz gezgin`): `n` alttaki satırda "klasör adı: Yeni klasör"
+      düzenleyicisini açar (bu ad doluysa "Yeni klasör 2", "Yeni klasör 3"...); Enter klasörü oluşturup seçer, Esc
+      iptal eder. Boş ad, var olan ad ve `+yaz` olmayan gezgin reddedilir; diskte ve RAM'deki `/veri`'de çalışır.
+      `gezginklasor` senaryosu bunları, iptalden ve oluşturmadan sonra `r`'nin yine adlandırdığını ve son diski
+      ev sahibi fsck'siyle denetler
 
 ## Derleme ve çalıştırma
 

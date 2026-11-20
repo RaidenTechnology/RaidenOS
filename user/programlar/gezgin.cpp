@@ -32,7 +32,7 @@ bool onizleme, ikili, kesik;
 char baslik[YOL_AZAMI];
 char rapor[YOL_AZAMI + 128];
 char pano[YOL_AZAMI];
-bool onay, adlandirma, kes, kes_dizin;
+bool onay, adlandirma, klasor, kes, kes_dizin;
 char yeni_ad[AD_AZAMI];
 uint32_t yeni_n;
 uint32_t rapor_n;
@@ -193,7 +193,7 @@ void durum_kur()
     }
     const DizinGirdisi& g = girdiler[secili];
     if (adlandirma) {
-        ekle(durum, ekle(durum, ekle(durum, 0, sizeof durum, "yeni ad: "), sizeof durum, yeni_ad), sizeof durum, "_");
+        ekle(durum, ekle(durum, ekle(durum, 0, sizeof durum, klasor ? "klasör adı: " : "yeni ad: "), sizeof durum, yeni_ad), sizeof durum, "_");
         return;
     }
     if (onay) {
@@ -608,16 +608,53 @@ void adlandir_bitir()
     }
     ada_git(yeni_ad);
 }
+bool var_mi(const char* ad)
+{
+    for (uint32_t k = 0; k < adet; k++)
+        if (ayni(girdiler[k].ad, ad)) return true;
+    return false;
+}
+void klasor_basla()
+{
+    constexpr char ON[] = "Yeni klasör";
+    yeni_n = ekle(yeni_ad, 0, sizeof yeni_ad, ON);
+    for (uint32_t s = 2; var_mi(yeni_ad); s++) yeni_n = sayi_ekle(yeni_ad, ekle(yeni_ad, ekle(yeni_ad, 0, sizeof yeni_ad, ON), sizeof yeni_ad, " "), sizeof yeni_ad, s);
+    adlandirma = klasor = true;
+    durum_kur();
+}
+void klasor_bitir()
+{
+    adlandirma = klasor = false;
+    char tam[YOL_AZAMI];
+    const uint32_t n = yeni_n ? birlestir(tam, yeni_ad) : 0;
+    if (!n) {
+        hata(yeni_n ? yeni_ad : "bos ad", HATA_DEGER);
+        return;
+    }
+    if (const long h = dizin_olustur(tam, n)) {
+        hata(yeni_ad, h);
+        return;
+    }
+    r_ekle("gezgin: klasor olusturuldu ");
+    r_ekle(tam);
+    r_bitir();
+    if (const long e = yukle(yol)) {
+        hata(yol, e);
+        return;
+    }
+    ada_git(yeni_ad);
+}
 void adlandir_tusu(const PencereOlayi& o)
 {
     const uint32_t k = static_cast<uint32_t>(o.deger);
     if (k == '\n') {
-        adlandir_bitir();
+        if (klasor) klasor_bitir();
+        else adlandir_bitir();
         return;
     }
     if (k == 0x1B) {
-        adlandirma = false;
-        r_ekle("gezgin: adlandirma iptal");
+        r_ekle(klasor ? "gezgin: klasor iptal" : "gezgin: adlandirma iptal");
+        adlandirma = klasor = false;
         r_bitir();
         durum_kur();
         return;
@@ -716,6 +753,7 @@ bool tus(const PencereOlayi& o)
     else if ((o.deger | 0x20) == 'x') panoya_al(true);
     else if ((o.deger | 0x20) == 'v') yapistir();
     else if ((o.deger | 0x20) == 'r') adlandir_basla();
+    else if ((o.deger | 0x20) == 'n') klasor_basla();
     else if (o.deger == '\n') ac();
     else if (o.deger == '\b') yukari();
     else if (o.deger == 0x1B) return false;
