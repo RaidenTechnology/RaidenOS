@@ -564,6 +564,12 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       tutulur; uygulama ekrandayken 2, değilken 5 saniyede bir yoklanır. Eşleme bitince hizmet kendini durdurur,
       süreç ölürse yeniden başlamaz (belirteç yalnızca bellekte). Yoklama turu (`Yoklayici`) Android'den bağımsızdır:
       komut uygulanıp onay isteği ağda kaybolursa onay sonraki rapora biner, komut ikinci kez uygulanmaz
+- [x] AirBlade penceresi: root terminalde `airblade` yazmak AirBlade'i `+dinle +ekran +yaz` izinleriyle pencereli
+      başlatır (AirBlade zaten çalışıyorsa yenisini açmaz, penceresini öne alır; root değilse reddedilir ve denetime
+      yazılır). Pencerede büyük eşleme kodu, sertifika parmak izi, yükleme durumu, bağlı cihaz, özellik durumları
+      ve son dört olay görünür. Tuşlar: R yeni kod (eşlenmemiş ve kilitli değilken; denetime "kod elle yenilendi"),
+      F/S/D fener, sessiz, rahatsız etme aç/kapat, Esc kapatır. Yazı çizimi `user/rt/tuval_ham.hpp` içinde gezginle
+      ortaktır. `airbladepencere` senaryosu reddi, öne almayı, tuşları, denetim satırını ve pencere piksellerini sınar
 - [ ] AirBlade yardımcı uygulaması: iOS sürümü
 - [x] Dosya gezgini, ilk dilim: `calistir +ekran gezgin [dizin]` (varsayılan `/`). Önce dizinler, sonra dosyalar ad
       sırasıyla; dizinin başında `..`. Tık seçer, seçiliye ikinci tık açar (dizine girer; dosyayı önizler); tekerlek üçer satır kaydırır. Klavye: oklar, Page Up/Down, Home/End, Enter açar, Backspace üst dizine

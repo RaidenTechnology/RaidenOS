@@ -103,6 +103,7 @@ void yardim()
     seri::yaz("  ls cat hexdump mkdir rm yaz duzenle  /bin'deki RaidenScript araclari; yazan: +yaz rm /veri/a\n");
     seri::yaz("  sha256 strings entropi elf  dosya inceleme; programlar /prog altinda\n");
     seri::yaz("  scarletquartz [yol]         root: yolu okuyarak acik arar, yerini raporlar\n");
+    seri::yaz("  airblade            root: AirBlade penceresi (telefonla eslesme, dosya aktarimi); aciksa one gelir\n");
     seri::yaz("  +denetim midas <yol>        root: kalici denetim kaydinda bu yolun izlerini raporlar\n");
     seri::yaz("  +sina scarletquartz --sina <yol> [deneme]  root: calistirilabilenleri ornek girdiyle sinar\n");
     seri::yaz("  +tara tara <ip> [bas-son]   yerel agda port tarar\n");
@@ -212,6 +213,30 @@ void calistir_komutu(int n, char* const* s)
     seri::yaz(" basladi: ");
     seri::yaz(s[i]);
     seri::yaz('\n');
+}
+void airblade_komutu(int n)
+{
+    if (n != 1) {
+        seri::yaz("kullanim: airblade (root; pencereyi acar, aciksa one getirir)\n");
+        return;
+    }
+    if (!yetki::root_mu()) {
+        root_reddi("airblade");
+        return;
+    }
+    if (const uint64_t var = surec::ada_gore_bul("airblade")) {
+        seri::yaz(pencere::sahibinkini_one_al(var) ? "airblade: pencere one alindi\n" : "airblade: zaten calisiyor, penceresi yok\n");
+        return;
+    }
+    static const char* const arg[] = {"pencere"};
+    const uint64_t k = surec::baslat("airblade", abi::YET_DINLE | abi::YET_EKRAN | abi::YET_YAZ, 1, arg);
+    if (!k) {
+        seri::yaz("airblade: baslatilamadi, yer kalmadi\n");
+        return;
+    }
+    seri::yaz("airblade: surec ");
+    seri::yaz_sayi(k);
+    seri::yaz(" basladi: +dinle +ekran +yaz\n");
 }
 void rs_komutu(int n, char* const* s)
 {
@@ -472,7 +497,7 @@ uint32_t utf8_yaz(uint32_t k, char* h)
 
 namespace {
 
-constexpr const char* KOMUTLAR[] = {"ag", "bekle", "calistir", "cik", "denetim", "fare", "imlec", "oldur", "pencere", "ping", "programlar", "ps", "root", "rs", "yardim"};
+constexpr const char* KOMUTLAR[] = {"ag", "airblade", "bekle", "calistir", "cik", "denetim", "fare", "imlec", "oldur", "pencere", "ping", "programlar", "ps", "root", "rs", "yardim"};
 constexpr uint32_t ADAY_AZAMI = 128, DIZIN_TARAMA_AZAMI = 1024;
 struct Aday {
     char ad[abi::AD_AZAMI];
@@ -759,6 +784,7 @@ bool komut_calistir(const uint32_t* satir, int uzunluk)
     else if (ayni(sozcuk[0], "programlar")) surec::programlari_yaz();
     else if (ayni(sozcuk[0], "calistir")) calistir_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "rs")) rs_komutu(n, sozcuk);
+    else if (ayni(sozcuk[0], "airblade")) airblade_komutu(n);
     else if (ayni(sozcuk[0], "ps")) surec::listele();
     else if (ayni(sozcuk[0], "fare")) fare::durum_yaz();
     else if (ayni(sozcuk[0], "imlec")) pencere::imlec_yaz();

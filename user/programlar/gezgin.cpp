@@ -1,11 +1,12 @@
 #include "../rt/raiden.hpp"
+#include "../rt/tuval_ham.hpp"
 
 using namespace raiden;
 
 namespace {
 
-#include "../../kernel/gosteri/yazi.inc"
-
+using tuval::YAZI_G;
+using tuval::YAZI_Y;
 constexpr uint32_t K = 2, HG = (YAZI_G + 1) * K, SY = (YAZI_Y + 2) * K;
 constexpr uint32_t LISTE = 12, G = 480, V = (LISTE + 2) * SY;
 constexpr uint32_t GIRDI_AZAMI = 256, BOY_ENI = 7 * HG, KAYDIRMA_ENI = 4;
@@ -36,66 +37,12 @@ char yeni_ad[AD_AZAMI];
 uint32_t yeni_n;
 uint32_t rapor_n;
 
-uint32_t utf8(const char*& s)
-{
-    const auto b = [&](int i) { return static_cast<uint32_t>(static_cast<uint8_t>(s[i])); };
-    const uint32_t c = b(0);
-    if (c < 0x80) {
-        s++;
-        return c;
-    }
-    uint32_t kod = '?', n = 1;
-    if ((c & 0xE0) == 0xC0 && (b(1) & 0xC0) == 0x80) {
-        kod = (c & 0x1F) << 6 | (b(1) & 0x3F);
-        n = 2;
-    } else if ((c & 0xF0) == 0xE0 && (b(1) & 0xC0) == 0x80 && (b(2) & 0xC0) == 0x80) {
-        kod = (c & 0x0F) << 12 | (b(1) & 0x3F) << 6 | (b(2) & 0x3F);
-        n = 3;
-    } else if ((c & 0xF8) == 0xF0 && (b(1) & 0xC0) == 0x80 && (b(2) & 0xC0) == 0x80 && (b(3) & 0xC0) == 0x80) {
-        kod = (c & 0x07) << 18 | (b(1) & 0x3F) << 12 | (b(2) & 0x3F) << 6 | (b(3) & 0x3F);
-        n = 4;
-    }
-    s += n;
-    return kod;
-}
-const uint8_t* glif(uint32_t kod)
-{
-    if (kod >= YAZI_ASCII_ILK && kod <= YAZI_ASCII_SON) return YAZI_ASCII[kod - YAZI_ASCII_ILK];
-    for (const auto& g : YAZI_EK)
-        if (g.kod == kod) return g.satir;
-    return YAZI_ASCII['?' - YAZI_ASCII_ILK];
-}
-void kutu(uint32_t x, uint32_t y, uint32_t g, uint32_t v, uint32_t rgb)
-{
-    for (uint32_t r = y; r < y + v && r < V; r++)
-        for (uint32_t c = x; c < x + g && c < G; c++) ekran[r * G + c] = rgb;
-}
-void harf(uint32_t x, uint32_t y, uint32_t kod, uint32_t rgb)
-{
-    const uint8_t* g = glif(kod);
-    for (uint32_t r = 0; r < YAZI_Y * K; r++)
-        for (uint32_t c = 0; c < YAZI_G * K; c++)
-            if (g[r / K] >> (YAZI_G - 1 - c / K) & 1) ekran[(y + K + r) * G + x + c] = rgb;
-}
-uint32_t harf_sayisi(const char* s)
-{
-    uint32_t n = 0;
-    while (*s) {
-        utf8(s);
-        n++;
-    }
-    return n;
-}
-uint32_t yazi(uint32_t x, uint32_t y, const char* s, uint32_t rgb, uint32_t sinir)
-{
-    const uint32_t n = harf_sayisi(s), sigan = sinir > x ? (sinir - x) / HG : 0;
-    for (uint32_t i = 0; *s && i < sigan; i++) {
-        const uint32_t kod = utf8(s);
-        harf(x, y, i + 1 == sigan && n > sigan ? '~' : kod, rgb);
-        x += HG;
-    }
-    return x;
-}
+tuval::Tuval tv{ekran, G, V, K};
+using tuval::utf8;
+using tuval::harf_sayisi;
+void kutu(uint32_t x, uint32_t y, uint32_t g, uint32_t v, uint32_t rgb) { tuval::kutu(tv, x, y, g, v, rgb); }
+void harf(uint32_t x, uint32_t y, uint32_t kod, uint32_t rgb) { tuval::harf(tv, x, y, kod, rgb); }
+uint32_t yazi(uint32_t x, uint32_t y, const char* s, uint32_t rgb, uint32_t sinir) { return tuval::yazi(tv, x, y, s, rgb, sinir); }
 uint32_t ekle(char* h, uint32_t n, uint32_t azami, const char* s)
 {
     while (*s && n + 1 < azami) h[n++] = *s++;

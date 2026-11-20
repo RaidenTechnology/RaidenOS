@@ -5,6 +5,7 @@
 #include "../rt/esleme_ham.hpp"
 #include "../rt/ozellik_ham.hpp"
 #include "../rt/tls_sunucu.hpp"
+#include "../rt/tuval_ham.hpp"
 
 using namespace raiden;
 
@@ -83,6 +84,59 @@ cihaz::Bilgi bagli;
 ozellik::Durum oz;
 bool sessiz_istek, terminal = true, cikis_istendi;
 
+constexpr uint32_t PG = 640, PV = 432, OLAY_SATIRI = 4, OLAY_ENI = 64;
+constexpr uint32_t P_ZEMIN = 0x12121E, P_KIRMIZI = 0xFF2D4B, P_YAZI = 0xF0E6E6, P_SONUK = 0x8699BA, P_CAMGOBEGI = 0x7FF5FF, P_UYARI = 0xFF8A9A, P_CIZGI = 0x2F2950;
+uint32_t ekran[PG * PV];
+tuval::Tuval tv{ekran, PG, PV, 2};
+long pencere;
+bool kirli;
+char olaylar[OLAY_SATIRI][OLAY_ENI];
+uint32_t olay_bas, olay_adet;
+char olay_satiri[OLAY_ENI];
+uint32_t olay_n;
+
+void olay_bitir()
+{
+    static constexpr char ON[] = "airblade: ";
+    const char* s = olay_satiri;
+    olay_satiri[olay_n] = 0;
+    uint32_t i = 0;
+    while (ON[i] && s[i] == ON[i]) i++;
+    if (!ON[i]) s += i;
+    char* hedef = olaylar[(olay_bas + olay_adet) % OLAY_SATIRI];
+    if (olay_adet == OLAY_SATIRI) olay_bas = (olay_bas + 1) % OLAY_SATIRI;
+    else olay_adet++;
+    uint32_t n = 0;
+    while (s[n] && n + 1 < OLAY_ENI) {
+        hedef[n] = s[n];
+        n++;
+    }
+    hedef[n] = 0;
+    olay_n = 0;
+    kirli = true;
+}
+
+void bildir(const char* s)
+{
+    yaz(s);
+    for (; *s; s++) {
+        if (*s == '\n') olay_bitir();
+        else if (olay_n + 1 < OLAY_ENI) olay_satiri[olay_n++] = *s;
+    }
+}
+
+void bildir_sayi(uint64_t d)
+{
+    char b[24];
+    uint32_t i = sizeof b - 1;
+    b[i] = 0;
+    do {
+        b[--i] = static_cast<char>('0' + d % 10);
+        d /= 10;
+    } while (d);
+    bildir(b + i);
+}
+
 void kayit(const char* olay, const char* ad = nullptr, int64_t boy = -1)
 {
     char m[DENETIM_METIN_AZAMI];
@@ -135,9 +189,9 @@ bool kod_yenile()
     for (int i = 0; i < 16; i++) {
         if (rastgele(r, sizeof r) != sizeof r) break;
         if (esleme::kod_kur(es, r)) {
-            yaz("airblade: esleme kodu ");
-            yaz(es.kod);
-            yaz("\n");
+            bildir("airblade: esleme kodu ");
+            bildir(es.kod);
+            bildir("\n");
             return true;
         }
     }
@@ -381,9 +435,9 @@ uint16_t indir(const char* kodlu)
     }
     dosya_kapat(t);
     kayit(kalan ? "indirme yarida" : "indirildi", ad, kalan ? -1 : static_cast<int64_t>(g.boy));
-    yaz(kalan ? "airblade: indirme yarida kaldi " : "airblade: indirildi ");
-    yaz(ad);
-    yaz("\n");
+    bildir(kalan ? "airblade: indirme yarida kaldi " : "airblade: indirildi ");
+    bildir(ad);
+    bildir("\n");
     return 200;
 }
 
@@ -415,17 +469,17 @@ uint16_t yukle(int32_t s, const char* kodlu)
     if (!iyi || kalan) {
         dosya_sil(yol, yn);
         kayit("yukleme yarida", ad);
-        yaz("airblade: yukleme yarida kaldi ");
-        yaz(ad);
-        yaz("\n");
+        bildir("airblade: yukleme yarida kaldi ");
+        bildir(ad);
+        bildir("\n");
         return iyi ? ileti(408, "Gövde eksik geldi.") : ileti(507, "Diske yazılamadı.");
     }
     kayit("yuklendi", ad, istek.govde_boy);
-    yaz("airblade: yuklendi ");
-    yaz(ad);
-    yaz(" ");
-    yaz_sayi(istek.govde_boy);
-    yaz("\n");
+    bildir("airblade: yuklendi ");
+    bildir(ad);
+    bildir(" ");
+    bildir_sayi(istek.govde_boy);
+    bildir("\n");
     return ileti(201, "Yüklendi.");
 }
 
@@ -474,25 +528,25 @@ uint16_t esle(int32_t s)
         y.ekle("; Path=/; Secure; HttpOnly; SameSite=Strict\r\nLocation: /\r\n");
         y.ekle("", 1);
         kayit("eslendi");
-        yaz("airblade: cihaz eslendi\n");
+        bildir("airblade: cihaz eslendi\n");
         const uint16_t r = y.tasti ? metin(500) : yolla(303, nullptr, "", 0, ek);
         kripto::sil(ek, sizeof ek);
         return r;
     }
     case esleme::SONUC_YANLIS:
         kayit("yanlis kod");
-        yaz("airblade: yanlis kod\n");
+        bildir("airblade: yanlis kod\n");
         uyu(1000);
         return esleme_sayfasi(403, "Kod yanlış.");
     case esleme::SONUC_YENI_KOD:
         kayit("yanlis kod, kod yenilendi");
-        yaz("airblade: yanlis kod, kod yenilendi\n");
+        bildir("airblade: yanlis kod, kod yenilendi\n");
         uyu(1000);
         kod_yenile();
         return esleme_sayfasi(403, "Kod üç kez yanlış girildi; ekrandaki yeni kodu gir.");
     case esleme::SONUC_KILITLI:
         kayit("kilitliyken deneme");
-        yaz("airblade: esleme kilitli\n");
+        bildir("airblade: esleme kilitli\n");
         return esleme_sayfasi(423, nullptr);
     case esleme::SONUC_ESLENMIS:
         break;
@@ -506,7 +560,7 @@ uint16_t cihaz_al(int32_t s)
     cihaz::Bilgi b;
     if (!cihaz::coz(ham + s, istek.govde_boy, b)) {
         kayit("cihaz bilgisi bozuk");
-        yaz("airblade: cihaz bilgisi bozuk\n");
+        bildir("airblade: cihaz bilgisi bozuk\n");
         return ileti(400, "Cihaz bilgisi geçersiz.");
     }
     bagli = b;
@@ -518,9 +572,9 @@ uint16_t cihaz_al(int32_t s)
     y = {m, 0, sizeof m - 1, false};
     cihaz::satir_yaz(y, bagli);
     m[y.n] = 0;
-    yaz("airblade: cihaz ");
-    yaz(m);
-    yaz("\n");
+    bildir("airblade: cihaz ");
+    bildir(m);
+    bildir("\n");
     return ileti(200, "Kaydedildi.");
 }
 
@@ -530,9 +584,9 @@ void ozellik_listele()
     http::Yazici y{m, 0, sizeof m - 1, false};
     ozellik::liste_yaz(y, oz);
     m[y.n] = 0;
-    yaz("airblade: ozellikler ");
-    yaz(m);
-    yaz("\n");
+    bildir("airblade: ozellikler ");
+    bildir(m);
+    bildir("\n");
 }
 
 void ozellik_kayit(const char* ad, const char* olay)
@@ -544,9 +598,9 @@ void ozellik_kayit(const char* ad, const char* olay)
     y.ekle(olay);
     m[y.n] = 0;
     kayit(m);
-    yaz("airblade: ");
-    yaz(m);
-    yaz("\n");
+    bildir("airblade: ");
+    bildir(m);
+    bildir("\n");
 }
 
 uint16_t ozellik_al(int32_t s)
@@ -555,7 +609,7 @@ uint16_t ozellik_al(int32_t s)
     ozellik::Rapor r;
     if (!ozellik::coz(ham + s, istek.govde_boy, r)) {
         kayit("ozellik raporu bozuk");
-        yaz("airblade: ozellik raporu bozuk\n");
+        bildir("airblade: ozellik raporu bozuk\n");
         return ileti(400, "Özellik raporu geçersiz.");
     }
     const bool ilk = !oz.var;
@@ -568,7 +622,7 @@ uint16_t ozellik_al(int32_t s)
     case ozellik::S_REDDETTI: ozellik_kayit(ad, "istegi reddedildi"); break;
     case ozellik::S_ESKI:
         kayit("ozellik eski onay");
-        yaz("airblade: ozellik eski onay\n");
+        bildir("airblade: ozellik eski onay\n");
         break;
     case ozellik::S_YOK: break;
     }
@@ -580,6 +634,8 @@ uint16_t ozellik_al(int32_t s)
     ozellik::cevap_yaz(y, oz);
     return yolla(200, JSON, sayfa, y.n);
 }
+
+void ozellik_degistir(uint8_t ad, bool ac);
 
 void terminal_isle(const char* s, uint32_t n)
 {
@@ -594,27 +650,153 @@ void terminal_isle(const char* s, uint32_t n)
         cikis_istendi = true;
         return;
     case ozellik::K_YANLIS:
-        yaz("airblade: komutlar: ozellikler, fener|sessiz|rahatsiz ac|kapat, cik\n");
+        bildir("airblade: komutlar: ozellikler, fener|sessiz|rahatsiz ac|kapat, cik\n");
         return;
     case ozellik::K_DEGISTIR: break;
     }
+    ozellik_degistir(ad, ac);
+}
+
+void kod_yenile_iste()
+{
+    if (es.eslendi) {
+        bildir("airblade: zaten eslendi, yeni kod gerekmez\n");
+        return;
+    }
+    if (es.kilitli) {
+        bildir("airblade: esleme kilitli, AirBlade'i yeniden baslatin\n");
+        return;
+    }
+    kayit("kod elle yenilendi");
+    kod_yenile();
+}
+
+uint32_t yazi(uint32_t x, uint32_t y, uint32_t k, const char* s, uint32_t rgb)
+{
+    tv.k = k;
+    return tuval::yazi(tv, x, y, s, rgb, PG - 12);
+}
+
+const char* ozellik_gorunur(uint8_t d)
+{
+    switch (d) {
+    case ozellik::D_KAPALI: return "kapalı";
+    case ozellik::D_ACIK: return "açık";
+    case ozellik::D_YOK: return "yok";
+    }
+    return "?";
+}
+
+void ciz()
+{
+    kirli = false;
+    tuval::kutu(tv, 0, 0, PG, PV, P_ZEMIN);
+    yazi(12, 6, 3, "AirBlade", P_KIRMIZI);
+    yazi(PG - 12 - 13 * 12, 16, 2, "8443, TLS 1.3", P_SONUK);
+    if (es.eslendi) {
+        yazi(12, 52, 2, "Durum", P_SONUK);
+        yazi(12, 76, 5, "Eşlendi", P_CAMGOBEGI);
+    } else if (es.kilitli || !es.kodlu) {
+        yazi(12, 52, 2, "Durum", P_SONUK);
+        yazi(12, 76, 5, "Kilitli", P_UYARI);
+    } else {
+        yazi(12, 52, 2, "Eşleme kodu: telefonda https://<adres>:8443", P_SONUK);
+        yazi(12, 76, 5, es.kod, P_YAZI);
+    }
+    yazi(12, 142, 1, "Sertifika parmak izi (SHA-256), tarayıcıdakiyle karşılaştırın", P_SONUK);
+    char m[160];
+    uint32_t n = 0;
+    for (uint32_t i = 0; iz[i]; i++) {
+        if (i == 47) {
+            m[n] = 0;
+            yazi(12, 154, 1, m, P_CAMGOBEGI);
+            n = 0;
+        } else if (n + 1 < sizeof m) {
+            m[n++] = iz[i];
+        }
+    }
+    m[n] = 0;
+    yazi(12, 166, 1, m, P_CAMGOBEGI);
+    yazi(12, 188, 2, yazilabilir ? "Yükleme: açık, /disk/airblade" : "Yükleme: kapalı (+yaz izni yok)", P_YAZI);
+    http::Yazici y{m, 0, sizeof m - 1, false};
+    y.ekle("Cihaz: ");
+    if (bagli.var) {
+        y.ekle(cihaz::tur_adi(bagli.tur));
+        y.ekle(", ");
+        y.ekle(bagli.sistem);
+        y.ekle(", ");
+        y.ekle(bagli.tarayici);
+    } else {
+        y.ekle(es.eslendi ? "bilgi bekleniyor" : "bağlı değil");
+    }
+    m[y.n] = 0;
+    yazi(12, 212, 2, m, P_YAZI);
+    y = {m, 0, sizeof m - 1, false};
+    if (oz.var) {
+        static constexpr const char* GORUNEN[ozellik::OZELLIK_SAYISI] = {"Fener ", "Sessiz ", "Rahatsız etme "};
+        for (uint32_t i = 0; i < ozellik::OZELLIK_SAYISI; i++) {
+            if (i) y.ekle(", ");
+            y.ekle(GORUNEN[i]);
+            y.ekle(ozellik_gorunur(oz.deger[i]));
+        }
+        if (oz.bekliyor) y.ekle(" ...");
+    } else {
+        y.ekle("Özellikler: yardımcı uygulama bağlı değil");
+    }
+    m[y.n] = 0;
+    yazi(12, 236, 2, m, P_YAZI);
+    tuval::kutu(tv, 12, 266, PG - 24, 1, P_CIZGI);
+    yazi(12, 272, 2, "Son olaylar", P_SONUK);
+    for (uint32_t i = 0; i < olay_adet; i++) yazi(12, 296 + i * 24, 2, olaylar[(olay_bas + i) % OLAY_SATIRI], P_YAZI);
+    tuval::kutu(tv, 12, 394, PG - 24, 1, P_CIZGI);
+    yazi(12, 402, 2, "R yeni kod  F fener  S sessiz  D rahatsız  Esc çık", P_SONUK);
+    kripto::sil(m, sizeof m);
+    pencere_ciz(pencere, 0, 0, PG, PV, ekran);
+}
+
+void pencere_isle()
+{
+    if (pencere <= 0) return;
+    for (uint32_t i = 0; i < PENCERE_OLAY_AZAMI && !cikis_istendi; i++) {
+        PencereOlayi o;
+        const long r = pencere_olay(pencere, &o, 0);
+        if (r == HATA_TANITICI) {
+            pencere = 0;
+            cikis_istendi = true;
+            return;
+        }
+        if (r <= 0) break;
+        if (o.tur != OLAY_TUS) continue;
+        const uint32_t c = static_cast<uint32_t>(o.deger) | 0x20;
+        if (o.deger == 0x1B) cikis_istendi = true;
+        else if (c == 'r') kod_yenile_iste();
+        else if (c == 'f' || c == 's' || c == 'd') {
+            const uint8_t ad = c == 'f' ? ozellik::O_FENER : c == 's' ? ozellik::O_SESSIZ : ozellik::O_RAHATSIZ;
+            ozellik_degistir(ad, oz.deger[ad] != ozellik::D_ACIK);
+        }
+    }
+    if (kirli && pencere > 0) ciz();
+}
+
+void ozellik_degistir(uint8_t ad, bool ac)
+{
     const char* adi = ozellik::ADLAR[ad];
     switch (ozellik::iste(oz, ad, ac)) {
     case ozellik::I_BAGLI_DEGIL:
-        yaz("airblade: yardimci uygulama bagli degil\n");
+        bildir("airblade: yardimci uygulama bagli degil\n");
         return;
     case ozellik::I_DESTEK_YOK:
-        yaz("airblade: ");
-        yaz(adi);
-        yaz(" bu cihazda yok ya da izin verilmedi\n");
+        bildir("airblade: ");
+        bildir(adi);
+        bildir(" bu cihazda yok ya da izin verilmedi\n");
         return;
     case ozellik::I_ZATEN:
-        yaz("airblade: ");
-        yaz(adi);
-        yaz(ac ? " zaten acik\n" : " zaten kapali\n");
+        bildir("airblade: ");
+        bildir(adi);
+        bildir(ac ? " zaten acik\n" : " zaten kapali\n");
         return;
     case ozellik::I_YERINE:
-        yaz("airblade: bekleyen istegin yerine geciyor\n");
+        bildir("airblade: bekleyen istegin yerine geciyor\n");
         break;
     case ozellik::I_TAMAM: break;
     }
@@ -638,7 +820,7 @@ void terminal_oku()
         }
         const bool tam = satir[n - 1] == '\n';
         if (!tasan && tam) terminal_isle(satir, static_cast<uint32_t>(n));
-        else if (tam) yaz("airblade: satir cok uzun\n");
+        else if (tam) bildir("airblade: satir cok uzun\n");
         tasan = !tam;
     }
 }
@@ -714,7 +896,7 @@ void hizmet(long t)
 {
     if (!kripto::tls_kabul(sun, t, gizli, sert, sert_boy, 10000)) {
         kayit("tls reddedildi");
-        yaz("airblade: el sikisma reddedildi\n");
+        bildir("airblade: el sikisma reddedildi\n");
         return;
     }
     const int32_t s = istek_oku();
@@ -723,17 +905,17 @@ void hizmet(long t)
     sessiz_istek = false;
     const uint16_t kod = isle(s);
     if (sessiz_istek) return;
-    yaz("airblade: istek ");
-    yaz_sayi(istek_sayisi);
+    bildir("airblade: istek ");
+    bildir_sayi(istek_sayisi);
     if (s > 0) {
-        yaz(istek.yontem == http::YONTEM_GET ? " GET " : " POST ");
-        yaz(istek.yol);
+        bildir(istek.yontem == http::YONTEM_GET ? " GET " : " POST ");
+        bildir(istek.yol);
     } else {
-        yaz(" bozuk");
+        bildir(" bozuk");
     }
-    yaz(" -> ");
-    yaz_sayi(kod);
-    yaz("\n");
+    bildir(" -> ");
+    bildir_sayi(kod);
+    bildir("\n");
 }
 
 }
@@ -741,7 +923,16 @@ void hizmet(long t)
 extern "C" long ana(long argc, char** argv)
 {
     long adet = -1;
-    if (argc == 2) {
+    if (argc == 2 && ayni(argv[1], "pencere")) {
+        pencere = pencere_ac("AirBlade", 8, PG, PV);
+        if (pencere <= 0) {
+            bildir("airblade: pencere acilamadi: ");
+            bildir(hata_metni(pencere));
+            bildir("\n");
+            return 1;
+        }
+        terminal = false;
+    } else if (argc == 2) {
         adet = 0;
         for (const char* p = argv[1]; *p; p++) {
             if (*p < '0' || *p > '9' || adet > 1000) return 1;
@@ -753,36 +944,37 @@ extern "C" long ana(long argc, char** argv)
     }
     const long d = tcp_dinle(8443);
     if (d == HATA_IZIN) {
-        yaz("airblade: +dinle izni gerekli\n");
+        bildir("airblade: +dinle izni gerekli\n");
         return 1;
     }
     if (d < 0) {
-        yaz("airblade: 8443 acilamadi: ");
-        yaz(hata_metni(d));
-        yaz("\n");
+        bildir("airblade: 8443 acilamadi: ");
+        bildir(hata_metni(d));
+        bildir("\n");
         return 3;
     }
     if (yetenekler() & YET_YAZ) {
         const long k = dizin_olustur(KLASOR, sizeof KLASOR - 1);
         yazilabilir = k == 0 || k == HATA_VAR;
         if (!yazilabilir) {
-            yaz("airblade: /disk/airblade acilamadi: ");
-            yaz(hata_metni(k));
-            yaz("\n");
+            bildir("airblade: /disk/airblade acilamadi: ");
+            bildir(hata_metni(k));
+            bildir("\n");
         }
     }
-    yaz(yazilabilir ? "airblade: yukleme acik, /disk/airblade\n" : "airblade: yukleme kapali\n");
+    bildir(yazilabilir ? "airblade: yukleme acik, /disk/airblade\n" : "airblade: yukleme kapali\n");
     if (!anahtar_kur() || !kod_yenile()) return 2;
-    yaz("airblade: parmak izi ");
-    yaz(iz);
-    yaz("\nairblade: 8443 dinleniyor\n");
+    bildir("airblade: parmak izi ");
+    bildir(iz);
+    bildir("\nairblade: 8443 dinleniyor\n");
     kayit(yazilabilir ? "acildi, yukleme acik" : "acildi, yukleme kapali");
     baslangic = saat_ms();
     for (long i = 0; (adet < 0 || i < adet) && !cikis_istendi;) {
         terminal_oku();
+        pencere_isle();
         if (cikis_istendi) break;
         uint64_t uc = 0;
-        const long t = tcp_kabul(d, terminal ? 200 : 60000, &uc);
+        const long t = tcp_kabul(d, terminal || pencere > 0 ? 200 : 60000, &uc);
         if (t == HATA_ZAMAN_ASIMI) continue;
         if (t < 0) return 4;
         i++;
@@ -798,6 +990,9 @@ extern "C" long ana(long argc, char** argv)
     kripto::sil(&bagli, sizeof bagli);
     kripto::sil(&oz, sizeof oz);
     kripto::sil(gizli, sizeof gizli);
-    yaz("airblade: bitti\n");
+    if (pencere > 0) pencere_kapat(pencere);
+    kripto::sil(ekran, sizeof ekran);
+    kripto::sil(olaylar, sizeof olaylar);
+    bildir("airblade: bitti\n");
     return 0;
 }
