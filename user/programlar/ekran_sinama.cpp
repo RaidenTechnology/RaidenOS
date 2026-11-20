@@ -18,6 +18,7 @@ long izinsiz()
     if (pencere_kapat(1) != HATA_IZIN) return 23;
     PencereOlayi o;
     if (pencere_olay(1, &o, 0) != HATA_IZIN) return 29;
+    if (belge_ac("/a.rai", 6) != HATA_IZIN) return 38;
     yaz("ekran_sinama: izin yok dogru\n");
     return 0;
 }
@@ -33,6 +34,8 @@ long izinli(bool kal)
     if (pencere_ac(ad, 5, PENCERE_KENAR_AZAMI, PENCERE_KENAR_AZAMI) != HATA_DEGER) return 8;
     if (pencere_ac(ad, 5, 8, V) != HATA_DEGER) return 9;
     if (pencere_ac(ad, 5, (1ul << 32) + G, V) != HATA_DEGER || pencere_ac(ad, 5, G, (1ul << 32) + V) != HATA_DEGER) return 26;
+    if (belge_ac("/yok.rai", 8) != HATA_YOK || belge_ac("/", 1) != HATA_DIZIN || belge_ac("/prog/rs", 8) != HATA_DEGER) return 40;
+    if (belge_ac("/prog/rs\0.rai", 13) != HATA_DEGER || belge_ac(reinterpret_cast<const char*>(CEKIRDEK), 5) != HATA_ADRES || belge_ac(ad, 0) != HATA_DEGER) return 41;
     const long a = pencere_ac("ciz\x1b[31m", 8, G, V);
     if (a <= 0) return 10;
     const long b = pencere_ac(ad, 5, 64, 16);

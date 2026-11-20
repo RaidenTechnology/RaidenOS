@@ -623,6 +623,21 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       `gecmisk` (klavye) senaryoları
 - [x] ScarletQuartz yolu: argümanla ya da "Taranacak yol:" istemiyle verilen yol aynı biçimde düzeltilir (başta `/`
       yoksa eklenir, çift ve sondaki `/` atılır); `.`/`..` gibi geçersiz yollar "tam yol yazin" iletisiyle reddedilir
+- [x] RaidenIDE, ilk dilim (`user/programlar/raidenide.cpp`): kod dosyaları sistemde RaidenIDE ile açılır. Gezginde
+      bir dosyaya Enter ya da ikinci tık önce `belge_ac` çağrısını dener: çekirdek uzantıya bakar (`.rai`, `.cpp`,
+      `.hpp`, `.cc`, `.c`, `.h`, `.inc`, `.py`, `.rs`, `.js`, `.ts`, `.java`, `.ps1`, `.sh`, `.s`, `.asm`; büyük
+      küçük harf fark etmez) ve `raidenide <yol>` sürecini başlatır. Yeni sürecin izinleri açanınkiyle kesişir
+      (yalnızca `+ekran` ve `+yaz`); açan `+yaz` taşımıyorsa düzenleyici salt okunur açılır, izin yükselmez. Kod
+      dışındaki dosyalar eskisi gibi önizlenir. Düzenleyici boyutlanır pencerede satır numaraları, etkin satır vurgusu
+      ve RaidenScript, C ailesi, Python, kabuk renklendirmesi gösterir; ok tuşları, Home/End (Ctrl ile dosya başı/sonu),
+      PgUp/PgDn, fare tıklaması ve tekerlek; Enter girintiyi korur, `:` (RaidenScript, Python) ya da `{` ile biten
+      satırdan sonra dört boşluk ekler; Tab dört boşluk, boşlukların içindeki geri silme bir girinti adımı siler.
+      Ctrl+S kaydeder (CRLF dosyalar CRLF kalır, olmayan dosya yeni oluşturulur), Esc çıkar; kaydedilmemiş
+      değişiklik varsa ikinci Esc ister. Sınır 256 KB, ikili dosya açılmaz. Doğrudan:
+      `calistir +ekran +yaz raidenide /disk/a.rai`. `raidenide` senaryosu gezginden açmayı, kaydedilen baytları
+      disk imajından, salt okunur kipi ve renklendirmeyi piksel düzeyinde sınar
+- [ ] RaidenIDE, sonraki dilim: RaidenIDE'deki kural tabanlı ipuçları (kapanmamış parantezin açıldığı yer, başka
+      dillerden kaçan kalıplar, benzer ad önerisi), `.rai` dosyasını düzenleyiciden çalıştırma
 - [ ] Dosya gezgini, sonraki dilim: yeni klasör oluşturma
 
 ## Derleme ve çalıştırma

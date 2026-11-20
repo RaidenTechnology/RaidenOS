@@ -13,7 +13,6 @@ constexpr uint32_t GIRDI_AZAMI = 256, BOY_ENI = 7 * HG, KAYDIRMA_ENI = 4;
 constexpr uint32_t ONIZLEME_AZAMI = 16384, ONALTI_SATIR = 8, ONALTI_YAZI = 5 + 3 * ONALTI_SATIR;
 constexpr uint32_t ZEMIN = 0x12121E, ZEMIN_IKI = 0x17171F, SECILI = 0x961420, YOL_ZEMINI = 0x30161C, DURUM_ZEMINI = 0x1A0E16;
 constexpr uint32_t YAZI = 0xF0E6E6, DIZIN = 0xFF6050, SONUK = 0x70707C, KAYDIRMA = 0x5A3040;
-constexpr uint32_t TUS_SAYFA_YUKARI = 0x149, TUS_SAYFA_ASAGI = 0x151, TUS_BAS = 0x147, TUS_SON = 0x14F;
 constexpr char ONALTI[] = "0123456789ABCDEF";
 
 uint32_t G, V, LISTE, SATIR_HARF;
@@ -651,7 +650,20 @@ void ac()
     if (!adet) return;
     const DizinGirdisi& g = girdiler[secili];
     if (!g.dizin) {
-        onizle();
+        char tam[YOL_AZAMI];
+        const uint32_t n = birlestir(tam, g.ad);
+        const long k = n ? belge_ac(tam, n) : HATA_DEGER;
+        if (k == HATA_DEGER) onizle();
+        else if (k < 0) hata(g.ad, k);
+        else {
+            r_ekle("gezgin: raidenide ile acildi ");
+            r_ekle(tam);
+            r_ekle(" (surec ");
+            r_sayi(static_cast<uint64_t>(k));
+            r_ekle(")");
+            r_bitir();
+            ekle(durum, ekle(durum, 0, sizeof durum, "RaidenIDE'de açıldı: "), sizeof durum, g.ad);
+        }
         return;
     }
     if (ust_mu(g)) {

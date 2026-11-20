@@ -1,0 +1,626 @@
+#include "../rt/raiden.hpp"
+#include "../rt/tuval_ham.hpp"
+
+using namespace raiden;
+
+namespace {
+
+using tuval::YAZI_G;
+using tuval::YAZI_Y;
+constexpr uint32_t K = 2, HG = (YAZI_G + 1) * K, SY = (YAZI_Y + 2) * K;
+constexpr uint32_t ILK_G = 720, ILK_V = 20 * SY, NUMARA_HANE = 4, OLUK = (NUMARA_HANE + 1) * HG, KENAR = 4, SEKME = 4;
+constexpr uint32_t METIN_AZAMI = 256 * 1024, PARCA = 4096, YOK = ~0u;
+constexpr uint64_t sayfala(uint64_t b) { return (b + 4095) & ~4095ull; }
+constexpr uint64_t METIN_YERI = sayfala(METIN_AZAMI + 2), DIZIN_YERI = sayfala((METIN_AZAMI + 2) * 4ull);
+constexpr uint32_t ZEMIN = 0x12121E, SATIR_ZEMINI = 0x1C1A2A, OLUK_ZEMINI = 0x0E0E16, UST_ZEMIN = 0x30161C, DURUM_ZEMINI = 0x1A0E16;
+constexpr uint32_t YAZI = 0xF0E6E6, SONUK = 0x70707C, IMLEC = 0xFF4050, UYARI = 0xFFB040;
+constexpr uint32_t R_ANAHTAR = 0xFF6050, R_SABIT = 0xFFA040, R_YERLESIK = 0x60C8FF, R_METIN = 0x8CD878, R_SAYI = 0xE8C860, R_YORUM = 0x6C7088;
+
+constexpr const char* RAI_ANAHTAR[] = {"if", "elif", "else", "while", "for", "break", "continue", "return", "try", "catch", "finally", "throw", "pass", "await", "async",
+                                       "and", "or", "not", "is", "in", "as", "fn", "class", "trait", "view", "import", "include"};
+constexpr const char* RAI_SABIT[] = {"true", "false", "nil", "self", "super", "outer"};
+constexpr const char* RAI_YERLESIK[] = {"print", "len", "type", "range", "assert", "int", "float", "str", "bool", "Error"};
+constexpr const char* C_ANAHTAR[] = {"if", "else", "for", "while", "do", "switch", "case", "default", "break", "continue", "return", "goto", "struct", "class", "enum",
+                                     "union", "namespace", "using", "typedef", "template", "typename", "public", "private", "protected", "virtual", "override",
+                                     "static", "const", "constexpr", "inline", "extern", "volatile", "auto", "void", "char", "short", "int", "long", "unsigned",
+                                     "signed", "float", "double", "bool", "new", "delete", "sizeof", "operator", "try", "catch", "throw", "import", "package",
+                                     "interface", "extends", "implements", "final", "function", "var", "let", "fn", "mut", "impl", "pub", "use", "match", "mod",
+                                     "trait", "where", "loop", "in", "as"};
+constexpr const char* C_SABIT[] = {"true", "false", "nullptr", "NULL", "null", "this", "self", "undefined"};
+constexpr const char* PY_ANAHTAR[] = {"def", "class", "if", "elif", "else", "while", "for", "in", "return", "import", "from", "as", "try", "except", "finally",
+                                      "raise", "with", "lambda", "pass", "break", "continue", "and", "or", "not", "is", "yield", "global", "nonlocal", "assert",
+                                      "del", "async", "await"};
+constexpr const char* PY_SABIT[] = {"None", "True", "False", "self"};
+constexpr const char* PY_YERLESIK[] = {"print", "len", "range", "int", "str", "float", "list", "dict", "set", "tuple", "open", "type", "isinstance",
+                                       "enumerate", "zip", "map", "filter", "sorted", "sum", "min", "max", "abs", "input"};
+constexpr const char* KABUK_ANAHTAR[] = {"if", "then", "else", "elif", "elseif", "fi", "for", "foreach", "while", "do", "done", "case", "esac", "function",
+                                         "param", "return", "switch", "break", "continue", "in", "try", "catch", "finally", "throw", "begin", "process", "end", "exit"};
+
+struct Liste {
+    const char* const* s;
+    uint32_t n;
+};
+template <uint32_t N> constexpr Liste liste(const char* const (&l)[N]) { return {l, N}; }
+struct Dil {
+    const char* ad;
+    Liste anahtar, sabit, yerlesik;
+    char yorum;
+    bool iki_nokta;
+};
+constexpr Dil DUZ{"düz metin", {}, {}, {}, 0, false};
+constexpr Dil RAI{"RaidenScript", liste(RAI_ANAHTAR), liste(RAI_SABIT), liste(RAI_YERLESIK), '#', true};
+constexpr Dil C_AILESI{"C ailesi", liste(C_ANAHTAR), liste(C_SABIT), {}, '/', false};
+constexpr Dil PY{"Python", liste(PY_ANAHTAR), liste(PY_SABIT), liste(PY_YERLESIK), '#', true};
+constexpr const char* C_UZANTI[] = {".c", ".h", ".cc", ".cpp", ".hpp", ".inc", ".rs", ".js", ".ts", ".java"};
+constexpr Dil KABUK{"kabuk", liste(KABUK_ANAHTAR), {}, {}, '#', false};
+
+uint8_t* metin;
+uint32_t* satir_bas;
+uint32_t* ekran;
+uint32_t boy, satir_adet, imlec, ust, sol, istenen = YOK;
+uint32_t G, V, SATIR, SUTUN;
+bool degisti, crlf, cikis_onay, yazilabilir, yeni;
+const Dil* dil = &DUZ;
+const char* yol;
+uint64_t yol_boy;
+long pencere;
+char durum[96];
+uint32_t durum_rengi = SONUK;
+
+tuval::Tuval tv{nullptr, 0, 0, K};
+void kutu(uint32_t x, uint32_t y, uint32_t g, uint32_t v, uint32_t rgb) { tuval::kutu(tv, x, y, g, v, rgb); }
+uint32_t yazi(uint32_t x, uint32_t y, const char* s, uint32_t rgb, uint32_t sinir) { return tuval::yazi(tv, x, y, s, rgb, sinir); }
+uint32_t ekle(char* h, uint32_t n, uint32_t azami, const char* s)
+{
+    while (*s && n + 1 < azami) h[n++] = *s++;
+    h[n] = 0;
+    return n;
+}
+uint32_t sayi_ekle(char* h, uint32_t n, uint32_t azami, uint64_t d)
+{
+    char t[21];
+    uint32_t i = 0;
+    do {
+        t[i++] = static_cast<char>('0' + d % 10);
+        d /= 10;
+    } while (d);
+    while (i && n + 1 < azami) h[n++] = t[--i];
+    h[n] = 0;
+    return n;
+}
+void mesaj(const char* m, uint32_t renk = SONUK)
+{
+    ekle(durum, 0, sizeof durum, m);
+    durum_rengi = renk;
+}
+const char* neden(long h)
+{
+    switch (h) {
+    case HATA_YER: return "dosya cok buyuk";
+    case HATA_DEGER: return "ikili ya da gecersiz dosya";
+    case HATA_MESGUL: return "dosya baska bir surecte acik";
+    default: return hata_metni(h);
+    }
+}
+void bildir(const char* a, const char* b = "", uint64_t sayi = YOK, const char* c = "")
+{
+    char t[YOL_AZAMI + 96];
+    uint32_t n = ekle(t, 0, sizeof t, "raidenide: ");
+    n = ekle(t, n, sizeof t, a);
+    n = ekle(t, n, sizeof t, b);
+    if (sayi != YOK) n = sayi_ekle(t, n, sizeof t, sayi);
+    n = ekle(t, n, sizeof t, c);
+    ekle(t, n, sizeof t, "\n");
+    yaz(t);
+}
+
+bool obek_en_az(uint64_t gereken)
+{
+    const uint64_t var = static_cast<uint64_t>(obek_buyut(0)) - OBEK_TABAN;
+    for (uint64_t eksik = gereken > var ? gereken - var : 0; eksik;) {
+        const uint64_t parca = eksik < OBEK_PARCA_AZAMI ? eksik : OBEK_PARCA_AZAMI;
+        if (obek_buyut(parca) < 0) return false;
+        eksik -= parca;
+    }
+    return true;
+}
+bool boyut_kur(uint32_t g, uint32_t v)
+{
+    if (g < OLUK + KENAR + 16 * HG || v < 4 * SY) return false;
+    if (!obek_en_az(METIN_YERI + DIZIN_YERI + sayfala(static_cast<uint64_t>(g) * v * sizeof(uint32_t)))) return false;
+    ekran = reinterpret_cast<uint32_t*>(OBEK_TABAN + METIN_YERI + DIZIN_YERI);
+    G = g;
+    V = v;
+    SATIR = v / SY - 2;
+    SUTUN = (g - OLUK - KENAR) / HG;
+    tv = {ekran, G, V, K};
+    return true;
+}
+
+void dizinle()
+{
+    satir_adet = 1;
+    satir_bas[0] = 0;
+    for (uint32_t i = 0; i < boy; i++)
+        if (metin[i] == '\n') satir_bas[satir_adet++] = i + 1;
+    satir_bas[satir_adet] = boy + 1;
+    metin[boy] = 0;
+}
+uint32_t satir_sonu(uint32_t s) { return satir_bas[s + 1] - 1; }
+uint32_t satiri(uint32_t o)
+{
+    uint32_t a = 0, b = satir_adet;
+    while (b - a > 1) {
+        const uint32_t m = (a + b) / 2;
+        if (satir_bas[m] <= o) a = m;
+        else b = m;
+    }
+    return a;
+}
+bool devam(uint8_t c) { return (c & 0xC0) == 0x80; }
+uint32_t onceki(uint32_t o)
+{
+    if (!o) return 0;
+    do o--;
+    while (o && devam(metin[o]));
+    return o;
+}
+uint32_t sonraki(uint32_t o)
+{
+    if (o >= boy) return boy;
+    do o++;
+    while (o < boy && devam(metin[o]));
+    return o;
+}
+uint32_t ilerle(uint32_t c, uint8_t b) { return b == '\t' ? (c / SEKME + 1) * SEKME : c + 1; }
+uint32_t sutun(uint32_t bas, uint32_t son)
+{
+    uint32_t c = 0;
+    for (uint32_t o = bas; o < son; o = sonraki(o)) c = ilerle(c, metin[o]);
+    return c;
+}
+uint32_t sutundaki(uint32_t s, uint32_t hedef)
+{
+    uint32_t o = satir_bas[s], c = 0;
+    const uint32_t son = satir_sonu(s);
+    while (o < son) {
+        const uint32_t y = ilerle(c, metin[o]);
+        if (y > hedef) break;
+        c = y;
+        o = sonraki(o);
+    }
+    return o;
+}
+
+bool koy(uint32_t o, const char* s, uint32_t n)
+{
+    if (boy + n > METIN_AZAMI) {
+        mesaj("dosya sınırı doldu (256 KB)", UYARI);
+        return false;
+    }
+    for (uint32_t i = boy; i > o; i--) metin[i - 1 + n] = metin[i - 1];
+    for (uint32_t i = 0; i < n; i++) metin[o + i] = static_cast<uint8_t>(s[i]);
+    boy += n;
+    degisti = true;
+    dizinle();
+    return true;
+}
+void cikar(uint32_t a, uint32_t b)
+{
+    if (a >= b) return;
+    for (uint32_t i = b; i < boy; i++) metin[a + i - b] = metin[i];
+    boy -= b - a;
+    degisti = true;
+    dizinle();
+}
+void kod_koy(uint32_t k)
+{
+    char b[4];
+    uint32_t n;
+    if (k < 0x80) {
+        b[0] = static_cast<char>(k);
+        n = 1;
+    } else if (k < 0x800) {
+        b[0] = static_cast<char>(0xC0 | k >> 6);
+        b[1] = static_cast<char>(0x80 | (k & 0x3F));
+        n = 2;
+    } else if (k < 0x10000) {
+        if (k >= 0xD800 && k < 0xE000) return;
+        b[0] = static_cast<char>(0xE0 | k >> 12);
+        b[1] = static_cast<char>(0x80 | (k >> 6 & 0x3F));
+        b[2] = static_cast<char>(0x80 | (k & 0x3F));
+        n = 3;
+    } else if (k < 0x110000) {
+        b[0] = static_cast<char>(0xF0 | k >> 18);
+        b[1] = static_cast<char>(0x80 | (k >> 12 & 0x3F));
+        b[2] = static_cast<char>(0x80 | (k >> 6 & 0x3F));
+        b[3] = static_cast<char>(0x80 | (k & 0x3F));
+        n = 4;
+    } else return;
+    if (koy(imlec, b, n)) imlec += n;
+}
+void sekme()
+{
+    const uint32_t c = sutun(satir_bas[satiri(imlec)], imlec), n = SEKME - c % SEKME;
+    const char bosluk[SEKME] = {' ', ' ', ' ', ' '};
+    if (koy(imlec, bosluk, n)) imlec += n;
+}
+void yeni_satir()
+{
+    const uint32_t bas = satir_bas[satiri(imlec)];
+    char t[1 + 64 + SEKME];
+    uint32_t n = 0;
+    t[n++] = '\n';
+    for (uint32_t o = bas; o < imlec && n < 1 + 64 && (metin[o] == ' ' || metin[o] == '\t'); o++) t[n++] = static_cast<char>(metin[o]);
+    uint32_t o = imlec;
+    while (o > bas && (metin[o - 1] == ' ' || metin[o - 1] == '\t')) o--;
+    const bool ac = o > bas && (dil->iki_nokta ? metin[o - 1] == ':' : metin[o - 1] == '{');
+    if (ac)
+        for (uint32_t i = 0; i < SEKME; i++) t[n++] = ' ';
+    if (koy(imlec, t, n)) imlec += n;
+}
+void geri()
+{
+    if (!imlec) return;
+    const uint32_t bas = satir_bas[satiri(imlec)];
+    bool bosluk = imlec > bas;
+    for (uint32_t o = bas; o < imlec && bosluk; o++) bosluk = metin[o] == ' ';
+    if (bosluk) {
+        const uint32_t n = (imlec - bas - 1) % SEKME + 1;
+        cikar(imlec - n, imlec);
+        imlec -= n;
+        return;
+    }
+    const uint32_t o = onceki(imlec);
+    cikar(o, imlec);
+    imlec = o;
+}
+void dikey(long adim)
+{
+    const uint32_t s = satiri(imlec);
+    if (istenen == YOK) istenen = sutun(satir_bas[s], imlec);
+    long y = static_cast<long>(s) + adim;
+    if (y < 0) y = 0;
+    if (y >= static_cast<long>(satir_adet)) y = satir_adet - 1;
+    imlec = sutundaki(static_cast<uint32_t>(y), istenen);
+}
+void basa()
+{
+    const uint32_t bas = satir_bas[satiri(imlec)], son = satir_sonu(satiri(imlec));
+    uint32_t ilk = bas;
+    while (ilk < son && (metin[ilk] == ' ' || metin[ilk] == '\t')) ilk++;
+    imlec = imlec == ilk ? bas : ilk;
+}
+void gorunur()
+{
+    const uint32_t s = satiri(imlec);
+    if (s < ust) ust = s;
+    else if (s >= ust + SATIR) ust = s - SATIR + 1;
+    const uint32_t c = sutun(satir_bas[s], imlec);
+    if (c < sol) sol = c;
+    else if (c >= sol + SUTUN) sol = c - SUTUN + 1;
+}
+
+long yukle()
+{
+    DizinGirdisi g;
+    const long r = dosya_bilgi(yol, yol_boy, &g);
+    if (r == HATA_YOK) {
+        yeni = true;
+        boy = 0;
+        return 0;
+    }
+    if (r < 0) return r;
+    if (g.dizin) return HATA_DIZIN;
+    if (g.boy > METIN_AZAMI) return HATA_YER;
+    const long t = dosya_ac(yol, yol_boy, KIP_OKU);
+    if (t < 0) return t;
+    uint32_t n = 0;
+    for (;;) {
+        const uint32_t kalan = METIN_AZAMI + 1 - n;
+        const long k = kalan ? dosya_oku(t, metin + n, kalan < PARCA ? kalan : PARCA) : 0;
+        if (k < 0) {
+            dosya_kapat(t);
+            return k;
+        }
+        if (!k) break;
+        n += static_cast<uint32_t>(k);
+    }
+    dosya_kapat(t);
+    if (n > METIN_AZAMI) return HATA_YER;
+    uint32_t y = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        if (!metin[i]) return HATA_DEGER;
+        if (metin[i] == '\r' && i + 1 < n && metin[i + 1] == '\n') {
+            crlf = true;
+            continue;
+        }
+        metin[y++] = metin[i];
+    }
+    boy = y;
+    return 0;
+}
+void kaydet()
+{
+    if (!yazilabilir) {
+        mesaj("salt okunur: kaydetmek için +yaz izni gerekir", UYARI);
+        bildir("kaydetme izni yok");
+        return;
+    }
+    const long t = dosya_ac(yol, yol_boy, KIP_YAZ);
+    if (t < 0) {
+        mesaj(neden(t), UYARI);
+        bildir(yol, ": ", YOK, neden(t));
+        return;
+    }
+    char tampon[PARCA];
+    uint32_t d = 0;
+    uint64_t toplam = 0;
+    bool oldu = true;
+    const auto bosalt = [&] {
+        if (oldu && d && dosya_yaz(t, tampon, d) != static_cast<long>(d)) oldu = false;
+        toplam += d;
+        d = 0;
+    };
+    for (uint32_t i = 0; i < boy && oldu; i++) {
+        if (crlf && metin[i] == '\n') {
+            tampon[d++] = '\r';
+            if (d == PARCA) bosalt();
+        }
+        tampon[d++] = static_cast<char>(metin[i]);
+        if (d == PARCA) bosalt();
+    }
+    bosalt();
+    dosya_kapat(t);
+    if (!oldu) {
+        mesaj("kaydedilemedi: yazma yarıda kaldı", UYARI);
+        bildir(yol, ": yazma yarida kaldi");
+        return;
+    }
+    degisti = yeni = false;
+    mesaj("kaydedildi");
+    char boy_yazi[24];
+    ekle(boy_yazi, sayi_ekle(boy_yazi, ekle(boy_yazi, 0, sizeof boy_yazi, " "), sizeof boy_yazi, toplam), sizeof boy_yazi, " bayt");
+    bildir("kaydedildi ", yol, YOK, boy_yazi);
+}
+
+bool ad_harfi(uint8_t c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c >= 0x80; }
+bool rakam(uint8_t c) { return c >= '0' && c <= '9'; }
+bool listede(const Liste& l, uint32_t o, uint32_t n)
+{
+    for (uint32_t i = 0; i < l.n; i++) {
+        uint32_t j = 0;
+        while (j < n && l.s[i][j] && l.s[i][j] == static_cast<char>(metin[o + j])) j++;
+        if (j == n && !l.s[i][j]) return true;
+    }
+    return false;
+}
+bool yorum_basi(uint32_t o, uint32_t son)
+{
+    if (!dil->yorum || metin[o] != static_cast<uint8_t>(dil->yorum)) return false;
+    return dil->yorum != '/' || (o + 1 < son && (metin[o + 1] == '/' || metin[o + 1] == '*'));
+}
+uint32_t belirtec(uint32_t o, uint32_t son, uint32_t& renk)
+{
+    const uint8_t c = metin[o];
+    if (dil == &DUZ) {
+        renk = YAZI;
+        return son;
+    }
+    if (yorum_basi(o, son)) {
+        renk = R_YORUM;
+        return son;
+    }
+    uint32_t e = o + 1;
+    if (c == '"' || c == '\'') {
+        while (e < son && metin[e] != c) e += metin[e] == '\\' && e + 1 < son ? 2 : 1;
+        renk = R_METIN;
+        return e < son ? e + 1 : son;
+    }
+    if (rakam(c)) {
+        while (e < son && (ad_harfi(metin[e]) || rakam(metin[e]) || metin[e] == '.')) e++;
+        renk = R_SAYI;
+        return e;
+    }
+    if (ad_harfi(c)) {
+        while (e < son && (ad_harfi(metin[e]) || rakam(metin[e]))) e++;
+        renk = listede(dil->anahtar, o, e - o) ? R_ANAHTAR : listede(dil->sabit, o, e - o) ? R_SABIT : listede(dil->yerlesik, o, e - o) ? R_YERLESIK : YAZI;
+        return e;
+    }
+    renk = YAZI;
+    return sonraki(o);
+}
+void satir_ciz(uint32_t s, uint32_t y)
+{
+    const uint32_t son = satir_sonu(s);
+    uint32_t c = 0, renk = YAZI, bitis = 0;
+    for (uint32_t o = satir_bas[s]; o < son && c < sol + SUTUN;) {
+        if (o >= bitis) bitis = belirtec(o, son, renk);
+        const char* p = reinterpret_cast<const char*>(metin + o);
+        const uint32_t kod = tuval::utf8(p);
+        if (c >= sol && kod != '\t') tuval::harf(tv, OLUK + KENAR + (c - sol) * HG, y, kod, renk);
+        c = ilerle(c, metin[o]);
+        o = sonraki(o);
+    }
+}
+void ciz()
+{
+    kutu(0, 0, G, V, ZEMIN);
+    kutu(0, 0, G, SY, UST_ZEMIN);
+    char t[YOL_AZAMI + 64];
+    uint32_t n = ekle(t, 0, sizeof t, "RaidenIDE  ");
+    n = ekle(t, n, sizeof t, yol);
+    if (degisti) n = ekle(t, n, sizeof t, " *");
+    if (yeni) n = ekle(t, n, sizeof t, "  (yeni)");
+    if (!yazilabilir) ekle(t, n, sizeof t, "  [salt okunur]");
+    yazi(HG / 2, 0, t, YAZI, G - HG / 2);
+    kutu(0, SY, OLUK, SATIR * SY, OLUK_ZEMINI);
+    const uint32_t is = satiri(imlec);
+    for (uint32_t r = 0; r < SATIR && ust + r < satir_adet; r++) {
+        const uint32_t s = ust + r, y = SY + r * SY;
+        if (s == is) kutu(OLUK, y, G - OLUK, SY, SATIR_ZEMINI);
+        char no[12];
+        const uint32_t h = sayi_ekle(no, 0, sizeof no, s + 1);
+        yazi(OLUK - (h + 1) * HG + HG / 2, y, no, s == is ? YAZI : SONUK, OLUK);
+        satir_ciz(s, y);
+    }
+    const uint32_t c = sutun(satir_bas[is], imlec);
+    if (is >= ust && is < ust + SATIR && c >= sol && c < sol + SUTUN) kutu(OLUK + KENAR + (c - sol) * HG - K, SY + (is - ust) * SY + K, K, SY - 2 * K, IMLEC);
+    kutu(0, V - SY, G, SY, DURUM_ZEMINI);
+    n = ekle(t, 0, sizeof t, "satır ");
+    n = sayi_ekle(t, n, sizeof t, is + 1);
+    n = ekle(t, n, sizeof t, ", sütun ");
+    n = sayi_ekle(t, n, sizeof t, c + 1);
+    n = ekle(t, n, sizeof t, "  ");
+    ekle(t, n, sizeof t, dil->ad);
+    const uint32_t x = yazi(HG / 2, V - SY, t, YAZI, G);
+    yazi(x + 2 * HG, V - SY, durum[0] ? durum : "Ctrl+S kaydet  Esc çık", durum[0] ? durum_rengi : SONUK, G - HG / 2);
+    pencere_ciz(pencere, 0, 0, G, V, ekran);
+}
+
+bool tus(const PencereOlayi& o)
+{
+    const bool ctrl = o.degistirici & DEGIS_CTRL;
+    if (o.deger == 0x1B) {
+        if (!degisti || cikis_onay) return false;
+        cikis_onay = true;
+        bildir("kaydedilmemis degisiklik var, cikmak icin yine Esc");
+        mesaj("kaydedilmemiş değişiklik var: Esc yine çıkar, Ctrl+S kaydeder", UYARI);
+        return true;
+    }
+    cikis_onay = false;
+    durum[0] = 0;
+    if (ctrl && (o.deger | 0x20) == 's') {
+        kaydet();
+        return true;
+    }
+    const bool dikey_mi = o.tus == TUS_YUKARI || o.tus == TUS_ASAGI || o.tus == TUS_SAYFA_YUKARI || o.tus == TUS_SAYFA_ASAGI;
+    if (!dikey_mi) istenen = YOK;
+    switch (o.tus) {
+    case TUS_SOL: imlec = onceki(imlec); return true;
+    case TUS_SAG: imlec = sonraki(imlec); return true;
+    case TUS_YUKARI: dikey(-1); return true;
+    case TUS_ASAGI: dikey(1); return true;
+    case TUS_SAYFA_YUKARI: dikey(-static_cast<long>(SATIR)); return true;
+    case TUS_SAYFA_ASAGI: dikey(SATIR); return true;
+    case TUS_BAS:
+        if (ctrl) imlec = 0;
+        else basa();
+        return true;
+    case TUS_SON: imlec = ctrl ? boy : satir_sonu(satiri(imlec)); return true;
+    case TUS_SIL: cikar(imlec, sonraki(imlec)); return true;
+    default: break;
+    }
+    if (ctrl) return true;
+    if (o.deger == '\n') yeni_satir();
+    else if (o.deger == '\b') geri();
+    else if (o.deger == '\t') sekme();
+    else if (o.deger >= 0x20 && o.deger != 0x7F) kod_koy(static_cast<uint32_t>(o.deger));
+    return true;
+}
+void tik(const PencereOlayi& o)
+{
+    if (!(o.deger & DUGME_SOL) || o.y < static_cast<int>(SY)) return;
+    const uint32_t r = (static_cast<uint32_t>(o.y) - SY) / SY;
+    if (r >= SATIR) return;
+    uint32_t s = ust + r;
+    if (s >= satir_adet) s = satir_adet - 1;
+    const uint32_t x = o.x > static_cast<int>(OLUK + KENAR) ? static_cast<uint32_t>(o.x) - OLUK - KENAR : 0;
+    imlec = sutundaki(s, sol + (x + HG / 2) / HG);
+    istenen = YOK;
+    gorunur();
+}
+void kaydir(int adim)
+{
+    long y = static_cast<long>(ust) + 3l * adim;
+    const long en = static_cast<long>(satir_adet) - 1;
+    ust = static_cast<uint32_t>(y < 0 ? 0 : y > en ? en : y);
+}
+
+}
+
+extern "C" long ana(long argc, char** argv)
+{
+    if (argc != 2) {
+        yaz("kullanim: raidenide <dosya>\n");
+        return 1;
+    }
+    yol = argv[1];
+    yol_boy = uzunluk(yol);
+    if (!yol_boy || yol_boy >= YOL_AZAMI) {
+        yaz("raidenide: yol gecersiz\n");
+        return 1;
+    }
+    if (!obek_en_az(METIN_YERI + DIZIN_YERI)) {
+        yaz("raidenide: bellek yok\n");
+        return 1;
+    }
+    metin = reinterpret_cast<uint8_t*>(OBEK_TABAN);
+    satir_bas = reinterpret_cast<uint32_t*>(OBEK_TABAN + METIN_YERI);
+    const auto uzanti = [](const char* u) {
+        const uint64_t n = uzunluk(u);
+        if (yol_boy <= n) return false;
+        for (uint64_t i = 0; i < n; i++) {
+            const char c = yol[yol_boy - n + i];
+            if ((c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c) != u[i]) return false;
+        }
+        return true;
+    };
+    if (uzanti(".rai")) dil = &RAI;
+    else if (uzanti(".py")) dil = &PY;
+    else if (uzanti(".ps1") || uzanti(".sh")) dil = &KABUK;
+    else
+        for (const char* u : C_UZANTI)
+            if (uzanti(u)) dil = &C_AILESI;
+    yazilabilir = yetenekler() & YET_YAZ;
+    if (const long r = yukle()) {
+        bildir(yol, ": ", YOK, neden(r));
+        return 1;
+    }
+    dizinle();
+    if (yeni) bildir(yol, " yeni dosya");
+    else {
+        char t[48];
+        uint32_t n = sayi_ekle(t, 0, sizeof t, boy);
+        n = ekle(t, n, sizeof t, " bayt, ");
+        n = sayi_ekle(t, n, sizeof t, satir_adet);
+        ekle(t, n, sizeof t, crlf ? " satir, crlf" : " satir");
+        bildir(yol, " ", YOK, t);
+    }
+    if (!boyut_kur(ILK_G, ILK_V)) {
+        yaz("raidenide: bellek yok\n");
+        return 1;
+    }
+    pencere = pencere_ac("raidenide", 9 | PENCERE_BOYUTLANIR, G, V);
+    if (pencere <= 0) {
+        bildir("pencere: ", "", YOK, neden(pencere));
+        return 1;
+    }
+    ciz();
+    for (;;) {
+        PencereOlayi o;
+        const long r = pencere_olay(pencere, &o, PENCERE_BEKLE_AZAMI_MS);
+        if (r == HATA_TANITICI) {
+            yaz(degisti ? "raidenide: pencere kapatildi, kaydedilmemis degisiklik atildi\n" : "raidenide: pencere kapatildi\n");
+            return 0;
+        }
+        if (r < 0) {
+            bildir("olay: ", "", YOK, neden(r));
+            return 1;
+        }
+        if (!r) continue;
+        if (o.tur == OLAY_BOYUT) {
+            if (o.x > 0 && o.y > 0 && boyut_kur(static_cast<uint32_t>(o.x), static_cast<uint32_t>(o.y))) gorunur();
+        } else if (o.tur == OLAY_TIK) tik(o);
+        else if (o.tur == OLAY_TEKERLEK) kaydir(o.deger);
+        else if (o.tur == OLAY_TUS) {
+            if (!tus(o)) {
+                pencere_kapat(pencere);
+                yaz(degisti ? "raidenide: cikildi, kaydedilmemis degisiklik atildi\n" : "raidenide: cikildi\n");
+                return 0;
+            }
+            gorunur();
+        }
+        ciz();
+    }
+}

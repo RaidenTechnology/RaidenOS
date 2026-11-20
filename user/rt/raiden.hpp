@@ -62,6 +62,7 @@ inline long pencere_ciz(long t, uint32_t x, uint32_t y, uint32_t g, uint32_t v, 
 }
 inline long pencere_kapat(long t) { return cagri(SYS_PENCERE_KAPAT, static_cast<uint64_t>(t)); }
 inline long pencere_olay(long t, PencereOlayi* o, uint64_t ms) { return cagri(SYS_PENCERE_OLAY, static_cast<uint64_t>(t), reinterpret_cast<uint64_t>(o), ms); }
+inline long belge_ac(const char* yol, uint64_t boy) { return cagri(SYS_BELGE_AC, reinterpret_cast<uint64_t>(yol), boy); }
 inline uint64_t uzunluk(const char* s)
 {
     uint64_t n = 0;

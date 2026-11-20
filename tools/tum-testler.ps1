@@ -237,6 +237,32 @@ $senaryolar = @(
                    "$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)bekle 500`r$([char]1)pencere`r$([char]1)" +
                    "$([char]6)mouse_move 365 -680$([char]6)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)bekle 1000`r$([char]1)pencere`r$([char]1)" +
                    "$([char]6)mouse_move -200 300$([char]6)bekle 500`r$([char]1)bitti`r" }
+    # RaidenIDE: gezginde kod dosyasina Enter belge_ac ile raidenide'yi acar; izinler acanla kesisir (yalniz +ekran ise salt okunur).
+    # Kayit girinti, akilli geri silme, CRLF korunmasi, buyuk harfli uzanti ve yeni dosya; diske yazilanlar imajdan okunup denetlenir.
+    @{ Ad = "raidenide"; Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 150
+       Hazirla = { $i = Join-Path $kok "build\test\raidenide.img"; Fat32-Bicimle $i 128 2; Fat32-DizinKoy $i "" "kod"
+                   Fat32-DosyaKoy $i "a.rai" ([Text.Encoding]::ASCII.GetBytes("fn topla(a, b):`n    return a + b`nprint(topla(2, 3))`n")) "kod"
+                   Fat32-DizinKoy $i "" "c"; Fat32-DosyaKoy $i "b.CPP" ([Text.Encoding]::ASCII.GetBytes("int main()`r`n{`r`n}`r`n")) "c" }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/raidenide.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("gezgin: raidenide ile acildi /disk/kod/a.rai (surec ", "raidenide: /disk/kod/a.rai 52 bayt, 4 satir`n", "pencere 3: raidenide ", " 732x510 boyutlanir surec ",
+                 "raidenide: kaydedildi /disk/kod/a.rai 72 bayt`n", "raidenide: cikildi`n", "raidenide +yaz +ekran: bitti, cikis 0`n",
+                 "raidenide: /disk/kod/a.rai 72 bayt, 6 satir`n", "raidenide: kaydetme izni yok`n", "raidenide: kaydedilmemis degisiklik var, cikmak icin yine Esc`n", "raidenide: cikildi, kaydedilmemis degisiklik atildi`n", "raidenide +ekran: bitti, cikis 0`n",
+                 "gezgin: raidenide ile acildi /disk/c/b.CPP (surec ", "raidenide: /disk/c/b.CPP 15 bayt, 4 satir, crlf`n", "raidenide: kaydedildi /disk/c/b.CPP 25 bayt`n",
+                 "raidenide: /disk/yeni.py yeni dosya`n", "raidenide: kaydedildi /disk/yeni.py 1 bayt`n",
+                 "raidenide: /disk/kod: bu bir dizin`n", "kullanim: raidenide <dosya>`n", "raidenide: pencere: izin yok`n",
+                 "pencere 9: raidenide 40,40 732x510 boyutlanir surec ", "raidenide +ekran: calisiyor`n",
+                 "seri satiri: bitti", "NOT:Panik", "NOT:raidenide: olay")
+       BekleSonra = {
+           $i = Join-Path $kok "build\test\raidenide.img"
+           $a = Fat32-DosyaOku $i "kod/a.rai"; if ($null -eq $a -or [Text.Encoding]::ASCII.GetString($a) -cne "fn topla(a, b):`n    return a + b`nprint(topla(2, 3))`nfn f():`n    pass`nf()") { "kod/a.rai yanlis kaydedildi" }
+           $b = Fat32-DosyaOku $i "c/b.CPP"; if ($null -eq $b -or [Text.Encoding]::ASCII.GetString($b) -cne "int main()`r`n{`r`n    r`r`n}`r`n") { "b.CPP crlf ya da girinti yanlis" }
+           $y = Fat32-DosyaOku $i "yeni.py"; if ($null -eq $y -or [Text.Encoding]::ASCII.GetString($y) -cne "x") { "yeni.py yanlis" }
+           $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log")) -replace "`r", ""
+           if ($seri -match "gezgin: /disk/kod/a.rai \d+ bayt") { "gezgin kod dosyasini onizledi" }
+       }
+       EkranPiksel = @(@(184, 116, 255, 96, 80), @(138, 140, 96, 200, 255), @(256, 140, 232, 200, 96), @(108, 90, 255, 64, 80), @(56, 364, 14, 14, 22),
+                       @(446, 100, 28, 26, 42), @(446, 300, 18, 18, 30), @(300, 530, 26, 14, 22))
+       SeriGirdi = "calistir +ekran +yaz gezgin /disk/kod`r$([char]1)bekle 1500`r$([char]1)$([char]6)sendkey down$([char]6)$([char]6)sendkey ret$([char]6)bekle 1500`r$([char]1)pencere`r$([char]1)$([char]6)sendkey ctrl-end$([char]6)$([char]6)sendkey f$([char]6)$([char]6)sendkey n$([char]6)$([char]6)sendkey spc$([char]6)$([char]6)sendkey f$([char]6)$([char]6)sendkey shift-8$([char]6)$([char]6)sendkey shift-9$([char]6)$([char]6)sendkey shift-slash$([char]6)$([char]6)sendkey ret$([char]6)$([char]6)sendkey p$([char]6)$([char]6)sendkey a$([char]6)$([char]6)sendkey s$([char]6)$([char]6)sendkey s$([char]6)$([char]6)sendkey ret$([char]6)$([char]6)sendkey backspace$([char]6)$([char]6)sendkey f$([char]6)$([char]6)sendkey shift-8$([char]6)$([char]6)sendkey shift-9$([char]6)bekle 300`r$([char]1)$([char]6)sendkey ctrl-s$([char]6)bekle 800`r$([char]1)$([char]6)sendkey esc$([char]6)bekle 500`r$([char]1)$([char]6)sendkey esc$([char]6)bekle 500`r$([char]1)ps`r$([char]1)calistir +ekran gezgin /disk/kod`r$([char]1)bekle 1500`r$([char]1)$([char]6)sendkey down$([char]6)$([char]6)sendkey ret$([char]6)bekle 1500`r$([char]1)$([char]6)sendkey z$([char]6)$([char]6)sendkey ctrl-s$([char]6)bekle 500`r$([char]1)$([char]6)sendkey esc$([char]6)bekle 300`r$([char]1)$([char]6)sendkey esc$([char]6)bekle 500`r$([char]1)$([char]6)sendkey esc$([char]6)bekle 500`r$([char]1)ps`r$([char]1)calistir +ekran +yaz gezgin /disk/c`r$([char]1)bekle 1500`r$([char]1)$([char]6)sendkey down$([char]6)$([char]6)sendkey ret$([char]6)bekle 1500`r$([char]1)$([char]6)sendkey down$([char]6)$([char]6)sendkey end$([char]6)$([char]6)sendkey ret$([char]6)$([char]6)sendkey r$([char]6)$([char]6)sendkey ctrl-s$([char]6)bekle 800`r$([char]1)$([char]6)sendkey esc$([char]6)bekle 500`r$([char]1)$([char]6)sendkey esc$([char]6)bekle 500`r$([char]1)calistir +ekran +yaz raidenide /disk/yeni.py`r$([char]1)bekle 1500`r$([char]1)$([char]6)sendkey ctrl-a$([char]6)$([char]6)sendkey x$([char]6)$([char]6)sendkey ctrl-s$([char]6)bekle 800`r$([char]1)$([char]6)sendkey esc$([char]6)bekle 500`r$([char]1)calistir +ekran raidenide /disk/kod`r$([char]1)bekle 500`r$([char]1)calistir +ekran raidenide`r$([char]1)bekle 500`r$([char]1)calistir raidenide /disk/kod/a.rai`r$([char]1)bekle 800`r$([char]1)calistir +ekran raidenide /disk/kod/a.rai`r$([char]1)bekle 1500`r$([char]1)pencere`r$([char]1)pencere tasi 9 40 40`r$([char]1)bekle 800`r$([char]1)ps`r$([char]1)bitti`r" }
     # Masaustu simgesi: ilk tik secer, ikinci tik gezgini acar (root degilse yalniz ekran izni, root ise yazma da);
     # gezgin aciksa simge yenisini acmaz, var olani one alir. Son ekranda secili simgenin pikselleri denetlenir.
     @{ Ad = "masaustu";  Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 120
@@ -931,7 +957,7 @@ $senaryolar = @(
            $b = & $bolum "scarletquartz /bin"
            if (-not $b -or $b -cnotmatch "ozet: \d+ dosya, 0 atlandi; 0 yuksek, 0 orta") { "/bin oz taramasi temiz degil" }
            $b = & $bolum "scarletquartz /prog"
-           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 23 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
+           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 24 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
            # Cikis kodu: bulgu 1, kullanim ve yol hatasi 2, temiz 0. Tarama sirasi ps listesinde.
            if ($seri -cnotmatch "rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 0\n") { "cikis kodlari yanlis" }
            # Terminalden gelen yol da yon karakterini tasiyamaz.

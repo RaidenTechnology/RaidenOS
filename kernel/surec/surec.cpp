@@ -951,6 +951,37 @@ const char* hedef_program(const char* yol, uint64_t boy)
     }
     return sonu(yol, boy, ".rai") ? "rs" : nullptr;
 }
+const char* belge_programi(const char* yol, uint64_t boy)
+{
+    static constexpr const char* KOD[] = {".rai", ".cpp", ".hpp", ".cc", ".c", ".h", ".inc", ".py", ".rs", ".js", ".ts", ".java", ".ps1", ".sh", ".s", ".asm"};
+    uint64_t n = boy;
+    while (n && yol[n - 1] != '.') n--;
+    if (n < 2 || yol[n - 1] != '.' || yol[n - 2] == '/') return nullptr;
+    n--;
+    for (const char* k : KOD) {
+        uint64_t i = 0;
+        for (; k[i] && n + i < boy; i++) {
+            const char c = yol[n + i];
+            if ((c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c) != k[i]) break;
+        }
+        if (!k[i] && n + i == boy) return "raidenide";
+    }
+    return nullptr;
+}
+uint64_t belge_ac_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
+{
+    char yol[abi::YOL_AZAMI + 1];
+    if (const uint64_t r = yol_al(s, adres, boy, yol)) return r;
+    yol[boy] = 0;
+    abi::DizinGirdisi g;
+    if (const long r = dosya::bilgi(yol, boy, g); r < 0) return static_cast<uint64_t>(r);
+    if (g.dizin) return hata(abi::HATA_DIZIN);
+    const char* program = belge_programi(yol, boy);
+    if (!program) return HATA_DEGER;
+    const char* arg[] = {yol};
+    const uint64_t k = baslat_ic(program, false, s.yetenek & (abi::YET_EKRAN | abi::YET_YAZ), 1, arg);
+    return k ? k : hata(abi::HATA_MESGUL);
+}
 uint64_t sina_cagrisi(Surec& s, uint64_t istek_adres, uint64_t sonuc_adres)
 {
     abi::SinamaIstegi istek;
@@ -1069,6 +1100,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_PENCERE_CIZ: sonuc = ekran_izni ? pencere_ciz_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_PENCERE_KAPAT: sonuc = ekran_izni ? pencere_kapat_cagrisi(s, a1) : HATA_IZIN; break;
     case abi::SYS_PENCERE_OLAY: sonuc = ekran_izni ? pencere_olay_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
+    case abi::SYS_BELGE_AC: sonuc = ekran_izni ? belge_ac_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_SATIR_OKU: sonuc = satir_oku_cagrisi(s, a1, a2, a3); break;
     case abi::SYS_DOSYA_AC: sonuc = a3 == abi::KIP_OKU || yaz_izni ? dosya_ac_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
     case abi::SYS_DOSYA_OKU: sonuc = dosya_oku_cagrisi(s, a1, a2, a3); break;
@@ -1495,6 +1527,14 @@ void oz_sinama()
         cpu::KesmesizBolge bolge;
         for (auto& s : tablo) s = Surec{};
     }
+    const auto belge = [](const char* y) {
+        uint64_t n = 0;
+        while (y[n]) n++;
+        return belge_programi(y, n) != nullptr;
+    };
+    if (!belge("/a.rai") || !belge("/k/B.CPP") || !belge("/a.c") || belge("/a.cxx") || belge("/.rai") || belge("/a.cpp.txt") || belge("/d.rai/x") || belge("/a.raii") ||
+        belge("/a.ra"))
+        yanlis("belge", "uzantiya gore program secimi yanlis");
     seri::yaz("surec oz sinama: ");
     seri::yaz_sayi(adet);
     seri::yaz(" program dogru bitti (cekirdek okuma, ayricalikli komut, W^X, kotu isaretci, kotu yigin, FPU ayrimi); bellek geri dondu.\n");
