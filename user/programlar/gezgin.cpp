@@ -8,15 +8,16 @@ namespace {
 using tuval::YAZI_G;
 using tuval::YAZI_Y;
 constexpr uint32_t K = 2, HG = (YAZI_G + 1) * K, SY = (YAZI_Y + 2) * K;
-constexpr uint32_t LISTE = 12, G = 480, V = (LISTE + 2) * SY;
+constexpr uint32_t ILK_LISTE = 12, ILK_G = 480;
 constexpr uint32_t GIRDI_AZAMI = 256, BOY_ENI = 7 * HG, KAYDIRMA_ENI = 4;
-constexpr uint32_t ONIZLEME_AZAMI = 16384, SATIR_HARF = (G - KAYDIRMA_ENI - HG) / HG, ONALTI_SATIR = 8, ONALTI_YAZI = 5 + 3 * ONALTI_SATIR;
+constexpr uint32_t ONIZLEME_AZAMI = 16384, ONALTI_SATIR = 8, ONALTI_YAZI = 5 + 3 * ONALTI_SATIR;
 constexpr uint32_t ZEMIN = 0x12121E, ZEMIN_IKI = 0x17171F, SECILI = 0x961420, YOL_ZEMINI = 0x30161C, DURUM_ZEMINI = 0x1A0E16;
 constexpr uint32_t YAZI = 0xF0E6E6, DIZIN = 0xFF6050, SONUK = 0x70707C, KAYDIRMA = 0x5A3040;
 constexpr uint32_t TUS_SAYFA_YUKARI = 0x149, TUS_SAYFA_ASAGI = 0x151, TUS_BAS = 0x147, TUS_SON = 0x14F;
 constexpr char ONALTI[] = "0123456789ABCDEF";
 
-uint32_t ekran[G * V];
+uint32_t G, V, LISTE, SATIR_HARF;
+uint32_t* ekran;
 DizinGirdisi girdiler[GIRDI_AZAMI + 1];
 uint32_t adet, secili, ust;
 bool tasti;
@@ -37,7 +38,7 @@ char yeni_ad[AD_AZAMI];
 uint32_t yeni_n;
 uint32_t rapor_n;
 
-tuval::Tuval tv{ekran, G, V, K};
+tuval::Tuval tv{nullptr, 0, 0, K};
 using tuval::utf8;
 using tuval::harf_sayisi;
 void kutu(uint32_t x, uint32_t y, uint32_t g, uint32_t v, uint32_t rgb) { tuval::kutu(tv, x, y, g, v, rgb); }
@@ -216,6 +217,24 @@ void gorunur_yap()
 {
     if (secili < ust) ust = secili;
     if (secili >= ust + LISTE) ust = secili + 1 - LISTE;
+}
+bool boyut_kur(uint32_t g, uint32_t v)
+{
+    if (g < BOY_ENI + 8 * HG || v < 3 * SY) return false;
+    const uint64_t gereken = (static_cast<uint64_t>(g) * v * sizeof(uint32_t) + 4095) & ~4095ull;
+    const uint64_t var = static_cast<uint64_t>(obek_buyut(0)) - OBEK_TABAN;
+    for (uint64_t eksik = gereken > var ? gereken - var : 0; eksik;) {
+        const uint64_t parca = eksik < OBEK_PARCA_AZAMI ? eksik : OBEK_PARCA_AZAMI;
+        if (obek_buyut(parca) < 0) return false;
+        eksik -= parca;
+    }
+    ekran = reinterpret_cast<uint32_t*>(OBEK_TABAN);
+    G = g;
+    V = v;
+    LISTE = v / SY - 2;
+    SATIR_HARF = (g - KAYDIRMA_ENI - HG) / HG;
+    tv = {ekran, G, V, K};
+    return true;
 }
 long yukle(const char* yeni)
 {
@@ -737,7 +756,11 @@ extern "C" long ana(long argc, char** argv)
         hata(ilk, h);
         return 1;
     }
-    pencere = pencere_ac("gezgin", 6, G, V);
+    if (!boyut_kur(ILK_G, (ILK_LISTE + 2) * SY)) {
+        yaz("gezgin: bellek yok\n");
+        return 1;
+    }
+    pencere = pencere_ac("gezgin", 6 | PENCERE_BOYUTLANIR, G, V);
     if (pencere <= 0) {
         hata("pencere", pencere);
         return 1;
@@ -755,7 +778,17 @@ extern "C" long ana(long argc, char** argv)
             return 1;
         }
         if (!r) continue;
-        if (o.tur == OLAY_TIK) tik(o);
+        if (o.tur == OLAY_BOYUT) {
+            if (o.x > 0 && o.y > 0 && boyut_kur(static_cast<uint32_t>(o.x), static_cast<uint32_t>(o.y))) {
+                if (onizleme) {
+                    satirla();
+                    bak(bakis);
+                } else {
+                    kaydir(0);
+                    gorunur_yap();
+                }
+            }
+        } else if (o.tur == OLAY_TIK) tik(o);
         else if (o.tur == OLAY_TEKERLEK) kaydir(o.deger);
         else if (o.tur == OLAY_TUS && !tus(o)) {
             pencere_kapat(pencere);

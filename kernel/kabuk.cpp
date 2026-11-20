@@ -116,7 +116,7 @@ void yardim()
     seri::yaz("  ps                  surecler\n");
     seri::yaz("  fare                fare olaylarini ozetler\n");
     seri::yaz("  imlec               fare imlecinin ekran konumunu yazar\n");
-    seri::yaz("  pencere [ac | kapat <no> | tasi <no> <x> <y> | one <no>]  pencereleri listeler, acar, kapatir, tasir\n");
+    seri::yaz("  pencere [ac | kapat <no> | tasi <no> <x> <y> | one <no> | kucult <no> | buyut <no>]  pencereleri listeler, acar, kapatir, tasir, gizler, buyutur\n");
     seri::yaz("                      fareyle: basliktan suruklenir, x kapatir, tiklanan one gelir\n");
     seri::yaz("  root                parola sorar; + izinlerini yalnizca root verebilir\n");
     seri::yaz("  cik                 root kabugundan cikar\n");
@@ -366,6 +366,9 @@ void pencere_satiri(const pencere::Bilgi& b)
     seri::yaz("x");
     seri::yaz_sayi(b.v);
     if (b.kalici) seri::yaz(" kalici");
+    if (b.boyutlanir) seri::yaz(" boyutlanir");
+    if (b.buyuk) seri::yaz(" buyuk");
+    if (b.gizli) seri::yaz(" gizli");
     if (b.sahip) {
         seri::yaz(" surec ");
         seri::yaz_sayi(b.sahip);
@@ -401,8 +404,17 @@ void pencere_komutu(int n, char* const* s)
         var = pencere::tasi(no, x, y);
     } else if (n == 3 && ayni(s[1], "one") && sayi_coz(s[2], no)) {
         var = pencere::one_al(no);
+    } else if (n == 3 && ayni(s[1], "kucult") && sayi_coz(s[2], no)) {
+        var = pencere::kucult(no);
+    } else if (n == 3 && ayni(s[1], "buyut") && sayi_coz(s[2], no)) {
+        if (!pencere::buyut(no)) {
+            seri::yaz("pencere: ");
+            seri::yaz_sayi(no);
+            seri::yaz(" yok ya da boyutlanamaz\n");
+            return;
+        }
     } else if (n != 1) {
-        seri::yaz("kullanim: pencere [ac | kapat <no> | tasi <no> <x> <y> | one <no>]\n");
+        seri::yaz("kullanim: pencere [ac | kapat <no> | tasi <no> <x> <y> | one <no> | kucult <no> | buyut <no>]\n");
         return;
     }
     pencere::Bilgi liste[pencere::AZAMI];

@@ -466,7 +466,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       `pencere ac` canlı bir sistem penceresi açar (açık kalma süresi, boş bellek, çekirdek, geçiş/s).
 - [x] Terminal bir pencere: açılış animasyonu bitince terminal, içeriği eski yerinde kalacak biçimde 1 numaralı
       pencereye taşınır ve eski çerçevesi silinir. Kalıcıdır: `x` imi yoktur, `pencere kapat 1` "kapatilamaz" der,
-      başlığın her yerinden sürüklenir.
+      başlığın küçült düğmesi dışındaki her yerinden sürüklenir.
 - [x] Görev çubuğu: ekranın altında, pencerelerin üstünde ve imlecin altında ayrı bir katman. Her pencereye numara
       sırasıyla bir düğme düşer, odaktaki kırmızıdır, sığmayan çizilmez; düğmeye tıklamak pencereyi öne getirir, düğmeler
       arasına tıklamak alttaki pencereye geçmez. Sağ uçta açık kalma süresi (`ss:dd:sn`) saniyede bir yenilenir.
@@ -482,6 +482,15 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       koordinatlar içerik alanının sol üstüne göredir. Klavye öndeki pencereye gider: süreç penceresi öndeyse tuşlar
       kabuğa gitmez, terminale tıklayınca geri döner (seri girdi her zaman kabuğa gider). Pencere başına 16 olaylık
       halka; doluysa yeni olay atılır. Başlık, iç boşluk ve görev çubuğu olay üretmez; sağ tık pencereyi öne getirmez.
+- [x] Pencere düğmeleri: başlığın sağında sırayla kapat (`x`, kalıcıda yok), büyüt (yalnızca boyutlanır pencerede)
+      ve simge durumuna küçült (`_`, terminal dahil hepsinde). Küçültülen pencere çizilmez, tıklanmaz, tuş almaz ve
+      sıranın altına iner; görev çubuğundaki düğmesi içi boş çizilir. Düğmeye tık gizliyi geri getirir, öndekini
+      gizler, arkadakini öne alır; `pencere one N` de gizliyi gösterir. Büyütme: `pencere_ac(ad, boy | PENCERE_BOYUTLANIR,
+      g, v)` ile açılan süreç penceresi ekranı (görev çubuğu hariç) kaplar, içi boş geri al simgesi alır, sürüklenmez;
+      süreç yeni içerik boyutunu `OLAY_BOYUT` (x, y) olarak alır (kuyruk doluysa en eski olay atılır, boyut olayı
+      kaybolmaz). İkinci tık eski yer ve boyuta döndürür. Büyük tampon kilit dışında ayrılır. Gezgin boyutlanır açılır
+      ve tüm ekrana yeniden dizilir. Kabukta `pencere kucult N`, `pencere buyut N`; liste `boyutlanir`, `buyuk`,
+      `gizli` imlerini gösterir. `dugmeler` senaryosu fareyle düğmeleri, görev çubuğunu ve büyük gezgini piksel düzeyinde sınar
 - [x] TCP sunucu tarafı (`+dinle`, yalnızca root verir): `tcp_dinle`, `tcp_kabul`, `tcp_dinle_kapat`. Dinleyici
       başına en çok 2 bekleyen bağlantı; doluysa en eski yarım bağlantı atılır, kurulmuş ama alınmamış varsa yeni
       SYN sessizce düşer (SYN selinde tablo dolmaz). SYN-ACK 1 s, 2 s aralıkla yinelenir, sonra yarım bağlantı silinir.

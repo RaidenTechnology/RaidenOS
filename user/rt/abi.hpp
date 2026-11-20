@@ -129,8 +129,9 @@ struct SinamaSonucu {
     char cikti[SINAMA_CIKTI];
 };
 constexpr unsigned long DENETIM_METIN_AZAMI = 128, DENETIM_JETON_AZAMI = 16, DENETIM_JETON_MS = 250;
-constexpr unsigned long PENCERE_SUREC_AZAMI = 2, PENCERE_KENAR_AZAMI = 1024, PENCERE_OLAY_AZAMI = 16, PENCERE_BEKLE_AZAMI_MS = 60000;
-enum OlayTuru : unsigned { OLAY_TIK = 1, OLAY_TEKERLEK = 2, OLAY_TUS = 3 };
+constexpr unsigned long PENCERE_SUREC_AZAMI = 2, PENCERE_KENAR_AZAMI = 2048, PENCERE_OLAY_AZAMI = 16, PENCERE_BEKLE_AZAMI_MS = 60000;
+enum OlayTuru : unsigned { OLAY_TIK = 1, OLAY_TEKERLEK = 2, OLAY_TUS = 3, OLAY_BOYUT = 4 };
+constexpr unsigned long PENCERE_BOYUTLANIR = 1ul << 32;
 enum OlayDugme : unsigned { DUGME_SOL = 1, DUGME_SAG = 2, DUGME_ORTA = 4 };
 enum OlayTus : unsigned { TUS_YUKARI = 0x148, TUS_SOL = 0x14B, TUS_SAG = 0x14D, TUS_ASAGI = 0x150, TUS_SIL = 0x153 };
 struct PencereOlayi {

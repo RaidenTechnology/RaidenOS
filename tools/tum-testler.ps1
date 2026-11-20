@@ -111,7 +111,7 @@ $senaryolar = @(
     # Pencere yöneticisi: masaüstü bellek tamponuna çizilir, birleştirici kirli karoları ekrana basar.
     # [char]6 ... [char]6 arası QEMU monitör komutudur (fare düğmesi ve hareketi seri satırların arasına girer).
     @{ Ad = "pencere";   Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 60
-       Bekle = @("pencere oz sinama: 149 durum dogru", "Pencere   : birlestirici acik, 40x25 karo, gorev cubugu, gezgin simgesi`n", "pencere 1: terminal 722,118 540x666 kalici odak", "pencere 2: sistem 554,379 220x90 odak", "pencere 3: sistem 578,403 220x90 odak",
+       Bekle = @("pencere oz sinama: 164 durum dogru", "Pencere   : birlestirici acik, 40x25 karo, gorev cubugu, gezgin simgesi`n", "pencere 1: terminal 722,118 540x666 kalici odak", "pencere 2: sistem 554,379 220x90 odak", "pencere 3: sistem 578,403 220x90 odak",
                  "pencere 2: sistem 10,300 220x90`n", "pencere 3: sistem 10,500 220x90 odak", "pencere 2: sistem 10,300 220x90 odak", "pencere 3 kapandi", "pencere: 9 yok", "pencere: 3 yok", "pencere: 1 kapatilamaz",
                  "pencere 4: sistem 602,427 220x90 odak", "pencere 4: sistem 1264,764 220x90 odak", "pencere 4: sistem -204,0 220x90 odak", "kullanim: pencere [ac", "pencere 1: terminal 700,100 540x666 kalici`n", "seri satiri: bitti", "NOT:Panik")
        EkranPiksel = @(@(10, 300, 48, 22, 28), @(13, 325, 18, 18, 30), @(12, 502, 10, 10, 18), @(0, 0, 150, 20, 32), @(10, 60, 18, 18, 30), @(16, 0, 91, 1, 8), @(18, 328, 112, 112, 124), @(219, 311, 240, 230, 230),
@@ -121,12 +121,12 @@ $senaryolar = @(
                      "pencere tasi 4 5000 5000", "pencere tasi 4 -5000 -5000", "pencere tasi", "pencere tasi 1 700 100", "pencere") -join "`r$([char]1)") + "`r$([char]1)bitti`r" }
     @{ Ad = "pencerefare"; Test = "";        Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 90
        Bekle = @("pencere 2: sistem 660,440 220x90 odak", "imlec: 770 480", "pencere 3: sistem 700,500 220x90 odak", "pencere 2: sistem 660,440 220x90`n", "pencere 3: sistem 700,500 220x90`n", "pencere 3 kapandi", "pencere: 2 yok",
-                 "pencere 1: terminal 240,470 540x666 kalici odak", "pencere 1: terminal 290,490 540x666 kalici odak", "imlec: 820 500", "pencere 1: terminal 290,490 540x666 kalici`npencere 4: sistem 602,427 220x90 odak`nraiden> imlec`nimlec: 560 790", "pencere 4: sistem 602,427 220x90`npencere 1: terminal 290,490 540x666 kalici odak`nraiden> imlec`nimlec: 60 790", "seri satiri: bitti", "NOT:Panik")
+                 "pencere 1: terminal 250,470 540x666 kalici odak", "pencere 1: terminal 300,490 540x666 kalici odak", "imlec: 820 500", "pencere 1: terminal 300,490 540x666 kalici`npencere 4: sistem 602,427 220x90 odak`nraiden> imlec`nimlec: 560 790", "pencere 4: sistem 602,427 220x90`npencere 1: terminal 300,490 540x666 kalici odak`nraiden> imlec`nimlec: 60 790", "seri satiri: bitti", "NOT:Panik")
        EkranPiksel = @(@(60, 790, 255, 240, 235), @(5, 790, 150, 20, 32), @(129, 790, 48, 22, 28), @(560, 790, 26, 14, 22))
        SeriGirdi = "pencere ac`r$([char]1)pencere tasi 2 560 390`r$([char]1)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_move 100 50$([char]6)$([char]6)mouse_button 0$([char]6)$([char]6)mouse_move 30 30$([char]6)pencere`r$([char]1)imlec`r$([char]1)" +
                    "pencere ac`r$([char]1)pencere tasi 3 700 500`r$([char]1)pencere`r$([char]1)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)pencere`r$([char]1)" +
                    "pencere kapat 3`r$([char]1)pencere tasi 2 560 472`r$([char]1)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)pencere one 2`r$([char]1)" +
-                   "pencere tasi 1 240 470`r$([char]1)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_move 50 20$([char]6)$([char]6)mouse_button 0$([char]6)pencere`r$([char]1)imlec`r$([char]1)" +
+                   "pencere tasi 1 250 470`r$([char]1)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_move 50 20$([char]6)$([char]6)mouse_button 0$([char]6)pencere`r$([char]1)imlec`r$([char]1)" +
                    "pencere ac`r$([char]1)$([char]6)mouse_move -260 290$([char]6)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)pencere`r$([char]1)imlec`r$([char]1)" +
                    "$([char]6)mouse_move -500 0$([char]6)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)pencere`r$([char]1)imlec`r$([char]1)bitti`r" }
     @{ Ad = "pencereg";  Test = "";          Bellek = "512M"; Cozunurluk = "1920x1080"; Sure = 60
@@ -134,7 +134,7 @@ $senaryolar = @(
        SeriGirdi = "pencere ac`r$([char]1)pencere`r$([char]1)bitti`r" }
     # Halka 3 programi +ekran izniyle kendi penceresine cizer; cikinca ya da oldurulunce penceresi kapanir.
     @{ Ad = "ekran";     Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 90
-       Bekle = @("pencere oz sinama: 149 durum dogru", "ekran_sinama: izin yok dogru", "raiden# pencere`npencere 1: terminal 722,118 540x666 kalici`npencere 2: sistem 554,379 220x90 odak`nraiden# ps`n", "ekran_sinama: bitti, cikis 0", "ekran_sinama +ekran: bitti, cikis 0",
+       Bekle = @("pencere oz sinama: 164 durum dogru", "ekran_sinama: izin yok dogru", "raiden# pencere`npencere 1: terminal 722,118 540x666 kalici`npencere 2: sistem 554,379 220x90 odak`nraiden# ps`n", "ekran_sinama: bitti, cikis 0", "ekran_sinama +ekran: bitti, cikis 0",
                  "pencere 5: ciz?[31m 650,431 172x130 surec ", "(ekran_sinama): sonlandirildi`nraiden# pencere`npencere 1: terminal 722,118 540x666 kalici`npencere 2: sistem 554,379 220x90 odak`n", "pencere 7: ciz?[31m 698,479 172x130 surec ",
                  "ekran_sinama +ekran: olduruldu", "ekran_sinama +ekran: calisiyor", "ekran_sinama: olay bekliyor, pencere 9", "ekran_sinama: pencere kapaninca bekleme bitti",
                  "seri satiri: bitti", "NOT:$([char]27)[31m", "NOT:Panik", "NOT:ekran_sinama +ekran: bitti, cikis 3")
@@ -152,7 +152,7 @@ $senaryolar = @(
                    $m = "a cay agaci yetisir`n`n$tr " + ("-" * 24) + "bitti`nson satir`r`n" + (("x" * 63 + "`n") * 254) + ("y" * 39) + [char]0x15F + "`n"
                    Fat32-DosyaKoy $i "$([char]0xC7)ay A$([char]0x11F)ac$([char]0x131).txt" ([Text.Encoding]::UTF8.GetBytes($m)) }
        QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/gezgin.img", "-device", "virtio-blk-pci,drive=d0")
-       Bekle = @("pencere oz sinama: 149 durum dogru", "gezgin: pencere: izin yok", "gezgin: /yok: dosya yok", "gezgin: /disk/belgeler 2 girdi", "gezgin: /disk/belgeler/not.txt 30 bayt, metin 1 satir`n",
+       Bekle = @("pencere oz sinama: 164 durum dogru", "gezgin: pencere: izin yok", "gezgin: /yok: dosya yok", "gezgin: /disk/belgeler 2 girdi", "gezgin: /disk/belgeler/not.txt 30 bayt, metin 1 satir`n",
                  "gezgin: /disk/cok 15 girdi", "gezgin: /disk/cok/dosya04 400 bayt, ikili`n", " 16386 bayt, metin 259 satir, ilk 16383 bayt`n", "gezgin: /disk/b.bin 5000 bayt, ikili`n", "gezgin: denetim.kayit: izin yok", "gezgin: pano bos`n", "gezgin: betik: bu bir dizin`n", "gezgin: betik: izin yok`n", "gezgin: betik -> betikx: izin yok`n", "gezgin: betik -> betik$([char]0xC3)$([char]0xA7): izin yok`n", "gezgin: panoda /disk/belgeler/not.txt`n", "gezgin: not.txt: zaten var`n",
                  "gezgin: /disk/belgeler/alt 0 girdi`n", "gezgin: kopyalandi /disk/belgeler/not.txt -> /disk/belgeler/alt/not.txt 30 bayt`ngezgin: /disk/belgeler/alt 1 girdi`n",
                  "gezgin: /disk/belgeler/alt/not.txt 30 bayt, metin 1 satir`n", "gezgin: silme iptal`n", "gezgin: silindi /disk/belgeler/alt/not.txt`ngezgin: /disk/belgeler/alt 0 girdi`n",
@@ -161,7 +161,7 @@ $senaryolar = @(
                  "gezgin: adlandirildi /disk/belgeler/b.bin -> kopya.bin`ngezgin: /disk/belgeler 2 girdi`n", "gezgin: kopya.bin -> not.txt: zaten var`n",
                  "gezgin: adlandirma iptal`n", "gezgin: denetim.kayit -> denetim.kayitx: izin yok`n",
                  "gezgin +yaz +ekran: bitti, cikis 0`n",
-                 "pencere 5: gezgin 640,20 492x366 surec ", "pencere 6: gezgin 640,400 492x366 surec ", "gezgin: pencere kapatildi", "gezgin: / 5 girdi", "gezgin: cikildi",
+                 "pencere 5: gezgin 640,20 492x366 boyutlanir surec ", "pencere 6: gezgin 640,400 492x366 boyutlanir surec ", "gezgin: pencere kapatildi", "gezgin: / 5 girdi", "gezgin: cikildi",
                  "gezgin +ekran: bitti, cikis 1`n", "gezgin +ekran: bitti, cikis 0`n", "gezgin +ekran: calisiyor`n", "seri satiri: bitti", "NOT:Panik", "NOT:gezgin: olay", "NOT:gezgin: ..:")
        EkranPiksel = @(@(107, 126, 48, 22, 28), @(107, 150, 18, 18, 30), @(107, 174, 150, 20, 32), @(107, 222, 23, 23, 31), @(107, 438, 26, 14, 22), @(583, 210, 90, 48, 64), @(583, 190, 18, 18, 30), @(583, 425, 18, 18, 30),
                      @(656, 76, 240, 230, 230), @(652, 76, 18, 18, 30), @(1046, 102, 18, 18, 30), @(652, 144, 240, 230, 230), @(1116, 359, 26, 14, 22), @(1123, 70, 90, 48, 64), @(702, 120, 240, 230, 230), @(728, 62, 240, 230, 230),
@@ -214,6 +214,29 @@ $senaryolar = @(
        SeriGirdi = "airblade`r$([char]1)root`r$(if ($env:RAIDEN_ROOT_PAROLA) { $env:RAIDEN_ROOT_PAROLA } else { 'raiden' })`r$([char]1)airblade`r$([char]1)bekle 3000`r$([char]1)airblade`r$([char]1)airblade x`r$([char]1)pencere`r$([char]1)" +
                    "$([char]6)sendkey r$([char]6)bekle 1000`r$([char]1)$([char]6)sendkey f$([char]6)bekle 1000`r$([char]1)$([char]6)sendkey esc$([char]6)bekle 1500`r$([char]1)ps`r$([char]1)" +
                    "airblade`r$([char]1)bekle 3000`r$([char]1)pencere tasi 3 100 100`r$([char]1)bekle 1000`r$([char]1)pencere`r$([char]1)denetim`r$([char]1)bitti`r" }
+    # Pencere dugmeleri: basliktaki kucult/buyut/kapat kutulari ve gorev cubugu. Gezgin boyutlanir acilir; buyutulunce
+    # boyut olayini alip tum ekrana cizer, geri alininca eski yerine doner. Kalici terminal kucultulur ama buyutulmez.
+    @{ Ad = "dugmeler";  Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 120
+       Bekle = @("pencere 2: gezgin ", " 492x366 boyutlanir surec ", "pencere 2: gezgin 0,0 1280x", " boyutlanir buyuk surec ", "pencere 1: terminal 722,118 540x666 kalici gizli`n",
+                 "pencere: 1 yok ya da boyutlanamaz", "pencere 2: gezgin 100,100 492x366 boyutlanir surec ", "pencere 2: gezgin 100,100 492x366 boyutlanir gizli surec ",
+                 "seri satiri: bitti", "NOT:Panik", "NOT:gezgin: cikildi", "NOT:gezgin: pencere kapatildi")
+       BekleSonra = {
+           $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log")) -replace "`r", ""
+           $n = [regex]::Matches($seri, "pencere 2: gezgin 100,100 492x366 boyutlanir surec \d+ odak").Count; if ($n -ne 2) { "gezgin yerinde ve odakta $n kez, 2 olmali" }
+           $n = [regex]::Matches($seri, "pencere 2: gezgin 0,0 1280x\d+ boyutlanir buyuk surec \d+ odak").Count; if ($n -ne 2) { "buyuk gezgin $n kez, 2 olmali" }
+           $y = @([regex]::Matches($seri, "pencere 2: gezgin (\d+,\d+) 492x366 boyutlanir surec \d+ odak") | ForEach-Object { $_.Groups[1].Value })
+           if ($y.Count -lt 2 -or $y[0] -ne $y[1] -or $y[0] -eq "0,0") { "geri alinan gezgin eski yerine donmedi: $($y -join ' ')" }
+       }
+       EkranPiksel = @(@(1206, 29, 48, 22, 28), @(1250, 8, 240, 230, 230), @(700, 29, 48, 22, 28))
+       SeriGirdi = "calistir +ekran gezgin /`r$([char]1)bekle 1500`r$([char]1)pencere`r$([char]1)pencere buyut 2`r$([char]1)bekle 800`r$([char]1)" +
+                   "$([char]6)mouse_move 613 -390$([char]6)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)bekle 800`r$([char]1)pencere`r$([char]1)" +
+                   "pencere kucult 1`r$([char]1)pencere buyut 1`r$([char]1)pencere one 1`r$([char]1)pencere tasi 2 100 100`r$([char]1)pencere`r$([char]1)" +
+                   "$([char]6)mouse_move -703 100$([char]6)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)bekle 500`r$([char]1)pencere`r$([char]1)" +
+                   "$([char]6)mouse_move -350 680$([char]6)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)bekle 500`r$([char]1)pencere`r$([char]1)" +
+                   "$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)bekle 500`r$([char]1)pencere`r$([char]1)" +
+                   "$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)bekle 500`r$([char]1)pencere`r$([char]1)" +
+                   "$([char]6)mouse_move 365 -680$([char]6)$([char]6)mouse_button 1$([char]6)$([char]6)mouse_button 0$([char]6)bekle 1000`r$([char]1)pencere`r$([char]1)" +
+                   "$([char]6)mouse_move -200 300$([char]6)bekle 500`r$([char]1)bitti`r" }
     # Masaustu simgesi: ilk tik secer, ikinci tik gezgini acar (root degilse yalniz ekran izni, root ise yazma da);
     # gezgin aciksa simge yenisini acmaz, var olani one alir. Son ekranda secili simgenin pikselleri denetlenir.
     @{ Ad = "masaustu";  Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 120

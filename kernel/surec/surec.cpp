@@ -580,6 +580,8 @@ uint64_t udp_oku_cagrisi(Surec& s, uint64_t t, uint64_t adres, uint64_t boy, uin
 }
 uint64_t pencere_ac_cagrisi(Surec& s, uint64_t adres, uint64_t boy, uint64_t g, uint64_t v)
 {
+    const bool boyutlanir = boy & abi::PENCERE_BOYUTLANIR;
+    boy &= ~abi::PENCERE_BOYUTLANIR;
     if (!boy || boy > abi::YOL_AZAMI || g > abi::PENCERE_KENAR_AZAMI || v > abi::PENCERE_KENAR_AZAMI) return HATA_DEGER;
     if (!kullanici_okunur(s.kok, adres, boy)) return HATA_ADRES;
     char baslik[pencere::BASLIK_AZAMI] = {};
@@ -588,7 +590,7 @@ uint64_t pencere_ac_cagrisi(Surec& s, uint64_t adres, uint64_t boy, uint64_t g, 
     for (uint64_t i = 0; i < n; i++)
         if (baslik[i] < 0x20 || baslik[i] > 0x7E) baslik[i] = '?';
     if (pencere::sahip_sayisi(s.kimlik) >= abi::PENCERE_SUREC_AZAMI) return hata(abi::HATA_DOLU);
-    const int64_t no = pencere::surec_ac(baslik, static_cast<uint32_t>(g), static_cast<uint32_t>(v), s.kimlik);
+    const int64_t no = pencere::surec_ac(baslik, static_cast<uint32_t>(g), static_cast<uint32_t>(v), s.kimlik, boyutlanir);
     return static_cast<uint64_t>(no);
 }
 uint64_t pencere_ciz_cagrisi(Surec& s, uint64_t no, uint64_t konum, uint64_t boyut, uint64_t kaynak)
