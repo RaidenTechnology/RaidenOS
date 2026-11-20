@@ -841,10 +841,18 @@ $senaryolar = @(
            # Terminalden gelen yol da yon karakterini tasiyamaz.
            if ($seri.Contains("/yok.x: boyle bir yol yok") -eq $false) { "yoldaki yon karakteri temizlenmedi" }
            if ($seri.Contains([string][char]0x202E + "x: boyle")) { "yon karakteri terminale gitti" }
+           # Yol basinda / olmadan, cift / ve sonda / ile de yazilabilir; arguman ve istem ayni duzeltilir.
+           $g = & $bolum "scarletquartz veri//zayif/ayar.rai/"
+           if (-not $g -or $g -cnotmatch "katman 1: /veri/zayif/ayar\.rai okunuyor" -or $g -cnotmatch "ozet: 1 dosya, 0 atlandi; 4 yuksek, 0 orta, 1 dusuk, 0 bilgi") { "argumandaki yol duzeltilmedi" }
+           $n = [regex]::Matches($seri, "katman 1: /veri/zayif/temiz\.rai okunuyor").Count
+           if ($n -ne 2) { "istemdeki yol duzeltilmedi: $n tarama" }
+           $g = & $bolum "scarletquartz .."
+           if (-not $g -or $g -cnotmatch "scarletquartz: /\.\.: gecersiz yol; tam yol yazin, ornek /disk") { "gecersiz yol iletisi yok" }
        }
        SeriGirdi = ("scarletquartz /veri`r$([char]1)root`rraiden`r$([char]1)rs +yaz zayifyap.rai`r$([char]1)" +
                     "scarletquartz /veri/zayif`r$([char]1)scarletquartz /veri/zayif/ayar.rai`r$([char]1)scarletquartz /yok`r$([char]1)scarletquartz a b`r$([char]1)" +
-                    "scarletquartz`r$([char]2)/veri/zayif/temiz.rai`r$([char]1)ps`r$([char]1)scarletquartz`r$([char]2)`r$([char]1)scarletquartz /yok$([char]0x202E)x`r$([char]1)hexdump /veri/zayif/ham`r$([char]1)" +
+                    "scarletquartz`r$([char]2)/veri/zayif/temiz.rai`r$([char]1)ps`r$([char]1)scarletquartz`r$([char]2)`r$([char]1)scarletquartz /yok$([char]0x202E)x`r$([char]1)" +
+                    "scarletquartz veri//zayif/ayar.rai/`r$([char]1)scarletquartz`r$([char]2) veri/zayif/temiz.rai/`r$([char]1)scarletquartz ..`r$([char]1)hexdump /veri/zayif/ham`r$([char]1)" +
                     "scarletquartz /bin`r$([char]1)scarletquartz /prog`r$([char]1)cik`r$([char]1)scarletquartz /veri`r$([char]1)bitti`r") }
     # ScarletQuartz katman 2: calistirilabilenler izinsiz alt surecte ornek girdilerle denenir.
     # Hedefler bilerek aciklidir: zayif_hedef yigin tasmasi ve kilitlenme, sinahedef.rai kilitlenme

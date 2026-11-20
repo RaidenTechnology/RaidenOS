@@ -606,12 +606,24 @@ if ARGLAR.len() > 1:
     print(KULLANIM)
     sys.cik(2)
 
+fn yolu_duzelt(ham):
+    duz = ham.trim()
+    if duz == "":
+        return ""
+    duz = "/" + duz
+    while duz.contains("//"):
+        duz = duz.replaceAll("//", "/")
+    if duz.len() > 1 and duz.endsWith("/"):
+        duz = duz[0..duz.len() - 1]
+    return duz
+
 HEDEF = ""
 if ARGLAR.len() == 1:
     HEDEF = ARGLAR[0]
 else:
     sys.yaz("Taranacak yol: ")
-    HEDEF = sys.satir().trim()
+    HEDEF = sys.satir()
+HEDEF = yolu_duzelt(HEDEF)
 if HEDEF == "":
     print(KULLANIM)
     sys.cik(2)
@@ -620,7 +632,7 @@ VAR_MI = 0
 try:
     VAR_MI = fs.mevcut(HEDEF)
 catch hata:
-    print("scarletquartz: " + temiz(hata.message))
+    print("scarletquartz: " + temiz(HEDEF) + ": gecersiz yol; tam yol yazin, ornek /disk")
     sys.cik(2)
 if VAR_MI != 1:
     print("scarletquartz: " + temiz(HEDEF) + ": boyle bir yol yok")

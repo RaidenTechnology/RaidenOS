@@ -600,6 +600,8 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       root oturumundaysa verilir (kabuktaki `calistir` kuralıyla aynı: yazma izni root ister). Gezgin zaten açıksa yenisi
       başlamaz, var olan penceresi öne gelir ve klavye ona geçer. `masaustu` senaryosu gerçek fare tıklamalarıyla iki
       yolu da dener (root değilken silme reddedilir, root iken silinir) ve simgenin piksellerini denetler
+- [x] ScarletQuartz yolu: argümanla ya da "Taranacak yol:" istemiyle verilen yol aynı biçimde düzeltilir (başta `/`
+      yoksa eklenir, çift ve sondaki `/` atılır); `.`/`..` gibi geçersiz yollar "tam yol yazin" iletisiyle reddedilir
 - [ ] Dosya gezgini, sonraki dilim: yeni klasör oluşturma
 
 ## Derleme ve çalıştırma
