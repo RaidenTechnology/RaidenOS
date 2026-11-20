@@ -636,8 +636,19 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       değişiklik varsa ikinci Esc ister. Sınır 256 KB, ikili dosya açılmaz. Doğrudan:
       `calistir +ekran +yaz raidenide /disk/a.rai`. `raidenide` senaryosu gezginden açmayı, kaydedilen baytları
       disk imajından, salt okunur kipi ve renklendirmeyi piksel düzeyinde sınar
-- [ ] RaidenIDE, sonraki dilim: RaidenIDE'deki kural tabanlı ipuçları (kapanmamış parantezin açıldığı yer, başka
-      dillerden kaçan kalıplar, benzer ad önerisi), `.rai` dosyasını düzenleyiciden çalıştırma
+- [x] RaidenIDE ipuçları: Electron RaidenIDE'nin `derleme.js` içindeki kural tabanlı ipuçları düzenleyiciye taşındı ve
+      her düzenlemede yeniden hesaplanır. Parantez yığını her kod dilinde çalışır (dizge ve yorum içi sayılmaz):
+      kapanmamış açılışın satırı, fazladan kapanış, `(` ile açılıp `]` ile kapanan çift. RaidenScript'te ayrıca başka
+      dillerden kaçan kalıplar (`let/var/const`, `def/function`, erişim belirteci, parantezli koşul, `{` ile açılan blok,
+      `else if`, satır sonu `;`, eksik `:`; devam satırları atlanır), `True/False/None/null`, `&&`/`||`, ve tanımsız
+      çağrıya Levenshtein uzaklığı en çok 2 olan ad önerisi (`prnt` → `print`, dosyadaki `fn`/`class`/atama adları
+      dahil, `.` sonrası metotlar hariç). İpucu olan satırın oluğunda turuncu im, altta imlecin satırındaki ipucu ya
+      da toplam; Ctrl+E sonraki ipuçlu satıra gider. Açılışta ve kayıtta ipuçları seri çıktıya da yazılır;
+      `raidenide -d <dosya>` pencere açmadan yalnız denetler. Makine öğrenmesi yok: Electron RaidenIDE'de de model
+      yoktu, ipuçları kural tabanlıydı. `raidenideipucu` senaryosu depodaki 58 geçerli `.rai` dosyasını yanlış alarm
+      derlemi olarak koşar (hepsi 0 ipucu), hatalı örnekte 17 ipucunun tam listesini, Ctrl+E ve düzeltip kaydetmeyi sınar
+- [ ] RaidenIDE, sonraki dilim: `.rai` dosyasını düzenleyiciden çalıştırma (çekirdekte süreçten süreç başlatma
+      bugün yalnız `belge_ac` ve `sina` ile var)
 - [ ] Dosya gezgini, sonraki dilim: yeni klasör oluşturma
 
 ## Derleme ve çalıştırma
