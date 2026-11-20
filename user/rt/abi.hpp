@@ -47,6 +47,9 @@ enum Cagri : long {
     SYS_DOSYA_ADLANDIR,
     SYS_DOSYA_TASI,
     SYS_BELGE_AC,
+    SYS_CALISTIR,
+    SYS_CALISTIR_OKU,
+    SYS_CALISTIR_DURDUR,
 };
 enum RastgeleKaynak : long { RASTGELE_ZAYIF = 0, RASTGELE_RDRAND = 1, RASTGELE_RDSEED = 2 };
 enum Yetenek : unsigned {
@@ -120,6 +123,11 @@ struct SinamaIstegi {
 };
 enum SinamaDurumu : unsigned long { SINAMA_BITTI, SINAMA_COKTU, SINAMA_ZAMAN_ASIMI, SINAMA_OLDURULDU };
 constexpr unsigned long SINAMA_ARG_AZAMI = 512, SINAMA_ARG_ADET = 7, SINAMA_SURE_AZAMI = 10000, SINAMA_CIKTI = 256;
+enum CalismaDurumu : unsigned long { CALISMA_SURUYOR, CALISMA_BITTI, CALISMA_COKTU, CALISMA_DURDURULDU };
+struct CalismaSonucu {
+    unsigned long durum;
+    unsigned long cikis_kodu;
+};
 struct SinamaSonucu {
     unsigned long durum;
     unsigned long cikis_kodu;

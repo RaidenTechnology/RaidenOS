@@ -647,8 +647,14 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       `raidenide -d <dosya>` pencere açmadan yalnız denetler. Makine öğrenmesi yok: Electron RaidenIDE'de de model
       yoktu, ipuçları kural tabanlıydı. `raidenideipucu` senaryosu depodaki 58 geçerli `.rai` dosyasını yanlış alarm
       derlemi olarak koşar (hepsi 0 ipucu), hatalı örnekte 17 ipucunun tam listesini, Ctrl+E ve düzeltip kaydetmeyi sınar
-- [ ] RaidenIDE, sonraki dilim: `.rai` dosyasını düzenleyiciden çalıştırma (çekirdekte süreçten süreç başlatma
-      bugün yalnız `belge_ac` ve `sina` ile var)
+- [x] RaidenIDE'den çalıştırma: Ctrl+R `.rai` dosyasını (değiştiyse önce kaydedip) `rs` ile çalıştırır, çıktı alt
+      paneldeki son satırlarda ve seri çıktıda `raidenide: > ...` olarak akar; başlıkta çalışıyor / çıkış kodu /
+      durduruldu görünür. Esc çalışan programı durdurur, sonraki Esc paneli kapatır. Çekirdekte üç yeni çağrı
+      (`+ekran` ister): `calistir` beklemeden çocuk kimliği döner, `calistir_oku` yeni çıktıyı ve durumu verir,
+      `calistir_durdur` öldürür. Çocuk sıfır yetenekle (dosya yazamaz, ağa çıkamaz) çalışır, çıktısı süreç başına
+      4 KB'lık halkaya yazılır; halka dolunca `yaz` okunana dek bekler (geri basınç, çıktı kaybolmaz). Süreç başına
+      tek çocuk; üst süreç biterse çocuğu da öldürülür. `raidenidecalistir` senaryosu çıktıyı, çıkış kodunu, salt
+      okunur dosyada reddi, Esc ile ve pencere kapanınca durdurmayı ve 1500 satırlık çıktının eksiksiz sırasını sınar
 - [ ] Dosya gezgini, sonraki dilim: yeni klasör oluşturma
 
 ## Derleme ve çalıştırma
