@@ -14,6 +14,7 @@ struct Kurulum {
     uint32_t hg, hy;
     uint32_t kat;
     bool rgbx;
+    uint32_t simge_x, simge_y;
 };
 struct Bilgi {
     uint32_t no;
@@ -42,6 +43,8 @@ bool one_al(uint32_t no);
 bool yaz(uint32_t no, uint32_t sutun, uint32_t satir, const char* metin, uint32_t rgb);
 bool harf(uint32_t no, uint32_t sutun, uint32_t satir, uint32_t kod, uint32_t rgb);
 uint32_t listele(Bilgi* b, uint32_t azami);
+void simge_islevi(void (*islev)());
+bool sahibinkini_one_al(uint64_t sahip);
 void imlec_yaz();
 void oz_sinama();
 

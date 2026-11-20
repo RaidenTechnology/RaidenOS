@@ -593,7 +593,14 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       (yeni kod, "baska aygit") döner. Gezginde `x` keser (dizin de olur), `v` kesilmişi taşır; başka aygıta dosya
       kopyalanıp kaynak silinir, kaynak silinemezse kopya geri alınır; dizin başka aygıta taşınmaz. `gezgintasi`
       senaryosu son disk durumunu host tarafında fsck ve `..` denetimiyle doğrular
-- [ ] Dosya gezgini, sonraki dilim: masaüstünden açma
+- [x] Masaüstünden açma: masaüstünün sol üstünde (durum satırlarının altında) "Gezgin" simgesi. Pencere yöneticisinde
+      masaüstüyle pencereler arasında ayrı, saydam bir katmandır; üstüne gelen pencere onu örter ve tıklamayı alır.
+      İlk sol tık seçer (koyu zemin), seçiliye ikinci tık gezgini `/` dizininde açar; boş masaüstüne, pencereye ya da
+      görev çubuğuna tıklamak seçimi kaldırır. Gezgin `+ekran` iznini her zaman alır; `+yaz` yalnızca kabuk o anda
+      root oturumundaysa verilir (kabuktaki `calistir` kuralıyla aynı: yazma izni root ister). Gezgin zaten açıksa yenisi
+      başlamaz, var olan penceresi öne gelir ve klavye ona geçer. `masaustu` senaryosu gerçek fare tıklamalarıyla iki
+      yolu da dener (root değilken silme reddedilir, root iken silinir) ve simgenin piksellerini denetler
+- [ ] Dosya gezgini, sonraki dilim: yeni klasör oluşturma
 
 ## Derleme ve çalıştırma
 

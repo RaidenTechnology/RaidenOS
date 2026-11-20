@@ -422,6 +422,7 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     virtio_ag::kur();
     virtio_ag::oz_sinama();
     ag::kur();
+    pencere::simge_islevi(kabuk::masaustunden_ac);
     gosteri::ekrani_devral(bi->ekran, virtio_ag::var_mi());
     test_cokmesi(bi);
     gosteri::baslat();

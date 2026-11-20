@@ -845,7 +845,7 @@ void toplanma_gorevi(void*)
     obek::birak(hedefler);
     iz = nullptr;
     hedefler = nullptr;
-    if (pencere::kur({gercek, sahne, ekran->genislik, ekran->yukseklik, ekran->satir_piksel, hg, hy, imlec_kati, ekran->bicim == PIKSEL_RGBX})) {
+    if (pencere::kur({gercek, sahne, ekran->genislik, ekran->yukseklik, ekran->satir_piksel, hg, hy, imlec_kati, ekran->bicim == PIKSEL_RGBX, sol, ust_alan + olcekli(16)})) {
         kilit::KilitliBolge bolge(ekran_kilidi);
         fb = sahne;
         birlesik = true;

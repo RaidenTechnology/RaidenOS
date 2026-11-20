@@ -800,5 +800,21 @@ void parola_bitti(const uint32_t* satir, int uzunluk, bool asti, const char* kay
     if (yetki::varsayilan_parola()) seri::yaz("uyari: varsayilan parola kullaniliyor; RAIDEN_ROOT_PAROLA ile derleyip degistirin\n");
 }
 const char* istem() { return yetki::root_mu() ? "raiden# " : "raiden> "; }
+void masaustunden_ac()
+{
+    if (const uint64_t var = surec::ada_gore_bul("gezgin")) {
+        seri::yaz(pencere::sahibinkini_one_al(var) ? "masaustu: gezgin one alindi\n" : "masaustu: gezgin zaten aciliyor\n");
+        return;
+    }
+    const bool root = yetki::root_mu();
+    const uint64_t k = surec::baslat("gezgin", abi::YET_EKRAN | (root ? abi::YET_YAZ : 0));
+    if (!k) {
+        seri::yaz("masaustu: gezgin acilamadi\n");
+        return;
+    }
+    seri::yaz("masaustu: surec ");
+    seri::yaz_sayi(k);
+    seri::yaz(root ? " basladi: gezgin +ekran +yaz\n" : " basladi: gezgin +ekran\n");
+}
 
 }
