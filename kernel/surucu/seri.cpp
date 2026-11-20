@@ -58,8 +58,12 @@ struct Cozucu {
     }
     void karakter(uint32_t k)
     {
-        if (kacis == 1) { kacis = k == '[' ? 2 : 0; return; }
-        if (kacis == 2) { if (k >= 0x40 && k <= 0x7E) kacis = 0; return; }
+        if (kacis == 1) { kacis = k == '[' ? 2 : k == 'O' ? 3 : 0; return; }
+        if (kacis >= 2) {
+            if (k == 'A' || k == 'B') halkaya_koy(k == 'A' ? OK_YUKARI : OK_ASAGI);
+            if (kacis == 3 || (k >= 0x40 && k <= 0x7E)) kacis = 0;
+            return;
+        }
         const bool cr = cr_oldu;
         cr_oldu = k == '\r';
         if (k == 0x1B) { kacis = 1; return; }

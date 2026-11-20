@@ -600,6 +600,11 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       root oturumundaysa verilir (kabuktaki `calistir` kuralıyla aynı: yazma izni root ister). Gezgin zaten açıksa yenisi
       başlamaz, var olan penceresi öne gelir ve klavye ona geçer. `masaustu` senaryosu gerçek fare tıklamalarıyla iki
       yolu da dener (root değilken silme reddedilir, root iken silinir) ve simgenin piksellerini denetler
+- [x] Komut geçmişi (`kernel/main.cpp`, satır görevi): yukarı ok önceki komutu, aşağı ok sonrakini getirir; en
+      yeniden aşağı ok yarım yazılmış satırı geri koyar. QEMU penceresindeki klavyede ok tuşları, seri terminalde
+      `ESC [ A/B` ve `ESC O A/B` dizileri. Son 32 komut; art arda aynı komut bir kez yazılır. Parola satırları ve
+      çalışan sürecin girdisi geçmişe girmez, root'a giriş ve çıkışta geçmiş silinir. `gecmis` (seri) ve
+      `gecmisk` (klavye) senaryoları
 - [x] ScarletQuartz yolu: argümanla ya da "Taranacak yol:" istemiyle verilen yol aynı biçimde düzeltilir (başta `/`
       yoksa eklenir, çift ve sondaki `/` atılır); `.`/`..` gibi geçersiz yollar "tam yol yazin" iletisiyle reddedilir
 - [ ] Dosya gezgini, sonraki dilim: yeni klasör oluşturma

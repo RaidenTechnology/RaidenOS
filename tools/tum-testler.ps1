@@ -382,6 +382,36 @@ $senaryolar = @(
     @{ Ad = "tab";      Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("tamamlama oz sinama: 26 durum dogru", "raiden# sha256 /prog/zayif_hedef ", "  /prog/zayif_hedef", "  C++:", "raiden# ls /prog/", "tcp_sinama", "  /veri/ab", "C++ ve ELF, halka 3'te calisiyor", "kala`b `b`b `b`b `b`b `bz yaz /veri/c UC", "  /veri/c", "7006652", "seri satiri: bitti", "NOT:Panik")
        SeriGirdi = (("sha`t/prog/zayif_h`t", "p`t`t`t`t", "ls /pr`t", "+yaz yaz /veri/a BIR", "+yaz yaz /veri/ab IKI", "sha256 /veri/a`t", "calistir cpp_s`t bir iki",
                      "+ya`t`t yaz /veri/c UC", "sha256 /veri/c") -join "`r$([char]1)") + "`r$([char]1)rs`r$([char]2)pr`tint(1234 * 5678)`r.cik`r$([char]1)bitti`r" }
+    # Komut gecmisi: seri hatta ESC [ A / ESC [ B (ve ESC O A), klavyede ok tuslari. Ard arda ayni satir bir kez
+    # yazilir, en eskiden geriye gidilmez, asagi ok yarim satiri geri getirir. Parola ve root gecisi gecmise girmez.
+    @{ Ad = "gecmis";    Test = "";          Bellek = "512M"; Sure = 120; GirisYok = $true
+       Bekle = @("tasl`b `b`b `b`b `b`b `babc1`b `b`b `b`b `b`b `btaslx", "seri satiri: taslx", "1042", "root oturumu acildi", "seri satiri: bitti", "NOT:seri satiri: raiden", "NOT:Panik")
+       BekleSonra = {
+           $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log")) -replace "`r", ""
+           $n = [regex]::Matches($seri, "seri satiri: abc1 ").Count
+           if ($n -ne 3) { "abc1 $n kez, 3 olmali" }
+           $n = [regex]::Matches($seri, "seri satiri: def ").Count
+           if ($n -ne 2) { "def $n kez, 2 olmali" }
+           $r = $seri.IndexOf("root oturumu acildi"); $d = $seri.IndexOf("seri satiri: def")
+           if ($r -ge 0 -and $seri.IndexOf("seri satiri: abc", $r) -ge 0) { "root gecisinde gecmis silinmedi" }
+           if ($r -lt 0 -or $d -lt $r -or $seri.Substring($r, $d - $r) -match "seri satiri: [^ ]") { "root girisinden sonra yukari ok satir getirdi" }
+           $c = $seri.IndexOf("raiden# cik`n"); $b = $seri.IndexOf("seri satiri: bitti")
+           if ($c -lt 0 -or $b -lt $c -or $seri.Substring($c, $b - $c) -match "seri satiri: [^ ]") { "root cikisindan sonra yukari ok satir getirdi" }
+       }
+       SeriGirdi = ("abc1`r$([char]1)abc2`r$([char]1)abc2`r$([char]1)$([char]27)[A$([char]27)[A`r$([char]1)" +
+                    "tasl$([char]27)[A$([char]27)[Bx`r$([char]1)" + ("$([char]27)[A" * 9) + "`r$([char]1)" +
+                    "rs`r$([char]2)$([char]27)[Aprint(1000+42)`r.cik`r$([char]1)" +
+                    "root`r$([char]27)[Araiden`r$([char]1)$([char]27)[A`r$([char]1)def`r$([char]1)$([char]27)OA`r$([char]1)" +
+                    "cik`r$([char]1)$([char]27)[A$([char]27)[A`r$([char]1)bitti`r") }
+    @{ Ad = "gecmisk";   Test = "";          Bellek = "512M"; Sure = 90; Bekle = "klavye satiri: z"
+       Tuslar = @("a", "b", "c", "ret", "dur:300", "x", "y", "ret", "dur:300", "up", "up", "ret", "dur:300", "up", "up", "up", "down", "ret", "dur:300", "z", "ret")
+       BekleSonra = {
+           $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log")) -replace "`r", ""
+           $n = [regex]::Matches($seri, "klavye satiri: abc ").Count
+           if ($n -ne 2) { "abc $n kez, 2 olmali" }
+           $n = [regex]::Matches($seri, "klavye satiri: xy ").Count
+           if ($n -ne 2) { "xy $n kez, 2 olmali" }
+       } }
     @{ Ad = "tabgizli";  Test = "";          Bellek = "512M"; GirisYok = $true; Bekle = @("raiden# denetim", "NOT:denetim: root ister", "seri satiri: bitti")
        SeriGirdi = "root`rr`taiden`r$([char]1)denetim`r$([char]1)bitti`r" }
     @{ Ad = "tabklv";    Test = "";          Bellek = "512M"; Bekle = @("yardim              bu liste", "klavye satiri: x")

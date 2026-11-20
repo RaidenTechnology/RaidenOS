@@ -202,6 +202,10 @@ uint32_t girdi_al(const char*& kaynak)
     klavye::Olay o;
     while (klavye::oku(o)) {
         if (o.basildi && pencere::tus_ilet(o.karakter, o.tus, o.degistirici)) continue;
+        if (o.basildi && !o.karakter && (o.tus == klavye::TUS_YUKARI || o.tus == klavye::TUS_ASAGI)) {
+            kaynak = "klavye";
+            return o.tus == klavye::TUS_YUKARI ? seri::OK_YUKARI : seri::OK_ASAGI;
+        }
         if (o.basildi && o.karakter) {
             kaynak = "klavye";
             if (o.degistirici & klavye::CTRL) {
@@ -224,8 +228,29 @@ void satir_gorevi(void*)
     static uint32_t satir[AZAMI];
     int n = 0;
     int asan = 0;
+
+    constexpr uint32_t GECMIS = 32;
+    static uint32_t gecmis[GECMIS][AZAMI];
+    static int gecmis_boy[GECMIS];
+    static uint32_t taslak[AZAMI];
+    int taslak_boy = 0;
+    uint32_t yazilan = 0, geri = 0;
+    bool root_iken = yetki::root_mu();
+    auto goster = [&](const uint32_t* kayit, int boy) {
+        for (int i = 0; i < n; i++) seri::yaz("\b \b");
+        for (int i = 0; i < boy; i++) seri::yaz_utf8(satir[i] = kayit[i]);
+        n = boy;
+        asan = 0;
+    };
     seri::yaz(kabuk::istem());
     for (;;) {
+        if (yetki::root_mu() != root_iken) {
+            root_iken = !root_iken;
+            yetki::sil(gecmis, sizeof gecmis);
+            yetki::sil(taslak, sizeof taslak);
+            yazilan = geri = 0;
+            taslak_boy = 0;
+        }
         const uint64_t on_plan = surec::on_plan_kimlik();
         const bool on_planda = on_plan && surec::on_plan_yasiyor();
         if (on_plan && !on_planda) {
@@ -259,6 +284,28 @@ void satir_gorevi(void*)
             zaman::bekle_ms(10);
             continue;
         }
+        if (k == seri::OK_YUKARI || k == seri::OK_ASAGI) {
+            if (gizli || on_planda) continue;
+            const uint32_t var = yazilan < GECMIS ? yazilan : GECMIS;
+            if (k == seri::OK_YUKARI) {
+                if (geri == var) continue;
+                if (!geri) {
+                    for (int i = 0; i < n; i++) taslak[i] = satir[i];
+                    taslak_boy = n;
+                }
+                geri++;
+            } else {
+                if (!geri) continue;
+                geri--;
+            }
+            if (geri) {
+                const uint32_t y = (yazilan - geri) % GECMIS;
+                goster(gecmis[y], gecmis_boy[y]);
+            } else {
+                goster(taslak, taslak_boy);
+            }
+            continue;
+        }
         if (k == '\b') {
             if (asan) {
                 asan--;
@@ -288,6 +335,7 @@ void satir_gorevi(void*)
             continue;
         }
         seri::yaz("\n");
+        geri = 0;
         if (gizli) {
             kabuk::parola_bitti(satir, n, asan != 0, kaynak);
             yetki::sil(satir, sizeof satir);
@@ -311,6 +359,16 @@ void satir_gorevi(void*)
             if (!surec::on_plan_satir(bayt, b)) seri::yaz("girdi dolu, satir atildi\n");
             n = 0;
             continue;
+        }
+        if (n) {
+            const uint32_t onceki = (yazilan + GECMIS - 1) % GECMIS;
+            bool ayni = yazilan && gecmis_boy[onceki] == n;
+            for (int i = 0; ayni && i < n; i++) ayni = gecmis[onceki][i] == satir[i];
+            if (!ayni) {
+                const uint32_t y = yazilan++ % GECMIS;
+                for (int i = 0; i < n; i++) gecmis[y][i] = satir[i];
+                gecmis_boy[y] = n;
+            }
         }
         if (kabuk::calistir(satir, n)) {
             if (!surec::on_plan_kimlik() && !kabuk::parola_kipinde()) seri::yaz(kabuk::istem());
