@@ -1289,7 +1289,7 @@ $senaryolar = @(
                [void]$m.Append("$gv|$on`n") }
            Fat32-DosyaKoy $i "denetim.kayit" $u.GetBytes($m.ToString()) }
        QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/midz.img", "-device", "virtio-blk-pci,drive=d0")
-       Bekle = @("Denetim   : /disk/denetim.kayit, acilis 6", "[ORTA] MD-S01 acilis 3", "[ORTA] MD-Y02 p x5", "[YUKSEK] MD-Y04 s", "ozet: 31 satir, 6 acilis, 2 eslesen; 3 yuksek, 3 orta, 0 dusuk, 0 bilgi", "rs +denetim: bitti, cikis 1", "[DUSUK] MD-Y01 t x1", "Midas: /disk/..x icin", "fs.mevcut: /disk/..y: gecersiz deger", "seri satiri: bitti",
+       Bekle = @("Denetim   : /disk/denetim.kayit, acilis 6", "[ORTA] MD-S01 acilis 3", "[ORTA] MD-Y02 p x5", "[YUKSEK] MD-Y04 s", "ozet: 31 satir, 6 acilis, 2 eslesen; 3 yuksek, 3 orta, 0 dusuk, 0 bilgi", "rs +denetim: bitti, cikis 1", "[DUSUK] MD-Y01 t x1", "Midas: /disk/..x icin", "scarletquartz: /disk/..y: gecersiz yol", "seri satiri: bitti",
                  "[ORTA] MD-A01 10.0.2.2 x3`n  yer: satir 15, satir 16`n", "[YUKSEK] MD-A02 10.0.2.2`n  yer: satir 19`n", "[YUKSEK] MD-A03 10.0.2.4`n  yer: satir 22`n",
                  "NOT:MD-A01 10.0.2.2 x2", "NOT:MD-A01 10.0.2.2 x4", "NOT:MD-A01 10.0.2.2 x5", "NOT:MD-A01 10.0.2.3", "NOT:MD-A02 10.0.2.3", "NOT:MD-A01 10.0.2.6", "NOT:MD-A03 10.0.2.5", "NOT:MD-A03 /disk",
                  "NOT:MD-S02", "NOT:MD-Y01 q", "NOT:MD-Y01 r", "NOT:MD-Z", "NOT:MD-S01 acilis 1", "NOT:MD-S01 acilis 2", "NOT:Sayfa hatasi", "NOT:terminate:")
