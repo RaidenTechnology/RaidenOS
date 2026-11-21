@@ -108,6 +108,14 @@ void ayna_kur(Ayna a)
     for (uint64_t i = ilk; i < gecmis_yazilan; i++) a(gecmis[i % GECMIS]);
     aynada = false;
 }
+uint64_t gecmis_sayaci() { return gecmis_yazilan; }
+uint32_t gecmisten(uint64_t bas, uint8_t* hedef, uint32_t azami)
+{
+    const uint64_t en_eski = gecmis_yazilan > GECMIS ? gecmis_yazilan - GECMIS : 0;
+    uint32_t n = 0;
+    for (uint64_t i = bas > en_eski ? bas : en_eski; i < gecmis_yazilan && n < azami; i++) hedef[n++] = gecmis[i % GECMIS];
+    return n;
+}
 void baslat()
 {
     io::outb(KESME, 0x00);

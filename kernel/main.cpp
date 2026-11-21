@@ -105,6 +105,19 @@ void kuruculari_cagir()
 }
 #endif
 
+#if defined(RAIDEN_TEST_DERIN)
+[[gnu::noinline]] uint64_t derin_b(uint64_t n);
+[[gnu::noinline]] uint64_t derin_a(uint64_t n)
+{
+    if (!n) {
+        *reinterpret_cast<volatile uint64_t*>(0x0000123400000000) = 0x52;
+        return 0;
+    }
+    return derin_b(n - 1) + 1;
+}
+[[gnu::noinline]] uint64_t derin_b(uint64_t n) { return derin_a(n) + 1; }
+#endif
+
 [[gnu::noinline]] void test_cokmesi([[maybe_unused]] const BootInfo* bi)
 {
 #if defined(RAIDEN_TEST_SAYFA)
@@ -117,6 +130,8 @@ void kuruculari_cagir()
     __asm__ volatile("movabsq $0x0000123400000000, %%rsp; int3" ::: "memory");
 #elif defined(RAIDEN_TEST_PANIK)
     cokme::panik("kasitli panik testi");
+#elif defined(RAIDEN_TEST_DERIN)
+    derin_a(20);
 #elif defined(RAIDEN_TEST_KILITIKI)
     static kilit::Kilit k{"sinama"};
     kilit::KilitliBolge bir(k);

@@ -20,7 +20,11 @@ namespace cokme {
 
 namespace {
 
+#include "gosteri/yazi.inc"
+
 const BootFramebuffer* ekran = nullptr;
+uint64_t dokum_basi;
+uint8_t dokum_metni[8192];
 
 }
 
@@ -57,6 +61,7 @@ void baslik()
     const uint32_t ben = yerel::bu().sira;
     if (!__atomic_compare_exchange_n(&dokum_cekirdegi, &bos, ben, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE) && bos != ben)
         io::durdur();
+    if (!suruyor) dokum_basi = seri::gecmis_sayaci();
     suruyor = true;
     if (smp::ayakta() > 1) apic::ipi_digerlerine(kesme::VEKTOR_DUR);
     seri::ayna_kur(nullptr);
@@ -151,7 +156,7 @@ void yigin_izi(uint64_t rip, uint64_t rbp)
     }
     tekrari_yaz();
 }
-void ekrani_kirmiziya_boya()
+void ekrana_dok()
 {
     if (!ekran) return;
     auto* fb = vmm::fiz<volatile uint32_t>(ekran->taban);
@@ -161,14 +166,39 @@ void ekrani_kirmiziya_boya()
     };
     const uint32_t zemin = renk(48, 0, 8);
     const uint32_t serit = renk(255, 32, 0);
+    const uint32_t yazi = renk(240, 230, 230);
     for (uint32_t y = 0; y < ekran->yukseklik; y++)
         for (uint32_t x = 0; x < ekran->genislik; x++)
             fb[y * ekran->satir_piksel + x] = y < 6 ? serit : zemin;
+    const uint32_t n = seri::gecmisten(dokum_basi, dokum_metni, sizeof dokum_metni);
+    uint32_t satir = 1, en_uzun = 0, uzun = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        uzun = dokum_metni[i] == '\n' ? 0 : uzun + 1;
+        satir += dokum_metni[i] == '\n';
+        if (uzun > en_uzun) en_uzun = uzun;
+    }
+    const uint32_t k = satir * (YAZI_Y + 2) * 2 + 12 <= ekran->yukseklik && (en_uzun + 2) * (YAZI_G + 1) * 2 <= ekran->genislik ? 2 : 1;
+    const uint32_t hg = (YAZI_G + 1) * k, hy = (YAZI_Y + 2) * k;
+    uint32_t x = hg, y = 12;
+    for (uint32_t i = 0; i < n && y + hy <= ekran->yukseklik; i++) {
+        const uint8_t c = dokum_metni[i];
+        if (c == '\n') {
+            x = hg;
+            y += hy;
+            continue;
+        }
+        if (x + hg > ekran->genislik) continue;
+        const uint8_t* g = YAZI_ASCII[(c >= YAZI_ASCII_ILK && c <= YAZI_ASCII_SON ? c : '?') - YAZI_ASCII_ILK];
+        for (uint32_t gy = 0; gy < YAZI_Y * k; gy++)
+            for (uint32_t gx = 0; gx < YAZI_G * k; gx++)
+                if (g[gy / k] >> (YAZI_G - 1 - gx / k) & 1) fb[(y + gy) * ekran->satir_piksel + x + gx] = yazi;
+        x += hg;
+    }
 }
 [[noreturn]] void bitir()
 {
-    ekrani_kirmiziya_boya();
     seri::yaz("Sistem durduruldu.\n");
+    ekrana_dok();
     io::durdur();
 }
 

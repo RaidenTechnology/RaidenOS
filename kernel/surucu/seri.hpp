@@ -26,5 +26,7 @@ bool oku(uint32_t& kod_noktasi);
 
 using Ayna = void (*)(uint8_t bayt);
 void ayna_kur(Ayna ayna);
+uint64_t gecmis_sayaci();
+uint32_t gecmisten(uint64_t bas, uint8_t* hedef, uint32_t azami);
 
 }

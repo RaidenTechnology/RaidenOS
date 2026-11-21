@@ -68,7 +68,10 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 - [x] GDT, TSS (çift hata için ayrı IST yığını), IDT ve 32 istisna girişi
 - [x] Çökme dökümü: yazmaçlar, #PF çözümü, yığın izi; host'ta `llvm-symbolizer`
       ile işlev + dosya:satır (`./tools/boot-testi.ps1 -Test sayfa|ud|bolme|cift|panik`)
-- [ ] Çökme dökümünü ekrana da yaz (framebuffer konsolu gelince)
+- [x] Çökme dökümü ekrana da yazılır: seri çıktının geçmiş halkasından dökümün kendisi (başlıktan
+      "Sistem durduruldu." satırına dek) kırmızı zeminde gösterilir; hepsi sığarsa yazı 2 kat, sığmazsa 1 kat.
+      `panik` (2 kat), `derin` (16 satırlık iz, yüksekliğe sığmadığı için 1 kat) ve 800x600'lük `sayfakucuk`
+      (genişliğe sığmadığı için 1 kat) senaryoları ekranı piksel düzeyinde denetler
 - [x] Fiziksel bellek ayırıcı (bitmap): çift bırakma ve RAM dışı bırakma paniği,
       açılışta bütün belleği tarayan öz sınama (`-Test ciftbirak|ramdisi`)
 - [x] `pmm::kullanilabilir_mi` politikası: BootServices belleği ayırıcıya verilir
@@ -446,7 +449,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       yok" der ve kapsamı yazar. `mid*` senaryoları gerçek kaydı, bozulmuş kaydı, dolu diski, kuyruk
       taşmasını ve zinciri elle kurulmuş kaydı sınar; karar dalları mutasyon sınamasıyla doğrulandı
 - [ ] Siber güvenlik: TLS (sunucu tarafı Faz 5'te var; istemci ve `+ag http` için TLS yok)
-- [ ] Yazılım: sistem içi RaidenScript IDE, hata ayıklayıcı
+- [ ] Yazılım: hata ayıklayıcı (sistem içi IDE RaidenIDE olarak var: düzenleme, ipuçları, Ctrl+R ile çalıştırma)
 - [ ] Varsayılan diller: RaidenOS'a başka dil eklense de RaidenScript ön kurulu ve ilk seçenek
       kalır (bugün `rs` imajda, `/bin` araçları `.rai`, istemde doğrudan yazılır)
 
