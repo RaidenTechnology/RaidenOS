@@ -13,7 +13,7 @@ namespace zaman {
 
 namespace {
 
-constexpr uint32_t OLCUM_US = 50000;
+constexpr uint32_t OLCUM_US = 50000, OLCUM_TUR = 3, SINAMA_TUR = 3;
 volatile uint64_t tikler = 0;
 uint64_t sayac_hz = 0;
 uint64_t tsc_frekansi = 0;
@@ -40,6 +40,20 @@ void zamanlayici_kesmesi(kesme::Cerceve&)
     apic::eoi();
     gorev::tik();
 }
+struct Olcum {
+    uint64_t tsc, sayac;
+};
+Olcum olc()
+{
+    pit::geri_say(OLCUM_US);
+    apic::sayac_tek_atis(0xFFFFFFFF);
+    const uint64_t bas = tsc();
+    while (!pit::bitti()) __asm__ volatile("pause");
+    const uint32_t kalan = apic::sayac_oku();
+    const uint64_t son = tsc();
+    if (kalan == 0) cokme::panik("zaman: APIC sayaci olcum bitmeden sifira indi");
+    return {son - bas, 0xFFFFFFFFULL - kalan};
+}
 void mhz_yaz(uint64_t hz)
 {
     seri::yaz_sayi(hz / 1000000);
@@ -52,19 +66,22 @@ void mhz_yaz(uint64_t hz)
 
 void kur()
 {
-    pit::geri_say(OLCUM_US);
-    apic::sayac_tek_atis(0xFFFFFFFF);
-    const uint64_t tsc_bas = tsc();
-    while (!pit::bitti()) __asm__ volatile("pause");
-    const uint32_t kalan = apic::sayac_oku();
-    const uint64_t tsc_son = tsc();
-    if (kalan == 0) cokme::panik("zaman: APIC sayaci olcum bitmeden sifira indi");
-    sayac_hz = (0xFFFFFFFFULL - kalan) * 1000000 / OLCUM_US;
-    tsc_frekansi = (tsc_son - tsc_bas) * 1000000 / OLCUM_US;
+    Olcum o[OLCUM_TUR];
+    for (uint32_t i = 0; i < OLCUM_TUR; i++) {
+        o[i] = olc();
+        for (uint32_t j = i; j && o[j].tsc < o[j - 1].tsc; j--) {
+            const Olcum t = o[j];
+            o[j] = o[j - 1];
+            o[j - 1] = t;
+        }
+    }
+    const Olcum& orta = o[OLCUM_TUR / 2];
+    sayac_hz = orta.sayac * 1000000 / OLCUM_US;
+    tsc_frekansi = orta.tsc * 1000000 / OLCUM_US;
     if (sayac_hz < HZ * 100) cokme::panik("zaman: APIC sayaci olculemedi");
     tsc_khz = tsc_frekansi / 1000;
     if (tsc_khz == 0) cokme::panik("zaman: TSC olculemedi");
-    tsc_acilis = tsc_son;
+    tsc_acilis = tsc();
     kesme::isleyici_kaydet(kesme::VEKTOR_ZAMANLAYICI, zamanlayici_kesmesi);
     apic::periyodik_baslat(kesme::VEKTOR_ZAMANLAYICI, static_cast<uint32_t>(sayac_hz / HZ));
     seri::yaz("Zamanlayici: APIC sayaci ");
@@ -94,21 +111,27 @@ void bekle_ms(uint64_t sure)
 void oz_sinama()
 {
     if (!kesmeler_acik()) cokme::panik("zaman oz sinama: kesmeler kapali");
-    const uint64_t once = tikler;
-    pit::geri_say(OLCUM_US);
-    while (!pit::bitti()) __asm__ volatile("pause");
-    const uint64_t gelen = tikler - once;
     const uint64_t beklenen = static_cast<uint64_t>(OLCUM_US) * HZ / 1000000;
-    for (int tur = 0; tur < 10 && tikler == once; tur++) {
+    uint64_t gelen;
+    bool erken_bitti, sonra_bitti;
+    uint32_t deneme = 0;
+    do {
+        deneme++;
+        const uint64_t once = tikler;
         pit::geri_say(OLCUM_US);
-        while (!pit::bitti() && tikler == once) __asm__ volatile("pause");
-    }
-    if (tikler == once) cokme::panik("zaman oz sinama: 500 ms boyunca hic tik gelmedi");
-    pit::geri_say(OLCUM_US);
-    bekle_ms(20);
-    const bool erken_bitti = pit::bitti();
-    bekle_ms(40);
-    const bool sonra_bitti = pit::bitti();
+        while (!pit::bitti()) __asm__ volatile("pause");
+        gelen = tikler - once;
+        for (int tur = 0; tur < 10 && tikler == once; tur++) {
+            pit::geri_say(OLCUM_US);
+            while (!pit::bitti() && tikler == once) __asm__ volatile("pause");
+        }
+        if (tikler == once) cokme::panik("zaman oz sinama: 500 ms boyunca hic tik gelmedi");
+        pit::geri_say(OLCUM_US);
+        bekle_ms(20);
+        erken_bitti = pit::bitti();
+        bekle_ms(40);
+        sonra_bitti = pit::bitti();
+    } while ((gelen > beklenen * 13 / 10 || erken_bitti || !sonra_bitti) && deneme < SINAMA_TUR);
     seri::yaz("Zamanlayici sinamasi: PIT'in 50 ms'sinde ");
     seri::yaz_sayi(gelen);
     seri::yaz(" tik geldi (ideal ");
@@ -118,6 +141,11 @@ void oz_sinama()
     seri::yaz("; acilistan beri ");
     seri::yaz_sayi(ms());
     seri::yaz(" ms\n");
+    if (deneme > 1) {
+        seri::yaz("  UYARI: olcum ");
+        seri::yaz_sayi(deneme);
+        seri::yaz(". denemede alindi; ev sahibi duraksamis olabilir.\n");
+    }
     if (gelen < beklenen / 2)
         seri::yaz("  UYARI: tiklerin yarisindan azi geldi; ev sahibi yavas olabilir, sure TSC'den olculdugu icin dogruluk etkilenmez.\n");
     if (gelen > beklenen * 13 / 10)

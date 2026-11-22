@@ -64,11 +64,13 @@ $seri_arg = if ($SeriGirdi) {
 } else {
     "-serial", "file:build/test/seri.log"
 }
+# RAIDEN_HIZLANDIRICI=whpx: takim Windows donanim sanallastirmasiyla (WHPX) kosar.
+$hiz_arg = if ($env:RAIDEN_HIZLANDIRICI) { @("-accel", $env:RAIDEN_HIZLANDIRICI) } else { @() }
 $surec = Start-Process $qemu -PassThru -WindowStyle Hidden -ArgumentList (@(
     "-machine", "q35", "-m", $Bellek, "-smp", $Cekirdek,
     "-drive", "if=pflash,format=raw,readonly=on,file=`"$ovmf`"",
     "-drive", "format=raw,file=fat:rw:build/esp",
-    "-display", "none") + $seri_arg + @(
+    "-display", "none") + $hiz_arg + $seri_arg + @(
     "-monitor", "tcp:127.0.0.1:${port},server,nowait",
     "-net", "none", "-no-reboot"
 ) + $QemuEk)

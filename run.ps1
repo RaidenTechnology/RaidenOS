@@ -6,6 +6,7 @@
 #   ./run.ps1 -Bellek 8G               # RAM; ayarlar.json'a yazilir, sonraki acilislar da 8G
 #   ./run.ps1 -Disk 2G                 # kalici disk buyutulur (dosyalar korunur, kucultulmez)
 #   ./run.ps1 -Cekirdek 8              # islemci cekirdegi
+#   ./run.ps1 -Hizlandirici tcg        # otomatik: varsa WHPX (donanim), yoksa tcg (yazilim taklidi)
 #   ./run.ps1 -Ayarlar                 # ayarlari gosterir, acmaz
 
 param(
@@ -14,6 +15,8 @@ param(
     [string]$Bellek = "",
     [string]$Disk = "",
     [int]$Cekirdek = 0,
+    [ValidateSet("", "otomatik", "whpx", "tcg")]
+    [string]$Hizlandirici = "",
     [switch]$Ayarlar
 )
 
@@ -29,17 +32,19 @@ function Boyut-MiB([string]$metin, [string]$ne) {
 function MiB-Yazi([int64]$mib) { if ($mib % 1024 -eq 0) { "$($mib / 1024)G" } else { "${mib}M" } }
 
 $ayar_dosyasi = "$PSScriptRoot\ayarlar.json"
-$ayar = @{ Bellek = "4G"; Disk = "256M"; Cekirdek = 4 }
+$ayar = @{ Bellek = "4G"; Disk = "256M"; Cekirdek = 4; Hizlandirici = "otomatik" }
 if (Test-Path $ayar_dosyasi) {
     try {
         $okunan = Get-Content $ayar_dosyasi -Raw | ConvertFrom-Json
-        foreach ($k in "Bellek", "Disk", "Cekirdek") { if ($null -ne $okunan.$k) { $ayar[$k] = $okunan.$k } }
+        foreach ($k in "Bellek", "Disk", "Cekirdek", "Hizlandirici") { if ($null -ne $okunan.$k) { $ayar[$k] = $okunan.$k } }
     } catch { Write-Warning "ayarlar.json okunamadi, varsayilanlar kullaniliyor: $($_.Exception.Message)" }
 }
 $degisti = $false
 if ($Bellek) { $ayar.Bellek = $Bellek; $degisti = $true }
 if ($Disk) { $ayar.Disk = $Disk; $degisti = $true }
 if ($Cekirdek) { $ayar.Cekirdek = $Cekirdek; $degisti = $true }
+if ($Hizlandirici) { $ayar.Hizlandirici = $Hizlandirici; $degisti = $true }
+if ($ayar.Hizlandirici -notin "otomatik", "whpx", "tcg") { throw "Hizlandirici gecersiz: '$($ayar.Hizlandirici)' (otomatik, whpx, tcg)" }
 
 $ram_mib = Boyut-MiB "$($ayar.Bellek)" "Bellek"
 $disk_mib = Boyut-MiB "$($ayar.Disk)" "Disk"
@@ -65,7 +70,7 @@ $disk_gereken = [Math]::Max(0, $disk_mib - $disk_simdi) * 1MB
 $ev_bos = (Get-PSDrive ($PSScriptRoot.Substring(0, 1))).Free
 if ($disk_gereken -gt 0 -and $disk_gereken + 1GB -gt $ev_bos) { throw "Disk icin bilgisayarda yer yok: $(MiB-Yazi ($disk_gereken / 1MB)) gerekiyor, $([int64]($ev_bos / 1MB))M bos" }
 
-Write-Host ("Ayarlar   : bellek {0}, disk {1}, {2} cekirdek  (degistirmek icin: ./run.ps1 -Bellek 8G -Disk 2G -Cekirdek 8)" -f $ayar.Bellek, $ayar.Disk, $ayar.Cekirdek) -ForegroundColor Cyan
+Write-Host ("Ayarlar   : bellek {0}, disk {1}, {2} cekirdek, hizlandirici {3}  (degistirmek icin: ./run.ps1 -Bellek 8G -Disk 2G -Cekirdek 8 -Hizlandirici otomatik)" -f $ayar.Bellek, $ayar.Disk, $ayar.Cekirdek, $ayar.Hizlandirici) -ForegroundColor Cyan
 if ($Ayarlar) { return }
 
 if (-not (Test-Path $disk_imaji)) {
@@ -94,6 +99,14 @@ if (-not $qemu -and (Test-Path "C:\Program Files\qemu\qemu-system-x86_64.exe")) 
 }
 if (-not $qemu) { throw "QEMU bulunamadi: winget install SoftwareFreedomConservancy.QEMU" }
 
+# WHPX: konuk dogrudan islemcide kosar (tcg her komutu yazilimla taklit eder, ~10 kat yavas).
+# WHPX'te -cpu max OVMF'yi dusurur (MSR 0x3A); qemu64'e SMEP/SMAP/UMIP ve RDRAND/RDSEED eklenir.
+$hiz = $ayar.Hizlandirici
+if ($hiz -eq "otomatik") {
+    $whpx_var = @(& $qemu -accel help 2>$null) -contains "whpx" -and (Get-CimInstance Win32_ComputerSystem).HypervisorPresent
+    $hiz = if ($whpx_var) { "whpx" } else { "tcg" }
+}
+
 # QEMU'nun Windows paketi OVMF'yi (UEFI firmware) share/ altında getirir.
 $ovmf = Join-Path (Split-Path $qemu) "share\edk2-x86_64-code.fd"
 if (-not (Test-Path $ovmf)) { throw "OVMF bulunamadi: $ovmf" }
@@ -109,10 +122,12 @@ $eski_giris = [Console]::InputEncoding
 # buradan okur (konsolu ham kipe alır: yankıyı çekirdek yapar). Ctrl-C
 # QEMU'yu kapatır.
 # Süreç tutamacı gerekiyor: Windows'un zamanlayıcı kısıtlamasını kaldırmak için.
-try {
-    $surec = Start-Process $qemu -NoNewWindow -PassThru -ArgumentList @(
+function Qemu-Baslat([string]$hiz) {
+    $islemci = if ($hiz -eq "whpx") { "qemu64,-svm,+smep,+smap,+umip,+rdrand,+rdseed" } else { "max" }
+    Write-Host "Hizlandirici: $hiz (islemci $islemci)" -ForegroundColor Cyan
+    Start-Process $qemu -NoNewWindow -PassThru -ArgumentList @(
         # max: SMEP/SMAP/UMIP ve RDSEED/RDRAND açık; yoksa üreteç zayıf kaynağa düşer.
-        "-machine", "q35", "-cpu", "max", "-m", "$($ram_mib)M", "-smp", "$cekirdek_sayisi",
+        "-machine", "q35", "-accel", $hiz, "-cpu", $islemci, "-m", "$($ram_mib)M", "-smp", "$cekirdek_sayisi",
         "-drive", "if=pflash,format=raw,readonly=on,file=`"$ovmf`"",
         "-drive", "format=raw,file=fat:rw:build/esp",
         "-serial", "stdio",
@@ -123,6 +138,13 @@ try {
         "-drive", "if=none,id=d0,format=raw,file=build/disk.img", "-device", "virtio-blk-pci,drive=d0",
         "-no-reboot"
     )
+}
+try {
+    $surec = Qemu-Baslat $hiz
+    if ($hiz -eq "whpx" -and $surec.WaitForExit(3000) -and $surec.ExitCode -ne 0) {
+        Write-Warning "WHPX ile acilamadi (cikis $($surec.ExitCode)); tcg ile aciliyor. Kalici: ./run.ps1 -Hizlandirici tcg"
+        $surec = Qemu-Baslat "tcg"
+    }
     . "$PSScriptRoot\tools\zamanlayici-cozunurlugu.ps1"
     Zamanlayiciyi-Kisma $surec
     Pencereyi-Yerlestir $surec $Cozunurluk

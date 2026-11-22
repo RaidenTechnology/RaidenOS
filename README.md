@@ -663,6 +663,15 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       iptal eder. Boş ad, var olan ad ve `+yaz` olmayan gezgin reddedilir; diskte ve RAM'deki `/veri`'de çalışır.
       `gezginklasor` senaryosu bunları, iptalden ve oluşturmadan sonra `r`'nin yine adlandırdığını ve son diski
       ev sahibi fsck'siyle denetler
+- [x] Akıcı pencereler: çekirdek kullanıcı belleğini bayt bayt değil sayfa sayfa kopyalar (`memcpy`/`memset`
+      `rep movsb/stosb`), bir pencere karesi TCG'de 170 ms'den 5 ms'ye, WHPX'te 0,6 ms'ye iner. Kare kopyası
+      bitmeden karolar kirletilmez (`pencere::tazele`), birleştirici yarım kareyi göstermez; odak değişimi yalnız
+      çerçeveyi yeniden birleştirir. RaidenIDE ve gezgin
+      bekleyen olayları (tekerlek, tuş) boşaltıp tek kare çizer. Öz sınama tazelemenin sızmadığını ve gövdeye
+      kırpıldığını, süreç öz sınaması fiziksel olarak bitişik olmayan iki sayfanın sınırını aşan kopyayı denetler.
+      QEMU varsayılan olarak WHPX ile açılır (`run.ps1 -Hizlandirici`); aygıtlar QEMU'da taklit edildiğinden ev
+      sahibi bir an duraksayabilir, bu yüzden açılıştaki PIT ölçümü 3 turun ortancasıdır ve zaman öz sınaması
+      tutarsız sonuçta çökmeden önce 3 kez dener
 
 ## Derleme ve çalıştırma
 
@@ -674,12 +683,15 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 ./run.ps1 -Cozunurluk 1920x1080   # bu kutuya sığan en büyük mod
 ./run.ps1 -Bellek 8G -Disk 2G -Cekirdek 8   # ayarlar ayarlar.json'a yazılır, sonraki açılışlarda da geçerli
                      # (varsayılan 4G RAM, 256M disk, 4 çekirdek; disk küçültülmez, en çok 8 çekirdek)
+./run.ps1 -Hizlandirici tcg   # varsayılan "otomatik": Windows donanım sanallaştırması (WHPX) varsa onu,
+                     # yoksa yazılım taklidini (tcg, ~10 kat yavaş) kullanır; WHPX açılamazsa tcg'ye düşer
 ./run.ps1 -Ayarlar   # ayarları gösterir, QEMU'yu açmaz
 ./tools/boot-testi.ps1   # pencere açmadan başlatır, seri çıktıyı denetler,
                          # build/test/ekran.png'ye ekran görüntüsü alır
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
-                         #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için)
+                         #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için;
+                         #  RAIDEN_HIZLANDIRICI=whpx: WHPX ile koşar)
 ./tools/tum-testler.ps1  # tüm senaryolar: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, FAT32, araçlar, ScarletQuartz (2 katman), Midas, denetim kaydı, sınama çağrısı, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
