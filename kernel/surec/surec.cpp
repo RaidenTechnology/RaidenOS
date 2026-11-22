@@ -327,18 +327,26 @@ bool kullanici_erisir(uint64_t kok, uint64_t adres, uint64_t boy, uint64_t gerek
 }
 bool kullanici_okunur(uint64_t kok, uint64_t adres, uint64_t boy) { return kullanici_erisir(kok, adres, boy, vmm::KULLANICI); }
 bool kullanici_yazilir(uint64_t kok, uint64_t adres, uint64_t boy) { return kullanici_erisir(kok, adres, boy, vmm::KULLANICI | vmm::YAZILIR); }
+uint64_t sayfa_parcasi(uint64_t adres, uint64_t kalan)
+{
+    const uint64_t n = SAYFA - adres % SAYFA;
+    return n < kalan ? n : kalan;
+}
 void kullanicidan_al(uint64_t kok, uint64_t adres, uint8_t* hedef, uint64_t boy)
 {
-    for (uint64_t i = 0; i < boy; i++) {
+    for (uint64_t i = 0, n; i < boy; i += n) {
+        n = sayfa_parcasi(adres + i, boy - i);
         uint64_t f, b;
-        hedef[i] = vmm::alan_cevir(kok, adres + i, f, b) ? *vmm::fiz<const uint8_t>(f) : 0;
+        if (vmm::alan_cevir(kok, adres + i, f, b)) __builtin_memcpy(hedef + i, vmm::fiz<const uint8_t>(f), n);
+        else __builtin_memset(hedef + i, 0, n);
     }
 }
 void kullaniciya_ver(uint64_t kok, uint64_t adres, const uint8_t* kaynak, uint64_t boy)
 {
-    for (uint64_t i = 0; i < boy; i++) {
+    for (uint64_t i = 0, n; i < boy; i += n) {
+        n = sayfa_parcasi(adres + i, boy - i);
         uint64_t f, b;
-        if (vmm::alan_cevir(kok, adres + i, f, b)) *vmm::fiz<uint8_t>(f) = kaynak[i];
+        if (vmm::alan_cevir(kok, adres + i, f, b)) __builtin_memcpy(vmm::fiz<uint8_t>(f), kaynak + i, n);
     }
 }
 int utf8_boyu(const uint8_t* d, uint64_t kalan)
@@ -626,7 +634,7 @@ uint64_t pencere_ciz_cagrisi(Surec& s, uint64_t no, uint64_t konum, uint64_t boy
             if (!pencere::ciz(static_cast<uint32_t>(no), s.kimlik, static_cast<uint32_t>(x + k), static_cast<uint32_t>(y + r), parca, static_cast<uint32_t>(kac))) return HATA_TANITICI;
             k += kac;
         }
-    return 0;
+    return pencere::tazele(static_cast<uint32_t>(no), s.kimlik, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(g), static_cast<uint32_t>(v)) ? 0 : HATA_TANITICI;
 }
 uint64_t pencere_kapat_cagrisi(Surec& s, uint64_t no)
 {
@@ -1629,6 +1637,32 @@ void oz_sinama()
     };
     if (!rai("/a.rai") || !rai("/k/B.RAI") || rai("/.rai") || rai("/k/.rai") || rai("/a.rs") || rai("/a.raii") || rai("/d.rai/x") || rai("a.rai"))
         yanlis("calistir", "rai uzantisi denetimi yanlis");
+    {
+        constexpr uint64_t TABAN = 0x40000000;
+        const uint64_t alan = vmm::alan_olustur();
+        uint64_t ust = 0, alt = 0;
+        if (!alan || !vmm::alan_sayfa_ekle(alan, TABAN + SAYFA, vmm::YAZILIR, ust) || !vmm::alan_sayfa_ekle(alan, TABAN, vmm::YAZILIR, alt))
+            yanlis("kopya", "sinama alani kurulamadi");
+        if (alt + SAYFA == ust) yanlis("kopya", "sinama sayfalari fiziksel bitisik");
+        uint8_t* a = vmm::fiz<uint8_t>(alt);
+        uint8_t* u = vmm::fiz<uint8_t>(ust);
+        for (uint64_t i = 0; i < SAYFA; i++) {
+            a[i] = 0xA5;
+            u[i] = 0x5A;
+        }
+        uint8_t al[8], bos[4];
+        __builtin_memset(al, 0xEE, sizeof al);
+        __builtin_memset(bos, 0xEE, sizeof bos);
+        kullanicidan_al(alan, TABAN + SAYFA - 3, al, sizeof al);
+        kullanicidan_al(alan, TABAN + 2 * SAYFA - 2, bos, sizeof bos);
+        const uint8_t ver[4] = {1, 2, 3, 4};
+        kullaniciya_ver(alan, TABAN + SAYFA - 2, ver, sizeof ver);
+        const bool okuma = al[0] == 0xA5 && al[2] == 0xA5 && al[3] == 0x5A && al[7] == 0x5A;
+        const bool sifir = bos[0] == 0x5A && bos[1] == 0x5A && bos[2] == 0 && bos[3] == 0;
+        const bool yazma = a[SAYFA - 3] == 0xA5 && a[SAYFA - 2] == 1 && a[SAYFA - 1] == 2 && u[0] == 3 && u[1] == 4 && u[2] == 0x5A;
+        vmm::alan_yok_et(alan);
+        if (!okuma || !sifir || !yazma) yanlis("kopya", "sayfa sinirini asan kullanici kopyasi yanlis");
+    }
     seri::yaz("surec oz sinama: ");
     seri::yaz_sayi(adet);
     seri::yaz(" program dogru bitti (cekirdek okuma, ayricalikli komut, W^X, kotu isaretci, kotu yigin, FPU ayrimi); bellek geri dondu.\n");

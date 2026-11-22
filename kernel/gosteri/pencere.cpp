@@ -255,7 +255,10 @@ void cerceve_ciz(Sahne& s, Pencere& w, bool odakta)
             kutu_cizgisi(s, w, x, yazi_y + s.kat, s.hg - s.kat, s.hg - s.kat);
         }
     }
-    pencereyi_kirlet(s, w);
+    kirlet_ic(s, w.x, w.y, w.g, ust);
+    kirlet_ic(s, w.x, static_cast<int64_t>(w.y) + w.v - s.kenar, w.g, s.kenar);
+    kirlet_ic(s, w.x, w.y, s.kenar, w.v);
+    kirlet_ic(s, static_cast<int64_t>(w.x) + w.g - s.kenar, w.y, s.kenar, w.v);
 }
 uint32_t dugme_g(const Sahne& s) { return s.dugme_sutun * s.hg + 2 * s.ic; }
 uint32_t saat_x(const Sahne& s) { return s.g - s.ic - s.saat_sutun * s.hg; }
@@ -581,7 +584,15 @@ bool ciz_ic(Sahne& s, uint32_t no, uint64_t sahip, uint32_t x, uint32_t y, const
     if (n > gg - x) n = gg - x;
     uint32_t* hedef = w->p + static_cast<uint64_t>(oy + y) * w->g + ox + x;
     for (uint32_t i = 0; i < n; i++) hedef[i] = renk(s, rgb[i]);
-    kirlet_ic(s, static_cast<int64_t>(w->x) + ox + x, static_cast<int64_t>(w->y) + oy + y, n, 1);
+    return true;
+}
+bool tazele_ic(Sahne& s, uint32_t no, uint64_t sahip, uint32_t x, uint32_t y, uint32_t g, uint32_t v)
+{
+    Pencere* w = sahibinki(s, no, sahip);
+    if (!w) return false;
+    const uint32_t ox = s.kenar + s.ic, oy = s.kenar + s.baslik_y + s.ic, gg = w->g - 2 * ox, gv = w->v - oy - ox;
+    if (x >= gg || y >= gv) return true;
+    kirlet_ic(s, static_cast<int64_t>(w->x) + ox + x, static_cast<int64_t>(w->y) + oy + y, g < gg - x ? g : gg - x, v < gv - y ? v : gv - y);
     return true;
 }
 uint32_t* sahip_kapat_ic(Sahne& s, uint32_t no, uint64_t sahip) { return sahibinki(s, no, sahip) ? cikar(s, no) : nullptr; }
@@ -845,6 +856,11 @@ bool ciz(uint32_t no, uint64_t sahip, uint32_t x, uint32_t y, const uint32_t* rg
 {
     kilit::KilitliBolge bolge(pencere_kilidi);
     return ciz_ic(sahne, no, sahip, x, y, rgb, n);
+}
+bool tazele(uint32_t no, uint64_t sahip, uint32_t x, uint32_t y, uint32_t g, uint32_t v)
+{
+    kilit::KilitliBolge bolge(pencere_kilidi);
+    return tazele_ic(sahne, no, sahip, x, y, g, v);
 }
 bool sahip_kapat(uint32_t no, uint64_t sahip)
 {
@@ -1301,6 +1317,23 @@ void oz_sinama()
     sina(ciz_ic(s, sa, 7, 0, gv, boya, 1) && gp(sa, 0, gv) == alt && ciz_ic(s, sa, 7, gg, 0, boya, 1) && ciz_ic(s, sa, 7, 1, 0, boya, 0) && gp(sa, 1, 0) == ikinci,
          "govde disi ve bos cizim");
     sina(ciz_ic(s, sa, 7, 0, gv - 1, boya + 2, 1) && gp(sa, 0, gv - 1) == renk(s, 0x708090), "ust bayt yok sayilir");
+    const auto temiz = [&] {
+        for (const auto& satir : s.kirli)
+            for (const uint64_t m : satir)
+                if (m) return false;
+        return true;
+    };
+    const auto kirli_mi = [&](int32_t x, int32_t y) { return (s.kirli[y >> KARO_US][(x >> KARO_US) / 64] >> ((x >> KARO_US) % 64)) & 1; };
+    const int32_t px = bul(s, sa)->x + static_cast<int32_t>(ox), py = bul(s, sa)->y + static_cast<int32_t>(oy);
+    sina(temiz(), "cizim tazelenene dek ekrana sizmaz");
+    sina(!tazele_ic(s, sa, 9, 0, 0, gg, gv) && !tazele_ic(s, 99, 7, 0, 0, gg, gv) && tazele_ic(s, sa, 7, gg, 0, 5, 5) && tazele_ic(s, sa, 7, 0, gv, 5, 5) &&
+             tazele_ic(s, sa, 7, gg + 3, 0, 5, 5) && tazele_ic(s, sa, 7, 0, gv + 3, 5, 5) && temiz(),
+         "baskasinin ya da govde disi tazeleme kirletmez");
+    sina(tazele_ic(s, sa, 7, gg - 2, gv - 1, 99, 99) && kirli_mi(px + static_cast<int32_t>(gg) - 1, py + static_cast<int32_t>(gv) - 1) &&
+             !kirli_mi(px + static_cast<int32_t>(gg) - 1 + static_cast<int32_t>(KARO), py + static_cast<int32_t>(gv) - 1) &&
+             !kirli_mi(px + static_cast<int32_t>(gg) - 1, py + static_cast<int32_t>(gv) - 1 + static_cast<int32_t>(KARO)),
+         "tazeleme govdeye kirpilir");
+    sina(tazele_ic(s, sa, 7, 0, 0, gg, gv) && kirli_mi(px, py), "tazeleme govdeyi kirletir");
     dogrula(s, tampon, "surec cizimi");
     sina(sahip_sayisi_ic(s, 7) == 1 && sahip_sayisi_ic(s, 0) == 0 && sahibin_ilki(s, 0) == 0 && sahibin_ilki(s, 9) == sb, "sahip sayimi");
     sina(!sahip_kapat_ic(s, sa, 9) && !sahip_kapat_ic(s, sc, 0) && bul(s, sa) && bul(s, sc), "baskasinin penceresi kapatilmaz");
@@ -1404,6 +1437,13 @@ void oz_sinama()
     const uint32_t sz = pencere_koy(2, 60, 30, 30, 24);
     sina(ust() == sz && sahibin_ilki(s, 5) != sz && one_al_ic(s, sahibin_ilki(s, 5)) && ust() != sz, "sahibinin penceresi one gelir");
     while (s.adet) cikar(s, ust());
+    s.cubuk_v = 0;
+    kirlet_ic(s, 0, 0, G, V);
+    const uint32_t oa = pencere_koy(0, 0, 0, 96, 70), ob = pencere_koy(3, 34, 34, 28, 28);
+    dogrula(s, tampon, "ayri iki pencere");
+    sina(yeri(oa, 0, 0) && yeri(ob, 34, 34) && cikar(s, ob) && ust() == oa && bul(s, oa)->cerceve == 2, "ustteki kapaninca odak alttakine gecer");
+    dogrula(s, tampon, "odak cerceveyi tazeler");
+    cikar(s, oa);
     obek::birak(simge);
     s.simge = nullptr;
     obek::birak(bellek);

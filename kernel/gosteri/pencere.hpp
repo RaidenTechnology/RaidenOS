@@ -32,6 +32,7 @@ uint32_t sistem_ac();
 int64_t surec_ac(const char* baslik, uint32_t g, uint32_t v, uint64_t sahip, bool boyutlanir = false);
 bool sahibi_mi(uint32_t no, uint64_t sahip);
 bool ciz(uint32_t no, uint64_t sahip, uint32_t x, uint32_t y, const uint32_t* rgb, uint32_t n);
+bool tazele(uint32_t no, uint64_t sahip, uint32_t x, uint32_t y, uint32_t g, uint32_t v);
 bool sahip_kapat(uint32_t no, uint64_t sahip);
 void sahibinkileri_kapat(uint64_t sahip);
 uint32_t sahip_sayisi(uint64_t sahip);

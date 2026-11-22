@@ -113,7 +113,7 @@ $senaryolar = @(
     # Pencere yöneticisi: masaüstü bellek tamponuna çizilir, birleştirici kirli karoları ekrana basar.
     # [char]6 ... [char]6 arası QEMU monitör komutudur (fare düğmesi ve hareketi seri satırların arasına girer).
     @{ Ad = "pencere";   Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 60
-       Bekle = @("pencere oz sinama: 164 durum dogru", "Pencere   : birlestirici acik, 40x25 karo, gorev cubugu, gezgin simgesi`n", "pencere 1: terminal 722,118 540x666 kalici odak", "pencere 2: sistem 554,379 220x90 odak", "pencere 3: sistem 578,403 220x90 odak",
+       Bekle = @("pencere oz sinama: 171 durum dogru", "Pencere   : birlestirici acik, 40x25 karo, gorev cubugu, gezgin simgesi`n", "pencere 1: terminal 722,118 540x666 kalici odak", "pencere 2: sistem 554,379 220x90 odak", "pencere 3: sistem 578,403 220x90 odak",
                  "pencere 2: sistem 10,300 220x90`n", "pencere 3: sistem 10,500 220x90 odak", "pencere 2: sistem 10,300 220x90 odak", "pencere 3 kapandi", "pencere: 9 yok", "pencere: 3 yok", "pencere: 1 kapatilamaz",
                  "pencere 4: sistem 602,427 220x90 odak", "pencere 4: sistem 1264,764 220x90 odak", "pencere 4: sistem -204,0 220x90 odak", "kullanim: pencere [ac", "pencere 1: terminal 700,100 540x666 kalici`n", "seri satiri: bitti", "NOT:Panik")
        EkranPiksel = @(@(10, 300, 48, 22, 28), @(13, 325, 18, 18, 30), @(12, 502, 10, 10, 18), @(0, 0, 150, 20, 32), @(10, 60, 18, 18, 30), @(16, 0, 91, 1, 8), @(18, 328, 112, 112, 124), @(219, 311, 240, 230, 230),
@@ -136,7 +136,7 @@ $senaryolar = @(
        SeriGirdi = "pencere ac`r$([char]1)pencere`r$([char]1)bitti`r" }
     # Halka 3 programi +ekran izniyle kendi penceresine cizer; cikinca ya da oldurulunce penceresi kapanir.
     @{ Ad = "ekran";     Test = "";          Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 90
-       Bekle = @("pencere oz sinama: 164 durum dogru", "ekran_sinama: izin yok dogru", "raiden# pencere`npencere 1: terminal 722,118 540x666 kalici`npencere 2: sistem 554,379 220x90 odak`nraiden# ps`n", "ekran_sinama: bitti, cikis 0", "ekran_sinama +ekran: bitti, cikis 0",
+       Bekle = @("pencere oz sinama: 171 durum dogru", "ekran_sinama: izin yok dogru", "raiden# pencere`npencere 1: terminal 722,118 540x666 kalici`npencere 2: sistem 554,379 220x90 odak`nraiden# ps`n", "ekran_sinama: bitti, cikis 0", "ekran_sinama +ekran: bitti, cikis 0",
                  "pencere 5: ciz?[31m 650,431 172x130 surec ", "(ekran_sinama): sonlandirildi`nraiden# pencere`npencere 1: terminal 722,118 540x666 kalici`npencere 2: sistem 554,379 220x90 odak`n", "pencere 7: ciz?[31m 698,479 172x130 surec ",
                  "ekran_sinama +ekran: olduruldu", "ekran_sinama +ekran: calisiyor", "ekran_sinama: olay bekliyor, pencere 9", "ekran_sinama: pencere kapaninca bekleme bitti",
                  "seri satiri: bitti", "NOT:$([char]27)[31m", "NOT:Panik", "NOT:ekran_sinama +ekran: bitti, cikis 3")
@@ -154,7 +154,7 @@ $senaryolar = @(
                    $m = "a cay agaci yetisir`n`n$tr " + ("-" * 24) + "bitti`nson satir`r`n" + (("x" * 63 + "`n") * 254) + ("y" * 39) + [char]0x15F + "`n"
                    Fat32-DosyaKoy $i "$([char]0xC7)ay A$([char]0x11F)ac$([char]0x131).txt" ([Text.Encoding]::UTF8.GetBytes($m)) }
        QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/gezgin.img", "-device", "virtio-blk-pci,drive=d0")
-       Bekle = @("pencere oz sinama: 164 durum dogru", "gezgin: pencere: izin yok", "gezgin: /yok: dosya yok", "gezgin: /disk/belgeler 2 girdi", "gezgin: /disk/belgeler/not.txt 30 bayt, metin 1 satir`n",
+       Bekle = @("pencere oz sinama: 171 durum dogru", "gezgin: pencere: izin yok", "gezgin: /yok: dosya yok", "gezgin: /disk/belgeler 2 girdi", "gezgin: /disk/belgeler/not.txt 30 bayt, metin 1 satir`n",
                  "gezgin: /disk/cok 15 girdi", "gezgin: /disk/cok/dosya04 400 bayt, ikili`n", " 16386 bayt, metin 259 satir, ilk 16383 bayt`n", "gezgin: /disk/b.bin 5000 bayt, ikili`n", "gezgin: denetim.kayit: izin yok", "gezgin: pano bos`n", "gezgin: betik: bu bir dizin`n", "gezgin: betik: izin yok`n", "gezgin: betik -> betikx: izin yok`n", "gezgin: betik -> betik$([char]0xC3)$([char]0xA7): izin yok`n", "gezgin: panoda /disk/belgeler/not.txt`n", "gezgin: not.txt: zaten var`n",
                  "gezgin: /disk/belgeler/alt 0 girdi`n", "gezgin: kopyalandi /disk/belgeler/not.txt -> /disk/belgeler/alt/not.txt 30 bayt`ngezgin: /disk/belgeler/alt 1 girdi`n",
                  "gezgin: /disk/belgeler/alt/not.txt 30 bayt, metin 1 satir`n", "gezgin: silme iptal`n", "gezgin: silindi /disk/belgeler/alt/not.txt`ngezgin: /disk/belgeler/alt 0 girdi`n",

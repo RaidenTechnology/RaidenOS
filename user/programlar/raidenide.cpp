@@ -1090,9 +1090,9 @@ extern "C" long ana(long argc, char** argv)
         return 1;
     }
     ciz();
-    for (;;) {
+    for (uint32_t biriken = 0;;) {
         PencereOlayi o;
-        const long r = pencere_olay(pencere, &o, calisan ? 25 : PENCERE_BEKLE_AZAMI_MS);
+        const long r = pencere_olay(pencere, &o, biriken ? 0 : calisan ? 25 : PENCERE_BEKLE_AZAMI_MS);
         if (r == HATA_TANITICI) {
             yaz(degisti ? "raidenide: pencere kapatildi, kaydedilmemis degisiklik atildi\n" : "raidenide: pencere kapatildi\n");
             return 0;
@@ -1102,7 +1102,8 @@ extern "C" long ana(long argc, char** argv)
             return 1;
         }
         if (!r) {
-            if (calisan && cikti_cek()) ciz();
+            if ((calisan && cikti_cek()) || biriken) ciz();
+            biriken = 0;
             continue;
         }
         if (o.tur == OLAY_BOYUT) {
@@ -1117,6 +1118,9 @@ extern "C" long ana(long argc, char** argv)
             }
             gorunur();
         }
-        ciz();
+        if (++biriken >= PENCERE_OLAY_AZAMI) {
+            ciz();
+            biriken = 0;
+        }
     }
 }

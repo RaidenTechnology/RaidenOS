@@ -5,15 +5,15 @@ extern "C" {
 
 void* memset(void* hedef, int deger, size_t n)
 {
-    auto* p = static_cast<uint8_t*>(hedef);
-    while (n--) *p++ = static_cast<uint8_t>(deger);
+    void* p = hedef;
+    asm volatile("rep stosb" : "+D"(p), "+c"(n) : "a"(deger) : "memory");
     return hedef;
 }
 void* memcpy(void* __restrict hedef, const void* __restrict kaynak, size_t n)
 {
-    auto* p = static_cast<uint8_t*>(hedef);
-    const auto* q = static_cast<const uint8_t*>(kaynak);
-    while (n--) *p++ = *q++;
+    void* p = hedef;
+    const void* q = kaynak;
+    asm volatile("rep movsb" : "+D"(p), "+S"(q), "+c"(n) : : "memory");
     return hedef;
 }
 void* memmove(void* hedef, const void* kaynak, size_t n)

@@ -63,6 +63,7 @@ long izinli(bool kal)
         for (uint32_t x = 0; x < G; x++) resim[y * G + x] = (x * 255 / (G - 1)) << 16 | (y * 255 / (V - 1)) << 8 | 0x40;
     for (uint32_t& p : beyaz) p = 0xFFFFFFFF;
     if (pencere_ciz(a, 0, 0, G, V, resim) != 0) return 24;
+    uyu(100);
     if (pencere_ciz(a, G - 10, V - 10, BG, BV, beyaz) != 0) return 25;
     yaz("ekran_sinama: cizildi, pencere ");
     yaz_sayi(static_cast<uint64_t>(a));
