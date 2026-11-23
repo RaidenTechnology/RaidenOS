@@ -1084,8 +1084,11 @@ $senaryolar = @(
            $kul = [regex]::Matches($seri, "kullanim: scarletquartz \[yol\] \| \+sina scarletquartz --sina <yol> \[deneme 1-1000\]").Count
            if ($kul -ne 4) { "kullanim $kul kez, 4 olmali" }
            # Yigin tasmasi: 32 baytlik tampona "uzun:" yiginla yazilir, donus adresi girdinin baytlari olur.
+           # TCG kanonik olmayan donus adresini RIP'e yazip #GP verir; gercek islemci (WHPX) #GP'yi ret
+           # komutunda verir, RIP programin icinde kalir ve yukaridaki gibi X'e indirgenir.
+           $gp_rip = if ($env:RAIDEN_HIZLANDIRICI -eq "whpx") { "X" } else { "0x757a753a6e757a75" }
            & $karsilastir "zayif_hedef" (& $bolum "+sina scarletquartz --sina /prog/zayif_hedef 80") @(
-               '[YUKSEK] SQ-F01 /prog/zayif_hedef | deneme 62: #PF RIP X; girdi "uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:...", deneme 65: #GP RIP 0x757a753a6e757a75; girdi "uzun:uzu?:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:...", arg "{"',
+               ('[YUKSEK] SQ-F01 /prog/zayif_hedef | deneme 62: #PF RIP X; girdi "uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:...", deneme 65: #GP RIP ' + $gp_rip + '; girdi "uzun:uzu?:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:uzun:...", arg "{"'),
                '[ORTA] SQ-F02 /prog/zayif_hedef | deneme 10: 2000 ms; girdi "bekle\n"') "ozet: 1 dosya, 0 atlandi; 2 yuksek, 1 orta, 0 dusuk, 0 bilgi`nkapsam: okuma, bilinen kaliplar ve 80 ornek girdi;"
            & $karsilastir "sinahedef" (& $bolum "+sina scarletquartz --sina /betik/sinahedef.rai 60") @(
                '[ORTA] SQ-F02 /betik/sinahedef.rai | deneme 8: 2000 ms; girdi "dongu\n"',

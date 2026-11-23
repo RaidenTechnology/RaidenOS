@@ -671,7 +671,8 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       kırpıldığını, süreç öz sınaması fiziksel olarak bitişik olmayan iki sayfanın sınırını aşan kopyayı denetler.
       QEMU varsayılan olarak WHPX ile açılır (`run.ps1 -Hizlandirici`); aygıtlar QEMU'da taklit edildiğinden ev
       sahibi bir an duraksayabilir, bu yüzden açılıştaki PIT ölçümü 3 turun ortancasıdır ve zaman öz sınaması
-      tutarsız sonuçta çökmeden önce 3 kez dener
+      tutarsız sonuçta çökmeden önce 3 kez dener; SMP öz sınaması da AP tikini sabit süre sonra değil, en çok
+      1 s içinde ilerlemesini bekleyerek denetler
 
 ## Derleme ve çalıştırma
 
@@ -691,7 +692,10 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
                          # (-Cozunurluk 1280x720: başka çözünürlükte dene;
                          #  -EkranBekle 3: görüntüyü 3 s daha geç al;
                          #  -EkranAdet 20: 150 ms arayla 20 kare, animasyon için;
-                         #  RAIDEN_HIZLANDIRICI=whpx: WHPX ile koşar)
+                         #  RAIDEN_HIZLANDIRICI=whpx: WHPX ile koşar; -cpu max
+                         #  yerine aynı korumalı qemu64 modeli kullanılır;
+                         #  tüm takım WHPX altında da geçer, scarlet2 ret'teki
+                         #  #GP'yi gerçek işlemci gibi ret komutunda bekler)
 ./tools/tum-testler.ps1  # tüm senaryolar: normal, 6 GB, klavye, seri, PCI, ağ, ping, TCP, süreç, yetenek, std, RaidenScript, dosya, FAT32, araçlar, ScarletQuartz (2 katman), Midas, denetim kaydı, sınama çağrısı, her çökme türü; her biri
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,

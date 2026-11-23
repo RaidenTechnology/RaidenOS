@@ -71,6 +71,12 @@ void bekle_us(uint64_t us)
     while (cpu::tsc() < son) __asm__ volatile("pause");
 }
 bool ayakta_mi(int i) { return __atomic_load_n(&cekirdekler[i].ayakta, __ATOMIC_ACQUIRE); }
+bool tik_ilerledi(uint32_t sira, uint64_t once, uint64_t ms)
+{
+    const uint64_t son = zaman::ms() + ms;
+    while (yerel::al(sira).tik == once && zaman::ms() < son) zaman::bekle_ms(1);
+    return yerel::al(sira).tik != once;
+}
 void dur_kesmesi(kesme::Cerceve&) { io::durdur(); }
 uint64_t yer_bul(const BootInfo& bi)
 {
@@ -508,9 +514,7 @@ void gorev_sinama()
     }
     sina("baska cekirdekte uyuyan gorev durt() ile uyanmali", ilk, durt_asama == 3 && durt_cekirdek == ilk_sira);
     sina("durtulen gorev bitmeli", ilk, olmelerini_bekle(kimlik, 1, 1000));
-    const uint64_t tik_acik = yerel::al(ilk_sira).tik;
-    zaman::bekle_ms(10);
-    sina("AP tiki yeniden akmali", ilk, yerel::al(ilk_sira).tik > tik_acik);
+    sina("AP tiki yeniden akmali", ilk, tik_ilerledi(ilk_sira, yerel::al(ilk_sira).tik, 1000));
     kisa_biten = 0;
     sayanlar_dursun = false;
     for (int k = 0; k < 2; k++) {
@@ -575,13 +579,11 @@ void oz_sinama()
     sina("BSP sirasi 0 olmali", 0, yerel::bu().sira == 0 && yerel::gs_tabani() == reinterpret_cast<uint64_t>(&yerel::bu()));
     uint64_t once[acpi::CEKIRDEK_AZAMI];
     for (int i = 0; i < kayitli; i++) once[i] = yerel::al(cekirdekler[i].sira).tik;
-    zaman::bekle_ms(30);
     int tikleyen = 0;
     for (int i = 0; i < kayitli; i++) {
         const Cekirdek& c = cekirdekler[i];
         if (c.bsp || !ayakta_mi(i)) continue;
-        const uint64_t fark = yerel::al(c.sira).tik - once[i];
-        sina("AP'nin kendi zamanlayici tiki ilerlemeli", i, fark > 0);
+        sina("AP'nin kendi zamanlayici tiki ilerlemeli", i, tik_ilerledi(c.sira, once[i], 1000));
         tikleyen++;
     }
     seri::yaz("smp oz sinama: ");

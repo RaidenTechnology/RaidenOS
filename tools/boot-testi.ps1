@@ -66,6 +66,12 @@ $seri_arg = if ($SeriGirdi) {
 }
 # RAIDEN_HIZLANDIRICI=whpx: takim Windows donanim sanallastirmasiyla (WHPX) kosar.
 $hiz_arg = if ($env:RAIDEN_HIZLANDIRICI) { @("-accel", $env:RAIDEN_HIZLANDIRICI) } else { @() }
+# WHPX'te -cpu max OVMF'yi dusurur (MSR 0x3A); ayni korumalar run.ps1'deki gibi qemu64'e eklenir.
+if ($env:RAIDEN_HIZLANDIRICI -eq "whpx") {
+    for ($i = 0; $i -lt $QemuEk.Count - 1; $i++) {
+        if ($QemuEk[$i] -eq "-cpu" -and $QemuEk[$i + 1] -eq "max") { $QemuEk[$i + 1] = "qemu64,-svm,+smep,+smap,+umip,+rdrand,+rdseed" }
+    }
+}
 $surec = Start-Process $qemu -PassThru -WindowStyle Hidden -ArgumentList (@(
     "-machine", "q35", "-m", $Bellek, "-smp", $Cekirdek,
     "-drive", "if=pflash,format=raw,readonly=on,file=`"$ovmf`"",
