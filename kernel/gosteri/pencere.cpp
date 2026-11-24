@@ -809,26 +809,66 @@ bool kur(const Kurulum& k)
 }
 bool etkin() { return etkin_mi; }
 void kirlet(uint32_t x, uint32_t y, uint32_t g, uint32_t v) { kirlet_ic(sahne, x, y, g, v); }
-int64_t ac_ortak(Pencere& t, const char* baslik, uint32_t gg, uint32_t gv, uint32_t ozellik, int32_t ic_x, int32_t ic_y)
+int64_t sahneye_ac(Sahne& sh, Pencere& t, const char* baslik, uint32_t gg, uint32_t gv, uint32_t ozellik, int32_t ic_x, int32_t ic_y)
 {
-    if (!etkin_mi) return abi::HATA_YOK;
-    t.g = gg + 2 * (sahne.kenar + sahne.ic);
-    t.v = gv + sahne.baslik_y + 2 * (sahne.kenar + sahne.ic);
-    if (t.g > sahne.g || t.v + sahne.cubuk_v > sahne.v) return abi::HATA_DEGER;
+    t.g = gg + 2 * (sh.kenar + sh.ic);
+    t.v = gv + sh.baslik_y + 2 * (sh.kenar + sh.ic);
+    if (t.g > sh.g || t.v + sh.cubuk_v > sh.v) return abi::HATA_DEGER;
     for (uint32_t i = 0; baslik[i] && i + 1 < BASLIK_AZAMI; i++) t.baslik[i] = baslik[i];
     const uint64_t piksel = static_cast<uint64_t>(t.g) * t.v;
     t.p = static_cast<uint32_t*>(obek::ayir(piksel * sizeof(uint32_t)));
     if (!t.p) return abi::HATA_BELLEK;
-    for (uint64_t i = 0; i < piksel; i++) t.p[i] = sahne.govde_rengi;
+    for (uint64_t i = 0; i < piksel; i++) t.p[i] = sh.govde_rengi;
     uint32_t no;
     {
         kilit::KilitliBolge bolge(pencere_kilidi);
-        yerlestir(sahne, t, ozellik, ic_x, ic_y);
-        no = ekle(sahne, t);
+        yerlestir(sh, t, ozellik, ic_x, ic_y);
+        no = ekle(sh, t);
     }
     if (no) return no;
     obek::birak(t.p);
     return abi::HATA_DOLU;
+}
+int64_t ac_ortak(Pencere& t, const char* baslik, uint32_t gg, uint32_t gv, uint32_t ozellik, int32_t ic_x, int32_t ic_y)
+{
+    if (!etkin_mi) return abi::HATA_YOK;
+    return sahneye_ac(sahne, t, baslik, gg, gv, ozellik, ic_x, ic_y);
+}
+bool birak_kapat(uint32_t* p)
+{
+    if (!p) return false;
+    obek::birak(p);
+    return true;
+}
+bool sahneden_kapat(Sahne& sh, uint32_t no)
+{
+    uint32_t* p;
+    {
+        kilit::KilitliBolge bolge(pencere_kilidi);
+        p = kapat_ic(sh, no);
+    }
+    return birak_kapat(p);
+}
+bool sahneden_sahip_kapat(Sahne& sh, uint32_t no, uint64_t sahip)
+{
+    uint32_t* p;
+    {
+        kilit::KilitliBolge bolge(pencere_kilidi);
+        p = sahip_kapat_ic(sh, no, sahip);
+    }
+    return birak_kapat(p);
+}
+void sahneden_sahibinkileri_kapat(Sahne& sh, uint64_t sahip)
+{
+    for (;;) {
+        uint32_t* p;
+        {
+            kilit::KilitliBolge bolge(pencere_kilidi);
+            const uint32_t no = sahibin_ilki(sh, sahip);
+            p = no ? cikar(sh, no) : nullptr;
+        }
+        if (!birak_kapat(p)) return;
+    }
 }
 uint32_t ac(const char* baslik, uint32_t sutun, uint32_t satir, uint32_t ozellik, int32_t ic_x, int32_t ic_y)
 {
@@ -862,30 +902,8 @@ bool tazele(uint32_t no, uint64_t sahip, uint32_t x, uint32_t y, uint32_t g, uin
     kilit::KilitliBolge bolge(pencere_kilidi);
     return tazele_ic(sahne, no, sahip, x, y, g, v);
 }
-bool sahip_kapat(uint32_t no, uint64_t sahip)
-{
-    uint32_t* p;
-    {
-        kilit::KilitliBolge bolge(pencere_kilidi);
-        p = sahip_kapat_ic(sahne, no, sahip);
-    }
-    if (!p) return false;
-    obek::birak(p);
-    return true;
-}
-void sahibinkileri_kapat(uint64_t sahip)
-{
-    for (;;) {
-        uint32_t* p;
-        {
-            kilit::KilitliBolge bolge(pencere_kilidi);
-            const uint32_t no = sahibin_ilki(sahne, sahip);
-            p = no ? cikar(sahne, no) : nullptr;
-        }
-        if (!p) return;
-        obek::birak(p);
-    }
-}
+bool sahip_kapat(uint32_t no, uint64_t sahip) { return sahneden_sahip_kapat(sahne, no, sahip); }
+void sahibinkileri_kapat(uint64_t sahip) { sahneden_sahibinkileri_kapat(sahne, sahip); }
 bool tus_ilet(uint32_t karakter, uint32_t tus, uint32_t degistirici)
 {
     if (!etkin_mi) return false;
@@ -918,17 +936,7 @@ uint32_t sistem_ac()
     }
     return no;
 }
-bool kapat(uint32_t no)
-{
-    uint32_t* p;
-    {
-        kilit::KilitliBolge bolge(pencere_kilidi);
-        p = kapat_ic(sahne, no);
-    }
-    if (!p) return false;
-    obek::birak(p);
-    return true;
-}
+bool kapat(uint32_t no) { return sahneden_kapat(sahne, no); }
 bool tasi(uint32_t no, int32_t x, int32_t y)
 {
     kilit::KilitliBolge bolge(pencere_kilidi);
@@ -1444,6 +1452,28 @@ void oz_sinama()
     sina(yeri(oa, 0, 0) && yeri(ob, 34, 34) && cikar(s, ob) && ust() == oa && bul(s, oa)->cerceve == 2, "ustteki kapaninca odak alttakine gecer");
     dogrula(s, tampon, "odak cerceveyi tazeler");
     cikar(s, oa);
+    const uint64_t sayfa_bas = obek::eslenen_sayfa();
+    Pencere ta, tb, tc, td, te;
+    tb.sahip = tc.sahip = te.sahip = 7;
+    const int64_t na = sahneye_ac(s, ta, "a", 40, 16, 0, 0, 0), nb = sahneye_ac(s, tb, "b", 40, 16, 0, 0, 0);
+    const int64_t nc = sahneye_ac(s, tc, "c", 40, 16, 0, 0, 0), nd = sahneye_ac(s, td, "d", 40, 16, KALICI, 0, 0);
+    const int64_t ne = sahneye_ac(s, te, "e", 40, 16, 0, 0, 0);
+    sina(na > 0 && nb > 0 && nc > 0 && nd > 0 && ne > 0 && s.adet == 5 && obek::eslenen_sayfa() > sayfa_bas, "gercek acilis tamponu obekten alir");
+    const auto no_ = [](int64_t n) { return static_cast<uint32_t>(n); };
+    int64_t dolgu[AZAMI - 5];
+    for (int64_t& d : dolgu) {
+        Pencere t;
+        d = sahneye_ac(s, t, "f", 40, 16, 0, 0, 0);
+    }
+    Pencere tz;
+    sina(dolgu[AZAMI - 6] > 0 && s.adet == AZAMI && sahneye_ac(s, tz, "z", 40, 16, 0, 0, 0) == abi::HATA_DOLU, "dolu sahneye pencere acilmaz");
+    for (const int64_t d : dolgu) obek::birak(cikar(s, no_(d)));
+    sina(!sahneden_kapat(s, no_(nd)) && sahneden_kapat(s, no_(na)) && !sahneden_kapat(s, no_(na)) && s.adet == 4, "kapat: kalici kalir, kapanan bir daha kapanmaz");
+    sina(!sahneden_sahip_kapat(s, no_(nb), 8) && sahneden_sahip_kapat(s, no_(nb), 7) && s.adet == 3, "baskasinin penceresi kapatilamaz");
+    sahneden_sahibinkileri_kapat(s, 7);
+    sina(s.adet == 1 && !bul(s, no_(nc)) && !bul(s, no_(ne)) && bul(s, no_(nd)), "sahibinin kalan pencereleri kapanir");
+    obek::birak(cikar(s, no_(nd)));
+    sina(obek::eslenen_sayfa() == sayfa_bas, "kapanan pencerelerin tamponu obege doner");
     obek::birak(simge);
     s.simge = nullptr;
     obek::birak(bellek);
