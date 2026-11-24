@@ -1128,9 +1128,12 @@ $senaryolar = @(
        Bekle = @("sina_sinama: tamam", "sina_sinama: bitti, cikis 0", "sina_sinama +yaz +sina: bitti, cikis 0", "sina_sinama +sina: bitti, cikis 0", "rs (sinanan) (toplanacak): calisiyor", "sina_sinama +sina: olduruldu", "rs (sinanan): olduruldu",
                  "yetenek: sina", "bas: bitti 0 7", "cikti: girdi: x|arg: [a b]|arg: [c]|yetenek: []|", "cokme: coktu 14 true true", "zaman: zaman", "bos arg: yetenek: []",
                  "sure 0: sys.sina: /betik/sinahedef.rai: gecersiz deger", "sure 10001: sys.sina: kullanim: sys.sina(yol, girdi, ms[, argumanlar])", "sure 1.5: sys.sina: kullanim:", "sure 100: sys.sina: kullanim:","yol: sys.sina: /yok.rai: dosya yok", "arg: sys.sina: kullanim:", "sinayap bitti",
-                 "izin vermek root ister", "seri satiri: bitti", "NOT:(rodata_yaz)", "NOT:girdi: bir", "NOT:satir 99", "NOT:bilinmeyen", "NOT:sure kabul edildi")
+                 "izin vermek root ister", "kullanim: bekle <ms: en cok 60000> [ad]", "seri satiri: bitti", "NOT:(rodata_yaz)", "NOT:girdi: bir", "NOT:satir 99", "NOT:bilinmeyen", "NOT:sure kabul edildi")
        BekleSonra = {
            $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log")) -replace "`r", ""
+           # bekle <ms> <ad>: calisan surec icin sure dolunca bir kez uyarir; bitmis ya da hic olmayan surec icin sessizdir.
+           $bitmedi = [regex]::Matches($seri, "raiden# bekle 300 sina_sinama`nbekle: surec henuz bitmedi`n").Count
+           if ($bitmedi -ne 1 -or [regex]::Matches($seri, "bekle: surec henuz bitmedi").Count -ne 1) { "bekle zaman asimi yalniz bekle 300'de 1 kez yazilmali" }
            $i = $seri.IndexOf("raiden# denetim`n")
            if ($i -lt 0) { "denetim listesi yok"; return }
            $j = $seri.IndexOf("raiden", $i + 8); if ($j -lt 0) { $j = $seri.Length }
@@ -1149,13 +1152,13 @@ $senaryolar = @(
                "sinama surec N (rs) yol /betik/sinahedef.rai",
                "sinama surec N (rs) yol /prog/rodata_yaz",
                "sinama surec N (rs) yol /betik/sinahedef.rai x2, son T",
-               "yetki-reddi surec 0 (kabuk) istenen +sina")
+               "yetki-reddi surec 0 (kabuk) istenen +sina+denetim")
            if (($gelen -join "|") -cne ($beklenen -join "|")) { "denetim: beklenen [$($beklenen -join ' | ')] gelen [$($gelen -join ' | ')]" }
        }
-       SeriGirdi = (("calistir sina_sinama izinsiz", "bekle 3000", "ps", "calistir +sina +yaz sina_sinama", "bekle 20000", "bekle 20000", "ps",
+       SeriGirdi = (("calistir sina_sinama izinsiz", "bekle 3000", "ps", "calistir +sina +yaz sina_sinama", "bekle 50000 sina_sinama", "bekle 50000 sina_sinama", "ps",
                      "calistir +sina sina_sinama bekle", "bekle 2000", "oldur rs", "bekle 1000", "ps",
-                     "calistir +sina sina_sinama bekle", "bekle 2000", "ps", "oldur sina_sinama", "bekle 1000", "ps",
-                     "rs +sina sinayap.rai", "cik", "calistir +sina sina_sinama izinsiz", "root`rraiden", "denetim") -join "`r$([char]1)") + "`r$([char]1)bitti`r" }
+                     "calistir +sina sina_sinama bekle", "bekle 2000", "ps", "bekle 300 sina_sinama", "bekle 70000 sina_sinama", "oldur sina_sinama", "bekle 1000 sina_sinama", "ps",
+                     "rs +sina sinayap.rai", "cik", "calistir +sina +denetim sina_sinama izinsiz", "root`rraiden", "denetim") -join "`r$([char]1)") + "`r$([char]1)bitti`r" }
     @{ Ad = "denetim";   Test = "";          Bellek = "512M"; Sure = 240; GirisYok = $true
        Bekle = @("denetim oz sinama:", "kullanim: denetim", "denetim: root ister: once root yazin", "denetimyap bitti: kucuk", "denetimyap bitti: bin", "denetimyap bitti: sel", "seri satiri: bitti", "NOT:yazildi: ", "NOT:hata: ")
        BekleSonra = {
@@ -1170,7 +1173,7 @@ $senaryolar = @(
            $cagri = { param($no, $ek) "cagri-reddi surec N (izin_sinama) cagri $no$ek" }
            $beklenen = @(
                "yetki-reddi surec 0 (kabuk) istenen denetim",
-               "yetki-reddi surec 0 (kabuk) istenen +yaz",
+               "yetki-reddi surec 0 (kabuk) istenen +ag+yaz",
                "yetki-reddi surec 0 (kabuk) istenen scarletquartz",
                "root-yanlis surec 0 (kabuk) kaynak seri x2, son T",
                "root-yanlis surec 0 (kabuk) kaynak seri satir siniri asildi",
@@ -1217,7 +1220,7 @@ $senaryolar = @(
            elseif ($satirlar[0] -cnotmatch '^#111 .+ yol /veri/s72$' -or $satirlar[127] -cnotmatch '^#238 .+ yol /veri/s199$') { "halka sinirlari yanlis: $($satirlar[0]) / $($satirlar[127])" }
            foreach ($p in $parcalar) { if ($p.Contains([string][char]27) -or $p.Contains([string][char]0x202E)) { "denetim karakteri terminale gitti" } }
        }
-       SeriGirdi = ("denetim fazla`r$([char]1)denetim`r$([char]1)calistir +yaz rodata_yaz`r$([char]1)scarletquartz /veri`r$([char]1)" +
+       SeriGirdi = ("denetim fazla`r$([char]1)denetim`r$([char]1)calistir +ag +yaz rodata_yaz`r$([char]1)scarletquartz /veri`r$([char]1)" +
                     "root`rkotu1`r$([char]1)root`rkotu2`r$([char]1)root`r$('x' * 600)`r$([char]1)root`rraiden`r$([char]1)" +
                     "rs denetimyap.rai kucuk`r$([char]1)rs +yaz denetimyap.rai bin`r$([char]1)" +
                     "calistir izin_sinama yok`r$([char]1)$([char]2)calistir dosya_sinama`r$([char]1)$([char]2)calistir rodata_yaz`r$([char]1)$([char]2)" +

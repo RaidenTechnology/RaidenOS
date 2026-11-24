@@ -46,17 +46,9 @@ bool izin_verilebilir(uint32_t yetenek)
     seri::yaz("izin vermek root ister: once root yazin\n");
     char ek[48];
     uint32_t b = 0;
-    const auto ekle = [&](uint32_t bit, const char* ad) {
-        if (!(yetenek & bit)) return;
-        for (const char* p = ad; *p; p++) ek[b++] = *p;
-    };
-    ekle(abi::YET_AG, "+ag");
-    ekle(abi::YET_TARA, "+tara");
-    ekle(abi::YET_YAZ, "+yaz");
-    ekle(abi::YET_YAKALA, "+yakala");
-    ekle(abi::YET_SINA, "+sina");
-    ekle(abi::YET_EKRAN, "+ekran");
-    ekle(abi::YET_DINLE, "+dinle");
+    for (const Izin& z : IZINLER)
+        if (yetenek & z.bit)
+            for (const char* p = z.ad; *p && b < sizeof(ek); p++) ek[b++] = *p;
     denetim::kaydet(denetim::Olay::YetkiReddi, 0, "kabuk", yetenek, 0, ek, b);
     return false;
 }
@@ -112,7 +104,7 @@ void yardim()
     seri::yaz("  +yakala paket [adet] [x]    bu makinenin cercevelerini cozer\n");
     seri::yaz("  1 + 2, x = 5, print(x), include sys  RaidenScript satiri: dogrudan yazilir, .cik kabuga doner\n");
     seri::yaz("                      izin basa yazilir: +yaz include fs\n");
-    seri::yaz("  bekle <ms>          betikte sira icin kabugu bekletir\n");
+    seri::yaz("  bekle <ms> [ad]     betikte sira icin kabugu bekletir; ad verilirse en cok <ms> o surec bitene dek\n");
     seri::yaz("  ps                  surecler\n");
     seri::yaz("  fare                fare olaylarini ozetler\n");
     seri::yaz("  imlec               fare imlecinin ekran konumunu yazar\n");
@@ -332,11 +324,22 @@ bool betik_satiri(const uint32_t* satir, int uzunluk)
 void bekle_komutu(int n, char* const* s)
 {
     uint32_t ms;
-    if (n != 2 || !sayi_coz(s[1], ms) || ms > 60000) {
-        seri::yaz("kullanim: bekle <ms: en cok 60000>\n");
+    if ((n != 2 && n != 3) || !sayi_coz(s[1], ms) || ms > 60000) {
+        seri::yaz("kullanim: bekle <ms: en cok 60000> [ad]\n");
         return;
     }
-    zaman::bekle_ms(ms);
+    if (n == 2) {
+        zaman::bekle_ms(ms);
+        return;
+    }
+    const uint64_t son = zaman::ms() + ms;
+    for (;;) {
+        const uint64_t k = surec::ada_gore_bul(s[2]);
+        const uint64_t simdi = zaman::ms();
+        if (!k) return;
+        if (simdi >= son || !surec::bitmesini_bekle(k, static_cast<uint32_t>(son - simdi))) break;
+    }
+    seri::yaz("bekle: surec henuz bitmedi\n");
 }
 bool tam_coz(const char* s, int32_t& v)
 {

@@ -262,7 +262,8 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       `+tara`), süreç yükseltemez; bağlantılar sürece ait, süreç ölünce kapanır. Tarama
       hedefi yerel ağ sınırı çekirdekte
 - **Taşı:** iki süreç aynı anda çalışır, biri çökerse diğeri etkilenmez ✓
-  (`surec` senaryosu: `calistir`, `ps`, `oldur`)
+  (`surec` senaryosu: `calistir`, `ps`, `oldur`); `bekle <ms> <ad>` o adla çalışan
+  süreç kalmayana dek en çok `<ms>` bekler (`sina` senaryosu uzun koşuyu sabit uyku yerine böyle bekler)
 
 ### Faz 2 — RaidenScript VM halka 3'te
 Plan VM'i çekirdeğe gömmekti; halka 3'e alındı. Yorumlayıcı istisna atan, ağaç yürüyen,
@@ -389,7 +390,8 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       olduğundan `rs /bin/scarletquartz.rai` aynı taramayı yapar. Yolun güvenli yazılması
       çekirdeğin denetim karakterli dosya adını reddetmesine dayanır (senaryo sınar)
 - [x] Denetim kaydı (`kernel/denetim.cpp`): root girişi ve yanlış parola (kaynağıyla: seri,
-      klavye; parola kayda girmez), root olmayan kabukta istenen izin ve root aracı, süreçlerin
+      klavye; parola kayda girmez), root olmayan kabukta istenen izin (adları izin tablosundan,
+      `+denetim` dahil hepsi: `istenen +sina+denetim`) ve root aracı, süreçlerin
       izinsiz çağrısı, izinsiz dosya işleminin yolu ve çöken süreç (istisna, RIP) kaydedilir.
       Root kabuğunda `denetim` eskiden yeniye listeler. 128 satırlık halka: dolunca en eski
       gider, kaç satırın gittiği yazılır; arka arkaya aynı olay tek satırda sayılır (`x50`),
