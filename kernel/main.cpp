@@ -470,6 +470,7 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     smp::oz_sinama();
     ioapic::oz_sinama();
     klavye::oz_sinama();
+    gosteri::yazi_oz_sinama();
     klavye::kur();
     fare::oz_sinama();
     pencere::oz_sinama();

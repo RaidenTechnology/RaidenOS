@@ -7,6 +7,7 @@
 #include "../bellek/sanal.hpp"
 #include "../cokme.hpp"
 #include "../gorev.hpp"
+#include "../surucu/klavye.hpp"
 #include "../surucu/seri.hpp"
 #include "../zaman.hpp"
 
@@ -999,6 +1000,22 @@ void kalp_atisi(bool yanik)
     }
 }
 uint64_t adim(int i) { return cubuklar[i].adim; }
+void yazi_oz_sinama()
+{
+    const uint8_t* yok = glif('?');
+    uint32_t n = 0;
+    for (uint32_t k; (k = klavye::yazilabilir(n)); n++) {
+        if (k == '?' || glif(k) != yok) continue;
+        seri::yaz("yazi oz sinama: glifi olmayan karakter ");
+        seri::yaz_hex(k);
+        seri::yaz("\n");
+        cokme::panik("yazi oz sinama: klavyenin yazdigi karakterin glifi yok");
+    }
+    if (n < 200) cokme::panik("yazi oz sinama: klavye karakter listesi eksik");
+    seri::yaz("yazi oz sinama: klavyenin yazabildigi ");
+    seri::yaz_sayi(n);
+    seri::yaz(" karakterin hepsinin glifi var.\n");
+}
 void durum(uint64_t gecis, uint64_t simdi_ms)
 {
     if (!toplandi) return;

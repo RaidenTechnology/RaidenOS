@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """RaidenOS'un ekran yazı tipini üretir: 5x10'luk glifler, yazdırılabilir
-ASCII ve Türkçe harfler (Ç Ğ İ Ö Ş Ü ç ğ ı ö ş ü).
+ASCII, Türkçe harfler (Ç Ğ İ Ö Ş Ü ç ğ ı ö ş ü), AltGr sütunu ve ölü tuşlarla
+yazılan aksanlı harfler (â é ñ ë ...).
 
     python tools/yazi-uret.py            # kernel/gosteri/yazi.inc
     python tools/yazi-uret.py --onizle   # + build/yazi-onizleme.png
@@ -128,7 +129,55 @@ GLIF = {
     "ö": (1, ".#.#. ..... .###. #...# #...# #...# .###."),
     "ş": (3, ".###. #.... .###. ....# ####. ..#.. .##.."),
     "ü": (1, ".#.#. ..... #...# #...# #...# #..## .##.#"),
+    # AltGr sutunu ve bosluklu isaretler
+    "£": (1, "..##. .#..# .#... ###.. .#... .#... #####"),
+    "€": (1, "..### .#... ####. .#... ####. .#... ..###"),
+    "½": (1, "#.... #...# #..#. ..#.. .#.## #...# ...##"),
+    "æ": (3, "##.#. ..#.# .#### #.#.. .#.##"),
+    "ß": (1, ".##.. #..#. #..#. #.#.. #..#. #..#. #.##."),
+    "¨": (1, ".#.#."),
+    "´": (1, "...#. ..#.."),
 }
+
+# Olu tuslarin urettigi harfler taban harften turetilir. Kucuk harfte isaret
+# 1-2. satira, govde 3-7'ye; buyuk harfte iki aklik isaret 0-1. satira, govde
+# bir satir kisaltilip 2-7'ye (umlaut, O ve U gibi tek satir).
+ISARET = {
+    "¨": [".#.#.", "....."],
+    "´": ["...#.", "..#.."],
+    "`": [".#...", "..#.."],
+    "^": ["..#..", ".#.#."],
+    "~": [".##.#", "#..#."],
+}
+KISALT = {"N": 1, "Y": 5}
+BILESIK = {
+    "¨": ("aeiouyAEIY", "äëïöüÿÄËÏŸ"),
+    "´": ("aeiouyAEIOUY", "áéíóúýÁÉÍÓÚÝ"),
+    "`": ("aeiouAEIOU", "àèìòùÀÈÌÒÙ"),
+    "^": ("aeiouAEIOU", "âêîôûÂÊÎÔÛ"),
+    "~": ("anoANO", "ãñõÃÑÕ"),
+}
+
+
+def bilesik_glif(taban, isaret):
+    if taban == "i":
+        taban = "ı"
+    bas, metin = GLIF[taban]
+    govde = metin.split()
+    if taban.islower() or taban == "ı":
+        assert bas == 3, f"{taban!r}: kucuk harf govdesi 3. satirda baslamali"
+        return (1, " ".join(ISARET[isaret] + govde))
+    assert bas == 1 and len(govde) == 7, f"{taban!r}: buyuk harf govdesi 1-7 olmali"
+    if isaret == "¨":
+        return (0, " ".join(ISARET[isaret][:1] + govde))
+    k = KISALT.get(taban, 2)
+    return (0, " ".join(ISARET[isaret] + govde[:k] + govde[k + 1:]))
+
+
+for _isaret, (_tabanlar, _sonuclar) in BILESIK.items():
+    for _t, _s in zip(_tabanlar, _sonuclar, strict=True):
+        if _s not in GLIF:
+            GLIF[_s] = bilesik_glif(_t, _isaret)
 
 
 def bitler(ch):
@@ -147,6 +196,10 @@ def main():
     eksik = [c for c in ascii_ if c not in GLIF]
     assert not eksik, f"eksik ASCII glifleri: {eksik}"
     turkce = [c for c in GLIF if ord(c) > 0x7F]
+    gorulen = {}
+    for c in GLIF:
+        onceki = gorulen.setdefault(tuple(bitler(c)), c)
+        assert onceki == c, f"{c!r} ile {onceki!r} ayni gorunuyor"
 
     inc = KOK / "kernel" / "gosteri" / "yazi.inc"
     with open(inc, "w", encoding="utf-8", newline="\n") as f:
@@ -163,7 +216,7 @@ def main():
         for c in turkce:
             f.write(f"    {{0x{ord(c):04X}, {{" + ", ".join(f"0x{b:02X}" for b in bitler(c)) + f"}}}},  // {c}\n")
         f.write("};\n")
-    print(f"{inc.relative_to(KOK)}: {len(ascii_)} ASCII + {len(turkce)} Türkçe glif")
+    print(f"{inc.relative_to(KOK)}: {len(ascii_)} ASCII + {len(turkce)} ek glif")
 
     if "--onizle" in sys.argv:
         from PIL import Image

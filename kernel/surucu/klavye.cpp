@@ -317,6 +317,18 @@ bool oku(Olay& o)
     return true;
 }
 uint64_t kayip() { return kayip_sayisi; }
+uint32_t yazilabilir(uint32_t i)
+{
+    for (const Harita& h : TR_Q.h) {
+        const uint16_t sutun[] = {h.normal, h.shift, h.altgr};
+        for (const uint16_t c : sutun)
+            if (c >= 0x20 && i-- == 0) return c;
+    }
+    for (const Bilesim& b : BILESIMLER)
+        for (int j = 0; b.sonuc[j]; j++)
+            if (i-- == 0) return b.sonuc[j];
+    return 0;
+}
 void durum_yaz()
 {
     if (!kurulu) {

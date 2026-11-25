@@ -110,8 +110,13 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       `klavye` kilit durumunu, onaylanan LED'leri ve bekleyen ölü tuşu yazar.
       Öz sınama 15 ölü tuş dizisi + 15 kilit/LED durumu; `olutus` senaryosu
       QEMU'da tuşlara basar ve LED onayını `klavye` komutuyla doğrular
-- [ ] Klavye: AltGr sütununun KBDTUQ'ya karşı tam doğrulaması; ekran yazı
-      tipinde birleşik harflerin (ë é ñ â …) glifleri yok, `?` görünür
+- [x] Yazı tipinde klavyenin yazabildiği her karakter: AltGr sütunu (£ € ½ æ ß)
+      ve ölü tuşlarla yazılan 46 aksanlı harf, `yazi-uret.py` içinde taban
+      harf + işaret satırlarından türetilir (büyük harfte iki satırlık işaret
+      için gövde bir satır kısaltılır); üreteç aynı görünen iki glifi reddeder.
+      Açılış öz sınaması klavye tablosundaki 204 karakterin hepsinin glifi
+      olduğunu denetler, eksikse paniktir
+- [ ] Klavye: AltGr sütununun KBDTUQ'ya karşı tam doğrulaması
 - [x] Seri port alımı (IRQ4 → vektör `0x44`): RaidenTerminal'e yazılan UTF-8
       çözülür (bozuksa U+FFFD), CR/LF tek Enter, DEL/BS geri silme, ok tuşu
       kaçış dizileri yutulur. Satır görevi klavyeyi ve seri terminali birlikte
