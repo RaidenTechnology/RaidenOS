@@ -7,6 +7,7 @@
 #include "surec/surec.hpp"
 #include "gosteri/pencere.hpp"
 #include "surucu/fare.hpp"
+#include "surucu/klavye.hpp"
 #include "surucu/seri.hpp"
 #include "yetki.hpp"
 #include "zaman.hpp"
@@ -108,6 +109,7 @@ void yardim()
     seri::yaz("  ps                  surecler\n");
     seri::yaz("  fare                fare olaylarini ozetler\n");
     seri::yaz("  imlec               fare imlecinin ekran konumunu yazar\n");
+    seri::yaz("  klavye              kilit tuslari, LED onayi, bekleyen olu tus\n");
     seri::yaz("  pencere [ac | kapat <no> | tasi <no> <x> <y> | one <no> | kucult <no> | buyut <no>]  pencereleri listeler, acar, kapatir, tasir, gizler, buyutur\n");
     seri::yaz("                      fareyle: basliktan suruklenir, x kapatir, tiklanan one gelir\n");
     seri::yaz("  root                parola sorar; + izinlerini yalnizca root verebilir\n");
@@ -512,7 +514,7 @@ uint32_t utf8_yaz(uint32_t k, char* h)
 
 namespace {
 
-constexpr const char* KOMUTLAR[] = {"ag", "airblade", "bekle", "calistir", "cik", "denetim", "fare", "imlec", "oldur", "pencere", "ping", "programlar", "ps", "root", "rs", "yardim"};
+constexpr const char* KOMUTLAR[] = {"ag", "airblade", "bekle", "calistir", "cik", "denetim", "fare", "imlec", "klavye", "oldur", "pencere", "ping", "programlar", "ps", "root", "rs", "yardim"};
 constexpr uint32_t ADAY_AZAMI = 128, DIZIN_TARAMA_AZAMI = 1024;
 struct Aday {
     char ad[abi::AD_AZAMI];
@@ -802,6 +804,7 @@ bool komut_calistir(const uint32_t* satir, int uzunluk)
     else if (ayni(sozcuk[0], "airblade")) airblade_komutu(n);
     else if (ayni(sozcuk[0], "ps")) surec::listele();
     else if (ayni(sozcuk[0], "fare")) fare::durum_yaz();
+    else if (ayni(sozcuk[0], "klavye")) klavye::durum_yaz();
     else if (ayni(sozcuk[0], "imlec")) pencere::imlec_yaz();
     else if (ayni(sozcuk[0], "pencere")) pencere_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "oldur")) oldur_komutu(n, sozcuk);

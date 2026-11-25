@@ -26,6 +26,7 @@ struct Olay {
 bool kur();
 bool oku(Olay& o);
 uint64_t kayip();
+void durum_yaz();
 void oz_sinama();
 
 }

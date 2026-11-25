@@ -54,20 +54,53 @@ constexpr bool harf_mi(uint32_t c)
 {
     return (c >= 'a' && c <= 'z') || c == u'ç' || c == u'ğ' || c == u'ı' || c == u'ö' || c == u'ş' || c == u'ü';
 }
+struct Bilesim { char16_t olu; const char16_t* taban; const char16_t* sonuc; };
+constexpr Bilesim BILESIMLER[] = {
+    {u'¨', u"aeiıouyAEIİOUY", u"äëïïöüÿÄËÏÏÖÜŸ"},
+    {u'´', u"aeiıouyAEIİOUY", u"áéííóúýÁÉÍÍÓÚÝ"},
+    {u'`', u"aeiıouAEIİOU", u"àèììòùÀÈÌÌÒÙ"},
+    {u'^', u"aeiıouAEIİOU", u"âêîîôûÂÊÎÎÔÛ"},
+    {u'~', u"anoANO", u"ãñõÃÑÕ"},
+};
+bool olu_mu(uint32_t c)
+{
+    for (const Bilesim& b : BILESIMLER)
+        if (b.olu == c) return true;
+    return false;
+}
+uint32_t bilestir(uint32_t olu, uint32_t c)
+{
+    for (const Bilesim& b : BILESIMLER)
+        if (b.olu == olu)
+            for (int i = 0; b.taban[i]; i++)
+                if (b.taban[i] == c) return b.sonuc[i];
+    return 0;
+}
 
+enum : uint8_t { KILIT_CAPS = 1, KILIT_NUM = 2, KILIT_KAYDIRMA = 4 };
+enum : uint8_t { LED_BOS, LED_ED_GITTI, LED_MASKE_GITTI };
+constexpr uint64_t LED_ZAMAN_ASIMI_MS = 100;
+constexpr uint8_t LED_TEKRAR_AZAMI = 3;
 struct Durum {
     bool e0 = false;
     uint8_t e1_kalan = 0;
     bool sol_shift = false, sag_shift = false, sol_ctrl = false, sag_ctrl = false;
-    bool alt = false, altgr = false, caps = false;
+    bool alt = false, altgr = false, caps = false, num = true, kaydirma = false;
+    uint8_t kilit_basili = 0;
+    uint32_t olu = 0;
+    uint8_t led_adim = LED_BOS, led_giden = 0, led_onay = 0xFF, led_tekrar = 0;
+    uint64_t led_zaman = 0;
+    int16_t gonder = -1;
     uint8_t degistirici() const
     {
         return ((sol_shift || sag_shift) ? SHIFT : 0) | ((sol_ctrl || sag_ctrl) ? CTRL : 0) |
                (alt ? ALT : 0) | (altgr ? ALTGR : 0) | (caps ? CAPS : 0);
     }
+    uint8_t led_maskesi() const { return (kaydirma ? 1 : 0) | (num ? 2 : 0) | (caps ? 4 : 0); }
 };
 Durum durum;
-constexpr int HALKA = 64;
+bool kurulu = false;
+constexpr int HALKA = 256;
 Olay halka[HALKA];
 volatile uint32_t bas = 0, son = 0;
 volatile uint64_t kayip_sayisi = 0;
@@ -82,18 +115,86 @@ uint32_t karakter_coz(uint16_t tus, const Durum& d)
     if (harf_mi(h.normal)) buyuk ^= d.caps;
     return buyuk ? h.shift : h.normal;
 }
-bool bayt_isle(Durum& d, uint8_t b, Olay& o)
+void led_iste(Durum& d, uint64_t simdi)
 {
-    if (d.e1_kalan) { d.e1_kalan--; return false; }
-    if (b == 0xE1) { d.e1_kalan = 5; return false; }
-    if (b == 0xE0) { d.e0 = true; return false; }
-    if (b == 0xFA || b == 0xFE || b == 0x00 || b == 0xFF) return false;
+    if (d.led_adim != LED_BOS ? simdi - d.led_zaman < LED_ZAMAN_ASIMI_MS : d.led_maskesi() == d.led_onay) return;
+    d.led_adim = LED_ED_GITTI;
+    d.led_tekrar = 0;
+    d.led_zaman = simdi;
+    d.gonder = 0xED;
+}
+void led_yaniti(Durum& d, uint8_t b, uint64_t simdi)
+{
+    if (d.led_adim == LED_BOS) return;
+    if (b == 0xFE) {
+        if (++d.led_tekrar > LED_TEKRAR_AZAMI) d.led_adim = LED_BOS;
+        else d.gonder = d.led_adim == LED_ED_GITTI ? 0xED : d.led_giden;
+        return;
+    }
+    d.led_tekrar = 0;
+    if (d.led_adim == LED_ED_GITTI) {
+        d.led_adim = LED_MASKE_GITTI;
+        d.gonder = d.led_giden = d.led_maskesi();
+        return;
+    }
+    d.led_onay = d.led_giden;
+    d.led_adim = LED_BOS;
+    led_iste(d, simdi);
+}
+void kilit(Durum& d, uint8_t bit, bool basildi, bool& deger, uint64_t simdi)
+{
+    const bool basiliydi = d.kilit_basili & bit;
+    d.kilit_basili = static_cast<uint8_t>(basildi ? d.kilit_basili | bit : d.kilit_basili & ~bit);
+    if (!basildi || basiliydi) return;
+    deger = !deger;
+    led_iste(d, simdi);
+}
+int olu_isle(Durum& d, Olay o[2])
+{
+    const uint32_t c = o[0].karakter;
+    const uint32_t olu = d.olu;
+    const bool ctrl = o[0].degistirici & CTRL;
+    if (!olu) {
+        if (olu_mu(c) && !ctrl) {
+            d.olu = c;
+            o[0].karakter = 0;
+        }
+        return 1;
+    }
+    d.olu = 0;
+    if (ctrl) return 1;
+    if (c == '\b' || c == 0x1B) {
+        o[0].karakter = 0;
+        return 1;
+    }
+    if (c == ' ' || c == olu) {
+        o[0].karakter = olu;
+        return 1;
+    }
+    if (const uint32_t b = bilestir(olu, c)) {
+        o[0].karakter = b;
+        return 1;
+    }
+    o[1] = o[0];
+    o[0].karakter = olu;
+    if (!olu_mu(c)) return 2;
+    d.olu = c;
+    return 1;
+}
+int bayt_isle(Durum& d, uint8_t b, Olay o[2], uint64_t simdi)
+{
+    if (d.e1_kalan) { d.e1_kalan--; return 0; }
+    if (b == 0xE1) { d.e1_kalan = 5; return 0; }
+    if (b == 0xE0) { d.e0 = true; return 0; }
+    if (b == 0xFA || b == 0xFE) { led_yaniti(d, b, simdi); return 0; }
+    if (b == 0x00 || b == 0xFF) return 0;
     const bool basildi = !(b & 0x80);
     const uint8_t kod = b & 0x7F;
     const bool genis = d.e0;
     d.e0 = false;
-    if (genis && (kod == 0x2A || kod == 0x36)) return false;
-    const uint16_t tus = genis ? 0x100 | kod : kod;
+    if (genis && (kod == 0x2A || kod == 0x36)) return 0;
+    uint16_t tus = genis ? 0x100 | kod : kod;
+    if (!genis && !d.num && kod >= 0x47 && kod <= 0x53 && kod != 0x4A && kod != 0x4E) tus |= 0x100;
     switch (tus) {
     case 0x2A:  d.sol_shift = basildi; break;
     case 0x36:  d.sag_shift = basildi; break;
@@ -101,11 +202,13 @@ bool bayt_isle(Durum& d, uint8_t b, Olay& o)
     case 0x11D: d.sag_ctrl = basildi; break;
     case 0x38:  d.alt = basildi; break;
     case 0x138: d.altgr = basildi; break;
-    case 0x3A:  if (basildi) d.caps = !d.caps; break;
+    case 0x3A:  kilit(d, KILIT_CAPS, basildi, d.caps, simdi); break;
+    case 0x45:  kilit(d, KILIT_NUM, basildi, d.num, simdi); break;
+    case 0x46:  kilit(d, KILIT_KAYDIRMA, basildi, d.kaydirma, simdi); break;
     default: break;
     }
-    o = {basildi ? karakter_coz(tus, d) : 0, tus, basildi, d.degistirici()};
-    return true;
+    o[0] = {basildi ? karakter_coz(tus, d) : 0, tus, basildi, d.degistirici()};
+    return o[0].karakter ? olu_isle(d, o) : 1;
 }
 void halkaya_koy(const Olay& o)
 {
@@ -120,8 +223,11 @@ void isleyici(kesme::Cerceve&)
     const uint8_t d = io::inb(DURUM);
     if ((d & CIKIS_DOLU) && !(d & IKINCI_PORT)) {
         const uint8_t b = io::inb(VERI);
-        Olay o;
-        if (bayt_isle(durum, b, o)) halkaya_koy(o);
+        Olay o[2];
+        const int n = bayt_isle(durum, b, o, zaman::ms());
+        for (int i = 0; i < n; i++) halkaya_koy(o[i]);
+        if (durum.gonder >= 0) veri_yaz(static_cast<uint8_t>(durum.gonder));
+        durum.gonder = -1;
     }
     apic::eoi();
 }
@@ -131,6 +237,43 @@ bool uyar(const char* neden)
     seri::yaz(neden);
     seri::yaz("; klavye kapali\n");
     return false;
+}
+struct Besleme {
+    uint32_t k[6];
+    int kn;
+    uint8_t g[6];
+    int gn;
+    uint16_t tus;
+};
+Besleme besle(Durum& d, const uint8_t* b, int n, uint64_t simdi)
+{
+    Besleme s{};
+    for (int i = 0; i < n; i++) {
+        Olay o[2];
+        const int m = bayt_isle(d, b[i], o, simdi);
+        for (int j = 0; j < m; j++) {
+            if (o[j].basildi) s.tus = o[j].tus;
+            if (o[j].karakter && s.kn < 6) s.k[s.kn++] = o[j].karakter;
+        }
+        if (d.gonder >= 0 && s.gn < 6) s.g[s.gn++] = static_cast<uint8_t>(d.gonder);
+        d.gonder = -1;
+    }
+    return s;
+}
+bool ayni_mi(const Besleme& s, const char16_t* beklenen)
+{
+    int i = 0;
+    for (; beklenen[i]; i++)
+        if (i >= s.kn || s.k[i] != beklenen[i]) return false;
+    return i == s.kn;
+}
+void sina(bool kosul, const char* ad)
+{
+    if (kosul) return;
+    seri::yaz("klavye oz sinama: ");
+    seri::yaz(ad);
+    seri::yaz("\n");
+    cokme::panik("klavye oz sinama: olu tus ya da kilit tusu yanlis islendi");
 }
 
 }
@@ -152,12 +295,17 @@ bool kur()
     uint8_t ack = 0, bat = 0;
     if (!veri_oku(ack, SIFIRLAMA_MS) || !veri_oku(bat, SIFIRLAMA_MS) || ack != 0xFA || bat != 0xAA)
         return uyar("klavye sifirlamaya FA AA ile cevap vermedi");
+    const uint8_t maske = durum.led_maskesi();
+    uint8_t a1 = 0, a2 = 0;
+    if (veri_yaz(0xED) && veri_oku(a1) && a1 == 0xFA && veri_yaz(maske) && veri_oku(a2) && a2 == 0xFA) durum.led_onay = maske;
     kesme::isleyici_kaydet(kesme::VEKTOR_ISA_TABANI + IRQ, isleyici);
     ioapic::isa_ac(IRQ);
     if (!yapilandirma_yaz(static_cast<uint8_t>((yap | YAP_IRQ1) & ~YAP_PORT1_KAPALI))) return uyar("IRQ1 acilamadi");
+    kurulu = true;
     seri::yaz("Klavye    : PS/2 (8042), oz sinama 0x55, sifirlama FA AA; IRQ1 -> vektor ");
     seri::yaz_hex(kesme::VEKTOR_ISA_TABANI + IRQ);
-    seri::yaz(", set 1 (ceviri), Turkce Q\n");
+    seri::yaz(", set 1 (ceviri), Turkce Q; ");
+    seri::yaz(durum.led_onay == maske ? "Num Lock acik (LED onaylandi)\n" : "LED komutu onaylanmadi\n");
     return true;
 }
 bool oku(Olay& o)
@@ -169,6 +317,45 @@ bool oku(Olay& o)
     return true;
 }
 uint64_t kayip() { return kayip_sayisi; }
+void durum_yaz()
+{
+    if (!kurulu) {
+        seri::yaz("klavye: yok\n");
+        return;
+    }
+    Durum d;
+    {
+        cpu::KesmesizBolge bolge;
+        d = durum;
+    }
+    const auto acik = [](bool v) { seri::yaz(v ? "acik" : "kapali"); };
+    seri::yaz("klavye: Num Lock ");
+    acik(d.num);
+    seri::yaz(", Caps Lock ");
+    acik(d.caps);
+    seri::yaz(", Scroll Lock ");
+    acik(d.kaydirma);
+    seri::yaz("; LED ");
+    if (d.led_onay == 0xFF) seri::yaz("onaylanmadi");
+    else {
+        const char* adlar[] = {"scroll", "num", "caps"};
+        bool ilk = true;
+        for (int i = 0; i < 3; i++)
+            if (d.led_onay >> i & 1) {
+                seri::yaz(ilk ? "" : "+");
+                seri::yaz(adlar[i]);
+                ilk = false;
+            }
+        seri::yaz(ilk ? "sonuk" : "");
+        seri::yaz(d.led_onay == d.led_maskesi() ? " onayli" : " eski");
+    }
+    seri::yaz("; olu tus ");
+    if (d.olu) seri::yaz_utf8(d.olu);
+    else seri::yaz("yok");
+    seri::yaz("; kayip ");
+    seri::yaz_sayi(kayip_sayisi);
+    seri::yaz("\n");
+}
 void oz_sinama()
 {
     struct Ornek { const char* ad; uint8_t baytlar[8]; int adet; uint32_t beklenen; uint8_t degistirici; };
@@ -181,7 +368,7 @@ void oz_sinama()
         {"Caps + Shift + 0x17",   {0x2A, 0x17},                   2, u'ı', SHIFT | CAPS},
         {"Caps + Shift + 1",      {0x02},                         1, '!', SHIFT | CAPS},
         {"AltGr + q",             {0xAA, 0xBA, 0x3A, 0xBA, 0xE0, 0x38, 0x10}, 7, '@', ALTGR},
-        {"AltGr + u (0x1B)",      {0x1B},                         1, '~', ALTGR},
+        {"AltGr + < (0x56)",      {0x56},                         1, '|', ALTGR},
         {"Pause dizisi yutulur",  {0xE0, 0xB8, 0xE1, 0x1D, 0x45, 0xE1, 0x9D, 0xC5}, 8, 0, 0xFF},
         {"sahte Shift + ok",      {0xE0, 0x2A, 0xE0, 0x48},       4, 0, 0},
         {"Enter",                 {0x1C},                         1, '\n', 0},
@@ -190,8 +377,14 @@ void oz_sinama()
     for (const Ornek& o : ornekler) {
         Olay son_olay{};
         bool olay_var = false;
-        for (int i = 0; i < o.adet; i++)
-            if (bayt_isle(d, o.baytlar[i], son_olay)) olay_var = true;
+        for (int i = 0; i < o.adet; i++) {
+            Olay c[2];
+            const int m = bayt_isle(d, o.baytlar[i], c, 0);
+            if (m) {
+                olay_var = true;
+                son_olay = c[m - 1];
+            }
+        }
         const bool dogru = o.degistirici == 0xFF
             ? d.e1_kalan == 0 && !d.altgr && son_olay.tus == 0x138 && !son_olay.basildi
             : olay_var && son_olay.basildi && son_olay.karakter == o.beklenen && son_olay.degistirici == o.degistirici;
@@ -204,10 +397,78 @@ void oz_sinama()
             cokme::panik("klavye oz sinama: tarama kodu yanlis cozuldu");
         }
     }
-    if (d.sol_shift || d.e0) cokme::panik("klavye oz sinama: cozucu durumu sizdi");
+    if (d.sol_shift || d.e0 || d.olu) cokme::panik("klavye oz sinama: cozucu durumu sizdi");
+
+    struct OluOrnek { const char* ad; uint8_t baytlar[10]; int adet; char16_t beklenen[3]; };
+    const OluOrnek olu_ornekler[] = {
+        {"AltGr+g, e",             {0xE0, 0x38, 0x1A, 0xE0, 0xB8, 0x12},             6, u"ë"},
+        {"AltGr+s, Shift+e",       {0xE0, 0x38, 0x27, 0xE0, 0xB8, 0x2A, 0x12, 0xAA}, 8, u"É"},
+        {"AltGr+virgul, a",        {0xE0, 0x38, 0x2B, 0xE0, 0xB8, 0x1E},             6, u"à"},
+        {"AltGr+u, n",             {0xE0, 0x38, 0x1B, 0xE0, 0xB8, 0x31},             6, u"ñ"},
+        {"Shift+3, i",             {0x2A, 0x04, 0xAA, 0x28},                         4, u"î"},
+        {"Shift+3, 0x17",          {0x2A, 0x04, 0xAA, 0x17},                         4, u"î"},
+        {"Shift+3, Shift+i",       {0x2A, 0x04, 0x28, 0xAA},                         4, u"Î"},
+        {"Caps, Shift+3, a",       {0x3A, 0xBA, 0x2A, 0x04, 0xAA, 0x1E, 0x3A, 0xBA}, 8, u"Â"},
+        {"AltGr+s, bosluk",        {0xE0, 0x38, 0x27, 0xE0, 0xB8, 0x39},             6, u"´"},
+        {"AltGr+u, x",             {0xE0, 0x38, 0x1B, 0xE0, 0xB8, 0x2D},             6, u"~x"},
+        {"Shift+3 iki kez",        {0x2A, 0x04, 0x04, 0xAA},                         4, u"^"},
+        {"AltGr+s, Shift+3, a",    {0xE0, 0x38, 0x27, 0xE0, 0xB8, 0x2A, 0x04, 0xAA, 0x1E}, 9, u"´â"},
+        {"AltGr+s, geri, a",       {0xE0, 0x38, 0x27, 0xE0, 0xB8, 0x0E, 0x1E},       7, u"a"},
+        {"AltGr+u, Ctrl+c",        {0xE0, 0x38, 0x1B, 0xE0, 0xB8, 0x1D, 0x2E, 0x9D}, 8, u"c"},
+        {"Ctrl+Shift+3, a",        {0x1D, 0x2A, 0x04, 0xAA, 0x9D, 0x1E},             6, u"^a"},
+    };
+    for (const OluOrnek& o : olu_ornekler) {
+        Durum t;
+        const Besleme s = besle(t, o.baytlar, o.adet, 0);
+        sina(ayni_mi(s, o.beklenen) && !t.olu && !t.altgr && !t.sol_shift, o.ad);
+    }
+
+    const uint8_t fa = 0xFA, fe[] = {0xFE, 0xFE, 0xFE, 0xFE};
+    const uint8_t caps[] = {0x3A, 0xBA}, caps_tekrar[] = {0x3A, 0x3A, 0x3A, 0x3A, 0xBA}, kaydirma[] = {0x46, 0xC6}, num[] = {0x45, 0xC5};
+    Durum l;
+    l.led_onay = l.led_maskesi();
+    Besleme s = besle(l, caps_tekrar, 5, 0);
+    sina(l.caps && s.gn == 1 && s.g[0] == 0xED, "basili tutulan Caps bir kez doner, LED komutu gider");
+    s = besle(l, &fa, 1, 1);
+    sina(s.gn == 1 && s.g[0] == 0x06, "ED onayindan sonra Num + Caps maskesi gider");
+    s = besle(l, caps, 2, 2);
+    sina(s.gn == 0 && !l.caps, "maske onaylanmadan yeni komut gitmez");
+    s = besle(l, &fa, 1, 3);
+    sina(l.led_onay == 0x06 && s.gn == 1 && s.g[0] == 0xED, "onaylanan maske eskiyse komut yeniden baslar");
+    s = besle(l, &fa, 1, 4);
+    sina(s.gn == 1 && s.g[0] == 0x02, "yeniden gonderilen maske guncel durumdur");
+    s = besle(l, &fa, 1, 5);
+    sina(s.gn == 0 && l.led_onay == 0x02 && l.led_adim == LED_BOS, "son onayla LED durumu kapanir");
+    s = besle(l, &fa, 1, 6);
+    sina(s.gn == 0 && l.led_onay == 0x02, "beklenmeyen ACK yok sayilir");
+    s = besle(l, kaydirma, 2, 10);
+    s = besle(l, fe, 4, 11);
+    sina(s.gn == 3 && s.g[0] == 0xED && s.g[2] == 0xED && l.led_adim == LED_BOS && l.led_onay == 0x02, "FE uc kez yeniden gonderir, sonra vazgecer");
+    s = besle(l, caps, 2, 20);
+    s = besle(l, kaydirma, 2, 20 + LED_ZAMAN_ASIMI_MS - 1);
+    sina(s.gn == 0, "yanit beklenirken zaman asimi dolmadan komut gitmez");
+    s = besle(l, kaydirma, 2, 20 + LED_ZAMAN_ASIMI_MS);
+    sina(s.gn == 1 && s.g[0] == 0xED, "yanitsiz kalan LED komutu zaman asiminda yeniden baslar");
+
+    Durum n;
+    const uint8_t kp8 = 0x48, kp_nokta = 0x53, kp_eksi = 0x4A;
+    s = besle(n, num, 2, 0);
+    sina(!n.num && s.gn == 1 && s.g[0] == 0xED, "Num Lock kapanir, LED komutu gider");
+    s = besle(n, &kp8, 1, 0);
+    sina(s.kn == 0 && s.tus == TUS_YUKARI, "Num Lock kapaliyken tus takimi 8 yukari oktur");
+    s = besle(n, &kp_nokta, 1, 0);
+    sina(s.kn == 0 && s.tus == TUS_SIL, "Num Lock kapaliyken tus takimi noktasi Sil'dir");
+    s = besle(n, &kp_eksi, 1, 0);
+    sina(s.kn == 1 && s.k[0] == '-', "tus takimi eksisi Num Lock'tan etkilenmez");
+    s = besle(n, num, 2, 0);
+    s = besle(n, &kp8, 1, 0);
+    sina(n.num && s.kn == 1 && s.k[0] == '8' && s.tus == 0x48, "Num Lock acikken tus takimi rakam yazar");
+
     seri::yaz("klavye oz sinama: ");
     seri::yaz_sayi(sizeof(ornekler) / sizeof(ornekler[0]));
-    seri::yaz(" dizi dogru cozuldu (U+0131/I/i/U+0130, Caps XOR Shift, AltGr, E0, Pause).\n");
+    seri::yaz(" dizi dogru cozuldu (U+0131/I/i/U+0130, Caps XOR Shift, AltGr, E0, Pause); ");
+    seri::yaz_sayi(sizeof(olu_ornekler) / sizeof(olu_ornekler[0]));
+    seri::yaz(" olu tus dizisi, 15 kilit/LED durumu dogru.\n");
 }
 
 }

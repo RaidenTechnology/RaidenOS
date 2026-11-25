@@ -95,11 +95,23 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       PIT'in tek atışını I/O APIC'ten alır, maskeliyken almadığını doğrular
 - [x] PS/2 klavye (IRQ1 → vektör `0x41`): 8042 öz sınaması, sıfırlama (FA AA),
       set 1 çevirisi, Türkçe Q (KBDTUQ), Shift/Caps/AltGr, 0xE0 ve Pause dizileri.
-      Kesme işleyicisi çözüp 64'lük halkaya koyar; "satir" görevi Enter'da satırı
+      Kesme işleyicisi çözüp 256'lık halkaya koyar (açılışta önden yazılan tuşlar
+      kaybolmasın); "satir" görevi Enter'da satırı
       seri porta UTF-8 + `U+` kodlarıyla yazar. Çözücü öz sınaması 12 dizi; `klavye`
       senaryosu QEMU monitöründen `sendkey` ile 20 tuş basar
-- [ ] Klavye: Caps/Num LED'leri (0xED), ölü tuşlar (¨ ~ ´), Num Lock kapalı
-      tuş takımı; AltGr sütununun KBDTUQ'ya karşı tam doğrulaması
+- [x] Klavye: ölü tuşlar ¨ ´ ` ~ (AltGr+ğ/ş/,/ü) ve ^ (Shift+3): sonraki harfle
+      birleşir (ë É à ñ, Türkçe â î û; ı ve İ de i sayılır), boşlukla ya da aynı
+      tuşla kendisi, birleşmeyen harfle ikisi ayrı yazılır; geri silme ve Esc ölü
+      tuşu iptal eder, Ctrl'li tuş onu düşürür. Caps/Num/Scroll Lock basılı
+      tutulunca bir kez döner; LED'ler kesme içinde `ED` → ACK → maske → ACK
+      durum makinesiyle gider (FE'de 3 kez yeniden, 100 ms yanıtsızsa yeniden
+      başlar, onaylanan maske eskiyse yeniden gönderilir). Num Lock açılışta
+      açık; kapalıyken tuş takımı ok/Home/End/PgUp/PgDn/Ins/Sil olur. Kabukta
+      `klavye` kilit durumunu, onaylanan LED'leri ve bekleyen ölü tuşu yazar.
+      Öz sınama 15 ölü tuş dizisi + 15 kilit/LED durumu; `olutus` senaryosu
+      QEMU'da tuşlara basar ve LED onayını `klavye` komutuyla doğrular
+- [ ] Klavye: AltGr sütununun KBDTUQ'ya karşı tam doğrulaması; ekran yazı
+      tipinde birleşik harflerin (ë é ñ â …) glifleri yok, `?` görünür
 - [x] Seri port alımı (IRQ4 → vektör `0x44`): RaidenTerminal'e yazılan UTF-8
       çözülür (bozuksa U+FFFD), CR/LF tek Enter, DEL/BS geri silme, ok tuşu
       kaçış dizileri yutulur. Satır görevi klavyeyi ve seri terminali birlikte

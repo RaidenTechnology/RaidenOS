@@ -85,6 +85,10 @@ $senaryolar = @(
     # AltGr = "alt_r" (E0 38); QEMU'nun "altgr" adı PS/2'de hiç bayt üretmiyor.
     @{ Ad = "klavye";    Test = "";          Bellek = "512M"; Bekle = @("Klavye    : PS/2", "[U+0131 U+0049 U+0069 U+0130 U+015F U+011F U+00FC U+00F6 U+00E7 U+0020 U+0040 U+0027 U+002A U+0130 U+0131]")
        Tuslar = @("i", "shift-i", "apostrophe", "shift-apostrophe", "semicolon", "bracket_left", "bracket_right", "comma", "dot", "spc", "alt_r-q", "shift-2", "minus", "caps_lock", "apostrophe", "shift-i", "caps_lock", "x", "backspace", "ret") }
+    # Olu tuslar (TR Q'da AltGr+g/s/u/virgul ve Shift+3), Num Lock kapaliyken tus takimi ok tusu olur;
+    # kilit tuslari LED komutunu QEMU'ya gonderir, klavye komutu onaylanan LED durumunu yazar.
+    @{ Ad = "olutus";    Test = "";          Bellek = "512M"; Bekle = @("Num Lock acik (LED onaylandi)", "[U+00EB U+00C9 U+00E0 U+00F1 U+00EE U+00B4 U+007E U+0078 U+0061 U+0035]", "klavye: Num Lock acik, Caps Lock kapali, Scroll Lock acik; LED scroll+num onayli; olu tus yok; kayip 0")
+       Tuslar = @("alt_r-bracket_left", "e", "alt_r-semicolon", "shift-e", "alt_r-backslash", "a", "alt_r-bracket_right", "n", "shift-3", "apostrophe", "alt_r-semicolon", "spc", "alt_r-bracket_right", "x", "alt_r-semicolon", "backspace", "a", "num_lock", "kp_4", "num_lock", "kp_5", "ret", "dur:300", "caps_lock", "scroll_lock", "caps_lock", "k", "l", "a", "v", "y", "e", "ret", "dur:500") }
     @{ Ad = "toplanma";  Test = "";          Bellek = "512M"; Bekle = @("Toplanma  : ", ", fark 0", "NOT:tampon yok", "seri satiri: bitti"); EkranYazi = $true
        SeriGirdi = "bitti`r" }
     @{ Ad = "toplanmag"; Test = "";          Bellek = "512M"; Bekle = @("Toplanma  : ", ", fark 0", "NOT:tampon yok", "seri satiri: bitti"); EkranYazi = $true
