@@ -35,6 +35,9 @@ char pano[YOL_AZAMI];
 bool onay, adlandirma, klasor, kes, kes_dizin;
 char yeni_ad[AD_AZAMI];
 uint32_t yeni_n;
+bool arama;
+char suzgec[AD_AZAMI];
+uint32_t suzgec_n;
 uint32_t rapor_n;
 
 tuval::Tuval tv{nullptr, 0, 0, K};
@@ -100,6 +103,35 @@ bool once(const DizinGirdisi& a, const DizinGirdisi& b)
     }
     return static_cast<uint8_t>(*x) < static_cast<uint8_t>(*y);
 }
+uint32_t katla(uint32_t k)
+{
+    if (k >= 'A' && k <= 'Z') k += 32;
+    switch (k) {
+    case u'ı': case u'İ': return 'i';
+    case u'ç': case u'Ç': return 'c';
+    case u'ğ': case u'Ğ': return 'g';
+    case u'ö': case u'Ö': return 'o';
+    case u'ş': case u'Ş': return 's';
+    case u'ü': case u'Ü': return 'u';
+    default: return k;
+    }
+}
+bool eslesir(const char* ad)
+{
+    if (!suzgec_n) return true;
+    for (const char* bas = ad; *bas; utf8(bas)) {
+        const char *a = bas, *s = suzgec;
+        bool tamam = true;
+        while (*s)
+            if (katla(utf8(a)) != katla(utf8(s))) {
+                tamam = false;
+                break;
+            }
+        if (tamam) return true;
+    }
+    return false;
+}
+uint32_t ilk_girdi() { return kokte() ? 0 : 1; }
 
 void liste_ciz()
 {
@@ -187,8 +219,13 @@ void durum_kur()
         if (kesik) ekle(durum, n, sizeof durum, " | ilk 16 KB");
         return;
     }
+    if (arama) {
+        n = ekle(durum, ekle(durum, ekle(durum, 0, sizeof durum, "ara: "), sizeof durum, suzgec), sizeof durum, "_ | ");
+        ekle(durum, sayi_ekle(durum, n, sizeof durum, adet - (adet ? ilk_girdi() : 0)), sizeof durum, " eşleşme");
+        return;
+    }
     if (!adet) {
-        ekle(durum, 0, sizeof durum, "boş dizin");
+        ekle(durum, 0, sizeof durum, suzgec_n ? "eşleşme yok" : "boş dizin");
         return;
     }
     const DizinGirdisi& g = girdiler[secili];
@@ -210,7 +247,8 @@ void durum_kur()
     n = sayi_ekle(durum, n, sizeof durum, secili + 1);
     n = ekle(durum, n, sizeof durum, "/");
     n = sayi_ekle(durum, n, sizeof durum, adet);
-    if (tasti) ekle(durum, n, sizeof durum, "+");
+    if (tasti) n = ekle(durum, n, sizeof durum, "+");
+    if (suzgec_n) ekle(durum, ekle(durum, n, sizeof durum, " | süzgeç: "), sizeof durum, suzgec);
 }
 void gorunur_yap()
 {
@@ -249,8 +287,10 @@ long yukle(const char* yeni)
         n = 1;
     }
     const uint32_t ilk = n;
+    const bool yeni_dizin = yeni != yol;
     tasti = false;
     for (uint64_t sira = 0; r == 1; r = dizin_oku(yeni, boy, ++sira, &g)) {
+        if (!yeni_dizin && !eslesir(g.ad)) continue;
         if (n == GIRDI_AZAMI) {
             tasti = true;
             break;
@@ -260,10 +300,12 @@ long yukle(const char* yeni)
         girdiler[i] = g;
     }
     if (r < 0) return r;
-    if (yeni != yol) {
+    if (yeni_dizin) {
         uint32_t i = 0;
         for (; yeni[i]; i++) yol[i] = yeni[i];
         yol[i] = 0;
+        suzgec[suzgec_n = 0] = 0;
+        arama = false;
     }
     adet = n;
     secili = ust = 0;
@@ -272,6 +314,10 @@ long yukle(const char* yeni)
     r_ekle(" ");
     r_sayi(adet - ilk);
     r_ekle(tasti ? "+ girdi" : " girdi");
+    if (suzgec_n) {
+        r_ekle(", suzgec ");
+        r_ekle(suzgec);
+    }
     r_bitir();
     durum_kur();
     return 0;
@@ -644,6 +690,32 @@ void klasor_bitir()
     }
     ada_git(yeni_ad);
 }
+bool harf_duzenle(char* h, uint32_t& n, uint32_t k)
+{
+    if (k == '\b') {
+        if (!n) return false;
+        while (n && (static_cast<uint8_t>(h[n - 1]) & 0xC0) == 0x80) n--;
+        if (n) n--;
+        h[n] = 0;
+        return true;
+    }
+    if (k < 0x20 || k == 0x7F || k == '/' || k >= 0x10000) return false;
+    char b[3];
+    const uint32_t u = k < 0x80 ? 1 : k < 0x800 ? 2 : 3;
+    if (u == 1) b[0] = static_cast<char>(k);
+    else if (u == 2) {
+        b[0] = static_cast<char>(0xC0 | k >> 6);
+        b[1] = static_cast<char>(0x80 | (k & 0x3F));
+    } else {
+        b[0] = static_cast<char>(0xE0 | k >> 12);
+        b[1] = static_cast<char>(0x80 | (k >> 6 & 0x3F));
+        b[2] = static_cast<char>(0x80 | (k & 0x3F));
+    }
+    if (n + u >= AD_AZAMI) return false;
+    for (uint32_t i = 0; i < u; i++) h[n++] = b[i];
+    h[n] = 0;
+    return true;
+}
 void adlandir_tusu(const PencereOlayi& o)
 {
     const uint32_t k = static_cast<uint32_t>(o.deger);
@@ -659,28 +731,49 @@ void adlandir_tusu(const PencereOlayi& o)
         durum_kur();
         return;
     }
-    if (k == '\b') {
-        while (yeni_n && (static_cast<uint8_t>(yeni_ad[yeni_n - 1]) & 0xC0) == 0x80) yeni_n--;
-        if (yeni_n) yeni_n--;
-        yeni_ad[yeni_n] = 0;
-    } else if (k >= 0x20 && k != 0x7F && k != '/' && k < 0x10000) {
-        char b[3];
-        const uint32_t u = k < 0x80 ? 1 : k < 0x800 ? 2 : 3;
-        if (u == 1) b[0] = static_cast<char>(k);
-        else if (u == 2) {
-            b[0] = static_cast<char>(0xC0 | k >> 6);
-            b[1] = static_cast<char>(0x80 | (k & 0x3F));
-        } else {
-            b[0] = static_cast<char>(0xE0 | k >> 12);
-            b[1] = static_cast<char>(0x80 | (k >> 6 & 0x3F));
-            b[2] = static_cast<char>(0x80 | (k & 0x3F));
-        }
-        if (yeni_n + u < AD_AZAMI) {
-            for (uint32_t i = 0; i < u; i++) yeni_ad[yeni_n++] = b[i];
-            yeni_ad[yeni_n] = 0;
-        }
-    }
+    harf_duzenle(yeni_ad, yeni_n, k);
     durum_kur();
+}
+void suzgec_uygula()
+{
+    if (const long e = yukle(yol)) {
+        hata(yol, e);
+        return;
+    }
+    if (adet > ilk_girdi()) secili = ilk_girdi();
+    gorunur_yap();
+    durum_kur();
+}
+void suzgec_kaldir()
+{
+    char ad[AD_AZAMI];
+    ekle(ad, 0, sizeof ad, adet ? girdiler[secili].ad : "");
+    arama = false;
+    suzgec[suzgec_n = 0] = 0;
+    if (const long e = yukle(yol)) {
+        hata(yol, e);
+        return;
+    }
+    ada_git(ad);
+}
+void arama_tusu(const PencereOlayi& o)
+{
+    const uint32_t k = static_cast<uint32_t>(o.deger);
+    if (o.tus == TUS_YUKARI || o.tus == TUS_ASAGI) {
+        sec(static_cast<long>(secili) + (o.tus == TUS_YUKARI ? -1 : 1));
+        return;
+    }
+    if (k == 0x1B) {
+        suzgec_kaldir();
+        return;
+    }
+    if (k == '\n' || (k == '\b' && !suzgec_n)) {
+        arama = false;
+        if (!suzgec_n) suzgec_kaldir();
+        else durum_kur();
+        return;
+    }
+    if (harf_duzenle(suzgec, suzgec_n, k)) suzgec_uygula();
 }
 void ac()
 {
@@ -739,6 +832,10 @@ bool tus(const PencereOlayi& o)
         adlandir_tusu(o);
         return true;
     }
+    if (arama) {
+        arama_tusu(o);
+        return true;
+    }
     switch (o.tus) {
     case TUS_YUKARI: sec(static_cast<long>(secili) - 1); return true;
     case TUS_ASAGI: sec(static_cast<long>(secili) + 1); return true;
@@ -754,8 +851,12 @@ bool tus(const PencereOlayi& o)
     else if ((o.deger | 0x20) == 'v') yapistir();
     else if ((o.deger | 0x20) == 'r') adlandir_basla();
     else if ((o.deger | 0x20) == 'n') klasor_basla();
-    else if (o.deger == '\n') ac();
+    else if (o.deger == '/') {
+        arama = true;
+        durum_kur();
+    } else if (o.deger == '\n') ac();
     else if (o.deger == '\b') yukari();
+    else if (o.deger == 0x1B && suzgec_n) suzgec_kaldir();
     else if (o.deger == 0x1B) return false;
     return true;
 }

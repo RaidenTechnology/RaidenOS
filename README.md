@@ -693,6 +693,12 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       iptal eder. Boş ad, var olan ad ve `+yaz` olmayan gezgin reddedilir; diskte ve RAM'deki `/veri`'de çalışır.
       `gezginklasor` senaryosu bunları, iptalden ve oluşturmadan sonra `r`'nin yine adlandırdığını ve son diski
       ev sahibi fsck'siyle denetler
+- [x] Dosya gezgininde yazarak arama: `/` durum çubuğunda "ara: _" düzenleyicisini açar, her harfte liste adında
+      o metni içeren girdilere süzülür ve ilk eşleşme seçilir (büyük/küçük harf ve Türkçe harf duyarsız: "isik"
+      hem "ışık.txt"i hem "IŞIK2.txt"i bulur). Süzme dizin okunurken yapılır, 256 girdi sınırını aşan dizinde de
+      bulur. Düzenlerken oklar seçer; Enter süzgeci açık bırakır (durum çubuğunda "süzgeç: …"), Esc süzgeci kaldırıp
+      seçimi bulunan dosyada tutar, boş düzenleyicide Backspace kapatır; dizin değişince süzgeç sıfırlanır, süzgeç
+      açıkken Esc önce onu kaldırır. `gezginara` senaryosu bunları gerçek tuşlarla sınar
 - [x] Akıcı pencereler: çekirdek kullanıcı belleğini bayt bayt değil sayfa sayfa kopyalar (`memcpy`/`memset`
       `rep movsb/stosb`), bir pencere karesi TCG'de 170 ms'den 5 ms'ye, WHPX'te 0,6 ms'ye iner. Kare kopyası
       bitmeden karolar kirletilmez (`pencere::tazele`), birleştirici yarım kareyi göstermez; odak değişimi yalnız
