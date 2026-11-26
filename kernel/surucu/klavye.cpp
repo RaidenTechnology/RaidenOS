@@ -106,17 +106,22 @@ constexpr int HALKA = 256;
 Olay halka[HALKA];
 volatile uint32_t bas = 0, son = 0;
 volatile uint64_t kayip_sayisi = 0;
+uint32_t altgr_coz(uint16_t tus, const Durum& d)
+{
+    if (tus >= KOD_SAYISI) return 0;
+    const Harita& h = TR_Q.h[tus];
+    bool buyuk = d.sol_shift || d.sag_shift;
+    if (h.shift_altgr) buyuk ^= d.caps;
+    return buyuk ? h.shift_altgr : h.altgr;
+}
 uint32_t karakter_coz(uint16_t tus, const Durum& d)
 {
+    if (d.altgr) return altgr_coz(tus, d);
     if (tus == 0x11C) return '\n';
     if (tus == 0x135) return '/';
     if (tus >= KOD_SAYISI) return 0;
     const Harita& h = TR_Q.h[tus];
     bool buyuk = d.sol_shift || d.sag_shift;
-    if (d.altgr) {
-        if (h.shift_altgr) buyuk ^= d.caps;
-        return buyuk ? h.shift_altgr : h.altgr;
-    }
     if (harf_mi(h.normal)) buyuk ^= d.caps;
     return buyuk ? h.shift : h.normal;
 }
@@ -212,7 +217,14 @@ int bayt_isle(Durum& d, uint8_t b, Olay o[2], uint64_t simdi)
     case 0x46:  kilit(d, KILIT_KAYDIRMA, basildi, d.kaydirma, simdi); break;
     default: break;
     }
-    o[0] = {basildi ? karakter_coz(tus, d) : 0, tus, basildi, d.degistirici()};
+    uint8_t m = d.degistirici();
+    uint32_t k = basildi ? karakter_coz(tus, d) : 0;
+    if (basildi && !d.altgr && d.alt && (d.sol_ctrl || d.sag_ctrl))
+        if (const uint32_t a = altgr_coz(tus, d)) {
+            k = a;
+            m = static_cast<uint8_t>((m & ~(CTRL | ALT)) | ALTGR);
+        }
+    o[0] = {k, tus, basildi, m};
     return o[0].karakter ? olu_isle(d, o) : 1;
 }
 void halkaya_koy(const Olay& o)
@@ -448,12 +460,25 @@ void oz_sinama()
         {"Caps, Shift+AltGr+a",    {0x3A, 0xBA, 0x2A, 0xE0, 0x38, 0x1E, 0xE0, 0xB8, 0xAA}, 9, u"æ"},
         {"Caps, AltGr+t",          {0x3A, 0xBA, 0xE0, 0x38, 0x14, 0xE0, 0xB8},             7, u"₺"},
         {"Shift+AltGr+q",          {0x2A, 0xE0, 0x38, 0x10, 0xE0, 0xB8, 0xAA},             7, u""},
+        {"Ctrl+Alt+q",             {0x1D, 0x38, 0x10, 0xB8, 0x9D},                         5, u"@"},
+        {"Ctrl+Alt+g, e",          {0x1D, 0x38, 0x1A, 0xB8, 0x9D, 0x12},                   6, u"ë"},
+        {"sag Ctrl+Alt+Shift+0x17", {0xE0, 0x1D, 0x38, 0x2A, 0x17, 0xAA, 0xB8, 0xE0, 0x9D}, 9, u"İ"},
+        {"Ctrl+Alt+c",             {0x1D, 0x38, 0x2E, 0xB8, 0x9D},                         5, u"c"},
     };
     for (const OluOrnek& o : altgr_ornekler) {
         Durum t;
         const Besleme s = besle(t, o.baytlar, o.adet, 0);
         sina(ayni_mi(s, o.beklenen) && !t.olu && !t.altgr && !t.sol_shift, o.ad);
     }
+    const uint8_t ctrl_alt_q[] = {0x1D, 0x38, 0x10}, ctrl_alt_c[] = {0x1D, 0x38, 0x2E};
+    Durum ca;
+    Olay co[2];
+    int cn = 0;
+    for (const uint8_t b : ctrl_alt_q) cn = bayt_isle(ca, b, co, 0);
+    sina(cn == 1 && co[0].karakter == '@' && co[0].degistirici == ALTGR, "Ctrl+Alt+q AltGr olarak gider, Ctrl kisayolu sayilmaz");
+    Durum cc;
+    for (const uint8_t b : ctrl_alt_c) cn = bayt_isle(cc, b, co, 0);
+    sina(cn == 1 && co[0].karakter == 'c' && co[0].degistirici == (CTRL | ALT), "AltGr karakteri olmayan Ctrl+Alt kisayol kalir");
 
     const uint8_t fa = 0xFA, fe[] = {0xFE, 0xFE, 0xFE, 0xFE};
     const uint8_t caps[] = {0x3A, 0xBA}, caps_tekrar[] = {0x3A, 0x3A, 0x3A, 0x3A, 0xBA}, kaydirma[] = {0x46, 0xC6}, num[] = {0x45, 0xC5};

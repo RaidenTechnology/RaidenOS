@@ -83,9 +83,9 @@ $senaryolar = @(
     @{ Ad = "yazimpanik"; Test = "yazimpanik"; Bellek = "512M"; Bekle = @("kilit[]kilit", "xyz", "yazim kilidi tutulurken kasitli panik") }
     # Tuşlar QEMU monitöründen basılır: Türkçe harfler, Caps XOR Shift, AltGr, geri silme.
     # AltGr = "alt_r" (E0 38); QEMU'nun "altgr" adı PS/2'de hiç bayt üretmiyor.
-    @{ Ad = "klavye";    Test = "";          Bellek = "512M"; Bekle = @("Klavye    : PS/2", "[U+0131 U+0049 U+0069 U+0130 U+015F U+011F U+00FC U+00F6 U+00E7 U+0020 U+0040 U+0027 U+002A U+0130 U+0131 U+20BA U+0069 U+0130 U+003C U+00C6]")
+    @{ Ad = "klavye";    Test = "";          Bellek = "512M"; Bekle = @("Klavye    : PS/2", "[U+0131 U+0049 U+0069 U+0130 U+015F U+011F U+00FC U+00F6 U+00E7 U+0020 U+0040 U+0027 U+002A U+0130 U+0131 U+20BA U+0069 U+0130 U+003C U+00C6 U+20BA U+0040]")
        Tuslar = @("i", "shift-i", "apostrophe", "shift-apostrophe", "semicolon", "bracket_left", "bracket_right", "comma", "dot", "spc", "alt_r-q", "shift-2", "minus", "caps_lock", "apostrophe", "shift-i", "caps_lock", "x", "backspace",
-                  "alt_r-t", "alt_r-i", "shift-alt_r-i", "alt_r-grave_accent", "caps_lock", "alt_r-a", "caps_lock", "shift-alt_r-q", "ret") }
+                  "alt_r-t", "alt_r-i", "shift-alt_r-i", "alt_r-grave_accent", "caps_lock", "alt_r-a", "caps_lock", "shift-alt_r-q", "ctrl-alt-t", "ctrl-alt-q", "ret") }
     # Olu tuslar (TR Q'da AltGr+g/s/u/virgul ve Shift+3), Num Lock kapaliyken tus takimi ok tusu olur;
     # kilit tuslari LED komutunu QEMU'ya gonderir, klavye komutu onaylanan LED durumunu yazar.
     @{ Ad = "olutus";    Test = "";          Bellek = "512M"; Bekle = @("Num Lock acik (LED onaylandi)", "[U+00EB U+00C9 U+00E0 U+00F1 U+00EE U+00B4 U+007E U+0078 U+0061 U+0035]", "klavye: Num Lock acik, Caps Lock kapali, Scroll Lock acik; LED scroll+num onayli; olu tus yok; kayip 0")

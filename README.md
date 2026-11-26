@@ -98,7 +98,7 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       Kesme işleyicisi çözüp 256'lık halkaya koyar (açılışta önden yazılan tuşlar
       kaybolmasın); "satir" görevi Enter'da satırı
       seri porta UTF-8 + `U+` kodlarıyla yazar. Çözücü öz sınaması 12 dizi; `klavye`
-      senaryosu QEMU monitöründen `sendkey` ile 28 tuş basar
+      senaryosu QEMU monitöründen `sendkey` ile 30 tuş basar
 - [x] Klavye: ölü tuşlar ¨ ´ ` ~ (AltGr+ğ/ş/,/ü) ve ^ (Shift+3): sonraki harfle
       birleşir (ë É à ñ, Türkçe â î û; ı ve İ de i sayılır), boşlukla ya da aynı
       tuşla kendisi, birleşmeyen harfle ikisi ayrı yazılır; geri silme ve Esc ölü
@@ -125,7 +125,9 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       gibi hiçbir şey yazmaz) ve Caps Lock yalnızca o sütunu olan tuşlarda
       AltGr'yi de büyütür. Bilerek farklı: Enter `\n`, Shift + tuş takımı rakam,
       ÿ Ÿ ý Ý fazladan bileşim, aynı ölü tuş iki kez ve ölü tuş + ölü tuş
-      Linux gibi (Windows ikisini de yazar). Öz sınamaya 8 AltGr dizisi eklendi
+      Linux gibi (Windows ikisini de yazar). Windows gibi Ctrl+Alt da AltGr'dir:
+      tuşun AltGr karakteri varsa olay AltGr olarak gider (RaidenIDE Ctrl
+      kısayolu sanmaz), yoksa Ctrl+Alt kısayolu kalır. Öz sınamada 12 AltGr dizisi
 - [x] Seri port alımı (IRQ4 → vektör `0x44`): RaidenTerminal'e yazılan UTF-8
       çözülür (bozuksa U+FFFD), CR/LF tek Enter, DEL/BS geri silme, ok tuşu
       kaçış dizileri yutulur. Satır görevi klavyeyi ve seri terminali birlikte
