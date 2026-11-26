@@ -17,12 +17,14 @@ namespace {
 using namespace i8042;
 constexpr uint8_t IRQ = 1;
 
-struct Harita { uint16_t normal, shift, altgr; };
+struct Harita { uint16_t normal, shift, altgr, shift_altgr; };
 constexpr int KOD_SAYISI = 0x59;
 struct Tablo { Harita h[KOD_SAYISI]; };
 constexpr Tablo TR_Q = [] {
     Tablo t{};
-    auto k = [&t](uint8_t kod, uint16_t normal, uint16_t shift, uint16_t altgr = 0) { t.h[kod] = {normal, shift, altgr}; };
+    auto k = [&t](uint8_t kod, uint16_t normal, uint16_t shift, uint16_t altgr = 0, uint16_t shift_altgr = 0) {
+        t.h[kod] = {normal, shift, altgr, shift_altgr};
+    };
     k(0x01, 0x1B, 0x1B);
     k(0x02, '1', '!', '>');    k(0x03, '2', '\'', u'£'); k(0x04, '3', '^', '#');
     k(0x05, '4', '+', '$');    k(0x06, '5', '%', u'½');  k(0x07, '6', '&');
@@ -30,14 +32,14 @@ constexpr Tablo TR_Q = [] {
     k(0x0B, '0', '=', '}');    k(0x0C, '*', '?', '\\');  k(0x0D, '-', '_', '|');
     k(0x0E, '\b', '\b');       k(0x0F, '\t', '\t');
     k(0x10, 'q', 'Q', '@');    k(0x11, 'w', 'W');        k(0x12, 'e', 'E', u'€');
-    k(0x13, 'r', 'R');         k(0x14, 't', 'T');        k(0x15, 'y', 'Y');
-    k(0x16, 'u', 'U');         k(0x17, u'ı', 'I');       k(0x18, 'o', 'O');
+    k(0x13, 'r', 'R');         k(0x14, 't', 'T', u'₺');        k(0x15, 'y', 'Y');
+    k(0x16, 'u', 'U');         k(0x17, u'ı', 'I', 'i', u'İ'); k(0x18, 'o', 'O');
     k(0x19, 'p', 'P');         k(0x1A, u'ğ', u'Ğ', u'¨'); k(0x1B, u'ü', u'Ü', '~');
     k(0x1C, '\n', '\n');
-    k(0x1E, 'a', 'A', u'æ');   k(0x1F, 's', 'S', u'ß');  k(0x20, 'd', 'D');
+    k(0x1E, 'a', 'A', u'æ', u'Æ'); k(0x1F, 's', 'S', u'ß');  k(0x20, 'd', 'D');
     k(0x21, 'f', 'F');         k(0x22, 'g', 'G');        k(0x23, 'h', 'H');
     k(0x24, 'j', 'J');         k(0x25, 'k', 'K');        k(0x26, 'l', 'L');
-    k(0x27, u'ş', u'Ş', u'´'); k(0x28, 'i', u'İ');       k(0x29, '"', u'é');
+    k(0x27, u'ş', u'Ş', u'´'); k(0x28, 'i', u'İ');       k(0x29, '"', u'é', '<');
     k(0x2B, ',', ';', '`');
     k(0x2C, 'z', 'Z');         k(0x2D, 'x', 'X');        k(0x2E, 'c', 'C');
     k(0x2F, 'v', 'V');         k(0x30, 'b', 'B');        k(0x31, 'n', 'N');
@@ -110,8 +112,11 @@ uint32_t karakter_coz(uint16_t tus, const Durum& d)
     if (tus == 0x135) return '/';
     if (tus >= KOD_SAYISI) return 0;
     const Harita& h = TR_Q.h[tus];
-    if (d.altgr) return h.altgr;
     bool buyuk = d.sol_shift || d.sag_shift;
+    if (d.altgr) {
+        if (h.shift_altgr) buyuk ^= d.caps;
+        return buyuk ? h.shift_altgr : h.altgr;
+    }
     if (harf_mi(h.normal)) buyuk ^= d.caps;
     return buyuk ? h.shift : h.normal;
 }
@@ -273,7 +278,7 @@ void sina(bool kosul, const char* ad)
     seri::yaz("klavye oz sinama: ");
     seri::yaz(ad);
     seri::yaz("\n");
-    cokme::panik("klavye oz sinama: olu tus ya da kilit tusu yanlis islendi");
+    cokme::panik("klavye oz sinama: olu tus, AltGr ya da kilit tusu yanlis islendi");
 }
 
 }
@@ -320,7 +325,7 @@ uint64_t kayip() { return kayip_sayisi; }
 uint32_t yazilabilir(uint32_t i)
 {
     for (const Harita& h : TR_Q.h) {
-        const uint16_t sutun[] = {h.normal, h.shift, h.altgr};
+        const uint16_t sutun[] = {h.normal, h.shift, h.altgr, h.shift_altgr};
         for (const uint16_t c : sutun)
             if (c >= 0x20 && i-- == 0) return c;
     }
@@ -434,6 +439,21 @@ void oz_sinama()
         const Besleme s = besle(t, o.baytlar, o.adet, 0);
         sina(ayni_mi(s, o.beklenen) && !t.olu && !t.altgr && !t.sol_shift, o.ad);
     }
+    const OluOrnek altgr_ornekler[] = {
+        {"AltGr+t",                {0xE0, 0x38, 0x14, 0xE0, 0xB8},                         5, u"₺"},
+        {"AltGr+0x17",             {0xE0, 0x38, 0x17, 0xE0, 0xB8},                         5, u"i"},
+        {"Shift+AltGr+0x17",       {0x2A, 0xE0, 0x38, 0x17, 0xE0, 0xB8, 0xAA},             7, u"İ"},
+        {"AltGr+0x29",             {0xE0, 0x38, 0x29, 0xE0, 0xB8},                         5, u"<"},
+        {"Caps, AltGr+a",          {0x3A, 0xBA, 0xE0, 0x38, 0x1E, 0xE0, 0xB8},             7, u"Æ"},
+        {"Caps, Shift+AltGr+a",    {0x3A, 0xBA, 0x2A, 0xE0, 0x38, 0x1E, 0xE0, 0xB8, 0xAA}, 9, u"æ"},
+        {"Caps, AltGr+t",          {0x3A, 0xBA, 0xE0, 0x38, 0x14, 0xE0, 0xB8},             7, u"₺"},
+        {"Shift+AltGr+q",          {0x2A, 0xE0, 0x38, 0x10, 0xE0, 0xB8, 0xAA},             7, u""},
+    };
+    for (const OluOrnek& o : altgr_ornekler) {
+        Durum t;
+        const Besleme s = besle(t, o.baytlar, o.adet, 0);
+        sina(ayni_mi(s, o.beklenen) && !t.olu && !t.altgr && !t.sol_shift, o.ad);
+    }
 
     const uint8_t fa = 0xFA, fe[] = {0xFE, 0xFE, 0xFE, 0xFE};
     const uint8_t caps[] = {0x3A, 0xBA}, caps_tekrar[] = {0x3A, 0x3A, 0x3A, 0x3A, 0xBA}, kaydirma[] = {0x46, 0xC6}, num[] = {0x45, 0xC5};
@@ -480,7 +500,9 @@ void oz_sinama()
     seri::yaz_sayi(sizeof(ornekler) / sizeof(ornekler[0]));
     seri::yaz(" dizi dogru cozuldu (U+0131/I/i/U+0130, Caps XOR Shift, AltGr, E0, Pause); ");
     seri::yaz_sayi(sizeof(olu_ornekler) / sizeof(olu_ornekler[0]));
-    seri::yaz(" olu tus dizisi, 15 kilit/LED durumu dogru.\n");
+    seri::yaz(" olu tus dizisi, ");
+    seri::yaz_sayi(sizeof(altgr_ornekler) / sizeof(altgr_ornekler[0]));
+    seri::yaz(" AltGr dizisi, 15 kilit/LED durumu dogru.\n");
 }
 
 }

@@ -98,7 +98,7 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       Kesme işleyicisi çözüp 256'lık halkaya koyar (açılışta önden yazılan tuşlar
       kaybolmasın); "satir" görevi Enter'da satırı
       seri porta UTF-8 + `U+` kodlarıyla yazar. Çözücü öz sınaması 12 dizi; `klavye`
-      senaryosu QEMU monitöründen `sendkey` ile 20 tuş basar
+      senaryosu QEMU monitöründen `sendkey` ile 28 tuş basar
 - [x] Klavye: ölü tuşlar ¨ ´ ` ~ (AltGr+ğ/ş/,/ü) ve ^ (Shift+3): sonraki harfle
       birleşir (ë É à ñ, Türkçe â î û; ı ve İ de i sayılır), boşlukla ya da aynı
       tuşla kendisi, birleşmeyen harfle ikisi ayrı yazılır; geri silme ve Esc ölü
@@ -110,13 +110,22 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       `klavye` kilit durumunu, onaylanan LED'leri ve bekleyen ölü tuşu yazar.
       Öz sınama 15 ölü tuş dizisi + 15 kilit/LED durumu; `olutus` senaryosu
       QEMU'da tuşlara basar ve LED onayını `klavye` komutuyla doğrular
-- [x] Yazı tipinde klavyenin yazabildiği her karakter: AltGr sütunu (£ € ½ æ ß)
+- [x] Yazı tipinde klavyenin yazabildiği her karakter: AltGr sütunu (£ € ₺ ½ æ Æ ß)
       ve ölü tuşlarla yazılan 46 aksanlı harf, `yazi-uret.py` içinde taban
       harf + işaret satırlarından türetilir (büyük harfte iki satırlık işaret
       için gövde bir satır kısaltılır); üreteç aynı görünen iki glifi reddeder.
-      Açılış öz sınaması klavye tablosundaki 204 karakterin hepsinin glifi
+      Açılış öz sınaması klavye tablosundaki 209 karakterin hepsinin glifi
       olduğunu denetler, eksikse paniktir
-- [ ] Klavye: AltGr sütununun KBDTUQ'ya karşı tam doğrulaması
+- [x] Klavye tablosu KBDTUQ ile birebir: `tools/klavye-denetle.py` Windows'un
+      `KBDTUQ.DLL`'ini salt okur (`KbdLayerDescriptor` → tarama kodu → VK →
+      karakter tabloları, ölü tuş bileşimleri, Caps Lock öznitelikleri) ve
+      `klavye.cpp`'deki tabloyla 339 hücre, 5 ölü tuş, 54 bileşim karşılaştırır.
+      Bulunan 7 fark kapandı: AltGr+t = ₺, AltGr+ı = i, Shift+AltGr+ı = İ,
+      Shift+AltGr+a = Æ, AltGr+" = <; Shift+AltGr sütunu ayrı (yoksa Windows
+      gibi hiçbir şey yazmaz) ve Caps Lock yalnızca o sütunu olan tuşlarda
+      AltGr'yi de büyütür. Bilerek farklı: Enter `\n`, Shift + tuş takımı rakam,
+      ÿ Ÿ ý Ý fazladan bileşim, aynı ölü tuş iki kez ve ölü tuş + ölü tuş
+      Linux gibi (Windows ikisini de yazar). Öz sınamaya 8 AltGr dizisi eklendi
 - [x] Seri port alımı (IRQ4 → vektör `0x44`): RaidenTerminal'e yazılan UTF-8
       çözülür (bozuksa U+FFFD), CR/LF tek Enter, DEL/BS geri silme, ok tuşu
       kaçış dizileri yutulur. Satır görevi klavyeyi ve seri terminali birlikte
@@ -719,6 +728,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
                          # kendine özgü metinle doğrulanır
 ./tools/tum-testler.ps1 -Tekrar 10   # kararlılık: her senaryo 10 açılış,
                          # hata oranı + tik dağılımı, build/kararlilik.csv
+python tools/klavye-denetle.py  # klavye tablosunu Windows'un Türkçe Q düzeniyle karşılaştırır
 ./tools/rs-beklenen.ps1  # betiklerin beklenen çıktısını yerli g++ derlemesinden üretir
 ./tools/android-derle.ps1  # AirBlade Android yardımcı uygulaması: build/android/airblade-yardimci.apk
                            # (Android SDK platforms;android-35 + build-tools;35.0.0, JDK 17; Gradle gerekmez)
