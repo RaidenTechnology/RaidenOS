@@ -786,13 +786,14 @@ void ac()
         if (k == HATA_DEGER) onizle();
         else if (k < 0) hata(g.ad, k);
         else {
-            r_ekle("gezgin: raidenide ile acildi ");
+            const bool program = ayni(yol, "/prog");
+            r_ekle(program ? "gezgin: calistirildi " : "gezgin: raidenide ile acildi ");
             r_ekle(tam);
             r_ekle(" (surec ");
             r_sayi(static_cast<uint64_t>(k));
             r_ekle(")");
             r_bitir();
-            ekle(durum, ekle(durum, 0, sizeof durum, "RaidenIDE'de açıldı: "), sizeof durum, g.ad);
+            ekle(durum, ekle(durum, 0, sizeof durum, program ? "çalıştırıldı: " : "RaidenIDE'de açıldı: "), sizeof durum, g.ad);
         }
         return;
     }
@@ -818,7 +819,7 @@ bool onizleme_tusu(const PencereOlayi& o)
     case TUS_SON: bak(static_cast<long>(satir_adet)); return true;
     default: break;
     }
-    if (o.deger == '\n' || o.deger == '\b' || o.deger == 0x1B) kapa();
+    if (o.deger == '\n' || o.deger == '\b' || o.deger == 0x1B || o.deger == ' ') kapa();
     return true;
 }
 bool tus(const PencereOlayi& o)
@@ -854,7 +855,8 @@ bool tus(const PencereOlayi& o)
     else if (o.deger == '/') {
         arama = true;
         durum_kur();
-    } else if (o.deger == '\n') ac();
+    } else if (o.deger == ' ' && adet && !girdiler[secili].dizin) onizle();
+    else if (o.deger == '\n') ac();
     else if (o.deger == '\b') yukari();
     else if (o.deger == 0x1B && suzgec_n) suzgec_kaldir();
     else if (o.deger == 0x1B) return false;

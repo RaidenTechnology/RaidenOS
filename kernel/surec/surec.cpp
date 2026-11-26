@@ -967,20 +967,27 @@ bool sonu(const char* s, uint64_t boy, const char* son)
     while (son[n]) n++;
     return boy >= n && ayni(s + boy - n, son);
 }
-const char* hedef_program(const char* yol, uint64_t boy)
+uint64_t prog_oneki(const char* yol)
 {
     constexpr char ON[] = "/prog/";
     uint64_t i = 0;
     while (ON[i] && yol[i] == ON[i]) i++;
-    if (!ON[i]) {
-        const GomuluElf* e = elf_bul(yol + i);
-        return e ? e->ad : nullptr;
-    }
+    return ON[i] ? 0 : i;
+}
+const char* elf_adi(const char* ad)
+{
+    const GomuluElf* e = elf_bul(ad);
+    return e ? e->ad : nullptr;
+}
+const char* hedef_program(const char* yol, uint64_t boy)
+{
+    if (const uint64_t i = prog_oneki(yol)) return elf_adi(yol + i);
     return sonu(yol, boy, ".rai") ? "rs" : nullptr;
 }
 const char* belge_programi(const char* yol, uint64_t boy)
 {
-    static constexpr const char* KOD[] = {".rai", ".cpp", ".hpp", ".cc", ".c", ".h", ".inc", ".py", ".rs", ".js", ".ts", ".java", ".ps1", ".sh", ".s", ".asm"};
+    static constexpr const char* KOD[] = {".rai", ".cpp", ".hpp", ".cc", ".c", ".h", ".inc", ".py", ".rs", ".js", ".ts", ".java", ".ps1", ".sh", ".s", ".asm",
+                                          ".txt", ".md", ".log", ".json", ".csv", ".ini", ".cfg", ".conf", ".xml", ".html", ".css", ".yml", ".yaml", ".toml"};
     uint64_t n = boy;
     while (n && yol[n - 1] != '.') n--;
     if (n < 2 || yol[n - 1] != '.' || yol[n - 2] == '/') return nullptr;
@@ -1003,10 +1010,12 @@ uint64_t belge_ac_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
     abi::DizinGirdisi g;
     if (const long r = dosya::bilgi(yol, boy, g); r < 0) return static_cast<uint64_t>(r);
     if (g.dizin) return hata(abi::HATA_DIZIN);
-    const char* program = belge_programi(yol, boy);
+    const uint64_t on = prog_oneki(yol);
+    const char* elf = on ? elf_adi(yol + on) : nullptr;
+    const char* program = elf ? elf : belge_programi(yol, boy);
     if (!program) return HATA_DEGER;
     const char* arg[] = {yol};
-    const uint64_t k = baslat_ic(program, false, s.yetenek & (abi::YET_EKRAN | abi::YET_YAZ), 1, arg);
+    const uint64_t k = baslat_ic(program, false, s.yetenek & (abi::YET_EKRAN | abi::YET_YAZ), elf ? 0 : 1, arg);
     return k ? k : hata(abi::HATA_MESGUL);
 }
 bool rai_mi(const char* yol, uint64_t boy)
@@ -1627,9 +1636,11 @@ void oz_sinama()
         while (y[n]) n++;
         return belge_programi(y, n) != nullptr;
     };
-    if (!belge("/a.rai") || !belge("/k/B.CPP") || !belge("/a.c") || belge("/a.cxx") || belge("/.rai") || belge("/a.cpp.txt") || belge("/d.rai/x") || belge("/a.raii") ||
-        belge("/a.ra"))
+    if (!belge("/a.rai") || !belge("/k/B.CPP") || !belge("/a.c") || belge("/a.cxx") || belge("/.rai") || belge("/a.cpp.bin") || belge("/d.rai/x") || belge("/a.raii") ||
+        belge("/a.ra") || !belge("/n.TXT") || !belge("/a.cpp.md") || !belge("/k/ayar.json") || belge("/a.txtx") || belge("/.txt"))
         yanlis("belge", "uzantiya gore program secimi yanlis");
+    if (!prog_oneki("/prog/gezgin") || prog_oneki("/progx/gezgin") || prog_oneki("/disk/prog/gezgin") || !elf_adi("gezgin") || elf_adi("gezgin2") || elf_adi(""))
+        yanlis("belge", "/prog altindaki program cozulemedi");
     const auto rai = [](const char* y) {
         uint64_t n = 0;
         while (y[n]) n++;
