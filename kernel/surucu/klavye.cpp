@@ -325,6 +325,7 @@ bool kur()
     seri::yaz(durum.led_onay == maske ? "Num Lock acik (LED onaylandi)\n" : "LED komutu onaylanmadi\n");
     return true;
 }
+uint8_t anlik_degistirici() { return durum.degistirici(); }
 bool oku(Olay& o)
 {
     cpu::KesmesizBolge bolge;

@@ -25,6 +25,7 @@ struct Olay {
 };
 bool kur();
 bool oku(Olay& o);
+uint8_t anlik_degistirici();
 uint64_t kayip();
 uint32_t yazilabilir(uint32_t i);
 void durum_yaz();

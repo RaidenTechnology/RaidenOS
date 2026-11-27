@@ -8,6 +8,7 @@
 #include "../gorev.hpp"
 #include "../smp.hpp"
 #include "../surucu/fare.hpp"
+#include "../surucu/klavye.hpp"
 #include "../surucu/seri.hpp"
 #include "../zaman.hpp"
 
@@ -496,7 +497,7 @@ bool simgede(Sahne& s, int32_t x, int32_t y)
     Bolge b;
     return s.simge && x >= s.sx && y >= s.sy && x < s.sx + static_cast<int32_t>(s.sg) && y < s.sy + static_cast<int32_t>(s.sv) && !noktadaki(s, x, y, b);
 }
-uint32_t fare_isle(Sahne& s, int32_t dx, int32_t dy, bool basili, uint8_t basilan, int32_t tekerlek = 0)
+uint32_t fare_isle(Sahne& s, int32_t dx, int32_t dy, bool basili, uint8_t basilan, int32_t tekerlek = 0, uint8_t degistirici = 0)
 {
     const int32_t x = sinirla(static_cast<int64_t>(s.ix) + dx, 0, static_cast<int64_t>(s.g) - 1);
     const int32_t y = sinirla(static_cast<int64_t>(s.iy) + dy, 0, static_cast<int64_t>(s.v) - 1);
@@ -526,7 +527,7 @@ uint32_t fare_isle(Sahne& s, int32_t dx, int32_t dy, bool basili, uint8_t basila
     }
     if (basilan) {
         if (Pencere* w = noktadaki(s, s.ix, s.iy, b)) {
-            if (icerikte(s, *w, s.ix, s.iy, cx, cy)) olay_koy(*w, abi::OLAY_TIK, cx, cy, basilan);
+            if (icerikte(s, *w, s.ix, s.iy, cx, cy)) olay_koy(*w, abi::OLAY_TIK, cx, cy, basilan, 0, degistirici);
             if (basilan & fare::SOL) {
                 if (b == KUCULT) {
                     kucult_ic(s, w->no);
@@ -651,7 +652,7 @@ void birlestirici_gorevi(void*)
             uint32_t kapanacak, acilacak, buyuyecek;
             {
                 kilit::KilitliBolge bolge(pencere_kilidi);
-                kapanacak = fare_isle(sahne, dx, dy, dugme & fare::SOL, basilan, dz);
+                kapanacak = fare_isle(sahne, dx, dy, dugme & fare::SOL, basilan, dz, klavye::anlik_degistirici());
                 acilacak = sahne.ac_istegi;
                 buyuyecek = sahne.buyutulecek;
                 sahne.ac_istegi = 0;
@@ -1354,7 +1355,8 @@ void oz_sinama()
     const auto bos = [&](uint32_t no) { return olay_al_ic(s, no, 7, o) == 0; };
     sina(tasi_ic(s, sc, 66, 10) && yeri(sc, 66, 10) && bos(sa), "olaysiz pencere");
     imleci_gotur(12, 28);
-    sina(fare_isle(s, 0, 0, true, fare::SOL) == 0 && ust() == sa && olay(sa, abi::OLAY_TIK, 2, 2, fare::SOL) && bos(sa), "govde tiklamasi surece olay olur");
+    sina(fare_isle(s, 0, 0, true, fare::SOL) == 0 && ust() == sa && olay(sa, abi::OLAY_TIK, 2, 2, fare::SOL) && o.degistirici == 0 && bos(sa), "govde tiklamasi surece olay olur");
+    sina(fare_isle(s, 0, 0, true, fare::SOL, 0, klavye::CTRL | klavye::SHIFT) == 0 && olay(sa, abi::OLAY_TIK, 2, 2, fare::SOL) && o.degistirici == (klavye::CTRL | klavye::SHIFT) && bos(sa), "tiklama basili degistiricileri tasir");
     fare_isle(s, 0, 0, false, false);
     imleci_gotur(12, 5);
     fare_isle(s, 0, 0, true, fare::SOL);

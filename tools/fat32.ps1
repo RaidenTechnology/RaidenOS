@@ -422,7 +422,6 @@ function Fat32-DosyaKoy([string]$yol, [string]$ad, [byte[]]$veri, [string]$ust =
         }
     }
     [Array]::Copy($veri, 0, $v.D, (Fat32-Lba $v $ilk), $veri.Length)
-    $kisa = if ($ust) { "K{0:D7}   " -f $ilk } else { "EVSAHI~1TXT" }
-    Fat32-GirdiYaz $v $uk $ad $kisa $ilk $veri.Length 0x20
+    Fat32-GirdiYaz $v $uk $ad ("K{0:D7}   " -f $ilk) $ilk $veri.Length 0x20
     [IO.File]::WriteAllBytes($yol, $v.D)
 }

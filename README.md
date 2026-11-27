@@ -705,6 +705,13 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       `+ekran`/`+yaz` izinlerini alır (`+ag` gibi diğerleri geçmez; yalnızca çekirdeğe gömülü ELF'ler, `/prog`'a
       sonradan yazılan dosya değil). Bilinmeyen uzantı önizlenir. Boşluk her dosyayı önizler, önizlemede kapatır.
       `gezginac` senaryosu .txt'yi RaidenIDE'de açmayı, ikiliyi önizlemeyi ve `cpp_sinama`'yı çalıştırmayı sınar
+- [x] Dosya gezgininde çoklu seçim: Shift+ok (ya da Shift+tık) çapadan imlece kadar aralığı, Ctrl+Boşluk (ya da
+      Ctrl+tık) tek girdiyi işaretler; Ctrl+ok imleci işaretleri bozmadan taşır, Ctrl+A hepsini (`..` hariç)
+      işaretler, düz ok/tık ve Esc işaretleri kaldırır. İşaretliler koyu kırmızı zeminle çizilir, durum çubuğu
+      "N seçili" der. `c`/`x`/`v`/Delete işaretlilerin hepsine uygulanır: hatalı olan (var olan ad, kopyalanmak
+      istenen dizin) atlanıp bildirilir, kesmede başarısız olanlar panoda kalır. Tıklama olayı artık basılı değiştiricileri
+      taşır (`PencereOlayi.degistirici`). `gezgincoklu` senaryosu Ctrl/Shift basılıyken fare tıklamasını QEMU
+      `sendkey ctrl 1500` ile tutarak sınar
 - [x] Akıcı pencereler: çekirdek kullanıcı belleğini bayt bayt değil sayfa sayfa kopyalar (`memcpy`/`memset`
       `rep movsb/stosb`), bir pencere karesi TCG'de 170 ms'den 5 ms'ye, WHPX'te 0,6 ms'ye iner. Kare kopyası
       bitmeden karolar kirletilmez (`pencere::tazele`), birleştirici yarım kareyi göstermez; odak değişimi yalnız
