@@ -712,6 +712,20 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       istenen dizin) atlanıp bildirilir, kesmede başarısız olanlar panoda kalır. Tıklama olayı artık basılı değiştiricileri
       taşır (`PencereOlayi.degistirici`). `gezgincoklu` senaryosu Ctrl/Shift basılıyken fare tıklamasını QEMU
       `sendkey ctrl 1500` ile tutarak sınar
+- [x] Gerçek saat ve dosya tarihleri: çekirdek açılışta CMOS RTC'yi okur (güncelleme bitini bekler, iki okuma
+      tutana dek yineler; BCD/ikili, 12/24 saat, yüzyıl yazmacı) ve saati "açılış anı + geçen ms" olarak tutar,
+      böylece her dosya işleminde porta gidilmez. `saat` komutu tarihi yazar; `run.ps1` QEMU'yu
+      `-rtc base=localtime` ile açar. FAT32 girdileri artık gerçek oluşma/yazma zamanı taşır (önceden sabit
+      1980-01-01): yeni dosya ve klasör RTC zamanını alır, yazma ve kırpma yazma zamanını günceller, taşıma ve
+      adlandırma eski zamanları korur. RAM dosya sistemi de oluşturma/yazma zamanını tutar. `DizinGirdisi`
+      sonuna `zaman` (Unix saniyesi, 0 = bilinmiyor) eklendi
+- [x] Dosya gezgininde tarih sütunu ve sıralama: ad ile boyut arasında tarih sütunu (dar pencerede
+      `27.11.26`, 640 px ve üstünde `27.11.2026 13:45`), durum çubuğunda saniyesiyle tam tarih. `s` sıralamayı
+      ad → tarih → boyut döndürür, `S` ters çevirir; dizinler hep önde, eşitlikte ad karar verir; durum çubuğu
+      "sıra: tarih ters" der. `gezgintarih` senaryosu QEMU RTC'sini sabit bir ana kurar, ev sahibi aracıyla
+      tarihli dosyalar koyar (`Fat32-DosyaKoy ... (Fat32-Zaman 2019 3 4 5 6 8)`), beş sıralamayı, kopyanın ve
+      yeni klasörün RTC tarihini, taşımada korunan tarihi, `/veri`'deki dosyanın tarihini ve saatin açılıştan
+      sonra ilerlediğini sınar; son diskte zaman alanlarını ev sahibi okur
 - [x] Akıcı pencereler: çekirdek kullanıcı belleğini bayt bayt değil sayfa sayfa kopyalar (`memcpy`/`memset`
       `rep movsb/stosb`), bir pencere karesi TCG'de 170 ms'den 5 ms'ye, WHPX'te 0,6 ms'ye iner. Kare kopyası
       bitmeden karolar kirletilmez (`pencere::tazele`), birleştirici yarım kareyi göstermez; odak değişimi yalnız

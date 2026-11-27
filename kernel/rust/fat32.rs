@@ -18,7 +18,6 @@ const NIT_DIZIN: u8 = 0x10;
 const NIT_ARSIV: u8 = 0x20;
 const NIT_LFN: u8 = 0x0F;
 const SILINMIS: u8 = 0xE5;
-const TARIH_1980: u16 = 0x0021;
 const IZIN: i32 = -1;
 const YOK: i32 = -2;
 const GC: i32 = -5;
@@ -97,6 +96,7 @@ pub struct Girdi {
     dizin: u8,
     salt: u8,
     ad: [u8; AD_AZAMI],
+    zaman: u32,
 }
 #[derive(Clone, Copy)]
 struct Bulunan {
@@ -110,6 +110,8 @@ struct Bulunan {
     slot: u32,
     lba: u64,
     ofs: u32,
+    zaman: u32,
+    olusma: u32,
 }
 fn saglama(k: &[u8]) -> u8 {
     let mut t = 0u8;
@@ -447,6 +449,8 @@ impl Birim {
                             slot: g.slot,
                             lba: g.lba,
                             ofs: g.ofs() as u32,
+                            zaman: (le16(e, 24) as u32) << 16 | le16(e, 22) as u32,
+                            olusma: (le16(e, 16) as u32) << 16 | le16(e, 14) as u32,
                         };
                         b.kisa.copy_from_slice(&e[..11]);
                         let uzun = u.coz(&e[..11], &mut b.ad);
@@ -651,7 +655,7 @@ impl Birim {
         }
         Ok(n * self.kume_sektor * SEKTOR_GIRDI)
     }
-    fn girdi_yaz(&mut self, ust: u32, ad: &[u8], nitelik: u8, ilk: u32) -> Sonuc<Girdi> {
+    fn girdi_yaz(&mut self, ust: u32, ad: &[u8], nitelik: u8, ilk: u32, olusma: u32, yazma: u32) -> Sonuc<Girdi> {
         let s = core::str::from_utf8(ad).map_err(|_| DEGER)?;
         let mut birim = [0u16; LFN_AZAMI];
         let mut n = 0;
@@ -692,10 +696,12 @@ impl Birim {
         let mut e = [0u8; GIRDI];
         e[..11].copy_from_slice(&kisa);
         e[11] = nitelik;
-        yaz16(&mut e, 16, TARIH_1980);
-        yaz16(&mut e, 18, TARIH_1980);
+        yaz16(&mut e, 14, olusma as u16);
+        yaz16(&mut e, 16, (olusma >> 16) as u16);
+        yaz16(&mut e, 18, (yazma >> 16) as u16);
         yaz16(&mut e, 20, (ilk >> 16) as u16);
-        yaz16(&mut e, 24, TARIH_1980);
+        yaz16(&mut e, 22, yazma as u16);
+        yaz16(&mut e, 24, (yazma >> 16) as u16);
         yaz16(&mut e, 26, ilk as u16);
         self.slot_yaz(ust, son, &e)?;
         let (lba, o) = self.slot_konum(ust, son)?;
@@ -709,6 +715,7 @@ impl Birim {
             dizin: (nitelik & NIT_DIZIN != 0) as u8,
             salt: 0,
             ad: [0; AD_AZAMI],
+            zaman: yazma,
         };
         g.ad[..ad.len()].copy_from_slice(ad);
         Ok(g)
@@ -717,7 +724,10 @@ impl Birim {
         let mut t = [0u8; SEKTOR];
         self.a.oku(g.lba, &mut t)?;
         let o = g.ofs as usize;
+        yaz16(&mut t, o + 18, (g.zaman >> 16) as u16);
         yaz16(&mut t, o + 20, (g.ilk_kume >> 16) as u16);
+        yaz16(&mut t, o + 22, g.zaman as u16);
+        yaz16(&mut t, o + 24, (g.zaman >> 16) as u16);
         yaz16(&mut t, o + 26, g.ilk_kume as u16);
         yaz32(&mut t, o + 28, g.boy);
         self.a.yaz(g.lba, &t)
@@ -829,6 +839,7 @@ impl Birim {
             g.boy = boy as u32;
             g.imlec_kume = son;
             g.imlec_sira = ((boy - 1) / kume_bayt) as u32;
+            g.zaman = simdi();
             self.girdi_guncelle(g)?;
         }
         if yazilan == 0 && hata != 0 {
@@ -864,6 +875,7 @@ impl Birim {
         g.boy = 0;
         g.imlec_kume = 0;
         g.imlec_sira = 0;
+        g.zaman = simdi();
         self.girdi_guncelle(g)?;
         if eski != 0 {
             self.zincir_birak(eski)?;
@@ -880,15 +892,16 @@ impl Birim {
             return Err(VAR);
         }
         let ad = &yol[c.ad_bas..c.ad_son];
+        let z = simdi();
         if !dizin {
-            return self.girdi_yaz(c.ust, ad, NIT_ARSIV, 0);
+            return self.girdi_yaz(c.ust, ad, NIT_ARSIV, 0, z, z);
         }
         let k = self.kume_al()?;
-        if let Err(h) = self.dizin_hazirla(k, c.ust) {
+        if let Err(h) = self.dizin_hazirla(k, c.ust, z) {
             let _ = self.fat_yaz(k, 0);
             return Err(h);
         }
-        match self.girdi_yaz(c.ust, ad, NIT_DIZIN, k) {
+        match self.girdi_yaz(c.ust, ad, NIT_DIZIN, k, z, z) {
             Ok(g) => Ok(g),
             Err(h) => {
                 let _ = self.fat_yaz(k, 0);
@@ -896,17 +909,19 @@ impl Birim {
             }
         }
     }
-    fn dizin_hazirla(&mut self, k: u32, ust: u32) -> Sonuc<()> {
+    fn dizin_hazirla(&mut self, k: u32, ust: u32, z: u32) -> Sonuc<()> {
         self.kume_sifirla(k)?;
         let mut t = [0u8; SEKTOR];
         let mut nokta = |o: usize, ad: &[u8], kume: u32| {
             t[o..o + 11].fill(b' ');
             t[o..o + ad.len()].copy_from_slice(ad);
             t[o + 11] = NIT_DIZIN;
-            yaz16(&mut t, o + 16, TARIH_1980);
-            yaz16(&mut t, o + 18, TARIH_1980);
+            yaz16(&mut t, o + 14, z as u16);
+            yaz16(&mut t, o + 16, (z >> 16) as u16);
+            yaz16(&mut t, o + 18, (z >> 16) as u16);
             yaz16(&mut t, o + 20, (kume >> 16) as u16);
-            yaz16(&mut t, o + 24, TARIH_1980);
+            yaz16(&mut t, o + 22, z as u16);
+            yaz16(&mut t, o + 24, (z >> 16) as u16);
             yaz16(&mut t, o + 26, kume as u16);
         };
         nokta(0, b".", k);
@@ -986,7 +1001,7 @@ impl Birim {
             }
         }
         let dizin = b.nitelik & NIT_DIZIN != 0;
-        let mut g = self.girdi_yaz(hedef_ust, ad, b.nitelik, b.ilk_kume)?;
+        let mut g = self.girdi_yaz(hedef_ust, ad, b.nitelik, b.ilk_kume, b.olusma, b.zaman)?;
         g.boy = if dizin { 0 } else { b.boy };
         self.girdi_guncelle(&g)?;
         if dizin && hedef_ust != ust {
@@ -1030,10 +1045,11 @@ impl Birim {
             dizin: (b.nitelik & NIT_DIZIN != 0) as u8,
             salt: (b.nitelik & NIT_SALT != 0) as u8,
             ad: b.ad,
+            zaman: b.zaman,
         }
     }
     fn kok_girdi(&self) -> Girdi {
-        Girdi { lba: 0, ilk_kume: self.kok, boy: 0, ofs: 0, imlec_sira: 0, imlec_kume: self.kok, dizin: 1, salt: 0, ad: [0; AD_AZAMI] }
+        Girdi { lba: 0, ilk_kume: self.kok, boy: 0, ofs: 0, imlec_sira: 0, imlec_kume: self.kok, dizin: 1, salt: 0, ad: [0; AD_AZAMI], zaman: 0 }
     }
     fn bul(&mut self, yol: &[u8]) -> Sonuc<Girdi> {
         let c = self.coz(yol)?;
@@ -1320,6 +1336,10 @@ fn bicimle(a: &Aygit, sek_kume: u32) -> Sonuc<()> {
 #[cfg(not(test))]
 extern "C" {
     fn fat32_panik(ileti: *const u8, boy: usize) -> !;
+    fn fat32_simdi() -> u32;
+}
+fn simdi() -> u32 {
+    unsafe { fat32_simdi() }
 }
 
 #[cfg(not(test))]

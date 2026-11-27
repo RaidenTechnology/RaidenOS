@@ -131,6 +131,8 @@ function Qemu-Baslat([string]$hiz) {
         "-drive", "if=pflash,format=raw,readonly=on,file=`"$ovmf`"",
         "-drive", "format=raw,file=fat:rw:build/esp",
         "-serial", "stdio",
+        # RTC ev sahibinin yerel saatini verir (Windows gibi), gezgindeki tarihler yerel saattir
+        "-rtc", "base=localtime",
         # zoom-to-fit: pencere büyütülünce/küçültülünce görüntü oranını
         # koruyarak ölçeklenir.
         "-display", "gtk,zoom-to-fit=on",

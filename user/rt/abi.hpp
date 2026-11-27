@@ -103,6 +103,7 @@ struct DizinGirdisi {
     unsigned long boy;
     unsigned char dizin, salt_okunur;
     char ad[AD_AZAMI];
+    unsigned long zaman;
 };
 struct AgBilgi {
     unsigned ip, maske, gecit, dns;

@@ -217,7 +217,8 @@ function Fat32-Dizin($v, [uint32]$ilk, [ref]$hatalar) {
             }
             $sonuc += @{ Ad = $ad; Kisa = $kisa
                          Ilk = ([uint32][BitConverter]::ToUInt16($v.D, $e + 20) * 65536) + [BitConverter]::ToUInt16($v.D, $e + 26)
-                         Boy = [BitConverter]::ToUInt32($v.D, $e + 28); Dizin = [bool]($nit -band 0x10) }
+                         Boy = [BitConverter]::ToUInt32($v.D, $e + 28); Dizin = [bool]($nit -band 0x10)
+                         Zaman = ([uint32][BitConverter]::ToUInt16($v.D, $e + 24) * 65536) + [BitConverter]::ToUInt16($v.D, $e + 22) }
             $parca = @{}; $topl = 0
         }
     }
@@ -375,7 +376,7 @@ function Fat32-DizinKoy([string]$yol, [string]$ust, [string]$ad) {
     [IO.File]::WriteAllBytes($yol, $v.D)
 }
 
-function Fat32-GirdiYaz($v, [uint32]$dizin, [string]$ad, [string]$kisa_ad, [uint32]$ilk, [uint32]$boy, [byte]$nit) {
+function Fat32-GirdiYaz($v, [uint32]$dizin, [string]$ad, [string]$kisa_ad, [uint32]$ilk, [uint32]$boy, [byte]$nit, [uint32]$zaman = 0, [uint32]$olusma = 0) {
     $o = Fat32-Lba $v $dizin
     $son = $o + $v.KumeBayt
     while ($o -lt $son -and $v.D[$o] -ne 0) { $o += 32 }
@@ -406,10 +407,21 @@ function Fat32-GirdiYaz($v, [uint32]$dizin, [string]$ad, [string]$kisa_ad, [uint
     [Array]::Copy([BitConverter]::GetBytes([uint16]($ilk -shr 16)), 0, $e, 20, 2)
     [Array]::Copy([BitConverter]::GetBytes([uint16]($ilk -band 0xFFFF)), 0, $e, 26, 2)
     [Array]::Copy([BitConverter]::GetBytes([uint32]$boy), 0, $e, 28, 4)
+    # FAT zamani (tarih << 16 | saat): yazma ve erisim alanlarina; olusma verilmezse o da ayni deger.
+    if (-not $olusma) { $olusma = $zaman }
+    [Array]::Copy([BitConverter]::GetBytes([uint16]($olusma -band 0xFFFF)), 0, $e, 14, 2)
+    [Array]::Copy([BitConverter]::GetBytes([uint16]($olusma -shr 16)), 0, $e, 16, 2)
+    [Array]::Copy([BitConverter]::GetBytes([uint16]($zaman -band 0xFFFF)), 0, $e, 22, 2)
+    foreach ($y in 18, 24) { [Array]::Copy([BitConverter]::GetBytes([uint16]($zaman -shr 16)), 0, $e, $y, 2) }
     [Array]::Copy($e, 0, $v.D, $o, 32)
 }
 
-function Fat32-DosyaKoy([string]$yol, [string]$ad, [byte[]]$veri, [string]$ust = "") {
+# Fat32-Zaman 2019 3 4 5 6 8 -> FAT paketli zaman (saniye 2'lik).
+function Fat32-Zaman([int]$yil, [int]$ay, [int]$gun, [int]$saat = 0, [int]$dakika = 0, [int]$saniye = 0) {
+    [uint32]((($yil - 1980) -shl 25) -bor ($ay -shl 21) -bor ($gun -shl 16) -bor ($saat -shl 11) -bor ($dakika -shl 5) -bor [Math]::Floor($saniye / 2))
+}
+
+function Fat32-DosyaKoy([string]$yol, [string]$ad, [byte[]]$veri, [string]$ust = "", [uint32]$zaman = 0, [uint32]$olusma = 0) {
     $v = Fat32-Ac $yol
     $uk = Fat32-UstKume $v $ust
     $gerek = [Math]::Max(1, [Math]::Ceiling($veri.Length / $v.KumeBayt))
@@ -422,6 +434,6 @@ function Fat32-DosyaKoy([string]$yol, [string]$ad, [byte[]]$veri, [string]$ust =
         }
     }
     [Array]::Copy($veri, 0, $v.D, (Fat32-Lba $v $ilk), $veri.Length)
-    Fat32-GirdiYaz $v $uk $ad ("K{0:D7}   " -f $ilk) $ilk $veri.Length 0x20
+    Fat32-GirdiYaz $v $uk $ad ("K{0:D7}   " -f $ilk) $ilk $veri.Length 0x20 $zaman $olusma
     [IO.File]::WriteAllBytes($yol, $v.D)
 }

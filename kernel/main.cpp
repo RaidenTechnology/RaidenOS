@@ -33,6 +33,7 @@
 #include "surucu/fare.hpp"
 #include "surucu/klavye.hpp"
 #include "surucu/pci.hpp"
+#include "surucu/rtc.hpp"
 #include "surucu/seri.hpp"
 #include "surucu/virtio_ag.hpp"
 #include "surucu/virtio_disk.hpp"
@@ -456,6 +457,8 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     rastgele::kur();
     kesme::ac();
     zaman::oz_sinama();
+    rtc::kur();
+    rtc::oz_sinama();
     rastgele::oz_sinama();
     gorev::kur();
     gorev::oz_sinama();

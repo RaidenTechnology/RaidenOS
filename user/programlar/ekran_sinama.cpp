@@ -35,7 +35,7 @@ long izinli(bool kal)
     if (pencere_ac(ad, 5, PENCERE_KENAR_AZAMI, PENCERE_KENAR_AZAMI) != HATA_DEGER) return 8;
     if (pencere_ac(ad, 5, 8, V) != HATA_DEGER) return 9;
     if (pencere_ac(ad, 5, (1ul << 32) + G, V) != HATA_DEGER || pencere_ac(ad, 5, G, (1ul << 32) + V) != HATA_DEGER) return 26;
-    if (belge_ac("/yok.rai", 8) != HATA_YOK || belge_ac("/", 1) != HATA_DIZIN || belge_ac("/prog/rs", 8) != HATA_DEGER) return 40;
+    if (belge_ac("/yok.rai", 8) != HATA_YOK || belge_ac("/", 1) != HATA_DIZIN || belge_ac("/prog/rs/", 9) != HATA_DEGER) return 40;
     if (belge_ac("/prog/rs\0.rai", 13) != HATA_DEGER || belge_ac(reinterpret_cast<const char*>(CEKIRDEK), 5) != HATA_ADRES || belge_ac(ad, 0) != HATA_DEGER) return 41;
     if (calistir("/yok.rai", 8) != HATA_YOK || calistir("/", 1) != HATA_DIZIN || calistir("/prog/rs", 8) != HATA_DEGER) return 42;
     if (calistir(reinterpret_cast<const char*>(CEKIRDEK), 5) != HATA_ADRES || calistir(ad, 0) != HATA_DEGER) return 42;

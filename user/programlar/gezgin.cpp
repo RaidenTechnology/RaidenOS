@@ -22,7 +22,7 @@ DizinGirdisi girdiler[GIRDI_AZAMI + 1];
 uint32_t adet, secili, ust;
 bool tasti;
 char yol[YOL_AZAMI] = "/";
-char durum[96];
+char durum[128];
 long pencere;
 
 uint8_t icerik[ONIZLEME_AZAMI + 4];
@@ -45,6 +45,12 @@ bool arama;
 char suzgec[AD_AZAMI];
 uint32_t suzgec_n;
 uint32_t rapor_n;
+enum : uint32_t { SIRA_AD, SIRA_TARIH, SIRA_BOY, SIRA_ADET };
+enum : uint32_t { TARIH_KISA, TARIH_DAKIKA, TARIH_SANIYE };
+constexpr const char* SIRA_ADI[SIRA_ADET] = {"ad", "tarih", "boy"};
+constexpr const char* SIRA_GORUNEN[SIRA_ADET] = {"ad", "tarih", "boyut"};
+uint32_t siralama;
+bool ters;
 
 tuval::Tuval tv{nullptr, 0, 0, K};
 using tuval::utf8;
@@ -103,12 +109,42 @@ uint32_t birlestir(char* h, const char* ad) { return yol_birlestir(h, yol, ad); 
 bool once(const DizinGirdisi& a, const DizinGirdisi& b)
 {
     if (a.dizin != b.dizin) return a.dizin;
-    const char *x = a.ad, *y = b.ad;
-    while (*x && *x == *y) {
-        x++;
-        y++;
+    int f = 0;
+    if (siralama == SIRA_BOY) f = a.boy < b.boy ? -1 : a.boy > b.boy;
+    else if (siralama == SIRA_TARIH) f = a.zaman < b.zaman ? -1 : a.zaman > b.zaman;
+    if (!f) {
+        const char *x = a.ad, *y = b.ad;
+        while (*x && *x == *y) {
+            x++;
+            y++;
+        }
+        f = static_cast<uint8_t>(*x) - static_cast<uint8_t>(*y);
     }
-    return static_cast<uint8_t>(*x) < static_cast<uint8_t>(*y);
+    return ters ? f > 0 : f < 0;
+}
+uint32_t iki_hane(char* h, uint32_t n, uint32_t azami, uint64_t d)
+{
+    if (n + 2 < azami) {
+        h[n++] = static_cast<char>('0' + d / 10 % 10);
+        h[n++] = static_cast<char>('0' + d % 10);
+    }
+    h[n] = 0;
+    return n;
+}
+uint32_t tarih_yaz(char* h, uint32_t n, uint32_t azami, uint64_t sn, uint32_t bicim)
+{
+    const uint64_t z = sn / 86400 + 719468, kalan = sn % 86400;
+    const uint64_t donem = z / 146097, dg = z - donem * 146097;
+    const uint64_t yd = (dg - dg / 1460 + dg / 36524 - dg / 146096) / 365;
+    const uint64_t yg = dg - (365 * yd + yd / 4 - yd / 100), ap = (5 * yg + 2) / 153;
+    const uint64_t gun = yg - (153 * ap + 2) / 5 + 1, ay = ap < 10 ? ap + 3 : ap - 9, yil = yd + donem * 400 + (ay <= 2);
+    n = ekle(h, iki_hane(h, ekle(h, iki_hane(h, n, azami, gun), azami, "."), azami, ay), azami, ".");
+    if (bicim != TARIH_KISA) n = iki_hane(h, n, azami, yil / 100);
+    n = iki_hane(h, n, azami, yil);
+    if (bicim == TARIH_KISA) return n;
+    n = iki_hane(h, ekle(h, iki_hane(h, ekle(h, n, azami, " "), azami, kalan / 3600), azami, ":"), azami, kalan / 60 % 60);
+    if (bicim == TARIH_SANIYE) n = iki_hane(h, ekle(h, n, azami, ":"), azami, kalan % 60);
+    return n;
 }
 uint32_t katla(uint32_t k)
 {
@@ -139,6 +175,8 @@ bool eslesir(const char* ad)
     return false;
 }
 uint32_t ilk_girdi() { return kokte() ? 0 : 1; }
+constexpr uint32_t TARIH_UZUN = 16;
+uint32_t tarih_harf() { return G >= 640 ? TARIH_UZUN : G >= 400 ? 8 : 0; }
 
 void liste_ciz()
 {
@@ -147,15 +185,22 @@ void liste_ciz()
         kutu(0, y, G, SY, i < adet && i == secili ? SECILI : i < adet && isaretli[i] ? ISARETLI : r % 2 ? ZEMIN_IKI : ZEMIN);
         if (i >= adet) continue;
         const DizinGirdisi& g = girdiler[i];
-        const uint32_t boy_x = G - KAYDIRMA_ENI - HG - BOY_ENI;
-        const uint32_t son = yazi(HG / 2, y, g.ad, g.dizin ? DIZIN : YAZI, boy_x - HG);
+        const uint32_t boy_x = G - KAYDIRMA_ENI - HG - BOY_ENI, th = tarih_harf();
+        const uint32_t tarih_x = boy_x - HG - th * HG, ad_sonu = th ? tarih_x - HG : boy_x - HG;
+        const uint32_t renk = i == secili || isaretli[i] ? YAZI : SONUK;
+        const uint32_t son = yazi(HG / 2, y, g.ad, g.dizin ? DIZIN : YAZI, ad_sonu);
+        if (th && g.zaman) {
+            char t[20];
+            tarih_yaz(t, 0, sizeof t, g.zaman, th == TARIH_UZUN ? TARIH_DAKIKA : TARIH_KISA);
+            yazi(tarih_x, y, t, renk, boy_x);
+        }
         if (g.dizin) {
-            if (son + HG <= boy_x - HG) harf(son, y, '/', DIZIN);
+            if (son + HG <= ad_sonu) harf(son, y, '/', DIZIN);
             continue;
         }
         char b[16];
         boy_yaz(b, sizeof b, g.boy);
-        yazi(boy_x + BOY_ENI - harf_sayisi(b) * HG, y, b, i == secili || isaretli[i] ? YAZI : SONUK, G);
+        yazi(boy_x + BOY_ENI - harf_sayisi(b) * HG, y, b, renk, G);
     }
 }
 void metin_ciz(uint32_t y, uint32_t i)
@@ -256,11 +301,13 @@ void durum_kur()
         n = ekle(durum, sayi_ekle(durum, 0, sizeof durum, g.boy), sizeof durum, " bayt");
         if (g.salt_okunur) n = ekle(durum, n, sizeof durum, ", salt okunur");
     }
+    if (!isaret_adet && g.zaman) n = tarih_yaz(durum, ekle(durum, n, sizeof durum, ", "), sizeof durum, g.zaman, TARIH_SANIYE);
     n = ekle(durum, n, sizeof durum, " | ");
     n = sayi_ekle(durum, n, sizeof durum, secili + 1);
     n = ekle(durum, n, sizeof durum, "/");
     n = sayi_ekle(durum, n, sizeof durum, adet);
     if (tasti) n = ekle(durum, n, sizeof durum, "+");
+    if (siralama || ters) n = ekle(durum, ekle(durum, ekle(durum, n, sizeof durum, " | sıra: "), sizeof durum, SIRA_GORUNEN[siralama]), sizeof durum, ters ? " ters" : "");
     if (suzgec_n) ekle(durum, ekle(durum, n, sizeof durum, " | süzgeç: "), sizeof durum, suzgec);
 }
 void gorunur_yap()
@@ -874,6 +921,39 @@ void suzgec_kaldir()
     }
     ada_git(ad);
 }
+void sira_bildir()
+{
+    r_ekle("gezgin: sira ");
+    r_ekle(SIRA_ADI[siralama]);
+    r_ekle(ters ? " ters:" : ":");
+    for (uint32_t i = ilk_girdi(); i < adet; i++) {
+        const DizinGirdisi& g = girdiler[i];
+        if (rapor_n + uzunluk(g.ad) + 24 >= sizeof rapor) {
+            r_ekle(" ...");
+            break;
+        }
+        r_ekle(i > ilk_girdi() ? ", " : " ");
+        r_ekle(g.ad);
+        char t[24];
+        if (g.zaman) tarih_yaz(t, ekle(t, 0, sizeof t, " "), sizeof t, g.zaman, TARIH_DAKIKA);
+        else ekle(t, 0, sizeof t, " -");
+        r_ekle(t);
+    }
+    r_bitir();
+}
+void sirala(bool ters_cevir)
+{
+    char ad[AD_AZAMI];
+    ekle(ad, 0, sizeof ad, adet ? girdiler[secili].ad : "");
+    if (ters_cevir) ters = !ters;
+    else siralama = (siralama + 1) % SIRA_ADET;
+    if (const long e = yukle(yol)) {
+        hata(yol, e);
+        return;
+    }
+    sira_bildir();
+    ada_git(ad);
+}
 void arama_tusu(const PencereOlayi& o)
 {
     const uint32_t k = static_cast<uint32_t>(o.deger);
@@ -972,7 +1052,9 @@ bool tus(const PencereOlayi& o)
     else if (o.deger == 0x1B && isaret_adet) {
         isaret_birak();
         durum_kur();
-    } else if ((o.deger | 0x20) == 'c') panoya_al(false);
+    } else if (o.deger == 's') sirala(false);
+    else if (o.deger == 'S') sirala(true);
+    else if ((o.deger | 0x20) == 'c') panoya_al(false);
     else if ((o.deger | 0x20) == 'x') panoya_al(true);
     else if ((o.deger | 0x20) == 'v') yapistir();
     else if ((o.deger | 0x20) == 'r') adlandir_basla();

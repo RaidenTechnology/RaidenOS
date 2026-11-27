@@ -7,6 +7,7 @@
 #include "../bellek/obek.hpp"
 #include "../cokme.hpp"
 #include "../gorev.hpp"
+#include "../surucu/rtc.hpp"
 #include "../surucu/seri.hpp"
 #include "../surucu/virtio_disk.hpp"
 
@@ -30,7 +31,7 @@ struct Dugum {
     uint8_t ad_boy;
     char ad[abi::AD_AZAMI];
     uint8_t* veri;
-    uint64_t boy, kapasite;
+    uint64_t boy, kapasite, zaman;
 };
 Dugum tablo[DUGUM_AZAMI];
 uint64_t toplam_kapasite;
@@ -90,6 +91,7 @@ int yeni_dugum(const Cozum& c, bool dizin, bool salt_okunur)
         d.dizin = dizin;
         d.salt_okunur = salt_okunur;
         d.ust = static_cast<int16_t>(c.ust);
+        d.zaman = rtc::simdi();
         d.ad_boy = static_cast<uint8_t>(c.ad_boy);
         for (uint64_t j = 0; j < c.ad_boy; j++) d.ad[j] = c.ad[j];
         return i;
@@ -109,6 +111,7 @@ void girdi_doldur(const Dugum& d, abi::DizinGirdisi& g)
     g.boy = d.boy;
     g.dizin = d.dizin;
     g.salt_okunur = d.salt_okunur;
+    g.zaman = d.zaman;
     for (int j = 0; j < d.ad_boy; j++) g.ad[j] = d.ad[j];
 }
 void tohum_ekle(const GomuluDosya& g)
@@ -308,6 +311,7 @@ void fat_girdi_doldur(const fat32::Girdi& k, abi::DizinGirdisi& g)
     g.boy = k.boy;
     g.dizin = k.dizin;
     g.salt_okunur = k.salt || birim_aygit.salt;
+    g.zaman = rtc::fattan(k.zaman);
     for (uint64_t j = 0; j < abi::AD_AZAMI; j++) g.ad[j] = k.ad[j];
 }
 long disk_bilgi(const char* alt, uint64_t n, abi::DizinGirdisi& g)
@@ -354,7 +358,10 @@ long ac(const char* yol, uint64_t boy, uint64_t kip)
         if (d.dizin) return abi::HATA_DIZIN;
         if (d.salt_okunur) return abi::HATA_IZIN;
         if (d.okuyan || d.yaziliyor) return abi::HATA_MESGUL;
-        if (kip == abi::KIP_YAZ) veriyi_birak(d);
+        if (kip == abi::KIP_YAZ) {
+            veriyi_birak(d);
+            d.zaman = rtc::simdi();
+        }
     }
     tablo[c.dugum].yaziliyor = true;
     return c.dugum;
@@ -410,6 +417,7 @@ long yaz(int dugum, const uint8_t* kaynak, uint64_t boy)
     }
     for (uint64_t i = 0; i < boy; i++) d.veri[d.boy + i] = kaynak[i];
     d.boy = gereken;
+    d.zaman = rtc::simdi();
     return static_cast<long>(boy);
 }
 long sil(const char* yol, uint64_t boy)

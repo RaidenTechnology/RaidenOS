@@ -20,6 +20,7 @@ struct Girdi {
     uint32_t ilk_kume, boy, ofs, imlec_sira, imlec_kume;
     uint8_t dizin, salt;
     char ad[abi::AD_AZAMI];
+    uint32_t zaman;
 };
 
 extern "C" {

@@ -1,9 +1,11 @@
 #include "fat32.hpp"
 #include "../bellek/obek.hpp"
 #include "../cokme.hpp"
+#include "../surucu/rtc.hpp"
 #include "../surucu/seri.hpp"
 #include "../zaman.hpp"
 
+extern "C" uint32_t fat32_simdi() { return rtc::fat(rtc::simdi()); }
 extern "C" [[noreturn]] void fat32_panik(const char*, size_t)
 {
     cokme::panik("fat32: rust panigi (ayristirici hatasi)");
