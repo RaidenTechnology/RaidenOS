@@ -15,6 +15,7 @@
 #include "../dosya/dosya.hpp"
 #include "../gorev.hpp"
 #include "../gosteri/pencere.hpp"
+#include "../surucu/rtc.hpp"
 #include "../surucu/seri.hpp"
 #include "../zaman.hpp"
 
@@ -57,7 +58,7 @@ constexpr uint64_t SAYFA = pmm::SAYFA;
 constexpr uint64_t KOD_TABAN = 0x400000;
 constexpr uint64_t YIGIN_UST = 0x00007FFFFFF00000;
 constexpr uint64_t YIGIN_SAYFA = 8;
-constexpr int AZAMI_ARG = 9;
+constexpr int AZAMI_ARG = 17;
 constexpr uint64_t RFLAGS_MASKE = 0x47700;
 constexpr uint64_t hata(abi::Hata h) { return static_cast<uint64_t>(h); }
 constexpr uint64_t HATA_ADRES = hata(abi::HATA_ADRES), HATA_DEGER = hata(abi::HATA_DEGER), HATA_CAGRI = hata(abi::HATA_CAGRI);
@@ -1176,6 +1177,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_YAZ: sonuc = yaz_cagrisi(s, a1, a2); break;
     case abi::SYS_UYU: sonuc = uyu_cagrisi(s, a1); break;
     case abi::SYS_SAAT: sonuc = zaman::ms(); break;
+    case abi::SYS_TARIH: sonuc = rtc::simdi(); break;
     case abi::SYS_KIMLIK: sonuc = s.kimlik; break;
     case abi::SYS_YETENEK: sonuc = s.yetenek; break;
     case abi::SYS_TCP_BAGLA: sonuc = ag_izni ? tcp_bagla_cagrisi(s, a1, a2) : HATA_IZIN; break;
@@ -1515,7 +1517,8 @@ void oz_sinama()
         const Surec& s = bitene_dek("cpp_sinama", baslat_ic("cpp_sinama", true, 0, 2, iki));
         if (s.olum != OLUM_YOK || s.cikis_kodu) yanlis("cpp_sinama", "argumanlar yanlis");
         adet++;
-        const char* const cok[AZAMI_ARG] = {"1", "2", "3", "4", "5", "6", "7", "8"};
+        const char* cok[AZAMI_ARG];
+        for (auto& c : cok) c = "1";
         if (baslat_ic("cpp_sinama", true, 0, AZAMI_ARG, cok)) yanlis("cpp_sinama", "fazla arguman kabul edildi");
         static char dev[SAYFA + 1];
         for (uint64_t i = 0; i < SAYFA; i++) dev[i] = 'a';

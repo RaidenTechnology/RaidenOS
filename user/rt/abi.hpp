@@ -50,6 +50,7 @@ enum Cagri : long {
     SYS_CALISTIR,
     SYS_CALISTIR_OKU,
     SYS_CALISTIR_DURDUR,
+    SYS_TARIH,
 };
 enum RastgeleKaynak : long { RASTGELE_ZAYIF = 0, RASTGELE_RDRAND = 1, RASTGELE_RDSEED = 2 };
 enum Yetenek : unsigned {

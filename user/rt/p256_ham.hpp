@@ -353,4 +353,53 @@ inline bool p256_imzala(uint8_t* imza, const uint8_t* gizli, const uint8_t* ozet
     return true;
 }
 
+inline bool p256_dogrula(const uint8_t* imza, const uint8_t* acik, const uint8_t* ozet)
+{
+    using namespace p256_ic;
+    if (acik[0] != 4) return false;
+    uint64_t qx[4], qy[4], r[4], s[4];
+    oku_be(qx, acik + 1);
+    oku_be(qy, acik + 33);
+    oku_be(r, imza);
+    oku_be(s, imza + 32);
+    if (!kucuk(qx, ALAN.m) || !kucuk(qy, ALAN.m) || !gecerli(r) || !gecerli(s)) return false;
+    carp(qx, qx, ALAN.r2, ALAN);
+    carp(qy, qy, ALAN.r2, ALAN);
+    uint64_t sol[4], sag[4], t[4];
+    carp(sol, qy, qy, ALAN);
+    carp(sag, qx, qx, ALAN);
+    carp(sag, sag, qx, ALAN);
+    topla(t, qx, qx, ALAN);
+    topla(t, t, qx, ALAN);
+    cikar(sag, sag, t, ALAN);
+    topla(sag, sag, EGRI.b, ALAN);
+    if ((sol[0] ^ sag[0]) | (sol[1] ^ sag[1]) | (sol[2] ^ sag[2]) | (sol[3] ^ sag[3])) return false;
+    uint64_t z[4], w[4], u1[4], u2[4];
+    oku_be(z, ozet);
+    indirge(z, SAYI);
+    carp(w, s, SAYI.r2, SAYI);
+    ters(w, w, SAYI);
+    carp(u1, z, w, SAYI);
+    carp(u2, r, w, SAYI);
+    const Nokta G{{EGRI.gx[0], EGRI.gx[1], EGRI.gx[2], EGRI.gx[3]}, {EGRI.gy[0], EGRI.gy[1], EGRI.gy[2], EGRI.gy[3]}, {ALAN.bir[0], ALAN.bir[1], ALAN.bir[2], ALAN.bir[3]}};
+    const Nokta Q{{qx[0], qx[1], qx[2], qx[3]}, {qy[0], qy[1], qy[2], qy[3]}, {ALAN.bir[0], ALAN.bir[1], ALAN.bir[2], ALAN.bir[3]}};
+    Nokta GQ, R{{}, {ALAN.bir[0], ALAN.bir[1], ALAN.bir[2], ALAN.bir[3]}, {}};
+    ekle(GQ, G, Q);
+    for (int i = 255; i >= 0; i--) {
+        ekle(R, R, R);
+        const uint64_t a = u1[i >> 6] >> (i & 63) & 1, b = u2[i >> 6] >> (i & 63) & 1;
+        if (a && b) ekle(R, R, GQ);
+        else if (a) ekle(R, R, G);
+        else if (b) ekle(R, R, Q);
+    }
+    if (sifir_mi(R.z)) return false;
+    uint64_t zt[4], x[4];
+    ters(zt, R.z, ALAN);
+    carp(x, R.x, zt, ALAN);
+    const uint64_t bir[4] = {1, 0, 0, 0};
+    carp(x, x, bir, ALAN);
+    indirge(x, SAYI);
+    return !((x[0] ^ r[0]) | (x[1] ^ r[1]) | (x[2] ^ r[2]) | (x[3] ^ r[3]));
+}
+
 }

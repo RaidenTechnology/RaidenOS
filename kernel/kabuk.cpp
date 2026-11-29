@@ -17,7 +17,7 @@ namespace kabuk {
 
 namespace {
 
-constexpr int AZAMI_SOZCUK = 8;
+constexpr int AZAMI_SOZCUK = 16;
 bool parola_bekleniyor = false;
 static_assert(SATIR_AZAMI * 4 < abi::GIRIS_CIKIS_AZAMI, "en uzun satir on plan girdisine sigmali");
 bool ayni(const char* a, const char* b)
@@ -116,6 +116,7 @@ void yardim()
     seri::yaz("  +tara tara <ip> [bas-son]   yerel agda port tarar\n");
     seri::yaz("  +ag baglan <ip> <port> [metin]  TCP; +ag http <ip> <port> [yol]  GET\n");
     seri::yaz("  +ag dns <ad> [sunucu] [port]  A kaydini sorar\n");
+    seri::yaz("  calistir +ag https [-p <iz>] [-a <ad>] <ip> <port> [yol]  TLS 1.3 GET; sunucu parmak iziyle dogrulanir\n");
     seri::yaz("  +yakala paket [adet] [x]    bu makinenin cercevelerini cozer\n");
     seri::yaz("  1 + 2, x = 5, print(x), include sys  RaidenScript satiri: dogrudan yazilir, .cik kabuga doner\n");
     seri::yaz("                      izin basa yazilir: +yaz include fs\n");

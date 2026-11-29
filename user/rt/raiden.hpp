@@ -21,6 +21,7 @@ inline long yaz(const void* veri, uint64_t boy) { return cagri(SYS_YAZ, reinterp
 inline long satir_oku(void* tampon, uint64_t boy, uint64_t ms = 0) { return cagri(SYS_SATIR_OKU, reinterpret_cast<uint64_t>(tampon), boy, ms); }
 inline long uyu(uint64_t ms) { return cagri(SYS_UYU, ms); }
 inline uint64_t saat_ms() { return static_cast<uint64_t>(cagri(SYS_SAAT)); }
+inline uint64_t tarih() { return static_cast<uint64_t>(cagri(SYS_TARIH)); }
 inline uint64_t kimlik() { return static_cast<uint64_t>(cagri(SYS_KIMLIK)); }
 inline long yetenekler() { return cagri(SYS_YETENEK); }
 inline long tcp_bagla(uint64_t ip, uint64_t port) { return cagri(SYS_TCP_BAGLA, ip, port); }

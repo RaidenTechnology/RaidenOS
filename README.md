@@ -363,7 +363,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       yazılabilir + çalıştırılabilir uyarısı). Özet, entropi ve segmentler `guvenlik` senaryosunda
       `Get-FileHash`, `llvm-strings`, `llvm-readobj` ile karşılaştırılır
 - [x] Ağ: `+tara tara <ip> [bas-son]` (servis adlarıyla; hedef yerel ağla sınırlı), `+ag baglan`,
-      `+ag http`. TLS ve ad çözümleme yok; QEMU kullanıcı ağında tarama port başına ~100 ms
+      `+ag http` (düz HTTP; TLS için `calistir +ag https`, aşağıda). QEMU kullanıcı ağında tarama port başına ~100 ms
 - [x] Paket inceleyici: `+yakala paket [adet] [x]`; ARP, ICMP, TCP, UDP çözülür, açık metin yükün
       başı görünür. Kart karışık kipte değil: yalnızca bu makinenin trafiği ve yayınlar. Tek
       sahip, 64 çerçevelik halka; dolunca atılan sayılır, bildirim kaybın olduğu yerde çıkar:
@@ -478,7 +478,21 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       ya da yalnız bilgi, 1 bulgu, 2 kullanım hatası. Rapor "saldırı olmadı" demez: "bu kayıtlarda iz
       yok" der ve kapsamı yazar. `mid*` senaryoları gerçek kaydı, bozulmuş kaydı, dolu diski, kuyruk
       taşmasını ve zinciri elle kurulmuş kaydı sınar; karar dalları mutasyon sınamasıyla doğrulandı
-- [ ] Siber güvenlik: TLS (sunucu tarafı Faz 5'te var; istemci ve `+ag http` için TLS yok)
+- [x] Siber güvenlik: TLS 1.3 istemcisi (`user/rt/tls_istemci.hpp`, `calistir +ag https [-p <parmak izi>] [-a <ad>]
+      <ip> <port> [yol]`). Sunucuyla ortak kayıt katmanı `user/rt/tls_uc.hpp`'de. `TLS_CHACHA20_POLY1305_SHA256`, X25519,
+      ECDSA P-256 (`p256_dogrula`: eğri ve aralık denetimi, Shamir çarpımı); `-a` verilirse SNI ve `Host` bu addır.
+      Kök sertifika deposu olmadığı için güven parmak iziyle kurulur: istemci sertifikanın SHA-256 izini yazar,
+      `-p` (AirBlade biçimi `AB:CD:…` ya da düz onaltılık) verilmezse ya da tutmazsa `unknown_ca` ile kapatır, çıkış 4.
+      İz tutsa da CertificateVerify imzası, Finished ve sertifikanın geçerlilik tarihleri (RTC'ye göre, `SYS_TARIH`)
+      denetlenir. ServerHello'da HelloRetryRequest, yanlış oturum kimliği / paket / grup, eksik `supported_versions`,
+      istenmemiş uzantı, sıfır ortak sır; mesaj sırası, anahtar değişimi sınırında artık bayt, P-256 olmayan anahtar
+      uygun uyarıyla reddedilir. CertificateRequest'e boş sertifikayla, KeyUpdate isteğine kendi KeyUpdate'iyle cevap
+      verir, oturum biletlerini yok sayar, close_notify'siz kesilmeyi ayrıca bildirir. X.509 ayrıştırıcısı
+      (`user/rt/x509_ham.hpp`) yalnız anahtarı ve tarihleri çıkarır; zincir ve ad doğrulanmaz. `https` senaryosu:
+      host'taki `tools/tls-sunucu.py` 24 bağlantıyı karşılar (4'ü OpenSSL: SNI, iz yok / yanlış, 60 KB gövde; 20'si
+      ham sunucu: parçalı kayıtlar, dolgu, KeyUpdate, CertificateRequest, bozuk imza / Finished / ServerHello, RSA ve
+      süresi dolmuş sertifika, kesilme, uyarı) ve istemcinin gönderdiği uyarıyı denetler. Kabuk satırı artık 16
+      sözcüğe, süreç 16 argümana kadar alır
 - [ ] Yazılım: hata ayıklayıcı (sistem içi IDE RaidenIDE olarak var: düzenleme, ipuçları, Ctrl+R ile çalıştırma)
 - [ ] Varsayılan diller: RaidenOS'a başka dil eklense de RaidenScript ön kurulu ve ilk seçenek
       kalır (bugün `rs` imajda, `/bin` araçları `.rai`, istemde doğrudan yazılır)
@@ -542,7 +556,7 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       `airblade`). Anahtar takvimi RFC 8448 örneğiyle sınanır; kayıt katmanı dolguyu, 2^14+256 sınırını ve sıra sonunu
       bilir. El sıkışma ClientHello'yu denetler (yinelenen uzantı, sıkıştırma, eksik uzantı, artık bayt, sıfır ortak sır
       uygun uyarıyla reddedilir), uyumluluk CCS'si, KeyUpdate ve close_notify desteklenir; istemci Finished sabit sürede
-      karşılaştırılır. Saat sürücüsü olmadığından sertifika 2026-01-01 – 2036-12-31 arası geçerli yazılır;
+      karşılaştırılır. Sertifika sabit olarak 2026-01-01 – 2036-12-31 arası geçerli yazılır;
       HelloRetryRequest yok (X25519 payı göndermeyen istemci reddedilir). `tls` senaryosu: host'taki
       `tools/tls-istemci.py` 14 kez bağlanır (10 bozuk ClientHello, `cryptography` ile yazılmış ham istemciyle yanlış
       Finished ve KeyUpdate, OpenSSL ile iki bağlantı; ikincisinde OpenSSL sertifikayı güven kaynağı olarak doğrular)

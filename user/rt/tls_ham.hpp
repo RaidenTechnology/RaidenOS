@@ -217,7 +217,30 @@ inline long tls_ac(TlsYon& y, uint8_t* kayit, uint32_t boy, uint8_t& tip)
     return static_cast<long>(m);
 }
 
-inline bool tls_imza(uint8_t* der, uint32_t& der_boy, const uint8_t* gizli, const uint8_t* oz)
+inline bool tls_der_imza_coz(uint8_t* rs, const uint8_t* d, uint32_t boy)
+{
+    if (boy < 8 || d[0] != 0x30 || d[1] + 2u != boy) return false;
+    uint32_t i = 2;
+    for (uint32_t k = 0; k < 2; k++) {
+        if (i + 2 > boy || d[i] != 0x02) return false;
+        uint32_t l = d[i + 1];
+        i += 2;
+        if (!l || l > 33 || i + l > boy) return false;
+        const uint8_t* v = d + i;
+        i += l;
+        if (v[0] & 0x80) return false;
+        if (l > 1 && v[0] == 0) {
+            if (!(v[1] & 0x80)) return false;
+            v++;
+            l--;
+        }
+        if (l > 32) return false;
+        for (uint32_t j = 0; j < 32; j++) rs[32 * k + j] = j < 32 - l ? 0 : v[j - (32 - l)];
+    }
+    return i == boy;
+}
+
+inline void tls_imza_ozeti(const uint8_t* oz, uint8_t* e)
 {
     static constexpr char BAGLAM[] = "TLS 1.3, server CertificateVerify";
     uint8_t bosluk[64];
@@ -226,8 +249,13 @@ inline bool tls_imza(uint8_t* der, uint32_t& der_boy, const uint8_t* gizli, cons
     h.ekle(bosluk, sizeof bosluk);
     h.ekle(BAGLAM, sizeof BAGLAM);
     h.ekle(oz, OZET_BOY);
-    uint8_t e[OZET_BOY], rs[P256_IMZA_BOY];
     h.bitir(e);
+}
+
+inline bool tls_imza(uint8_t* der, uint32_t& der_boy, const uint8_t* gizli, const uint8_t* oz)
+{
+    uint8_t e[OZET_BOY], rs[P256_IMZA_BOY];
+    tls_imza_ozeti(oz, e);
     if (!p256_imzala(rs, gizli, e)) return false;
     der_boy = tls_der_imza(der, rs);
     return true;

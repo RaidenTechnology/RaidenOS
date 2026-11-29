@@ -487,8 +487,25 @@ $senaryolar = @(
        }
        SeriGirdi = "calistir dinle_sinama yok`rbekle 1500`rcalistir +dinle dinle_sinama kayit`rbekle 9000`rps`rdenetim`rbekle 2500`rbitti`r" }
     @{ Ad = "kripto";    Test = "";          Bellek = "512M"; Sure = 120
-       Bekle = @("kripto_sinama: 93 durum dogru", "kripto_sinama: x25519 1000 tur ", "kripto_sinama: p256 imza ", "kripto_sinama: bitti, cikis 0", "seri satiri: bitti", "NOT:HATA", "NOT:Panik")
+       Bekle = @("kripto_sinama: 104 durum dogru", "kripto_sinama: x25519 1000 tur ", "kripto_sinama: p256 imza ", "kripto_sinama: bitti, cikis 0", "seri satiri: bitti", "NOT:HATA", "NOT:Panik")
        SeriGirdi = "calistir kripto_sinama`rbekle 8000`rps`rbitti`r" }
+    # TLS 1.3 istemcisi (https): host'taki tools/tls-sunucu.py 26 baglantiyi sirayla karsilar. Ilk dordu OpenSSL
+    # (SNI, parmak izi yok / yanlis, 60 KB govde ve oturum biletleri), gerisi ham sunucu: parcali kayitlar ve dolgu,
+    # KeyUpdate, CertificateRequest, bozuk imza / Finished / ServerHello / uzanti / sira, RSA ve suresi dolmus
+    # sertifika, sertifika girdisinde uzanti, imza algoritmasiz CertificateRequest, close_notify'siz kesilme ve uyari. Sunucu her baglantida istemcinin yolladigi uyariyi denetler.
+    @{ Ad = "https";     Test = "";          Bellek = "512M"; Sure = 240; TlsSunucu = 18443
+       QemuEk = @("-cpu", "max", "-rtc", "base=2030-05-06T07:08:00", "-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0")
+       Bekle = @("https: izin yok; calistir +ag https ... ile baslatin", "https: bitti, cikis 3", "kullanim: https [-p <parmak izi>] [-a <ad>] <ip> <port> [yol]", "https +ag: bitti, cikis 2", "https: parmak izi 8E:6B:13:E2:9F:3C:91:E3:E4:21:D6:73:35:16:92:1F:42:B9:80:93:69:38:ED:0E:4F:6B:40:03:82:57:0D:75`nhttps: TLS 1.3 CHACHA20-POLY1305 X25519, ECDSA P-256, parmak izi dogrulandi`n", "RAIDEN-OSSL: GET /merhaba HTTP/1.0 | Host: raiden.test:18443 | sni raiden.test`nhttps: 98 bayt, sunucu duzgun kapatti`n", "https: parmak izi 8E:6B:13:E2:9F:3C:91:E3:E4:21:D6:73:35:16:92:1F:42:B9:80:93:69:38:ED:0E:4F:6B:40:03:82:57:0D:75`nhttps: sunucu dogrulanmadi; parmak izini baska yoldan denetleyip -p <iz> ile yeniden baglanin`n", "https: parmak izi 8E:6B:13:E2:9F:3C:91:E3:E4:21:D6:73:35:16:92:1F:42:B9:80:93:69:38:ED:0E:4F:6B:40:03:82:57:0D:75`nhttps: parmak izi tutmadi, beklenen 7B:79:D9:C3:4A:71:7F:E9:85:ED:90:6E:62:F2:CA:AB:0C:D6:E8:AF:36:17:F6:2E:0D:26:0C:E7:24:42:CD:E1`n", "https +ag: bitti, cikis 4", "satir 00999 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`nSON-SATIR`nhttps: 61052 bayt, sunucu duzgun kapatti`n", "RAIDEN-HAM normal: GET /normal HTTP/1.0 | Host: 10.0.2.2:18443`nhttps: 82 bayt, sunucu duzgun kapatti`n", "RAIDEN-HAM parcali: GET /parcali HTTP/1.0 | Host: raiden.test:18443`n", "RAIDEN-HAM guncelle: GET /guncelle HTTP/1.0 | Host: 10.0.2.2:18443`nGUNCEL-SON`n", "RAIDEN-HAM istek: GET /istek HTTP/1.0 | Host: 10.0.2.2:18443`n", "https: sertifika dogrulama imzasi gecersiz", "https: sunucu Finished tutmadi", "https: sunucu X25519 disinda grup istedi (HelloRetryRequest desteklenmiyor)", "https: protokol hatasi, gonderilen uyari 47", "https: protokol hatasi, gonderilen uyari 70", "https: protokol hatasi, gonderilen uyari 110", "https: protokol hatasi, gonderilen uyari 109", "https: protokol hatasi, gonderilen uyari 10", "https: sertifika anahtari ECDSA P-256 degil", "https: parmak izi 7B:79:D9:C3:4A:71:7F:E9:85:ED:90:6E:62:F2:CA:AB:0C:D6:E8:AF:36:17:F6:2E:0D:26:0C:E7:24:42:CD:E1`nhttps: sertifika gecerlilik disi: 2020-01-01 00:00:00 - 2021-01-01 00:00:00, saat 2030-05-06 07:", "YARIM`nhttps: ", " bayt, close_notify gelmeden kesildi", " bayt, sunucu uyari gonderdi, uyari 80`n", "https +ag: bitti, cikis 1", "https +ag: bitti, cikis 0", "seri satiri: bitti", "NOT:saat bilinmiyor", "NOT:Panik", "NOT:Sayfa hatasi")
+       BekleSonra = {
+           $g = Join-Path $kok "build\test\tls-sunucu.log"
+           $t = if (Test-Path $g) { Get-Content $g -Raw } else { "" }
+           if ($t -notmatch "sunucu: 26/26 tamam") { "tls sunucusu: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|sunucu:|istisna" }) -join " / ") }
+           if (([regex]::Matches($t, "istemci Finished dogru")).Count -ne 6 -or $t -notmatch "istemci KeyUpdate yolladi") { "tls sunucusu: istemci Finished ya da KeyUpdate eksik" }
+           $sm = Get-Content (Join-Path $kok "build\test\seri.log") -Raw
+           if (([regex]::Matches($sm, "kullanim: https")).Count -ne 4) { "https kullanim satiri 4 kez beklenirdi" }
+           if ($t -notmatch "ossl: TLSv1.3 TLS_CHACHA20_POLY1305_SHA256 sni=raiden.test" -or ([regex]::Matches($t, "merhaba: sni=None")).Count -ne 21) { "tls sunucusu: SNI ya da paket yanlis" }
+       }
+       SeriGirdi = "calistir -o https 10.0.2.2 18443`r$([char]1)calistir -o +ag https -p 12:34 10.0.2.2 18443`r$([char]1)calistir -o +ag https -a k@t 10.0.2.2 18443`r$([char]1)calistir -o +ag https 10.0.2.2 18443 yol`r$([char]1)calistir -o +ag https -x 1 10.0.2.2 18443`r$([char]1)calistir -o +ag https -p 8E:6B:13:E2:9F:3C:91:E3:E4:21:D6:73:35:16:92:1F:42:B9:80:93:69:38:ED:0E:4F:6B:40:03:82:57:0D:75 -a Raiden.TEST 10.0.2.2 18443 /merhaba`r$([char]1)calistir -o +ag https 10.0.2.2 18443`r$([char]1)calistir -o +ag https -p 7b79d9c34a717fe985ed906e62f2caab0cd6e8af3617f62e0d260ce72442cde1 10.0.2.2 18443`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /buyuk`r$([char]1)ps`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /normal`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 -a raiden.test 10.0.2.2 18443 /parcali`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /guncelle`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /istek`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /imza_bozuk`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /bitti_bozuk`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /hrr`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /paket`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /surum_yok`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /sid`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /nokta`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /uzanti`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /sira`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /veri_bas`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /rsa`r$([char]1)calistir -o +ag https -p 7b79d9c34a717fe985ed906e62f2caab0cd6e8af3617f62e0d260ce72442cde1 10.0.2.2 18443 /sure`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /sh_artik`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /bitti_artik`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /sert_uzanti`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /istek_imzasiz`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /kesik`r$([char]1)calistir -o +ag https -p 8e6b13e29f3c91e3e421d6733516921f42b980936938ed0e4f6b400382570d75 10.0.2.2 18443 /uyari`r$([char]1)ps`rbitti`r" }
     # TLS 1.3 sunucusu: host'taki tools/tls-istemci.py 14 kez baglanir (10 bozuk ClientHello, ham istemciyle
     # yanlis Finished ve KeyUpdate, OpenSSL ile iki baglanti); istemcinin kendi sonucu BekleSonra'da okunur.
     @{ Ad = "tls";       Test = "";          Bellek = "512M"; Sure = 150; TlsIstemci = 18091
@@ -1103,7 +1120,7 @@ $senaryolar = @(
            $b = & $bolum "scarletquartz /bin"
            if (-not $b -or $b -cnotmatch "ozet: \d+ dosya, 0 atlandi; 0 yuksek, 0 orta") { "/bin oz taramasi temiz degil" }
            $b = & $bolum "scarletquartz /prog"
-           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 24 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
+           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 25 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
            # Cikis kodu: bulgu 1, kullanim ve yol hatasi 2, temiz 0. Tarama sirasi ps listesinde.
            if ($seri -cnotmatch "rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 0\n") { "cikis kodlari yanlis" }
            # Terminalden gelen yol da yon karakterini tasiyamaz.
@@ -1689,6 +1706,15 @@ function TlsIstemci-Baslat([int]$port) {
     $p
 }
 
+# tools/tls-sunucu.py: konuktaki https istemcisini karsilar, sonucunu build\test\tls-sunucu.log'a yazar.
+function TlsSunucu-Baslat([int]$port) {
+    $g = Join-Path $kok "build\test\tls-sunucu.log"
+    Remove-Item $g -ErrorAction SilentlyContinue
+    $p = Start-Process -FilePath python -ArgumentList "`"$(Join-Path $PSScriptRoot 'tls-sunucu.py')`" $port `"$g`"" -WindowStyle Hidden -PassThru
+    $p | Add-Member -MemberType ScriptMethod -Name Stop -Value { if (-not $this.HasExited) { $this.Kill() } }
+    $p
+}
+
 # Sinama icin sahte DNS: 10.0.2.2 uzerinden konuk buna ulasir. Soruya gore hazir (cogu
 # bozuk ya da sahte) cevap yollar; gercek cozucu ve internet devrede degil.
 function Dns-Baslat([int]$port) {
@@ -1834,6 +1860,7 @@ $turlar = foreach ($s in $senaryolar) {
             if ($s.SahteLan) { $dinleyiciler += Lan-Baslat }
             if ($s.Istemci) { $dinleyiciler += Istemci-Baslat $s.Istemci }
             if ($s.TlsIstemci) { $dinleyiciler += TlsIstemci-Baslat $s.TlsIstemci }
+            if ($s.TlsSunucu) { $dinleyiciler += TlsSunucu-Baslat $s.TlsSunucu }
             if ($s.AirbladeIstemci) { $dinleyiciler += AirbladeIstemci-Baslat $s.AirbladeIstemci $(if ($s.AirbladeKip) { $s.AirbladeKip } else { "pano" }) }
             try {
                 $parola_eski = $env:RAIDEN_ROOT_PAROLA
