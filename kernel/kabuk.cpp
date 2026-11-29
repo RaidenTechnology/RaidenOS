@@ -7,6 +7,7 @@
 #include "surec/surec.hpp"
 #include "gosteri/pencere.hpp"
 #include "surucu/fare.hpp"
+#include "surucu/kart.hpp"
 #include "surucu/klavye.hpp"
 #include "surucu/rtc.hpp"
 #include "surucu/seri.hpp"
@@ -32,7 +33,7 @@ struct Izin {
     const char* ad;
     uint32_t bit;
 };
-constexpr Izin IZINLER[] = {{"+ag", abi::YET_AG}, {"+tara", abi::YET_TARA}, {"+yaz", abi::YET_YAZ}, {"+yakala", abi::YET_YAKALA}, {"+sina", abi::YET_SINA}, {"+denetim", abi::YET_DENETIM}, {"+ekran", abi::YET_EKRAN}, {"+dinle", abi::YET_DINLE}};
+constexpr Izin IZINLER[] = {{"+ag", abi::YET_AG}, {"+tara", abi::YET_TARA}, {"+yaz", abi::YET_YAZ}, {"+yakala", abi::YET_YAKALA}, {"+sina", abi::YET_SINA}, {"+denetim", abi::YET_DENETIM}, {"+ekran", abi::YET_EKRAN}, {"+dinle", abi::YET_DINLE}, {"+kart", abi::YET_KART}};
 bool yetenek_coz(const char* s, uint32_t& yetenek)
 {
     for (const Izin& z : IZINLER)
@@ -106,6 +107,8 @@ void yardim()
     seri::yaz("  ping <ip> [adet]    yanki istegi (1-100, varsayilan 4)\n");
     seri::yaz("  programlar          gomulu kullanici programlari (once RaidenScript araclari)\n");
     seri::yaz("  diller              yazilim dilleri; RaidenScript varsayilan ve on kurulu\n");
+    seri::yaz("  kart                COM2'deki kart (ESP32): alinan, gonderilen, tasan\n");
+    seri::yaz("  calistir +kart kart sor <metin> | yaz <metin> | dinle [ms [metin]] | -o ... sohbet  karta satir yollar, cevabi okur\n");
     seri::yaz("  calistir [-o] [+ag] [+tara] [+yaz] [+yakala] [+sina] [+denetim] [+ekran] [+dinle] <program> [arg]  halka 3'te surec; izinler + ile verilir, -o on planda\n");
     seri::yaz("  rs [+ag] [+tara] [+yaz] [+yakala] [+sina] [dosya.rai]  RaidenScript: dosya yoksa etkilesimli; terminal ona gecer\n");
     seri::yaz("  ls cat hexdump mkdir rm yaz duzenle  /bin'deki RaidenScript araclari; yazan: +yaz rm /veri/a\n");
@@ -531,7 +534,7 @@ uint32_t utf8_yaz(uint32_t k, char* h)
 
 namespace {
 
-constexpr const char* KOMUTLAR[] = {"ag", "airblade", "bekle", "calistir", "cik", "denetim", "diller", "fare", "imlec", "klavye", "oldur", "pencere", "ping", "programlar", "ps", "root", "rs", "saat", "yardim"};
+constexpr const char* KOMUTLAR[] = {"ag", "airblade", "bekle", "calistir", "cik", "denetim", "diller", "fare", "imlec", "kart", "klavye", "oldur", "pencere", "ping", "programlar", "ps", "root", "rs", "saat", "yardim"};
 constexpr uint32_t ADAY_AZAMI = 128, DIZIN_TARAMA_AZAMI = 1024;
 struct Aday {
     char ad[abi::AD_AZAMI];
@@ -729,8 +732,9 @@ void tamamla_oz_sinama()
     dene("+de", 1, "+denetim ");
     dene("+", 1, "+ag");
     dene("+", 2, "+denetim");
-    dene("+", 8, "+yaz");
-    dene("+", 9, "+ag");
+    dene("+", 9, "+yaz");
+    dene("+", 10, "+ag");
+    dene("+k", 1, "+kart ");
     dene("+di", 1, "+dinle ");
     dene("+e", 1, "+ekran ");
     dene("sha", 1, "sha256 ");
@@ -817,6 +821,8 @@ bool komut_calistir(const uint32_t* satir, int uzunluk)
     else if (ayni(sozcuk[0], "ping")) ping(n, sozcuk);
     else if (ayni(sozcuk[0], "programlar")) surec::programlari_yaz();
     else if (ayni(sozcuk[0], "diller") && n == 1) surec::dilleri_yaz();
+    else if (ayni(sozcuk[0], "kart") && n == 1) kart::durum_yaz();
+    else if (ayni(sozcuk[0], "kart")) seri::yaz("kart: karta erisim icin calistir +kart kart sor|yaz|dinle|sohbet ...\n");
     else if (ayni(sozcuk[0], "calistir")) calistir_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "rs")) rs_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "airblade")) airblade_komutu(n);

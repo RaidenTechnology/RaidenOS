@@ -356,7 +356,12 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 - [ ] Kabuğun kendisi, `ps`, `oldur` hâlâ çekirdekte C++: taşınacak.
       Çalışma dizini yok, yollar mutlak; `..` bilerek desteklenmiyor
 - [ ] Ağ yığınını Rust'a taşı (şimdilik C++: `kernel/ag/`); `netmon`, `net.raw`
-- [ ] Gerçek donanım köprüsü: QEMU `-serial COM3` ile ESP32'ye erişim
+- [x] Gerçek donanım köprüsü: `./run.ps1 -Kart COM3` karta bağlı portu konuğun COM2'si yapar. Çekirdek sürücüsü
+      (`kernel/surucu/kart.cpp`) COM2'yi karalama yazmacıyla yoklar, IRQ3 ile 4 KB'lık halkaya alır (taşan sayılır),
+      tek sahipli `SYS_KART_AC/YAZ/OKU/KAPAT` ile `+kart` izniyle açılır; süreç ölünce sahiplik düşer.
+      `/prog/kart`: `sor` (satır yollar, ilk cevap satırını bekler), `yaz`, `dinle [ms [metin]]`, `-o` ile `sohbet`;
+      kabukta `kart` sayaçları gösterir. `kart` senaryosu: `tools/sahte-kart.py` ESP32 gibi cevap verir
+      (ping, bilgi, led, UTF-8 yankı, sessiz, 400 baytlık satır, 300 satırlık akış, sahipsizken 6000 baytlık sel → 1906 taşan)
 - **Taşı:** VM içinden host'a bağlı bir karta komut gönderilir
 
 ### Faz 4 — Uygulamalar

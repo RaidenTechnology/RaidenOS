@@ -51,6 +51,10 @@ enum Cagri : long {
     SYS_CALISTIR_OKU,
     SYS_CALISTIR_DURDUR,
     SYS_TARIH,
+    SYS_KART_AC,
+    SYS_KART_YAZ,
+    SYS_KART_OKU,
+    SYS_KART_KAPAT,
 };
 enum RastgeleKaynak : long { RASTGELE_ZAYIF = 0, RASTGELE_RDRAND = 1, RASTGELE_RDSEED = 2 };
 enum Yetenek : unsigned {
@@ -62,6 +66,7 @@ enum Yetenek : unsigned {
     YET_DENETIM = 1u << 5,
     YET_EKRAN = 1u << 6,
     YET_DINLE = 1u << 7,
+    YET_KART = 1u << 8,
 };
 enum Hata : long {
     HATA_IZIN = -1,

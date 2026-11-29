@@ -18,6 +18,8 @@ $kok = Split-Path $PSScriptRoot
 
 # RaidenScript farkı: her betik sırayla çalışır, çıktısı aynı kaynağın yerli derlemesinin
 # çıktısıyla bire bir aynı olmalı (user/rs/beklenen, tools/rs-beklenen.ps1 üretir).
+# Kart senaryosunun COM2 portu calisma agacinin port tabanindan gelir (iki agac ayni anda kosabilsin).
+$kart_port = $(if ($env:RAIDEN_PORT_TABANI) { [int]$env:RAIDEN_PORT_TABANI } else { 4455 }) + 3
 $rs_girdi = ""
 $rs_bekle = @()
 foreach ($d in Get-ChildItem (Join-Path $kok "user\rs\beklenen") -Filter *.txt) {
@@ -55,7 +57,7 @@ function Ozellik-Denetle([string[]]$ek, [string]$istemci) {
 
 # Ad, -Test değeri, bellek, beklenen metin (hepsi aynı çıktıda geçmeli).
 $senaryolar = @(
-    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "ACPI tablolari okundu, 1 bolgeden 72 KB geri kazanildi; sayac ve bitmap tutarli", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "yazi oz sinama: klavyenin yazabildigi ", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "Disk      : virtio-blk yok", "fat32 oz sinama: agac", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "elf oz sinama:", "elf oz sinama:", "surec oz sinama:", "udp oz sinama:", "rastgele oz sinama:", "Rastgele  : ChaCha20; kaynak zamanlama (zayif)", "yakala oz sinama:", "SMP       : 4 cekirdek, BSP apic 0; 3 AP uyandi; trambolin @", "tlb oz sinama: AP eslemeyi onbellege aldi, BSP adresi tasidi; vurustan sonra AP yeni sayfayi gordu; kilit bekleyen AP de yanitladi", "kilit oz sinama: 4 cekirdek ayni anda: 20000 kilitli artirma, kayip yok; pmm 4 x 2000 ayir/birak, cakisma yok, bos sayfa geri dondu (", "smp oz sinama: 3 AP ayakta; APIC kimligi, CR0/CR3/CR4, EFER ve PAT BSP ile ayni; her birinin kendi GS blogu ve TSS'i var, 3 AP kendi tikini sayiyor", "gorev dagitimi oz sinama: 3 AP'de gorev kendi cekirdeginde calisti, BSP uyurken ilerledi; ilk AP'de 3 inatci gorev onlendi; AP'de 10 x 5 ms uyku; tik kapaliyken durtme IPI'si yeni gorevi baslatti ve uyuyani uyandirdi; donen halkaya 200 gorev kondu, hepsi calisti; yiginlar geri dondu (", "Cekirdek bekliyor") }
+    @{ Ad = "normal";    Test = "";          Bellek = "512M"; Bekle = @("pmm oz sinama:", "ACPI tablolari okundu, 1 bolgeden 72 KB geri kazanildi; sayac ve bitmap tutarli", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "yazi oz sinama: klavyenin yazabildigi ", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "kart oz sinama: halka 4095 bayt tutar", "Kart      : COM2 yok", "Disk      : virtio-blk yok", "fat32 oz sinama: agac", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "elf oz sinama:", "elf oz sinama:", "surec oz sinama:", "udp oz sinama:", "rastgele oz sinama:", "Rastgele  : ChaCha20; kaynak zamanlama (zayif)", "yakala oz sinama:", "SMP       : 4 cekirdek, BSP apic 0; 3 AP uyandi; trambolin @", "tlb oz sinama: AP eslemeyi onbellege aldi, BSP adresi tasidi; vurustan sonra AP yeni sayfayi gordu; kilit bekleyen AP de yanitladi", "kilit oz sinama: 4 cekirdek ayni anda: 20000 kilitli artirma, kayip yok; pmm 4 x 2000 ayir/birak, cakisma yok, bos sayfa geri dondu (", "smp oz sinama: 3 AP ayakta; APIC kimligi, CR0/CR3/CR4, EFER ve PAT BSP ile ayni; her birinin kendi GS blogu ve TSS'i var, 3 AP kendi tikini sayiyor", "gorev dagitimi oz sinama: 3 AP'de gorev kendi cekirdeginde calisti, BSP uyurken ilerledi; ilk AP'de 3 inatci gorev onlendi; AP'de 10 x 5 ms uyku; tik kapaliyken durtme IPI'si yeni gorevi baslatti ve uyuyani uyandirdi; donen halkaya 200 gorev kondu, hepsi calisti; yiginlar geri dondu (", "Cekirdek bekliyor") }
     @{ Ad = "bellek6g";  Test = "";          Bellek = "6G";   Bekle = @("4 GiB ustunden", "pmm oz sinama:", "ACPI tablolari okundu, 1 bolgeden 72 KB geri kazanildi; sayac ve bitmap tutarli", "obek oz sinama:", "yigin oz sinama:", "Zamanlayici sinamasi:", "gorev oz sinama:", "ACPI      : XSDT", "ioapic oz sinama: ISO", "klavye oz sinama:", "Klavye    : PS/2", "8086:29C0 ana kopru", "1234:1111 VGA", "framebuffer 00:01.0 BAR0", "Ag karti  : virtio-net yok", "paket oz sinama:", "ag yigini oz sinama:", "tcp oz sinama:", "Surecler  : syscall acik", "surec oz sinama:", "Cekirdek bekliyor") }
     @{ Ad = "sayfa";     Test = "sayfa";     Bellek = "512M"; Bekle = @("Sayfa hatasi (#PF)", "sayfa yok, yazma, cekirdek") }
     @{ Ad = "derin";     Test = "derin";     Bellek = "512M"; Bekle = @("Sayfa hatasi (#PF)", "iz #15 ", "Sistem durduruldu."); EkranPiksel = @(@(8, 26, 240, 230, 230), @(9, 26, 48, 0, 8), @(8, 30, 48, 0, 8)) }
@@ -489,6 +491,17 @@ $senaryolar = @(
     @{ Ad = "kripto";    Test = "";          Bellek = "512M"; Sure = 120
        Bekle = @("kripto_sinama: 104 durum dogru", "kripto_sinama: x25519 1000 tur ", "kripto_sinama: p256 imza ", "kripto_sinama: bitti, cikis 0", "seri satiri: bitti", "NOT:HATA", "NOT:Panik")
        SeriGirdi = "calistir kripto_sinama`rbekle 8000`rps`rbitti`r" }
+    # Kart koprusu (COM2): tools/sahte-kart.py QEMU'nun ikinci seri portuna baglanip ESP32 gibi cevap verir.
+    # Izin, kullanim, sor / yaz / dinle, UTF-8, kesik satir, 300 satirlik akis, sahipsizken tasma ve ikinci sahip.
+    @{ Ad = "kart";      Test = "";          Bellek = "512M"; Sure = 180; SahteKart = $true
+       QemuEk = @("-chardev", "socket,id=kart0,host=127.0.0.1,port=$kart_port,server=on,wait=off", "-serial", "chardev:kart0")
+       Bekle = @("Kart      : COM2 115200 8N1, IRQ3 -> vektor ", "kart oz sinama: halka 4095 bayt tutar", "kart: izin yok; calistir +kart kart ... ile baslatin", "kart +ag: bitti, cikis 3", "kullanim: kart sor <metin> | yaz <metin> | dinle [ms [metin]] | sohbet", "kart +kart: bitti, cikis 2", "kart: pong", "kart: ESP32-sahte v1 240MHz", "kart: led=1", "kart: yanki: $([char]0x011F)$([char]0x00FC)$([char]0x015F)$([char]0x0130)$([char]0x0131) merhaba", "kart: cevap gelmedi", "kart: uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu [kesik]", "< deger 0`n", "< deger 299`nkart: 3190 bayt, 300 satir, tasan 0`n", "kart: 9 bayt gonderildi", "kart: 6 bayt gonderildi", "tasan 1906", "kart: karta erisim icin calistir +kart kart sor|yaz|dinle|sohbet ...", "kart: baska bir surec kullaniyor", "kart_sinama: bos 12 durum dogru", "kart_sinama: mesgul 4 durum dogru", "kart: sohbet; yazilan satir karta gider, .cik ile cikilir", "< pong", "< ? selam", "kart: sohbet bitti", "kart: baska bir surec kullaniyor`n", ", acik`n", ", bos`n", "kart +kart: bitti, cikis 0", "kart +kart: bitti, cikis 1", "seri satiri: bitti", "NOT:Panik", "NOT:Sayfa hatasi")
+       BekleSonra = {
+           $g = Join-Path $kok "build\test\sahte-kart.log"
+           $t = if (Test-Path $g) { Get-Content $g -Raw -Encoding UTF8 } else { "" }
+           if ($t -notmatch "sahte kart: 12/12 satir tamam") { "sahte kart: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|sahte kart:" }) -join " / ") }
+       }
+       SeriGirdi = "calistir -o kart sor ping`r$([char]1)calistir -o +kart kart`r$([char]1)calistir -o +kart kart sor`r$([char]1)calistir -o +kart kart dinle 0`r$([char]1)calistir -o +kart kart sor ping`r$([char]1)calistir -o +kart kart sor bilgi`r$([char]1)calistir -o +kart kart sor led 1`r$([char]1)calistir -o +kart kart sor yanki $([char]0x011F)$([char]0x00FC)$([char]0x015F)$([char]0x0130)$([char]0x0131) merhaba`r$([char]1)calistir -o +kart kart sor sessiz`r$([char]1)calistir -o +kart kart sor uzun`r$([char]1)calistir -o +kart kart dinle 3000 akis 300`r$([char]1)calistir -o +kart kart yaz sel 6000`r$([char]1)bekle 1500`r$([char]1)kart`r$([char]1)calistir -o +kart kart_sinama bos`r$([char]1)kart sor`r$([char]1)calistir +kart kart dinle 60000`r$([char]1)bekle 300`r$([char]1)calistir -o +kart kart sor ping`r$([char]1)calistir -o +kart kart_sinama mesgul`r$([char]1)kart`r$([char]1)oldur kart`r$([char]1)kart`r$([char]1)calistir -o +kart kart sor ping`r$([char]1)ps`r$([char]1)calistir -o +kart kart sohbet`r$([char]2)ping`r$([char]2)selam`r$([char]2).cik`r$([char]1)calistir -o +kart kart yaz bitti`r$([char]1)calistir -o +ag kart sor ping`r$([char]1)ps`rbitti`r" }
     # TLS 1.3 istemcisi (https): host'taki tools/tls-sunucu.py 26 baglantiyi sirayla karsilar. Ilk dordu OpenSSL
     # (SNI, parmak izi yok / yanlis, 60 KB govde ve oturum biletleri), gerisi ham sunucu: parcali kayitlar ve dolgu,
     # KeyUpdate, CertificateRequest, bozuk imza / Finished / ServerHello / uzanti / sira, RSA ve suresi dolmus
@@ -634,7 +647,7 @@ $senaryolar = @(
        Bekle = $ozellik_bekle + @("airblade: el sikisma reddedildi", "airblade: istek 4 POST /ozellik -> 200", "NOT:airblade: istek 5 POST")
        BekleSonra = { Ozellik-Denetle @("10.0.2.2 tls reddedildi") "birim: 19/19 tamam[\s\S]*istemci: 13/13 tamam" }
        SeriGirdi = $ozellik_girdi }
-    @{ Ad = "tab";      Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("tamamlama oz sinama: 26 durum dogru", "raiden# sha256 /prog/zayif_hedef ", "  /prog/zayif_hedef", "  C++:", "raiden# ls /prog/", "tcp_sinama", "  /veri/ab", "C++ ve ELF, halka 3'te calisiyor", "kala`b `b`b `b`b `b`b `bz yaz /veri/c UC", "  /veri/c", "7006652", "seri satiri: bitti", "NOT:Panik")
+    @{ Ad = "tab";      Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("tamamlama oz sinama: 27 durum dogru", "raiden# sha256 /prog/zayif_hedef ", "  /prog/zayif_hedef", "  C++:", "raiden# ls /prog/", "tcp_sinama", "  /veri/ab", "C++ ve ELF, halka 3'te calisiyor", "kala`b `b`b `b`b `b`b `bz yaz /veri/c UC", "  /veri/c", "7006652", "seri satiri: bitti", "NOT:Panik")
        SeriGirdi = (("sha`t/prog/zayif_h`t", "p`t`t`t`t", "ls /pr`t", "+yaz yaz /veri/a BIR", "+yaz yaz /veri/ab IKI", "sha256 /veri/a`t", "calistir cpp_s`t bir iki",
                      "+ya`t`t yaz /veri/c UC", "sha256 /veri/c") -join "`r$([char]1)") + "`r$([char]1)rs`r$([char]2)pr`tint(1234 * 5678)`r.cik`r$([char]1)bitti`r" }
     # Komut gecmisi: seri hatta ESC [ A / ESC [ B (ve ESC O A), klavyede ok tuslari. Ard arda ayni satir bir kez
@@ -1129,7 +1142,7 @@ $senaryolar = @(
            $b = & $bolum "scarletquartz /bin"
            if (-not $b -or $b -cnotmatch "ozet: \d+ dosya, 0 atlandi; 0 yuksek, 0 orta") { "/bin oz taramasi temiz degil" }
            $b = & $bolum "scarletquartz /prog"
-           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 25 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
+           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 27 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
            # Cikis kodu: bulgu 1, kullanim ve yol hatasi 2, temiz 0. Tarama sirasi ps listesinde.
            if ($seri -cnotmatch "rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 0\n") { "cikis kodlari yanlis" }
            # Terminalden gelen yol da yon karakterini tasiyamaz.
@@ -1724,6 +1737,15 @@ function TlsSunucu-Baslat([int]$port) {
     $p
 }
 
+# tools/sahte-kart.py: COM2'ye baglanan sahte ESP32; gunlugu build\test\sahte-kart.log.
+function SahteKart-Baslat {
+    $g = Join-Path $kok "build\test\sahte-kart.log"
+    Remove-Item $g -ErrorAction SilentlyContinue
+    $p = Start-Process -FilePath python -ArgumentList "`"$(Join-Path $PSScriptRoot 'sahte-kart.py')`" $kart_port `"$g`"" -WindowStyle Hidden -PassThru
+    $p | Add-Member -MemberType ScriptMethod -Name Stop -Value { if (-not $this.HasExited) { $this.Kill() } }
+    $p
+}
+
 # Sinama icin sahte DNS: 10.0.2.2 uzerinden konuk buna ulasir. Soruya gore hazir (cogu
 # bozuk ya da sahte) cevap yollar; gercek cozucu ve internet devrede degil.
 function Dns-Baslat([int]$port) {
@@ -1870,6 +1892,7 @@ $turlar = foreach ($s in $senaryolar) {
             if ($s.Istemci) { $dinleyiciler += Istemci-Baslat $s.Istemci }
             if ($s.TlsIstemci) { $dinleyiciler += TlsIstemci-Baslat $s.TlsIstemci }
             if ($s.TlsSunucu) { $dinleyiciler += TlsSunucu-Baslat $s.TlsSunucu }
+            if ($s.SahteKart) { $dinleyiciler += SahteKart-Baslat }
             if ($s.AirbladeIstemci) { $dinleyiciler += AirbladeIstemci-Baslat $s.AirbladeIstemci $(if ($s.AirbladeKip) { $s.AirbladeKip } else { "pano" }) }
             try {
                 $parola_eski = $env:RAIDEN_ROOT_PAROLA

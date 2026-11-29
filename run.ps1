@@ -8,6 +8,7 @@
 #   ./run.ps1 -Cekirdek 8              # islemci cekirdegi
 #   ./run.ps1 -Hizlandirici tcg        # otomatik: varsa WHPX (donanim), yoksa tcg (yazilim taklidi)
 #   ./run.ps1 -Ayarlar                 # ayarlari gosterir, acmaz
+#   ./run.ps1 -Kart COM3               # ESP32 gibi bir kart COM2 olur: calistir +kart kart sor ping
 
 param(
     [string]$Cozunurluk = "",
@@ -17,7 +18,9 @@ param(
     [int]$Cekirdek = 0,
     [ValidateSet("", "otomatik", "whpx", "tcg")]
     [string]$Hizlandirici = "",
-    [switch]$Ayarlar
+    [switch]$Ayarlar,
+    [ValidatePattern("^(|COM[0-9]+)$")]
+    [string]$Kart = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -125,7 +128,7 @@ $eski_giris = [Console]::InputEncoding
 function Qemu-Baslat([string]$hiz) {
     $islemci = if ($hiz -eq "whpx") { "qemu64,-svm,+smep,+smap,+umip,+rdrand,+rdseed" } else { "max" }
     Write-Host "Hizlandirici: $hiz (islemci $islemci)" -ForegroundColor Cyan
-    Start-Process $qemu -NoNewWindow -PassThru -ArgumentList @(
+    Start-Process $qemu -NoNewWindow -PassThru -ArgumentList (@(
         # max: SMEP/SMAP/UMIP ve RDSEED/RDRAND açık; yoksa üreteç zayıf kaynağa düşer.
         "-machine", "q35", "-accel", $hiz, "-cpu", $islemci, "-m", "$($ram_mib)M", "-smp", "$cekirdek_sayisi",
         "-drive", "if=pflash,format=raw,readonly=on,file=`"$ovmf`"",
@@ -139,7 +142,7 @@ function Qemu-Baslat([string]$hiz) {
         "-netdev", $(if ($AirBlade) { "user,id=n0,hostfwd=tcp::8443-:8443" } else { "user,id=n0" }), "-device", "virtio-net-pci,netdev=n0",
         "-drive", "if=none,id=d0,format=raw,file=build/disk.img", "-device", "virtio-blk-pci,drive=d0",
         "-no-reboot"
-    )
+    ) + $(if ($Kart) { @("-serial", $Kart) } else { @() }))
 }
 try {
     $surec = Qemu-Baslat $hiz

@@ -34,6 +34,7 @@
 #include "surucu/klavye.hpp"
 #include "surucu/pci.hpp"
 #include "surucu/rtc.hpp"
+#include "surucu/kart.hpp"
 #include "surucu/seri.hpp"
 #include "surucu/virtio_ag.hpp"
 #include "surucu/virtio_disk.hpp"
@@ -480,6 +481,8 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     pencere::oz_sinama();
     fare::kur();
     seri::alim_ac();
+    kart::oz_sinama();
+    kart::kur();
     pci::kur();
     pci::oz_sinama(bi->ekran);
     paket::oz_sinama();

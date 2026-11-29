@@ -15,6 +15,7 @@
 #include "../dosya/dosya.hpp"
 #include "../gorev.hpp"
 #include "../gosteri/pencere.hpp"
+#include "../surucu/kart.hpp"
 #include "../surucu/rtc.hpp"
 #include "../surucu/seri.hpp"
 #include "../zaman.hpp"
@@ -184,6 +185,7 @@ Surec* yuva_al()
         }
     }
     yakala::kapat(s.kimlik);
+    kart::kapat(s.kimlik);
     pencere::sahibinkileri_kapat(s.kimlik);
     gorev::fpu_kur(nullptr);
     gorev::alan_kur(vmm::cekirdek_koku());
@@ -714,6 +716,48 @@ uint64_t yakala_oku_cagrisi(Surec& s, uint64_t baslik, uint64_t adres, uint64_t 
     kullaniciya_ver(s.kok, adres, c.veri, boy < c.boy ? boy : c.boy);
     return c.boy;
 }
+uint64_t kart_yaz_cagrisi(Surec& s, uint64_t adres, uint64_t boy, uint64_t ms)
+{
+    if (!kart::sahip_mi(s.kimlik)) return HATA_TANITICI;
+    if (!boy || boy > YAZ_AZAMI || ms > UYU_AZAMI_MS) return HATA_DEGER;
+    if (!kullanici_okunur(s.kok, adres, boy)) return HATA_ADRES;
+    uint8_t parca[AG_PARCA];
+    const uint64_t bitis = cpu::tsc() + (ms ? ms : 1) * (zaman::tsc_hz() / 1000);
+    uint64_t n = 0;
+    while (n < boy) {
+        const uint32_t p = static_cast<uint32_t>(boy - n < AG_PARCA ? boy - n : AG_PARCA);
+        kullanicidan_al(s.kok, adres + n, parca, p);
+        const uint32_t g = kart::gonder(parca, p, bitis);
+        n += g;
+        if (g < p) break;
+        if (s.oldur) return hata(abi::HATA_KESILDI);
+    }
+    return n ? n : hata(abi::HATA_ZAMAN_ASIMI);
+}
+uint64_t kart_oku_cagrisi(Surec& s, uint64_t adres, uint64_t boy, uint64_t ms, uint64_t tasan_adres)
+{
+    if (!kart::sahip_mi(s.kimlik)) return HATA_TANITICI;
+    if (!boy || boy > YAZ_AZAMI || ms > UYU_AZAMI_MS) return HATA_DEGER;
+    if (!kullanici_yazilir(s.kok, adres, boy) || (tasan_adres && !kullanici_yazilir(s.kok, tasan_adres, sizeof(uint64_t)))) return HATA_ADRES;
+    const uint64_t bitis = cpu::tsc() + ms * (zaman::tsc_hz() / 1000);
+    uint8_t parca[AG_PARCA];
+    uint64_t tasan = 0;
+    uint32_t n = 0;
+    for (;;) {
+        uint64_t t = 0;
+        n = kart::al(parca, static_cast<uint32_t>(boy < AG_PARCA ? boy : AG_PARCA), t);
+        tasan += t;
+        if (n) break;
+        if (s.oldur) return hata(abi::HATA_KESILDI);
+        const uint64_t simdi = cpu::tsc();
+        if (simdi >= bitis) break;
+        const uint64_t uyan = simdi + GIRDI_KONTROL_MS * (zaman::tsc_hz() / 1000);
+        gorev::uyu(bitis < uyan ? bitis : uyan);
+    }
+    if (n) kullaniciya_ver(s.kok, adres, parca, n);
+    if (tasan_adres) kullaniciya_ver(s.kok, tasan_adres, reinterpret_cast<const uint8_t*>(&tasan), sizeof tasan);
+    return n;
+}
 uint64_t tcp_kapat_cagrisi(Surec& s, uint64_t t)
 {
     if (!tcp_sahibi(s, t)) return HATA_TANITICI;
@@ -1205,7 +1249,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     uint64_t sonuc = HATA_CAGRI;
     const bool ag_izni = s.yetenek & abi::YET_AG, tara_izni = s.yetenek & abi::YET_TARA, yaz_izni = s.yetenek & abi::YET_YAZ, yakala_izni = s.yetenek & abi::YET_YAKALA;
     const bool sina_izni = s.yetenek & abi::YET_SINA, ekran_izni = s.yetenek & abi::YET_EKRAN, dinle_izni = s.yetenek & abi::YET_DINLE;
-    const bool tcp_izni = ag_izni || dinle_izni;
+    const bool tcp_izni = ag_izni || dinle_izni, kart_izni = s.yetenek & abi::YET_KART;
     switch (no) {
     case abi::SYS_CIKIS:
         s.cikis_kodu = a1;
@@ -1214,6 +1258,10 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_UYU: sonuc = uyu_cagrisi(s, a1); break;
     case abi::SYS_SAAT: sonuc = zaman::ms(); break;
     case abi::SYS_TARIH: sonuc = rtc::simdi(); break;
+    case abi::SYS_KART_AC: sonuc = !kart_izni ? HATA_IZIN : !kart::var() ? hata(abi::HATA_AYGIT) : kart::ac(s.kimlik) ? 0 : hata(abi::HATA_MESGUL); break;
+    case abi::SYS_KART_YAZ: sonuc = kart_izni ? kart_yaz_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
+    case abi::SYS_KART_OKU: sonuc = kart_izni ? kart_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
+    case abi::SYS_KART_KAPAT: sonuc = !kart_izni ? HATA_IZIN : !kart::sahip_mi(s.kimlik) ? HATA_TANITICI : (kart::kapat(s.kimlik), 0); break;
     case abi::SYS_KIMLIK: sonuc = s.kimlik; break;
     case abi::SYS_YETENEK: sonuc = s.yetenek; break;
     case abi::SYS_TCP_BAGLA: sonuc = ag_izni ? tcp_bagla_cagrisi(s, a1, a2) : HATA_IZIN; break;
@@ -1438,6 +1486,7 @@ void listele()
         if (s.yetenek & abi::YET_DENETIM) seri::yaz(" +denetim");
         if (s.yetenek & abi::YET_EKRAN) seri::yaz(" +ekran");
         if (s.yetenek & abi::YET_DINLE) seri::yaz(" +dinle");
+        if (s.yetenek & abi::YET_KART) seri::yaz(" +kart");
         if (s.sinanan) seri::yaz(" (sinanan)");
         if (s.toplanacak) seri::yaz(" (toplanacak)");
         if (s.durum == Durum::Calisiyor) {
