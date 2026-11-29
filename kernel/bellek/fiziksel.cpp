@@ -184,6 +184,48 @@ void birak(uint64_t fiziksel)
     bos++;
     if (sayfa / 64 < ipucu) ipucu = sayfa / 64;
 }
+void acpi_geri_kazan(const BootInfo& bi)
+{
+    kilit::KilitliBolge bolge(kilidi);
+    uint64_t eklenen = 0, atlanan = 0, bolgeler = 0;
+    kayitlari_gez(bi, [&](const BootBellekKaydi& k) {
+        uint64_t bas, son;
+        if (k.tip != EFI_ACPI_RECLAIM || !kirp(k, 0, ~0ULL, bas, son)) return;
+        bolgeler++;
+        for (uint64_t a = bas; a < son; a += SAYFA) {
+            const uint64_t s = a / SAYFA;
+            if (s >= sayfa_sayisi || bit(ram(), s)) {
+                atlanan++;
+                continue;
+            }
+            bit_ac(ram(), s);
+            bit_kapa(dolu(), s);
+            eklenen++;
+        }
+    });
+    bos += eklenen;
+    yonetilen += eklenen;
+    uint64_t sayilan = 0;
+    for (uint64_t i = 0; i < sozcuk_sayisi; i++) {
+        uint64_t r = ram()[i];
+        if (i == sozcuk_sayisi - 1 && sayfa_sayisi % 64) r &= (1ULL << (sayfa_sayisi % 64)) - 1;
+        sayilan += static_cast<uint64_t>(__builtin_popcountll(r & ~dolu()[i]));
+    }
+    if (sayilan != bos) cokme::panik("pmm: ACPI geri kazanimindan sonra sayac bitmap ile uyusmuyor");
+    seri::yaz("Fiziksel bellek: ACPI tablolari okundu, ");
+    seri::yaz_sayi(bolgeler);
+    seri::yaz(" bolgeden ");
+    seri::yaz_sayi(eklenen * SAYFA / 1024);
+    seri::yaz(" KB geri kazanildi");
+    if (atlanan) {
+        seri::yaz(" (");
+        seri::yaz_sayi(atlanan);
+        seri::yaz(" sayfa yonetim disi)");
+    }
+    seri::yaz("; sayac ve bitmap tutarli, ");
+    mb_yaz(bos);
+    seri::yaz(" bos\n");
+}
 uint64_t bos_sayfa() { return bos; }
 uint64_t yonetilen_sayfa() { return yonetilen; }
 void oz_sinama(const BootInfo& bi)

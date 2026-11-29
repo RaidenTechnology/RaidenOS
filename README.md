@@ -76,7 +76,9 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
       açılışta bütün belleği tarayan öz sınama (`-Test ciftbirak|ramdisi`)
 - [x] `pmm::kullanilabilir_mi` politikası: BootServices belleği ayırıcıya verilir
       (+43 MB); öz sınama ACPI tablolarına ve RSDP'ye dokunulmadığını da denetler
-- [ ] ACPI_RECLAIM geri kazanımı (MADT okunduktan sonra)
+- [x] ACPI_RECLAIM geri kazanımı: `acpi::kur` MADT'yi kendi yapısına kopyaladıktan sonra
+      bu bölgeler ayırıcıya verilir (QEMU'da 72 KB); ardından boş sayaç bitmap ile
+      karşılaştırılır, uyuşmazsa panik. Koruma öz sınaması geri kazanımdan önce koşar
 - [x] Çekirdeğin kendi sayfa tabloları: doğrudan eşleme (HHDM, `0xFFFF8000…`),
       W^X (.text R-X, .rodata R--, .data RW-, NX + CR0.WP), framebuffer WC,
       eşlenmemiş null ve yığın koruma sayfası (`-Test null|yazkod|nx|yigin`)

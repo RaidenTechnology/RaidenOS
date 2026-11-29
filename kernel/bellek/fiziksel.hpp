@@ -13,5 +13,6 @@ void birak(uint64_t fiziksel);
 uint64_t bos_sayfa();
 uint64_t yonetilen_sayfa();
 void oz_sinama(const BootInfo& bi);
+void acpi_geri_kazan(const BootInfo& bi);
 
 }

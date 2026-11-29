@@ -451,6 +451,7 @@ extern "C" [[noreturn]] void cekirdek_main(const BootInfo* yukleyici_bilgisi)
     obek::oz_sinama();
     yigin::oz_sinama();
     acpi::kur(bi->acpi_rsdp);
+    pmm::acpi_geri_kazan(*bi);
     apic::kur();
     ioapic::kur();
     zaman::kur();
