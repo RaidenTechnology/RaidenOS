@@ -496,8 +496,11 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       süresi dolmuş sertifika, kesilme, uyarı) ve istemcinin gönderdiği uyarıyı denetler. Kabuk satırı artık 16
       sözcüğe, süreç 16 argümana kadar alır
 - [ ] Yazılım: hata ayıklayıcı (sistem içi IDE RaidenIDE olarak var: düzenleme, ipuçları, Ctrl+R ile çalıştırma)
-- [ ] Varsayılan diller: RaidenOS'a başka dil eklense de RaidenScript ön kurulu ve ilk seçenek
-      kalır (bugün `rs` imajda, `/bin` araçları `.rai`, istemde doğrudan yazılır)
+- [x] Varsayılan diller: tek dil tablosu (`kernel/surec/surec.cpp` `DILLER`) uzantıdan çalıştırıcıyı bulur;
+      RaidenScript ilk sırada, ön kurulu (`rs` imaja gömülü), istemde doğrudan yazılır. `diller` komutu tabloyu,
+      `programlar` önce RaidenScript araçlarını (`/bin`) gösterir. Süreç öz sınaması RaidenScript'in ilk dil olduğunu,
+      çalıştırıcısı olan her dilin imajda bulunduğunu, bir uzantının iki dile ait olmadığını ve her dilin RaidenIDE'de
+      açıldığını denetler; başka dil eklense de bu kural bozulamaz
 
 ### Faz 5 — Masaüstü
 - [x] PS/2 fare sürücüsü (`kernel/surucu/fare.cpp`): 8042 ikinci port, IRQ12, tekerlek (IntelliMouse) algılama, 

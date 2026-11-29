@@ -104,7 +104,8 @@ void yardim()
     seri::yaz("  Tab                 komutu, izni ya da yolu tamamlar; yeniden basinca siradaki aday\n");
     seri::yaz("  ag                  adres, ARP tablosu, sayaclar\n");
     seri::yaz("  ping <ip> [adet]    yanki istegi (1-100, varsayilan 4)\n");
-    seri::yaz("  programlar          gomulu kullanici programlari\n");
+    seri::yaz("  programlar          gomulu kullanici programlari (once RaidenScript araclari)\n");
+    seri::yaz("  diller              yazilim dilleri; RaidenScript varsayilan ve on kurulu\n");
     seri::yaz("  calistir [-o] [+ag] [+tara] [+yaz] [+yakala] [+sina] [+denetim] [+ekran] [+dinle] <program> [arg]  halka 3'te surec; izinler + ile verilir, -o on planda\n");
     seri::yaz("  rs [+ag] [+tara] [+yaz] [+yakala] [+sina] [dosya.rai]  RaidenScript: dosya yoksa etkilesimli; terminal ona gecer\n");
     seri::yaz("  ls cat hexdump mkdir rm yaz duzenle  /bin'deki RaidenScript araclari; yazan: +yaz rm /veri/a\n");
@@ -530,7 +531,7 @@ uint32_t utf8_yaz(uint32_t k, char* h)
 
 namespace {
 
-constexpr const char* KOMUTLAR[] = {"ag", "airblade", "bekle", "calistir", "cik", "denetim", "fare", "imlec", "klavye", "oldur", "pencere", "ping", "programlar", "ps", "root", "rs", "saat", "yardim"};
+constexpr const char* KOMUTLAR[] = {"ag", "airblade", "bekle", "calistir", "cik", "denetim", "diller", "fare", "imlec", "klavye", "oldur", "pencere", "ping", "programlar", "ps", "root", "rs", "saat", "yardim"};
 constexpr uint32_t ADAY_AZAMI = 128, DIZIN_TARAMA_AZAMI = 1024;
 struct Aday {
     char ad[abi::AD_AZAMI];
@@ -815,6 +816,7 @@ bool komut_calistir(const uint32_t* satir, int uzunluk)
     else if (ayni(sozcuk[0], "ag")) ag::durum_yaz();
     else if (ayni(sozcuk[0], "ping")) ping(n, sozcuk);
     else if (ayni(sozcuk[0], "programlar")) surec::programlari_yaz();
+    else if (ayni(sozcuk[0], "diller") && n == 1) surec::dilleri_yaz();
     else if (ayni(sozcuk[0], "calistir")) calistir_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "rs")) rs_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "airblade")) airblade_komutu(n);

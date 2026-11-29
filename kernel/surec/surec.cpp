@@ -980,10 +980,52 @@ const char* elf_adi(const char* ad)
     const GomuluElf* e = elf_bul(ad);
     return e ? e->ad : nullptr;
 }
+struct Dil {
+    const char* ad;
+    const char* uzantilar;
+    const char* calistirici;
+    const char* durum;
+};
+constexpr Dil DILLER[] = {
+    {"RaidenScript", ".rai", "rs", "istemde dogrudan yazilir, /bin araclari bu dilde"},
+    {"C++", ".cpp .hpp .cc .c .h .inc", nullptr, "/prog programlari host'ta derlenip imaja gomulur"},
+    {"Rust", ".rs", nullptr, "cekirdekteki FAT32 surucusu; host'ta derlenir"},
+    {"Java", ".java", nullptr, "AirBlade Android yardimcisi; host'ta derlenir"},
+    {"Python", ".py", nullptr, "host araclari"},
+    {"kabuk betigi", ".ps1 .sh", nullptr, "host araclari"},
+    {"JavaScript", ".js", nullptr, ""},
+    {"TypeScript", ".ts", nullptr, ""},
+    {"Assembly", ".s .asm", nullptr, ""},
+};
+const Dil& VARSAYILAN_DIL = DILLER[0];
+char kucult(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; }
+bool uzanti_listede(const char* yol, uint64_t boy, const char* liste)
+{
+    uint64_t n = boy;
+    while (n && yol[n - 1] != '.' && yol[n - 1] != '/') n--;
+    if (n < 2 || yol[n - 1] != '.' || yol[n - 2] == '/') return false;
+    n--;
+    for (const char* p = liste; *p;) {
+        const char* q = p;
+        while (*q && *q != ' ') q++;
+        uint64_t i = 0;
+        while (p + i < q && n + i < boy && kucult(yol[n + i]) == p[i]) i++;
+        if (p + i == q && n + i == boy) return true;
+        p = *q ? q + 1 : q;
+    }
+    return false;
+}
+const Dil* dil_bul(const char* yol, uint64_t boy)
+{
+    for (const Dil& d : DILLER)
+        if (uzanti_listede(yol, boy, d.uzantilar)) return &d;
+    return nullptr;
+}
 const char* hedef_program(const char* yol, uint64_t boy)
 {
     if (const uint64_t i = prog_oneki(yol)) return elf_adi(yol + i);
-    return sonu(yol, boy, ".rai") ? "rs" : nullptr;
+    const Dil* d = dil_bul(yol, boy);
+    return d ? d->calistirici : nullptr;
 }
 const char* belge_programi(const char* yol, uint64_t boy)
 {
@@ -1021,13 +1063,7 @@ uint64_t belge_ac_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
 }
 bool rai_mi(const char* yol, uint64_t boy)
 {
-    constexpr char UZ[] = ".rai";
-    if (boy < 6 || yol[boy - 5] == '/') return false;
-    for (uint64_t i = 0; i < 4; i++) {
-        const char c = yol[boy - 4 + i];
-        if ((c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c) != UZ[i]) return false;
-    }
-    return true;
+    return boy && yol[0] == '/' && dil_bul(yol, boy) == &VARSAYILAN_DIL;
 }
 uint64_t calistir_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
 {
@@ -1336,7 +1372,21 @@ const char* program_adi(uint32_t sira)
 void programlari_yaz()
 {
     int sutun = 0;
-    seri::yaz("  C++:");
+    seri::yaz("  RaidenScript (varsayilan, on kurulu): ");
+    seri::yaz(VARSAYILAN_DIL.calistirici);
+    seri::yaz(" <dosya.rai>; /bin:");
+    abi::DizinGirdisi g;
+    for (uint64_t sira = 0; sira < 256 && dosya::dizin_oku("/bin", 4, sira, g) == 1; sira++) {
+        g.ad[sizeof g.ad - 1] = 0;
+        uint64_t n = 0;
+        while (g.ad[n]) n++;
+        if (g.dizin || !sonu(g.ad, n, VARSAYILAN_DIL.uzantilar)) continue;
+        g.ad[n - 4] = 0;
+        seri::yaz(sutun++ % 8 ? "  " : "\n  ");
+        seri::yaz(g.ad);
+    }
+    sutun = 0;
+    seri::yaz("\n  C++:");
     for (const GomuluElf* e = gomulu_elf_tablosu; e->ad; e++) {
         seri::yaz(sutun++ % 4 ? "  " : "\n  ");
         seri::yaz(e->ad);
@@ -1348,6 +1398,28 @@ void programlari_yaz()
         seri::yaz(p.ad);
     }
     seri::yaz('\n');
+}
+void dilleri_yaz()
+{
+    uint64_t sira = 1;
+    for (const Dil& d : DILLER) {
+        seri::yaz("  ");
+        seri::yaz_sayi(sira++);
+        seri::yaz(". ");
+        seri::yaz(d.ad);
+        seri::yaz("  ");
+        seri::yaz(d.uzantilar);
+        if (&d == &VARSAYILAN_DIL) seri::yaz("  varsayilan, on kurulu");
+        if (d.calistirici) {
+            seri::yaz("; calistirici ");
+            seri::yaz(d.calistirici);
+        } else seri::yaz("; RaidenIDE'de duzenlenir, sistem icinde calistirici yok");
+        if (*d.durum) {
+            seri::yaz("; ");
+            seri::yaz(d.durum);
+        }
+        seri::yaz('\n');
+    }
 }
 void listele()
 {
@@ -1649,8 +1721,26 @@ void oz_sinama()
         while (y[n]) n++;
         return rai_mi(y, n);
     };
-    if (!rai("/a.rai") || !rai("/k/B.RAI") || rai("/.rai") || rai("/k/.rai") || rai("/a.rs") || rai("/a.raii") || rai("/d.rai/x") || rai("a.rai"))
+    if (!rai("/a.rai") || !rai("/k/B.RAI") || rai("/.rai") || rai("/k/.rai") || rai("/a.rs") || rai("/a.raii") || rai("/d.rai/x") || rai("a.rai") ||
+        rai("/a.ra") || rai("/arai") || !rai("/x.y.rai"))
         yanlis("calistir", "rai uzantisi denetimi yanlis");
+    if (!ayni(VARSAYILAN_DIL.ad, "RaidenScript") || !ayni(VARSAYILAN_DIL.uzantilar, ".rai") || !VARSAYILAN_DIL.calistirici ||
+        !ayni(VARSAYILAN_DIL.calistirici, "rs") || !elf_bul(VARSAYILAN_DIL.calistirici))
+        yanlis("diller", "RaidenScript ilk dil ve on kurulu olmali");
+    for (const Dil& d : DILLER) {
+        if (d.calistirici && !elf_bul(d.calistirici)) yanlis("diller", "calistiricisi imajda olmayan dil");
+        for (const char* p = d.uzantilar; *p;) {
+            char y[16] = "/a";
+            uint64_t n = 2;
+            while (*p && *p != ' ' && n < sizeof y - 1) y[n++] = *p++;
+            if (*p && *p != ' ') yanlis("diller", "uzanti cok uzun");
+            if (*p) p++;
+            y[n] = 0;
+            if (dil_bul(y, n) != &d) yanlis("diller", "uzanti iki dile birden ait");
+            if (!belge_programi(y, n)) yanlis("diller", "dilin uzantisi RaidenIDE'de acilmiyor");
+            if (hedef_program(y, n) != d.calistirici) yanlis("diller", "calistirici uzantidan bulunamadi");
+        }
+    }
     {
         constexpr uint64_t TABAN = 0x40000000;
         const uint64_t alan = vmm::alan_olustur();

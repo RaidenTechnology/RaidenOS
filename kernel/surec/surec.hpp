@@ -15,6 +15,7 @@ bool oldur(uint64_t kimlik);
 uint64_t ada_gore_bul(const char* ad);
 bool bitmesini_bekle(uint64_t kimlik, uint32_t zaman_asimi_ms);
 void programlari_yaz();
+void dilleri_yaz();
 const char* program_adi(uint32_t sira);
 void listele();
 

@@ -894,6 +894,15 @@ $senaryolar = @(
        Bekle = @("uyudu: true", "kimlik: true", "yetenek: []", "sys.uyu: kullanim", "sistem: tamam", "ag hatasi: ag.bagla: izin yok; rs +ag ile baslatin", "selam: RAIDEN-TEST-220", "cevap: YANKI:selam", "kapandi: true", "baglanti: tamam", "ag hatasi: ag.oku: gecersiz tanitici", "ag.bagla: kullanim", "ag.oku: ilk arguman", "ag: tamam", "tarama hatasi: ag.tara: izin yok; rs +tara ile baslatin", "acik: [18081]", "ag.tara: yalnizca yerel ag", "ag.tara: en cok 1024 port", "ag.tara: kullanim", "tarayici: tamam", "`"ag|k`"", "rs +ag: bitti, cikis 0", "rs +tara: bitti, cikis 0", "rs: bitti, cikis 1", "seri satiri: bitti", "NOT:hata beklenirdi", "NOT:ulasilmamali", "NOT:host geri", "NOT:Sayfa hatasi", "NOT:terminate:")
        SeriGirdi = ("rs sistem.rai`r$([char]1)rs yakalanmaz.rai`r$([char]1)rs +tara ag.rai`r$([char]1)rs +ag ag.rai`r$([char]1)rs +ag tarayici.rai`r$([char]1)rs +tara tarayici.rai`r$([char]1)" +
                     "rs +ag`rinclude sys`rsys.yetenek() + `"|k`"`r.cik`r$([char]1)ps`rbitti`r") }
+    # Varsayilan diller: RaidenScript ilk ve on kurulu; programlar listesi de onunla baslar.
+    @{ Ad = "diller";    Test = "";          Bellek = "512M"; Bekle = @("  1. RaidenScript  .rai  varsayilan, on kurulu; calistirici rs; istemde dogrudan yazilir, /bin araclari bu dilde", "  2. C++  .cpp .hpp .cc .c .h .inc; RaidenIDE'de duzenlenir, sistem icinde calistirici yok; /prog programlari host'ta derlenip imaja gomulur", "  9. Assembly  .s .asm; RaidenIDE'de duzenlenir, sistem icinde calistirici yok`n", "  RaidenScript (varsayilan, on kurulu): rs <dosya.rai>; /bin:", "seri satiri: bitti", "NOT:  10. ", "NOT:Panik")
+       BekleSonra = {
+           $sm = Get-Content (Join-Path $kok "build\test\seri.log") -Raw
+           $r = $sm.IndexOf("RaidenScript (varsayilan, on kurulu)"); $c = $sm.IndexOf("`n  C++:")
+           if ($r -lt 0 -or $c -lt $r) { "programlar: RaidenScript C++'tan once gelmeli" }
+           if ($sm -notmatch "/bin:\r*\n  baglan  cat  dns  duzenle .*\r*\n  ls  midas .*\r*\n  tara  yaz\r*\n  C\+\+:") { "programlar: /bin araclari listelenmedi" }
+       }
+       SeriGirdi = "diller`rprogramlar`rbitti`r" }
     @{ Ad = "rs";        Test = "";          Bellek = "512M"; Sure = 240; Bekle = @($rs_bekle) + @("rs: bitti, cikis 0", "rs: bitti, cikis 1", "seri satiri: bitti", "NOT:Sayfa hatasi", "NOT:terminate:", "NOT:rs: dustu")
        SeriGirdi = "$($rs_girdi)ps`rbitti`r" }
     @{ Ad = "stdk";      Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("std_sinama: ozet 11170893312430917491", "std_sinama: tamam", "std_sinama: bitti, cikis 0", "seri satiri: bitti", "NOT:std_sinama: dustu", "NOT:std_sinama: matematik")
