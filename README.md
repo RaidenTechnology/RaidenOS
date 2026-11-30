@@ -365,7 +365,13 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 - **Taşı:** VM içinden host'a bağlı bir karta komut gönderilir
 
 ### Faz 4 — Uygulamalar
-- [ ] Elektronik: seri osiloskop/çizici, mantık analizörü görünümü
+- [ ] Elektronik: mantık analizörü görünümü
+- [x] Elektronik: seri çizici. `calistir +kart +ekran cizici [-n adet] [-y alt:ust] [komut]`: karttan gelen
+      `ad:deger` / `ad=deger` / düz sayı satırlarını (boşluk, virgül, sekme, `;` ayırır) 4 kanala dek renkli
+      çizer; son 600 örnek görünür, y aralığı kendiliğinden ya da `-y` ile sabit. Çözülemeyen ve 256 baytı
+      aşan satırlar atlanır, sayılır. Boşluk dondurur, Esc kapatır; `-n` dolunca kart bırakılır, özet seri
+      porta yazılır ve pencere açık kalır. `cizici` senaryosu sahte kartın 115200 baud hızındaki sinüs ve
+      kare dalgasını çizdirir, pikselleri y formülünden hesaplanan yerlerde denetler
 - [x] Elektronik: devre hesapları. `/bin/devre.rai` (RaidenScript): `ohm` (V, I, R, P'den ikisi),
       `bolucu` (isteğe bağlı yükle), `seri` / `paralel`, `rc` (tau, kesim frekansı), `led` (E12 üst
       değer, akım, direnç gücü ve sınıfı), `e12` / `e24` (alt, üst, en yakın, sapma). Değerler SI önekli

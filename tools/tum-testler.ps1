@@ -502,6 +502,25 @@ $senaryolar = @(
            if ($t -notmatch "sahte kart: 12/12 satir tamam") { "sahte kart: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|sahte kart:" }) -join " / ") }
        }
        SeriGirdi = "calistir -o kart sor ping`r$([char]1)calistir -o +kart kart`r$([char]1)calistir -o +kart kart sor`r$([char]1)calistir -o +kart kart dinle 0`r$([char]1)calistir -o +kart kart sor ping`r$([char]1)calistir -o +kart kart sor bilgi`r$([char]1)calistir -o +kart kart sor led 1`r$([char]1)calistir -o +kart kart sor yanki $([char]0x011F)$([char]0x00FC)$([char]0x015F)$([char]0x0130)$([char]0x0131) merhaba`r$([char]1)calistir -o +kart kart sor sessiz`r$([char]1)calistir -o +kart kart sor uzun`r$([char]1)calistir -o +kart kart dinle 3000 akis 300`r$([char]1)calistir -o +kart kart yaz sel 6000`r$([char]1)bekle 1500`r$([char]1)kart`r$([char]1)calistir -o +kart kart_sinama bos`r$([char]1)kart sor`r$([char]1)calistir +kart kart dinle 60000`r$([char]1)bekle 300`r$([char]1)calistir -o +kart kart sor ping`r$([char]1)calistir -o +kart kart_sinama mesgul`r$([char]1)kart`r$([char]1)oldur kart`r$([char]1)kart`r$([char]1)calistir -o +kart kart sor ping`r$([char]1)ps`r$([char]1)calistir -o +kart kart sohbet`r$([char]2)ping`r$([char]2)selam`r$([char]2).cik`r$([char]1)calistir -o +kart kart yaz bitti`r$([char]1)calistir -o +ag kart sor ping`r$([char]1)ps`rbitti`r" }
+    # Seri cizici: /prog/cizici karttan gelen "ad:deger" satirlarini kanal kanal cizer; sahte kart 115200 baud hizinda
+    # sinus ve kare dalga yollar. Ikinci kosu 900 ornekle halkayi sarar (son 600 gorunur) ve sabit y araligi kullanir.
+    @{ Ad = "cizici";    Test = "";          Bellek = "512M"; Sure = 180; SahteKart = "cizici"
+       QemuEk = @("-chardev", "socket,id=kart0,host=127.0.0.1,port=$kart_port,server=on,wait=off", "-serial", "chardev:kart0")
+       Bekle = @("cizici: kart izni yok; calistir +kart +ekran cizici ... ile baslatin", "cizici: ekran izni yok; calistir +kart +ekran cizici ... ile baslatin", "kullanim: cizici [-n adet] [-y alt:ust] [karta komut...]",
+                 "cizici: 400 ornek, 2 kanal (sin kare), atlanan 2, fazla 0, tasan 0, y -100..100", "cizici: 900 ornek, 2 kanal (sin kare), atlanan 2, fazla 0, tasan 0, y -200..200",
+                 "pencere 3: cizici 322,213 732x470 surec ", "cizici: bitti, cikis 3", "cizici +kart: bitti, cikis 2", "cizici +kart: bitti, cikis 3", "cizici +ekran +kart: olduruldu", "kart: 6 bayt gonderildi", "seri satiri: bitti", "NOT:Panik", "NOT:Sayfa hatasi")
+       EkranPiksel = @(@(422, 357, 64, 208, 240), @(447, 527, 64, 208, 240), @(437, 450, 64, 208, 240), @(412, 442, 240, 192, 64), @(417, 392, 240, 192, 64), @(417, 396, 240, 192, 64),
+                       @(430, 300, 24, 24, 40), @(1012, 300, 16, 16, 24), @(411, 442, 16, 16, 24), @(414, 250, 240, 192, 64), @(1011, 527, 64, 208, 240))
+       BekleSonra = {
+           $g = Join-Path $kok "build\test\sahte-kart.log"
+           $t = if (Test-Path $g) { Get-Content $g -Raw -Encoding UTF8 } else { "" }
+           $sm = Get-Content (Join-Path $kok "build\test\seri.log") -Raw
+           foreach ($c in @(@("kullanim: cizici", 2), @("cizici: kart izni yok", 1), @("cizici: ekran izni yok", 1))) {
+               if (([regex]::Matches($sm, [regex]::Escape($c[0]))).Count -ne $c[1]) { "$($c[0]) $($c[1]) kez olmali" }
+           }
+           if ($t -notmatch "sahte kart: 3/3 satir tamam") { "sahte kart: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|sahte kart:" }) -join " / ") }
+       }
+       SeriGirdi = "calistir -o cizici`r$([char]1)calistir -o +kart cizici -n 0 dalga 5`r$([char]1)calistir -o +kart cizici -y 5:5`r$([char]1)calistir -o +kart cizici dalga 10`r$([char]1)calistir +kart +ekran cizici -n 400 dalga 400`r$([char]1)bekle 6000`r$([char]1)pencere`r$([char]1)oldur cizici`r$([char]1)calistir +kart +ekran cizici -n 900 -y -200:200 dalga 900`r$([char]1)bekle 8000`r$([char]1)pencere`r$([char]1)ps`r$([char]1)calistir -o +kart kart yaz bitti`rbitti`r" }
     # TLS 1.3 istemcisi (https): host'taki tools/tls-sunucu.py 26 baglantiyi sirayla karsilar. Ilk dordu OpenSSL
     # (SNI, parmak izi yok / yanlis, 60 KB govde ve oturum biletleri), gerisi ham sunucu: parcali kayitlar ve dolgu,
     # KeyUpdate, CertificateRequest, bozuk imza / Finished / ServerHello / uzanti / sira, RSA ve suresi dolmus
@@ -1145,7 +1164,7 @@ $senaryolar = @(
            $b = & $bolum "scarletquartz /bin"
            if (-not $b -or $b -cnotmatch "ozet: \d+ dosya, 0 atlandi; 0 yuksek, 0 orta") { "/bin oz taramasi temiz degil" }
            $b = & $bolum "scarletquartz /prog"
-           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 27 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
+           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 28 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
            # Cikis kodu: bulgu 1, kullanim ve yol hatasi 2, temiz 0. Tarama sirasi ps listesinde.
            if ($seri -cnotmatch "rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 0\n") { "cikis kodlari yanlis" }
            # Terminalden gelen yol da yon karakterini tasiyamaz.
@@ -1741,10 +1760,10 @@ function TlsSunucu-Baslat([int]$port) {
 }
 
 # tools/sahte-kart.py: COM2'ye baglanan sahte ESP32; gunlugu build\test\sahte-kart.log.
-function SahteKart-Baslat {
+function SahteKart-Baslat([string]$sira) {
     $g = Join-Path $kok "build\test\sahte-kart.log"
     Remove-Item $g -ErrorAction SilentlyContinue
-    $p = Start-Process -FilePath python -ArgumentList "`"$(Join-Path $PSScriptRoot 'sahte-kart.py')`" $kart_port `"$g`"" -WindowStyle Hidden -PassThru
+    $p = Start-Process -FilePath python -ArgumentList "`"$(Join-Path $PSScriptRoot 'sahte-kart.py')`" $kart_port `"$g`" $sira" -WindowStyle Hidden -PassThru
     $p | Add-Member -MemberType ScriptMethod -Name Stop -Value { if (-not $this.HasExited) { $this.Kill() } }
     $p
 }
@@ -1895,7 +1914,7 @@ $turlar = foreach ($s in $senaryolar) {
             if ($s.Istemci) { $dinleyiciler += Istemci-Baslat $s.Istemci }
             if ($s.TlsIstemci) { $dinleyiciler += TlsIstemci-Baslat $s.TlsIstemci }
             if ($s.TlsSunucu) { $dinleyiciler += TlsSunucu-Baslat $s.TlsSunucu }
-            if ($s.SahteKart) { $dinleyiciler += SahteKart-Baslat }
+            if ($s.SahteKart) { $dinleyiciler += SahteKart-Baslat $(if ($s.SahteKart -is [string]) { $s.SahteKart } else { "kart" }) }
             if ($s.AirbladeIstemci) { $dinleyiciler += AirbladeIstemci-Baslat $s.AirbladeIstemci $(if ($s.AirbladeKip) { $s.AirbladeKip } else { "pano" }) }
             try {
                 $parola_eski = $env:RAIDEN_ROOT_PAROLA

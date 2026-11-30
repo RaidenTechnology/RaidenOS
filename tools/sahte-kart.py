@@ -1,13 +1,17 @@
 # Sahte ESP32: QEMU'nun ikinci seri portuna (COM2, TCP sunucu) baglanir ve satir
 # tabanli bir kart gibi cevap verir. Konuktaki /prog/kart'in gonderdigi satirlari
 # sirayla denetler; sonucu ikinci argumandaki gunluge yazar.
-#   python tools/sahte-kart.py <port> <gunluk>
+#   python tools/sahte-kart.py <port> <gunluk> [kart|cizici]
+import math
 import re
 import socket
 import sys
 import time
 
-BEKLENEN = ['ping', 'bilgi', 'led 1', 'yanki \u011f\u00fc\u015f\u0130\u0131 merhaba', 'sessiz', 'uzun', 'akis 300', 'sel 6000', 'ping', 'ping', 'selam', 'bitti']
+BEKLENEN = {
+    'kart': ['ping', 'bilgi', 'led 1', 'yanki \u011f\u00fc\u015f\u0130\u0131 merhaba', 'sessiz', 'uzun', 'akis 300', 'sel 6000', 'ping', 'ping', 'selam', 'bitti'],
+    'cizici': ['dalga 400', 'dalga 900', 'bitti'],
+}
 
 
 def baglan(port):
@@ -38,6 +42,23 @@ def cevap(s, satir, durum):
     elif satir.startswith('akis '):
         n = int(satir[5:])
         s.sendall(b''.join(b'deger %d\r\n' % i for i in range(n)))
+    elif satir.startswith('dalga '):
+        # Iki kanal: 50 orneklik sinus (genlik 100) ve 50 orneklik kare dalga (+-100);
+        # 100. ornekten once cozulemeyen, 200. ornekten once 256 bayti asan (kesilirse
+        # gecerli gorunen) birer satir araya girer. Gercek kart gibi 115200
+        # baud hizinda (~11.5 KB/s) gonderilir; konuktaki alim halkasi 4 KB.
+        parca = []
+        for i in range(int(satir[6:])):
+            if i == 100:
+                parca.append(b'gurultu ???\r\n')
+            if i == 200:
+                parca.append(b'sin:500 kare:500' + b' ' * 290 + b'\r\n')
+            kare = 100 if (i // 25) % 2 == 0 else -100
+            parca.append(b'sin:%d kare:%d\r\n' % (round(100 * math.sin(2 * math.pi * i / 50)), kare))
+        veri = b''.join(parca)
+        for k in range(0, len(veri), 256):
+            s.sendall(veri[k:k + 256])
+            time.sleep(256 / 11520)
     elif satir.startswith('sel '):
         s.sendall(b'x' * int(satir[4:]) + b'\n')
     elif satir == 'bitti':
@@ -48,6 +69,7 @@ def cevap(s, satir, durum):
 
 def main():
     port, gunluk = int(sys.argv[1]), sys.argv[2]
+    beklenen = BEKLENEN[sys.argv[3] if len(sys.argv) > 3 else 'kart']
     g = open(gunluk, 'w', encoding='utf-8')
 
     def kaydet(m):
@@ -79,8 +101,8 @@ def main():
                 kaydet('alindi: ' + satir)
                 cevap(s, satir, durum)
                 if satir == 'bitti':
-                    if alinan == BEKLENEN:
-                        kaydet('sahte kart: %d/%d satir tamam' % (len(alinan), len(BEKLENEN)))
+                    if alinan == beklenen:
+                        kaydet('sahte kart: %d/%d satir tamam' % (len(alinan), len(beklenen)))
                     else:
                         kaydet('HATA sira: %r' % alinan)
                     time.sleep(1)

@@ -109,6 +109,7 @@ void yardim()
     seri::yaz("  diller              yazilim dilleri; RaidenScript varsayilan ve on kurulu\n");
     seri::yaz("  kart                COM2'deki kart (ESP32): alinan, gonderilen, tasan\n");
     seri::yaz("  calistir +kart kart sor <metin> | yaz <metin> | dinle [ms [metin]] | -o ... sohbet  karta satir yollar, cevabi okur\n");
+    seri::yaz("  calistir +kart +ekran cizici [-n adet] [-y alt:ust] [komut]  karttan gelen ad:deger satirlarini cizer; bosluk dondurur, Esc kapatir\n");
     seri::yaz("  calistir [-o] [+ag] [+tara] [+yaz] [+yakala] [+sina] [+denetim] [+ekran] [+dinle] <program> [arg]  halka 3'te surec; izinler + ile verilir, -o on planda\n");
     seri::yaz("  rs [+ag] [+tara] [+yaz] [+yakala] [+sina] [dosya.rai]  RaidenScript: dosya yoksa etkilesimli; terminal ona gecer\n");
     seri::yaz("  ls cat hexdump mkdir rm yaz duzenle  /bin'deki RaidenScript araclari; yazan: +yaz rm /veri/a\n");
