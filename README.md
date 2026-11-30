@@ -365,7 +365,15 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 - **Taşı:** VM içinden host'a bağlı bir karta komut gönderilir
 
 ### Faz 4 — Uygulamalar
-- [ ] Elektronik: mantık analizörü görünümü
+- [x] Elektronik: mantık analizörü. `calistir +kart +ekran mantik [-n adet] [-k kanal] [-t <kanal>y|d] [-f hz] [komut]`:
+      karttan gelen onaltılık örnekleri (`3F`, `0x3F`; satırda boşluk ya da virgülle birden çok) 1-8 kanal
+      kare dalga olarak alt alta çizer. Tetik (`-t 5y` yükselen, `-t 5d` düşen kenar) gelene dek görüntü
+      canlı akar; tetikten önceki 60 örnek korunur, 540 örnek sonra yakalama kendiliğinden biter ve kart
+      bırakılır. Bozuk değer taşıyan satır bütünüyle atlanır. Özet her kanal için kenar sayısı, yüksek
+      oranı, yükselen kenarlardan periyot ve `-f` verilirse Hz / kHz / MHz frekans yazar; tek yazımla
+      gider, kabuk yankısıyla karışmaz. `mantik` senaryosu üç koşuyu (kenar üretmeyen tetik, satır
+      ortasında biten `-n`, satır ortasında biten tetikli yakalama) bağımsız Python modelinin sonucuyla ve
+      47 pikseli çizim modelinden hesaplanan renklerle denetler
 - [x] Elektronik: seri çizici. `calistir +kart +ekran cizici [-n adet] [-y alt:ust] [komut]`: karttan gelen
       `ad:deger` / `ad=deger` / düz sayı satırlarını (boşluk, virgül, sekme, `;` ayırır) 4 kanala dek renkli
       çizer; son 600 örnek görünür, y aralığı kendiliğinden ya da `-y` ile sabit. Çözülemeyen ve 256 baytı

@@ -521,6 +521,27 @@ $senaryolar = @(
            if ($t -notmatch "sahte kart: 3/3 satir tamam") { "sahte kart: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|sahte kart:" }) -join " / ") }
        }
        SeriGirdi = "calistir -o cizici`r$([char]1)calistir -o +kart cizici -n 0 dalga 5`r$([char]1)calistir -o +kart cizici -y 5:5`r$([char]1)calistir -o +kart cizici dalga 10`r$([char]1)calistir +kart +ekran cizici -n 400 dalga 400`r$([char]1)bekle 6000`r$([char]1)pencere`r$([char]1)oldur cizici`r$([char]1)calistir +kart +ekran cizici -n 900 -y -200:200 dalga 900`r$([char]1)bekle 8000`r$([char]1)pencere`r$([char]1)ps`r$([char]1)calistir -o +kart kart yaz bitti`rbitti`r" }
+    # Mantik analizoru: /prog/mantik karttan gelen onaltilik ornekleri (satir basina bir ya da birden cok) kanal kanal
+    # kare dalga olarak cizer. Uc kosu: hep yuksek D4 kenar uretmez, tetik gelmez (-n 50), serbest 598 ornek (-k 6, satir ortasinda), D5 yukselen kenar tetigi
+    # (60 ornek oncesi, 540 sonrasi; satir ortasinda biter, kart birakilir). Her kanal icin kenar, yuksek orani, periyot ve -f ile frekans.
+    @{ Ad = "mantik";    Test = "";          Bellek = "512M"; Sure = 180; SahteKart = "mantik"
+       QemuEk = @("-chardev", "socket,id=kart0,host=127.0.0.1,port=$kart_port,server=on,wait=off", "-serial", "chardev:kart0")
+       Bekle = @("mantik: kart izni yok; calistir +kart +ekran mantik ... ile baslatin", "mantik: ekran izni yok; calistir +kart +ekran mantik ... ile baslatin", "kullanim: mantik [-n adet] [-k kanal] [-t <kanal>y|d] [-f hz] [karta komut...]",
+                 "mantik: 50 ornek, 8 kanal, atlanan 0, tasan 0, tetik D4 yukselen gelmedi`nmantik: D0 kenar 4, yuksek %40, periyot 20 ornek, 50 Hz`nmantik: D1 kenar 2, yuksek %40`nmantik: D2 kenar 1, yuksek %20`nmantik: D3 kenar 1, yuksek %10`nmantik: D4 sabit 1`nmantik: D5 sabit 0`nmantik: D6 sabit 0`nmantik: D7 sabit 0`n",
+                 "mantik: 598 ornek, 6 kanal, atlanan 3, tasan 0, tetik yok`nmantik: D0 kenar 59, yuksek %49.8, periyot 20 ornek, 5 kHz`nmantik: D1 kenar 29, yuksek %49.8, periyot 40 ornek, 2.5 kHz`nmantik: D2 kenar 14, yuksek %46.8, periyot 80 ornek, 1.25 kHz`nmantik: D3 kenar 23, yuksek %10, periyot 50 ornek, 2 kHz`nmantik: D4 sabit 1`nmantik: D5 kenar 1, yuksek %49.4`n",
+                 "mantik: 842 ornek, 8 kanal, atlanan 3, tasan 0, tetik D5 yukselen, ornek 302`nmantik: D0 kenar 60, yuksek %50, periyot 20 ornek, 2 MHz`nmantik: D1 kenar 30, yuksek %50, periyot 40 ornek, 1 MHz`nmantik: D2 kenar 15, yuksek %47, periyot 80 ornek, 500 kHz`nmantik: D3 kenar 24, yuksek %10, periyot 50 ornek, 800 kHz`nmantik: D4 sabit 1`nmantik: D5 kenar 1, yuksek %90`nmantik: D6 sabit 0`nmantik: D7 sabit 0`n",
+                 "pencere 4: mantik 346,237 732x470 surec ", "mantik: bitti, cikis 3", "mantik +kart: bitti, cikis 2", "mantik +kart: bitti, cikis 3", "mantik +ekran +kart: olduruldu", "kart: 6 bayt gonderildi", "seri satiri: bitti", "NOT:Panik", "NOT:Sayfa hatasi")
+       EkranPiksel = @(@(451, 303, 240, 192, 64), @(455, 331, 240, 192, 64), @(454, 318, 240, 192, 64), @(451, 331, 24, 24, 40), @(455, 304, 24, 24, 40), @(464, 332, 240, 192, 64), @(454, 303, 240, 192, 64), @(451, 304, 240, 192, 64), @(495, 345, 64, 208, 240), @(488, 373, 64, 208, 240), @(494, 360, 64, 208, 240), @(495, 373, 24, 24, 40), @(488, 346, 24, 24, 40), @(494, 374, 64, 208, 240), @(514, 345, 64, 208, 240), @(495, 346, 64, 208, 240), @(555, 387, 240, 96, 160), @(525, 415, 240, 96, 160), @(554, 402, 240, 96, 160), @(555, 415, 24, 24, 40), @(525, 388, 24, 24, 40), @(554, 416, 240, 96, 160), @(594, 387, 240, 96, 160), @(555, 388, 240, 96, 160), @(595, 429, 96, 224, 112), @(562, 457, 96, 224, 112), @(594, 444, 96, 224, 112), @(595, 457, 24, 24, 40), @(562, 430, 24, 24, 40), @(594, 458, 96, 224, 112), @(599, 429, 96, 224, 112), @(595, 430, 96, 224, 112), @(599, 471, 240, 192, 64), @(599, 499, 24, 24, 40), @(599, 472, 240, 192, 64), @(666, 513, 64, 208, 240), @(666, 541, 24, 24, 40), @(666, 514, 64, 208, 240), @(673, 583, 240, 96, 160), @(673, 556, 24, 24, 40), @(710, 625, 96, 224, 112), @(710, 598, 24, 24, 40), @(496, 570, 240, 64, 64), @(496, 486, 240, 64, 64), @(743, 339, 48, 48, 74), @(1036, 461, 16, 16, 24), @(1035, 471, 240, 192, 64))
+       BekleSonra = {
+           $g = Join-Path $kok "build\test\sahte-kart.log"
+           $t = if (Test-Path $g) { Get-Content $g -Raw -Encoding UTF8 } else { "" }
+           $sm = Get-Content (Join-Path $kok "build\test\seri.log") -Raw
+           foreach ($c in @(@("kullanim: mantik", 2), @("mantik: kart izni yok", 1), @("mantik: ekran izni yok", 1))) {
+               if (([regex]::Matches($sm, [regex]::Escape($c[0]))).Count -ne $c[1]) { "$($c[0]) $($c[1]) kez olmali" }
+           }
+           if ($t -notmatch "sahte kart: 4/4 satir tamam") { "sahte kart: " + ((($t -split "`n") | Where-Object { $_ -match "HATA|sahte kart:" }) -join " / ") }
+       }
+       SeriGirdi = "calistir -o mantik`r$([char]1)calistir -o +kart mantik -k 9`r$([char]1)calistir -o +kart mantik -k 5 -t 5y`r$([char]1)calistir -o +kart mantik mantik 10`r$([char]1)calistir +kart +ekran mantik -n 50 -t 4y -f 1000 mantik 50`r$([char]1)bekle 3000`r$([char]1)oldur mantik`r$([char]1)calistir +kart +ekran mantik -n 598 -k 6 -f 100000 mantik 600`r$([char]1)bekle 4000`r$([char]1)oldur mantik`r$([char]1)calistir +kart +ekran mantik -t 5y -f 40000000 mantik 900`r$([char]1)bekle 5000`r$([char]1)pencere`r$([char]1)ps`r$([char]1)calistir -o +kart kart yaz bitti`rbitti`r" }
     # TLS 1.3 istemcisi (https): host'taki tools/tls-sunucu.py 26 baglantiyi sirayla karsilar. Ilk dordu OpenSSL
     # (SNI, parmak izi yok / yanlis, 60 KB govde ve oturum biletleri), gerisi ham sunucu: parcali kayitlar ve dolgu,
     # KeyUpdate, CertificateRequest, bozuk imza / Finished / ServerHello / uzanti / sira, RSA ve suresi dolmus
@@ -1164,7 +1185,7 @@ $senaryolar = @(
            $b = & $bolum "scarletquartz /bin"
            if (-not $b -or $b -cnotmatch "ozet: \d+ dosya, 0 atlandi; 0 yuksek, 0 orta") { "/bin oz taramasi temiz degil" }
            $b = & $bolum "scarletquartz /prog"
-           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 28 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
+           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 29 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
            # Cikis kodu: bulgu 1, kullanim ve yol hatasi 2, temiz 0. Tarama sirasi ps listesinde.
            if ($seri -cnotmatch "rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 0\n") { "cikis kodlari yanlis" }
            # Terminalden gelen yol da yon karakterini tasiyamaz.

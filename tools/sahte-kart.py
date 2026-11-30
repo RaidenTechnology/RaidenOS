@@ -1,7 +1,7 @@
 # Sahte ESP32: QEMU'nun ikinci seri portuna (COM2, TCP sunucu) baglanir ve satir
 # tabanli bir kart gibi cevap verir. Konuktaki /prog/kart'in gonderdigi satirlari
 # sirayla denetler; sonucu ikinci argumandaki gunluge yazar.
-#   python tools/sahte-kart.py <port> <gunluk> [kart|cizici]
+#   python tools/sahte-kart.py <port> <gunluk> [kart|cizici|mantik]
 import math
 import re
 import socket
@@ -11,6 +11,7 @@ import time
 BEKLENEN = {
     'kart': ['ping', 'bilgi', 'led 1', 'yanki \u011f\u00fc\u015f\u0130\u0131 merhaba', 'sessiz', 'uzun', 'akis 300', 'sel 6000', 'ping', 'ping', 'selam', 'bitti'],
     'cizici': ['dalga 400', 'dalga 900', 'bitti'],
+    'mantik': ['mantik 50', 'mantik 600', 'mantik 900', 'bitti'],
 }
 
 
@@ -55,6 +56,35 @@ def cevap(s, satir, durum):
                 parca.append(b'sin:500 kare:500' + b' ' * 290 + b'\r\n')
             kare = 100 if (i // 25) % 2 == 0 else -100
             parca.append(b'sin:%d kare:%d\r\n' % (round(100 * math.sin(2 * math.pi * i / 50)), kare))
+        veri = b''.join(parca)
+        for k in range(0, len(veri), 256):
+            s.sendall(veri[k:k + 256])
+            time.sleep(256 / 11520)
+    elif satir.startswith('mantik '):
+        # Mantik analizoru: D0-D2 ikili sayac (yarim periyot 10, 20, 40 ornek), D3 50 ornekte
+        # 5 ornek yuksek, D4 hep 1, D5 302. ornekte yukselir. Ilk 100 ornek satir basina bir
+        # (kucuk harf), sonrasi satir basina 5 (0x ve buyuk harf, bosluk ve virgul karisik). 50. ornekten once
+        # cozulemeyen, 150. ornekten once uc haneli deger tasiyan, 200. ornekten once 256
+        # bayti asan birer satir araya girer.
+        n = int(satir[7:])
+        deger = [(i // 10) % 2 | ((i // 20) % 2) << 1 | ((i // 40) % 2) << 2 | (i % 50 < 5) << 3 | 1 << 4 | (i >= 302) << 5 for i in range(n)]
+        parca = []
+        i = 0
+        while i < n:
+            if i == 50:
+                parca.append(b'gurultu ???\r\n')
+            if i == 150:
+                parca.append(b'3 1ff 1\r\n')
+            if i == 200:
+                parca.append(b'1 ' * 150 + b'\r\n')
+            if i < 100:
+                parca.append(b'%x\r\n' % deger[i])
+                i += 1
+                continue
+            bicim = b'0x%02X' if (i // 5) % 2 == 0 else b'%02x'
+            ayirac = b',' if (i // 5) % 3 == 0 else b' '
+            parca.append(ayirac.join(bicim % d for d in deger[i:i + 5]) + b'\r\n')
+            i += 5
         veri = b''.join(parca)
         for k in range(0, len(veri), 256):
             s.sendall(veri[k:k + 256])
