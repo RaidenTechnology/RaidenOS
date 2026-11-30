@@ -1,0 +1,245 @@
+import std.math
+include sys
+
+RAKAM = "0123456789"
+CARPAN = {"p": 0.000000000001, "n": 0.000000001, "u": 0.000001, "m": 0.001, "k": 1000.0, "M": 1000000.0, "G": 1000000000.0}
+BIRIMLER = ["", "V", "A", "F", "W", "R", "ohm", "Hz", "s", "H"]
+ONEK = ["p", "n", "u", "m", "", "k", "M", "G"]
+SERILER = {"e12": [1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2],
+           "e24": [1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0, 3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1]}
+OHM_AD = {"V": "V", "v": "V", "I": "I", "i": "I", "R": "R", "r": "R", "P": "P", "p": "P"}
+
+fn icinde(liste, aranan):
+    for oge in liste:
+        if oge == aranan:
+            return true
+    return false
+
+fn kullanim():
+    print("kullanim: devre ohm V=<v> I=<a> R=<ohm> P=<w>  (ikisini verin)")
+    print("          devre bolucu <vin> <r1> <r2> [yuk]")
+    print("          devre seri|paralel <r> <r>...")
+    print("          devre rc <r> <c>")
+    print("          devre led <vkaynak> <vled> <akim>")
+    print("          devre e12|e24 <deger>")
+    print("          degerler: 4k7, 2.2k, 100n, 10uF, 5V, 20mA (p n u m k M G; R ondalik: 4R7)")
+
+fn deger_coz(metin):
+    n = len(metin)
+    k = 0
+    sayi = ""
+    while k < n and (RAKAM.contains(metin[k]) or metin[k] == "."):
+        sayi = sayi + metin[k]
+        k = k + 1
+    if sayi == "" or sayi == "." or sayi.split(".").len() > 2:
+        throw Error("gecersiz deger: " + metin)
+    carp = 1.0
+    if k < n and ("pnumkMGR".contains(metin[k])):
+        harf = metin[k]
+        k = k + 1
+        kesir = ""
+        while k < n and RAKAM.contains(metin[k]):
+            kesir = kesir + metin[k]
+            k = k + 1
+        if kesir != "":
+            if sayi.contains("."):
+                throw Error("gecersiz deger: " + metin)
+            sayi = sayi + "." + kesir
+        if harf != "R":
+            carp = CARPAN[harf]
+    kalan = metin[k..n]
+    if not icinde(BIRIMLER, kalan):
+        throw Error("gecersiz deger: " + metin)
+    sonuc = float(sayi) * carp
+    if sonuc <= 0:
+        throw Error("deger sifirdan buyuk olmali: " + metin)
+    return sonuc
+
+fn basamakli(q, olcek, basamak):
+    tam = int(math.floor(q / olcek + 0.0000001))
+    kalan_q = int(q - tam * olcek + 0.5)
+    s = str(tam)
+    if kalan_q > 0:
+        ks = str(kalan_q)
+        while ks.len() < basamak:
+            ks = "0" + ks
+        while ks.endsWith("0"):
+            ks = ks[0..ks.len() - 1]
+        s = s + "." + ks
+    return s
+
+fn ondalik(x, basamak):
+    olcek = math.pow(10, basamak)
+    return basamakli(math.floor(x * olcek + 0.5), olcek, basamak)
+
+fn muh(x, birim):
+    if x == 0:
+        return "0 " + birim
+    o = 4
+    while x >= 1000.0 and o < 7:
+        x = x / 1000.0
+        o = o + 1
+    while x < 1.0 and o > 0:
+        x = x * 1000.0
+        o = o - 1
+    b = 3 if x < 10.0 else (2 if x < 100.0 else 1)
+    olcek = math.pow(10, b)
+    q = math.floor(x * olcek + 0.5)
+    if q >= 1000.0 * olcek and o < 7:
+        o = o + 1
+        q = 1.0
+        olcek = 1.0
+        b = 0
+    ek = ONEK[o] + birim
+    return basamakli(q, olcek, b) + (" " + ek if ek != "" else "")
+
+fn ohm_hesap(ar):
+    d = {}
+    for a in ar:
+        parca = a.split("=")
+        if parca.len() != 2 or not icinde(OHM_AD.keys(), parca[0]):
+            throw Error("ohm: V=, I=, R=, P= bekleniyor: " + a)
+        ad = OHM_AD[parca[0]]
+        if icinde(d.keys(), ad):
+            throw Error("ohm: " + ad + " iki kez verildi")
+        d[ad] = deger_coz(parca[1])
+    if d.keys().len() != 2:
+        throw Error("ohm: V, I, R, P'den tam iki tane verin")
+    v = d["V"] if icinde(d.keys(), "V") else nil
+    i = d["I"] if icinde(d.keys(), "I") else nil
+    r = d["R"] if icinde(d.keys(), "R") else nil
+    p = d["P"] if icinde(d.keys(), "P") else nil
+    if v != nil and i != nil:
+        r = v / i
+    elif v != nil and r != nil:
+        i = v / r
+    elif v != nil and p != nil:
+        i = p / v
+        r = v * v / p
+    elif i != nil and r != nil:
+        v = i * r
+    elif i != nil and p != nil:
+        v = p / i
+        r = p / (i * i)
+    else:
+        v = math.sqrt(p * r)
+        i = math.sqrt(p / r)
+    p = v * i
+    print("ohm: V " + muh(v, "V") + ", I " + muh(i, "A") + ", R " + muh(r, "ohm") + ", P " + muh(p, "W"))
+
+fn bolucu_hesap(ar):
+    if ar.len() != 3 and ar.len() != 4:
+        throw Error("bolucu: <vin> <r1> <r2> [yuk] bekleniyor")
+    vin = deger_coz(ar[0])
+    r1 = deger_coz(ar[1])
+    r2 = deger_coz(ar[2])
+    alt = r2
+    ek = ""
+    if ar.len() == 4:
+        yuk = deger_coz(ar[3])
+        alt = r2 * yuk / (r2 + yuk)
+        ek = " (" + muh(yuk, "ohm") + " yukle, R2||yuk " + muh(alt, "ohm") + ")"
+    akim = vin / (r1 + alt)
+    cikan = akim * alt
+    print("bolucu: Vout " + muh(cikan, "V") + ", oran " + ondalik(cikan / vin, 4) + ", akim " + muh(akim, "A") + ", R1'de " + muh(akim * akim * r1, "W") + ek)
+
+fn toplam_hesap(komut, ar):
+    if ar.len() < 2:
+        throw Error(komut + ": en az iki direnc bekleniyor")
+    t = 0.0
+    for a in ar:
+        x = deger_coz(a)
+        t = t + (x if komut == "seri" else 1.0 / x)
+    sonuc_r = t if komut == "seri" else 1.0 / t
+    print(komut + ": " + str(ar.len()) + " direnc, toplam " + muh(sonuc_r, "ohm"))
+
+fn rc_hesap(ar):
+    if ar.len() != 2:
+        throw Error("rc: <r> <c> bekleniyor")
+    r = deger_coz(ar[0])
+    c = deger_coz(ar[1])
+    tau = r * c
+    print("rc: tau " + muh(tau, "s") + ", kesim frekansi " + muh(1.0 / (2.0 * math.PI * tau), "Hz") + ", 5 tau " + muh(5.0 * tau, "s") + " (%99.3 dolma)")
+
+fn seri_bul(x, liste):
+    on = 1.0
+    while on * 10.0 <= x * 1.000000001:
+        on = on * 10.0
+    while on > x * 1.000000001:
+        on = on / 10.0
+    alt_d = liste[0] * on
+    ust_d = liste[0] * on * 10.0
+    for e in liste:
+        aday = e * on
+        if aday <= x * 1.000000001:
+            alt_d = aday
+    j = liste.len() - 1
+    while j >= 0:
+        aday = liste[j] * on
+        if aday >= x * 0.999999999:
+            ust_d = aday
+        j = j - 1
+    return [alt_d, ust_d]
+
+fn eseri_hesap(komut, ar):
+    if ar.len() != 1:
+        throw Error(komut + ": <deger> bekleniyor")
+    x = deger_coz(ar[0])
+    au = seri_bul(x, SERILER[komut])
+    yakin = au[0] if x / au[0] <= au[1] / x else au[1]
+    sapma = (yakin - x) / x * 100.0
+    isaret = "+" if sapma >= 0 else "-"
+    print(komut + ": " + muh(x, "") + " icin alt " + muh(au[0], "") + ", ust " + muh(au[1], "") + ", en yakin " + muh(yakin, "") + " (" + isaret + ondalik(math.abs(sapma), 1) + "%)")
+
+fn led_hesap(ar):
+    if ar.len() != 3:
+        throw Error("led: <vkaynak> <vled> <akim> bekleniyor")
+    vs = deger_coz(ar[0])
+    vf = deger_coz(ar[1])
+    hedef = deger_coz(ar[2])
+    if vs <= vf:
+        throw Error("led: kaynak gerilimi LED geriliminden buyuk olmali")
+    r = (vs - vf) / hedef
+    ust = seri_bul(r, SERILER["e12"])[1]
+    gercek = (vs - vf) / ust
+    guc = (vs - vf) * gercek
+    sinif = "> 2 W"
+    for g in [[0.125, "1/8 W"], [0.25, "1/4 W"], [0.5, "1/2 W"], [1.0, "1 W"], [2.0, "2 W"]]:
+        if sinif == "> 2 W" and guc * 2.0 <= g[0]:
+            sinif = g[1]
+    print("led: R " + muh(r, "ohm") + "; E12 " + muh(ust, "ohm") + " ile " + muh(gercek, "A") + ", direncte " + muh(guc, "W") + " (en az " + sinif + ")")
+
+fn komut_calistir(komut, ar):
+    try:
+        if komut == "ohm":
+            ohm_hesap(ar)
+        elif komut == "bolucu":
+            bolucu_hesap(ar)
+        elif komut == "seri" or komut == "paralel":
+            toplam_hesap(komut, ar)
+        elif komut == "rc":
+            rc_hesap(ar)
+        elif komut == "led":
+            led_hesap(ar)
+        elif komut == "e12" or komut == "e24":
+            eseri_hesap(komut, ar)
+        else:
+            kullanim()
+            return 2
+    catch e:
+        print("devre: " + e.message)
+        return 1
+    return 0
+
+fn ana():
+    if sys.argc() == 0:
+        kullanim()
+        return 2
+    ar = []
+    j = 1
+    while j < sys.argc():
+        ar.push(sys.arg(j))
+        j = j + 1
+    return komut_calistir(sys.arg(0), ar)
+
+sys.cik(ana())

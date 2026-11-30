@@ -365,7 +365,11 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 - **Taşı:** VM içinden host'a bağlı bir karta komut gönderilir
 
 ### Faz 4 — Uygulamalar
-- [ ] Elektronik: seri osiloskop/çizici, mantık analizörü görünümü, devre hesapları
+- [ ] Elektronik: seri osiloskop/çizici, mantık analizörü görünümü
+- [x] Elektronik: devre hesapları. `/bin/devre.rai` (RaidenScript): `ohm` (V, I, R, P'den ikisi),
+      `bolucu` (isteğe bağlı yükle), `seri` / `paralel`, `rc` (tau, kesim frekansı), `led` (E12 üst
+      değer, akım, direnç gücü ve sınıfı), `e12` / `e24` (alt, üst, en yakın, sapma). Değerler SI önekli
+      (`4k7`, `100n`, `20mA`, `4R7`); sonuç 4 anlamlı basamak ve mühendislik önekiyle yazılır
 - [x] Dosya inceleme: `sha256`, `strings` (Türkçe metni de bulur), `entropi`, `elf` (segmentler,
       yazılabilir + çalıştırılabilir uyarısı). Özet, entropi ve segmentler `guvenlik` senaryosunda
       `Get-FileHash`, `llvm-strings`, `llvm-readobj` ile karşılaştırılır

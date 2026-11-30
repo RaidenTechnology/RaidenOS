@@ -113,6 +113,7 @@ void yardim()
     seri::yaz("  rs [+ag] [+tara] [+yaz] [+yakala] [+sina] [dosya.rai]  RaidenScript: dosya yoksa etkilesimli; terminal ona gecer\n");
     seri::yaz("  ls cat hexdump mkdir rm yaz duzenle  /bin'deki RaidenScript araclari; yazan: +yaz rm /veri/a\n");
     seri::yaz("  sha256 strings entropi elf  dosya inceleme; programlar /prog altinda\n");
+    seri::yaz("  devre ohm|bolucu|seri|paralel|rc|led|e12|e24 ...  devre hesaplari; 4k7, 100n, 20mA gibi degerler\n");
     seri::yaz("  scarletquartz [yol]         root: yolu okuyarak acik arar, yerini raporlar\n");
     seri::yaz("  airblade            root: AirBlade penceresi (telefonla eslesme, dosya aktarimi); aciksa one gelir\n");
     seri::yaz("  +denetim midas <yol>        root: kalici denetim kaydinda bu yolun izlerini raporlar\n");
