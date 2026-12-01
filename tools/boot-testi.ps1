@@ -125,13 +125,32 @@ function Seriye-Gonder([string]$metin) {
     $gorulen = & $istem
     $hizli = $false
     $mon = $null
+    $metin_bekle = $null
+    $isaret = 0
+    $boy = { $f = Get-Item $seri -ErrorAction SilentlyContinue; if ($f) { $f.Length } else { 0 } }
     foreach ($b in [Text.Encoding]::UTF8.GetBytes($metin)) {
         if ($b -eq 6) {    # iki [char]6 arası QEMU monitör komutudur: seri satırların arasına fare olayı girer
             if ($null -eq $mon) { $mon = New-Object System.Collections.Generic.List[byte] }
-            else { Monitor ([Text.Encoding]::UTF8.GetString($mon.ToArray())); $mon = $null }
+            else { $isaret = & $boy; Monitor ([Text.Encoding]::UTF8.GetString($mon.ToArray())); $mon = $null }
             continue
         }
         if ($null -ne $mon) { $mon.Add($b); continue }
+        if ($b -eq 7) {    # iki [char]7 arasi metin: son gonderimden sonra seride gorunene dek bekle (en cok 60 s)
+            if ($null -eq $metin_bekle) { $metin_bekle = New-Object System.Collections.Generic.List[byte]; continue }
+            $aranan = [Text.Encoding]::UTF8.GetString($metin_bekle.ToArray()); $metin_bekle = $null
+            $son = (Get-Date).AddSeconds(60)
+            while ((Get-Date) -lt $son) {
+                $okunan = ""
+                try {
+                    $fs = [IO.File]::Open($seri, "Open", "Read", "ReadWrite")
+                    try { if ($fs.Length -gt $isaret) { $parca = New-Object byte[] ($fs.Length - $isaret); [void]$fs.Seek($isaret, "Begin"); $n = $fs.Read($parca, 0, $parca.Length); $okunan = [Text.Encoding]::UTF8.GetString($parca, 0, $n) } } finally { $fs.Close() }
+                } catch {}
+                if ($okunan.Contains($aranan)) { break }
+                & $bosalt; Start-Sleep -Milliseconds 50
+            }
+            continue
+        }
+        if ($null -ne $metin_bekle) { $metin_bekle.Add($b); continue }
         if ($b -eq 5) {    # yapıştırma: aradaki baytlar beklemesiz gider
             $hizli = -not $hizli
             continue
@@ -149,6 +168,7 @@ function Seriye-Gonder([string]$metin) {
             while ($saat.ElapsedMilliseconds -lt 2000) { & $bosalt; Start-Sleep -Milliseconds 20 }
             continue
         }
+        $isaret = & $boy
         $akis.WriteByte($b); $akis.Flush()
         & $bosalt
         if (-not $hizli) { Start-Sleep -Milliseconds 20 }
