@@ -1192,9 +1192,9 @@ uint64_t sina_cagrisi(Surec& s, uint64_t istek_adres, uint64_t sonuc_adres)
         while (arg_tampon[i]) i++;
     }
     const SinamaGirdisi sg{s.kok, girdi, static_cast<uint32_t>(istek.girdi_boy), 0};
-    const uint64_t bas = zaman::ms();
     const uint64_t k = baslat_ic(program, true, 0, adet, arg, &sg);
     if (!k) return hata(abi::HATA_MESGUL);
+    const uint64_t bas = zaman::ms();
     denetim::kaydet(denetim::Olay::Sinama, s.kimlik, s.ad, 0, 0, yol, static_cast<uint32_t>(istek.yol_boy));
     bool asim = false, kesildi = false;
     for (;;) {

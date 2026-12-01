@@ -46,6 +46,13 @@ static_assert(sizeof(Buyuk) <= BASLIK);
 Dilim* siniflar[SINIF_SAYISI];
 uint64_t sanal_ust = TABAN;
 uint64_t sayfa_sayaci = 0;
+constexpr int ARALIK_AZAMI = 512;
+struct Aralik {
+    uint64_t bas, boy;
+};
+Aralik bos_aralik[ARALIK_AZAMI];
+int aralik_adet = 0;
+uint64_t kayip_sanal = 0;
 [[noreturn]] void bozuk(const void* p, const char* neden)
 {
     seri::yaz("obek: ");
@@ -55,13 +62,57 @@ uint64_t sayfa_sayaci = 0;
     seri::yaz("\n");
     cokme::panik("obek: bellek hatasi yakalandi");
 }
+uint64_t yuvarla(uint64_t boyut) { return (boyut + DILIM - 1) & ~(DILIM - 1); }
 uint64_t sanal_ayir(uint64_t boyut)
 {
-    const uint64_t yuvarlak = (boyut + DILIM - 1) & ~(DILIM - 1);
+    const uint64_t yuvarlak = yuvarla(boyut);
+    for (int i = 0; i < aralik_adet; i++) {
+        Aralik& r = bos_aralik[i];
+        if (r.boy < yuvarlak) continue;
+        const uint64_t a = r.bas;
+        r.bas += yuvarlak;
+        r.boy -= yuvarlak;
+        if (!r.boy) {
+            for (int j = i; j + 1 < aralik_adet; j++) bos_aralik[j] = bos_aralik[j + 1];
+            aralik_adet--;
+        }
+        return a;
+    }
     if (yuvarlak > SON - sanal_ust) return 0;
     const uint64_t a = sanal_ust;
     sanal_ust += yuvarlak;
     return a;
+}
+void sanal_birak(uint64_t a, uint64_t boyut)
+{
+    const uint64_t yuvarlak = yuvarla(boyut);
+    if (a + yuvarlak == sanal_ust) {
+        sanal_ust = a;
+        if (aralik_adet && bos_aralik[aralik_adet - 1].bas + bos_aralik[aralik_adet - 1].boy == sanal_ust)
+            sanal_ust = bos_aralik[--aralik_adet].bas;
+        return;
+    }
+    int i = 0;
+    while (i < aralik_adet && bos_aralik[i].bas < a) i++;
+    const bool sol = i > 0 && bos_aralik[i - 1].bas + bos_aralik[i - 1].boy == a;
+    const bool sag = i < aralik_adet && a + yuvarlak == bos_aralik[i].bas;
+    if (sol && sag) {
+        bos_aralik[i - 1].boy += yuvarlak + bos_aralik[i].boy;
+        for (int j = i; j + 1 < aralik_adet; j++) bos_aralik[j] = bos_aralik[j + 1];
+        aralik_adet--;
+    } else if (sol) {
+        bos_aralik[i - 1].boy += yuvarlak;
+    } else if (sag) {
+        bos_aralik[i].bas = a;
+        bos_aralik[i].boy += yuvarlak;
+    } else if (aralik_adet == ARALIK_AZAMI) {
+        kayip_sanal += yuvarlak;
+        return;
+    } else {
+        for (int j = aralik_adet; j > i; j--) bos_aralik[j] = bos_aralik[j - 1];
+        bos_aralik[i] = {a, yuvarlak};
+        aralik_adet++;
+    }
 }
 void sayfalari_kaldir(uint64_t sanal, uint64_t sayfa)
 {
@@ -102,7 +153,11 @@ uint8_t* ilk_nesne(Dilim* d) { return reinterpret_cast<uint8_t*>(d) + BASLIK; }
 Dilim* dilim_olustur(int sinif)
 {
     const uint64_t a = sanal_ayir(DILIM);
-    if (!a || !sayfalari_esle(a, DILIM / SAYFA)) return nullptr;
+    if (!a) return nullptr;
+    if (!sayfalari_esle(a, DILIM / SAYFA)) {
+        sanal_birak(a, DILIM);
+        return nullptr;
+    }
     auto* d = reinterpret_cast<Dilim*>(a);
     memset(d, 0, BASLIK);
     d->imza = IMZA_DILIM;
@@ -143,7 +198,11 @@ void* buyuk_ayir(size_t boyut)
 {
     const uint64_t sayfa = (boyut + BASLIK + SAYFA - 1) / SAYFA;
     const uint64_t a = sanal_ayir(sayfa * SAYFA + DILIM);
-    if (!a || !sayfalari_esle(a, sayfa)) return nullptr;
+    if (!a) return nullptr;
+    if (!sayfalari_esle(a, sayfa)) {
+        sanal_birak(a, sayfa * SAYFA + DILIM);
+        return nullptr;
+    }
     auto* b = reinterpret_cast<Buyuk*>(a);
     b->imza = IMZA_BUYUK;
     b->sayfa = sayfa;
@@ -177,6 +236,7 @@ void birak(void* p)
         buyuk->imza = IMZA_OLU;
         sayfalari_kaldir(taban, sayfa);
         sayfa_sayaci -= sayfa;
+        sanal_birak(taban, sayfa * SAYFA + DILIM);
         return;
     }
     auto* d = reinterpret_cast<Dilim*>(taban);
@@ -196,6 +256,7 @@ void birak(void* p)
         d->imza = IMZA_OLU;
         sayfalari_kaldir(taban, DILIM / SAYFA);
         sayfa_sayaci -= DILIM / SAYFA;
+        sanal_birak(taban, DILIM);
     }
 }
 uint64_t eslenen_sayfa() { return sayfa_sayaci; }
@@ -207,6 +268,8 @@ void oz_sinama()
     const uint64_t bos_once = pmm::bos_sayfa();
     const uint64_t tablo_once = vmm::tablo_sayisi();
     const uint64_t sayfa_once = sayfa_sayaci;
+    const uint64_t ust_once = sanal_ust, kayip_once = kayip_sanal;
+    const int aralik_once = aralik_adet;
     uint64_t durum = 0x2545F4914F6CDD1D;
     auto rastgele = [&]() {
         durum ^= durum << 13;
@@ -234,6 +297,20 @@ void oz_sinama()
     if (reinterpret_cast<uint64_t>(dizi) < TABAN) cokme::panik("obek oz sinama: new obekten gelmedi");
     for (int i = 0; i < 512; i++) dizi[i] = static_cast<uint64_t>(i);
     delete[] dizi;
+    void* tut = ayir(64);
+    void* ilk = ayir(100000);
+    void* ara = ayir(20000);
+    birak(ilk);
+    void* ikinci = ayir(100000);
+    if (ikinci != ilk) cokme::panik("obek oz sinama: birakilan sanal aralik yeniden kullanilmadi");
+    birak(ikinci);
+    void* ucuncu = ayir(90000);
+    if (ucuncu != ilk) cokme::panik("obek oz sinama: birakilan sanal aralik yeniden kullanilmadi");
+    birak(ucuncu);
+    birak(ara);
+    birak(tut);
+    if (sanal_ust != ust_once || aralik_adet != aralik_once || kayip_sanal != kayip_once)
+        cokme::panik("obek oz sinama: sanal adres alani geri donmedi");
     if (sayfa_sayaci != sayfa_once) cokme::panik("obek oz sinama: sayfa sizintisi");
     const uint64_t yeni_tablo = vmm::tablo_sayisi() - tablo_once;
     if (pmm::bos_sayfa() + yeni_tablo != bos_once) cokme::panik("obek oz sinama: pmm'e eksik sayfa dondu");
@@ -245,7 +322,7 @@ void oz_sinama()
     seri::yaz_sayi(en_buyuk);
     seri::yaz(" bayt) ortusmeden ayrildi; hepsi geri dondu, ");
     seri::yaz_sayi(yeni_tablo);
-    seri::yaz(" yeni sayfa tablosu.\n");
+    seri::yaz(" yeni sayfa tablosu; sanal adres alani yeniden kullanildi ve geri dondu.\n");
 }
 
 }

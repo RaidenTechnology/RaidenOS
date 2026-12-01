@@ -86,7 +86,14 @@ Her faz, **QEMU'da otomatik doğrulanabilen** bir kilometre taşıyla biter.
 - [x] Çekirdek öbeği (heap): 16–2048 bayt boy sınıfları + sayfa tabanlı büyük
       nesneler, `new`/`delete` bağlı. Çift bırakma, use-after-free (zehir
       denetimi) ve büyük nesne taşması yakalanır (`-Test obekcift|obekuaf|obektasma`)
-- [ ] Bitmap → buddy ayırıcı; öbek sanal adreslerinin yeniden kullanımı
+- [x] Buddy ayırıcı: 0-10 derece (4 KB - 4 MB) bloklar, `pmm::ayir(derece)`; sayfa başına bir
+      durum baytı (RAM, boş blok başı, verilmiş blok başı, derece), boş listeler boş sayfaların
+      içinde. Eş blok `s ^ (1 << k)` ile bulunur, bırakılınca yukarı doğru birleşir. 4 GiB altı
+      ve üstü iki bölge, önce alt bölge verilir. Öz sınama her dereceden blok ayırır (hizalı,
+      örtüşmesiz), sonra tüm RAM'i tek tek ayırıp bırakır ve listelerin ilk hâline döndüğünü
+      denetler. Bloklar ilk kurulumda en düşük adres başta olacak şekilde dizilir. Öbeğin sanal adresleri de
+      geri dönüyor: sıralı boş aralık tablosu, ilk uyan, komşularla birleşme, tepedeki aralık bırakılınca üst
+      sınır iner
 - [x] Yerel APIC + 1000 Hz periyodik tik; 8259 PIC kapalı. APIC sayacı ve TSC
       PIT'e karşı ölçülür, süre TSC'den (QEMU/TCG tik kaybediyor). Kesme
       içi çökmede yığın izi kesilen koda uzanır (`-Test kesmepanik|kesmeyok`)

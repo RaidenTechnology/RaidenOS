@@ -23,23 +23,82 @@ enum : uint32_t {
     EFI_CONVENTIONAL        = 7,
     EFI_ACPI_RECLAIM        = 9,
 };
-uint64_t bitmap_fiz = 0;
+constexpr uint8_t RAM = 0x80, BOS_BAS = 0x40, VERILDI = 0x20, DERECE = 0x0F;
+constexpr uint64_t YOK = ~0ULL;
+constexpr int BOLGE = 2;
+struct Dugum {
+    uint64_t sonraki, onceki;
+};
+uint64_t durum_fiz = 0;
+uint64_t durum_bas = 0, durum_son = 0;
 uint64_t sayfa_sayisi = 0;
-uint64_t sozcuk_sayisi = 0;
 uint64_t bos = 0;
 uint64_t yonetilen = 0;
-uint64_t ipucu = 0;
-uint64_t* dolu() { return vmm::fiz<uint64_t>(bitmap_fiz); }
-uint64_t* ram() { return dolu() + sozcuk_sayisi; }
-bool bit(const uint64_t* harita, uint64_t s) { return (harita[s / 64] >> (s % 64)) & 1; }
-void bit_ac(uint64_t* harita, uint64_t s) { harita[s / 64] |= 1ULL << (s % 64); }
-void bit_kapa(uint64_t* harita, uint64_t s) { harita[s / 64] &= ~(1ULL << (s % 64)); }
+uint64_t liste_bas[BOLGE][AZAMI_DERECE + 1];
+uint64_t adet[BOLGE][AZAMI_DERECE + 1];
+uint8_t* durum() { return vmm::fiz<uint8_t>(durum_fiz); }
+Dugum* dugum(uint64_t s) { return vmm::fiz<Dugum>(s * SAYFA); }
+int bolge(uint64_t s) { return s >= DORT_GB / SAYFA; }
+void liste_ekle(uint64_t s, unsigned k)
+{
+    const int b = bolge(s);
+    Dugum* d = dugum(s);
+    d->onceki = YOK;
+    d->sonraki = liste_bas[b][k];
+    if (liste_bas[b][k] != YOK) dugum(liste_bas[b][k])->onceki = s;
+    liste_bas[b][k] = s;
+    adet[b][k]++;
+    durum()[s] = static_cast<uint8_t>(RAM | BOS_BAS | k);
+}
+void liste_cikar(uint64_t s, unsigned k)
+{
+    const int b = bolge(s);
+    Dugum* d = dugum(s);
+    if (d->onceki != YOK) dugum(d->onceki)->sonraki = d->sonraki;
+    else liste_bas[b][k] = d->sonraki;
+    if (d->sonraki != YOK) dugum(d->sonraki)->onceki = d->onceki;
+    adet[b][k]--;
+    durum()[s] = RAM;
+}
+void blok_birak(uint64_t s, unsigned k)
+{
+    while (k < AZAMI_DERECE) {
+        const uint64_t es = s ^ (1ULL << k);
+        if (es >= sayfa_sayisi || durum()[es] != (RAM | BOS_BAS | k)) break;
+        liste_cikar(es, k);
+        s &= ~(1ULL << k);
+        k++;
+    }
+    liste_ekle(s, k);
+}
+uint64_t parca_ekle(uint64_t s, uint64_t e)
+{
+    if (s >= e) return 0;
+    for (uint64_t x = s; x < e; x++) durum()[x] = RAM;
+    const uint64_t n = e - s;
+    while (e > s) {
+        unsigned k = 0;
+        while (k < AZAMI_DERECE && !(e & ((2ULL << k) - 1)) && e - s >= (2ULL << k)) k++;
+        e -= 1ULL << k;
+        blok_birak(e, k);
+    }
+    return n;
+}
 template <typename F>
 void kayitlari_gez(const BootInfo& bi, F islev)
 {
     const auto* bayt = vmm::fiz<const uint8_t>(bi.bellek_haritasi);
     for (uint64_t ofs = 0; ofs < bi.harita_boyutu; ofs += bi.kayit_boyutu)
         islev(*reinterpret_cast<const BootBellekKaydi*>(bayt + ofs));
+}
+template <typename F>
+void kayitlari_ters_gez(const BootInfo& bi, F islev)
+{
+    const auto* bayt = vmm::fiz<const uint8_t>(bi.bellek_haritasi);
+    for (uint64_t ofs = bi.harita_boyutu / bi.kayit_boyutu * bi.kayit_boyutu; ofs;) {
+        ofs -= bi.kayit_boyutu;
+        islev(*reinterpret_cast<const BootBellekKaydi*>(bayt + ofs));
+    }
 }
 bool kirp(const BootBellekKaydi& k, uint64_t alt, uint64_t ust, uint64_t& bas, uint64_t& son)
 {
@@ -52,14 +111,12 @@ bool kirp(const BootBellekKaydi& k, uint64_t alt, uint64_t ust, uint64_t& bas, u
 uint64_t pencereyi_ac(const BootInfo& bi, uint64_t alt, uint64_t ust)
 {
     uint64_t eklenen = 0;
-    kayitlari_gez(bi, [&](const BootBellekKaydi& k) {
-        uint64_t bas, son;
-        if (!kullanilabilir_mi(k.tip) || !kirp(k, alt, ust, bas, son)) return;
-        for (uint64_t a = bas; a < son; a += SAYFA) {
-            bit_kapa(dolu(), a / SAYFA);
-            bit_ac(ram(), a / SAYFA);
-            eklenen++;
-        }
+    kayitlari_ters_gez(bi, [&](const BootBellekKaydi& k) {
+        uint64_t b, s;
+        if (!kullanilabilir_mi(k.tip) || !kirp(k, alt, ust, b, s)) return;
+        const uint64_t ps = b / SAYFA, pe = s / SAYFA;
+        eklenen += parca_ekle(ps > durum_son ? ps : durum_son, pe);
+        eklenen += parca_ekle(ps, pe < durum_bas ? pe : durum_bas);
     });
     bos += eklenen;
     yonetilen += eklenen;
@@ -69,6 +126,22 @@ void mb_yaz(uint64_t sayfa)
 {
     seri::yaz_sayi(sayfa * SAYFA / (1024 * 1024));
     seri::yaz(" MB");
+}
+uint64_t listeleri_say()
+{
+    uint64_t toplam = 0;
+    for (int b = 0; b < BOLGE; b++)
+        for (unsigned k = 0; k <= AZAMI_DERECE; k++) {
+            uint64_t n = 0;
+            for (uint64_t s = liste_bas[b][k]; s != YOK; s = dugum(s)->sonraki) {
+                if (durum()[s] != (RAM | BOS_BAS | k) || bolge(s) != b || (s & ((1ULL << k) - 1)))
+                    cokme::panik("pmm: buddy listesinde bozuk dugum");
+                n++;
+            }
+            if (n != adet[b][k]) cokme::panik("pmm: buddy liste sayaci uyusmuyor");
+            toplam += n << k;
+        }
+    return toplam;
 }
 
 constexpr int AZAMI_TABLO = 1024;
@@ -116,32 +189,35 @@ void kur(const BootInfo& bi)
 {
     uint64_t en_yuksek = 0;
     kayitlari_gez(bi, [&](const BootBellekKaydi& k) {
-        uint64_t bas, son;
-        if (kullanilabilir_mi(k.tip) && kirp(k, 0, ~0ULL, bas, son) && son > en_yuksek) en_yuksek = son;
+        uint64_t b, s;
+        if (kullanilabilir_mi(k.tip) && kirp(k, 0, ~0ULL, b, s) && s > en_yuksek) en_yuksek = s;
     });
     if (en_yuksek == 0) cokme::panik("pmm: kullanilabilir bellek yok");
     sayfa_sayisi = en_yuksek / SAYFA;
-    sozcuk_sayisi = (sayfa_sayisi + 63) / 64;
-    const uint64_t bitmap_bayt = sozcuk_sayisi * 8;
-    const uint64_t gereken_sayfa = (2 * bitmap_bayt + SAYFA - 1) / SAYFA;
+    const uint64_t gereken_sayfa = (sayfa_sayisi + SAYFA - 1) / SAYFA;
     uint64_t yer = 0;
     kayitlari_gez(bi, [&](const BootBellekKaydi& k) {
-        uint64_t bas, son;
-        if (yer || !kullanilabilir_mi(k.tip) || !kirp(k, 0, DORT_GB, bas, son)) return;
-        if ((son - bas) / SAYFA >= gereken_sayfa) yer = bas;
+        uint64_t b, s;
+        if (yer || !kullanilabilir_mi(k.tip) || !kirp(k, 0, DORT_GB, b, s)) return;
+        if ((s - b) / SAYFA >= gereken_sayfa) yer = b;
     });
-    if (!yer) cokme::panik("pmm: bitmap icin yer yok");
-    bitmap_fiz = yer;
-    memset(dolu(), 0xFF, bitmap_bayt);
-    memset(ram(), 0x00, bitmap_bayt);
+    if (!yer) cokme::panik("pmm: durum dizisi icin yer yok");
+    durum_fiz = yer;
+    durum_bas = yer / SAYFA;
+    durum_son = durum_bas + gereken_sayfa;
+    memset(durum(), 0, sayfa_sayisi);
+    for (int b = 0; b < BOLGE; b++)
+        for (unsigned k = 0; k <= AZAMI_DERECE; k++) {
+            liste_bas[b][k] = YOK;
+            adet[b][k] = 0;
+        }
     pencereyi_ac(bi, 0, DORT_GB);
-    for (uint64_t i = 0; i < gereken_sayfa; i++) bit_ac(dolu(), yer / SAYFA + i);
-    bos -= gereken_sayfa;
-    yonetilen -= gereken_sayfa;
     seri::yaz("Fiziksel bellek: ");
     mb_yaz(bos);
-    seri::yaz(" bos (bitmap ");
-    seri::yaz_sayi(2 * bitmap_bayt / 1024);
+    seri::yaz(" bos (buddy 0-");
+    seri::yaz_sayi(AZAMI_DERECE);
+    seri::yaz(" derece, durum dizisi ");
+    seri::yaz_sayi(gereken_sayfa * SAYFA / 1024);
     seri::yaz(" KB @ ");
     seri::yaz_hex(yer);
     seri::yaz(")\n");
@@ -157,61 +233,61 @@ void ust_bellegi_ekle(const BootInfo& bi)
     mb_yaz(bos);
     seri::yaz(" bos\n");
 }
-uint64_t ayir()
+uint64_t ayir(unsigned derece)
 {
-    kilit::KilitliBolge bolge(kilidi);
-    uint64_t* d = dolu();
-    for (uint64_t i = 0; i < sozcuk_sayisi; i++) {
-        uint64_t s = (ipucu + i) % sozcuk_sayisi;
-        if (d[s] == ~0ULL) continue;
-        uint64_t sayfa = s * 64 + static_cast<uint64_t>(__builtin_ctzll(~d[s]));
-        if (sayfa >= sayfa_sayisi) continue;
-        bit_ac(d, sayfa);
-        bos--;
-        ipucu = s;
-        return sayfa * SAYFA;
+    if (derece > AZAMI_DERECE) return 0;
+    kilit::KilitliBolge bolge_(kilidi);
+    for (int b = 0; b < BOLGE; b++) {
+        unsigned j = derece;
+        while (j <= AZAMI_DERECE && liste_bas[b][j] == YOK) j++;
+        if (j > AZAMI_DERECE) continue;
+        const uint64_t s = liste_bas[b][j];
+        liste_cikar(s, j);
+        while (j > derece) {
+            j--;
+            liste_ekle(s + (1ULL << j), j);
+        }
+        durum()[s] = static_cast<uint8_t>(RAM | VERILDI | derece);
+        bos -= 1ULL << derece;
+        return s * SAYFA;
     }
     return 0;
 }
 void birak(uint64_t fiziksel)
 {
-    kilit::KilitliBolge bolge(kilidi);
+    kilit::KilitliBolge bolge_(kilidi);
     if (fiziksel % SAYFA) cokme::panik("pmm: hizasiz adres birakildi");
-    uint64_t sayfa = fiziksel / SAYFA;
-    if (sayfa >= sayfa_sayisi || !bit(ram(), sayfa)) cokme::panik("pmm: RAM olmayan sayfa birakildi");
-    if (!bit(dolu(), sayfa)) cokme::panik("pmm: cift birakma");
-    bit_kapa(dolu(), sayfa);
-    bos++;
-    if (sayfa / 64 < ipucu) ipucu = sayfa / 64;
+    const uint64_t s = fiziksel / SAYFA;
+    if (s >= sayfa_sayisi || !(durum()[s] & RAM)) cokme::panik("pmm: RAM olmayan sayfa birakildi");
+    const uint8_t d = durum()[s];
+    if (!(d & VERILDI)) cokme::panik("pmm: cift birakma ya da blok ortasi birakildi");
+    const unsigned k = d & DERECE;
+    durum()[s] = RAM;
+    bos += 1ULL << k;
+    blok_birak(s, k);
 }
 void acpi_geri_kazan(const BootInfo& bi)
 {
-    kilit::KilitliBolge bolge(kilidi);
+    kilit::KilitliBolge bolge_(kilidi);
     uint64_t eklenen = 0, atlanan = 0, bolgeler = 0;
     kayitlari_gez(bi, [&](const BootBellekKaydi& k) {
-        uint64_t bas, son;
-        if (k.tip != EFI_ACPI_RECLAIM || !kirp(k, 0, ~0ULL, bas, son)) return;
+        uint64_t b, son;
+        if (k.tip != EFI_ACPI_RECLAIM || !kirp(k, 0, ~0ULL, b, son)) return;
         bolgeler++;
-        for (uint64_t a = bas; a < son; a += SAYFA) {
+        for (uint64_t a = b; a < son; a += SAYFA) {
             const uint64_t s = a / SAYFA;
-            if (s >= sayfa_sayisi || bit(ram(), s)) {
+            if (s >= sayfa_sayisi || (durum()[s] & RAM) || (s >= durum_bas && s < durum_son)) {
                 atlanan++;
                 continue;
             }
-            bit_ac(ram(), s);
-            bit_kapa(dolu(), s);
+            durum()[s] = RAM;
+            blok_birak(s, 0);
             eklenen++;
         }
     });
     bos += eklenen;
     yonetilen += eklenen;
-    uint64_t sayilan = 0;
-    for (uint64_t i = 0; i < sozcuk_sayisi; i++) {
-        uint64_t r = ram()[i];
-        if (i == sozcuk_sayisi - 1 && sayfa_sayisi % 64) r &= (1ULL << (sayfa_sayisi % 64)) - 1;
-        sayilan += static_cast<uint64_t>(__builtin_popcountll(r & ~dolu()[i]));
-    }
-    if (sayilan != bos) cokme::panik("pmm: ACPI geri kazanimindan sonra sayac bitmap ile uyusmuyor");
+    if (listeleri_say() != bos) cokme::panik("pmm: ACPI geri kazanimindan sonra sayac buddy listeleriyle uyusmuyor");
     seri::yaz("Fiziksel bellek: ACPI tablolari okundu, ");
     seri::yaz_sayi(bolgeler);
     seri::yaz(" bolgeden ");
@@ -222,7 +298,7 @@ void acpi_geri_kazan(const BootInfo& bi)
         seri::yaz_sayi(atlanan);
         seri::yaz(" sayfa yonetim disi)");
     }
-    seri::yaz("; sayac ve bitmap tutarli, ");
+    seri::yaz("; sayac ve buddy listeleri tutarli, ");
     mb_yaz(bos);
     seri::yaz(" bos\n");
 }
@@ -235,6 +311,7 @@ void oz_sinama(const BootInfo& bi)
         {bi.cekirdek_fiziksel, bi.cekirdek_fiziksel + bi.cekirdek_boyut, "cekirdek imaji"},
         {bi.bellek_haritasi, bi.bellek_haritasi + bi.harita_boyutu, "bellek haritasi"},
         {bi.ekran.taban, bi.ekran.taban + bi.ekran.boyut, "framebuffer"},
+        {durum_bas * SAYFA, durum_son * SAYFA, "buddy durum dizisi"},
     };
     uint64_t tablolar[AZAMI_TABLO];
     const int tablo_sayisi = tablolari_topla(tablolar);
@@ -259,8 +336,31 @@ void oz_sinama(const BootInfo& bi)
             if (a == tablolar[i]) return "sayfa tablosu";
         return nullptr;
     };
+    uint64_t once[BOLGE][AZAMI_DERECE + 1];
+    for (int b = 0; b < BOLGE; b++)
+        for (unsigned k = 0; k <= AZAMI_DERECE; k++) once[b][k] = adet[b][k];
     const uint64_t baslangic = bos;
-    uint64_t liste = 0, adet = 0;
+    uint64_t blok[AZAMI_DERECE + 1];
+    for (unsigned k = 0; k <= AZAMI_DERECE; k++) {
+        blok[k] = ayir(k);
+        const uint64_t boy = SAYFA << k;
+        if (!blok[k] || blok[k] % boy) cokme::panik("pmm oz sinama: buddy blogu hizasiz ya da verilmedi");
+        if (blok[k] >= DORT_GB) cokme::panik("pmm oz sinama: 4 GiB alti bolge once kullanilmadi");
+        for (unsigned j = 0; j < k; j++)
+            if (blok[j] < blok[k] + boy && blok[k] < blok[j] + (SAYFA << j)) cokme::panik("pmm oz sinama: buddy bloklari ortusuyor");
+        *vmm::fiz<uint64_t>(blok[k]) = k;
+        *vmm::fiz<uint64_t>(blok[k] + boy - 8) = ~static_cast<uint64_t>(k);
+    }
+    if (bos + (2ULL << AZAMI_DERECE) - 1 != baslangic) cokme::panik("pmm oz sinama: buddy sayaci uyusmuyor");
+    for (unsigned k = 0; k <= AZAMI_DERECE; k++)
+        if (*vmm::fiz<uint64_t>(blok[k]) != k || *vmm::fiz<uint64_t>(blok[k] + (SAYFA << k) - 8) != ~static_cast<uint64_t>(k))
+            cokme::panik("pmm oz sinama: buddy blogu ezildi");
+    for (unsigned k = 1; k <= AZAMI_DERECE; k += 2) birak(blok[k]);
+    for (unsigned k = 0; k <= AZAMI_DERECE; k += 2) birak(blok[k]);
+    for (int b = 0; b < BOLGE; b++)
+        for (unsigned k = 0; k <= AZAMI_DERECE; k++)
+            if (adet[b][k] != once[b][k]) cokme::panik("pmm oz sinama: buddy birlesmesi eksik");
+    uint64_t liste = 0, say = 0;
     for (uint64_t a = ayir(); a; a = ayir()) {
         if (const char* ad = korunan_mi(a)) {
             seri::yaz("pmm: ");
@@ -272,18 +372,23 @@ void oz_sinama(const BootInfo& bi)
         }
         *vmm::fiz<uint64_t>(a) = liste;
         liste = a;
-        adet++;
+        say++;
     }
-    if (adet != baslangic || bos != 0) cokme::panik("pmm oz sinama: sayac uyusmuyor");
+    if (say != baslangic || bos != 0 || listeleri_say() != 0) cokme::panik("pmm oz sinama: sayac uyusmuyor");
     while (liste) {
         uint64_t sonraki = *vmm::fiz<uint64_t>(liste);
         birak(liste);
         liste = sonraki;
     }
-    if (bos != baslangic) cokme::panik("pmm oz sinama: geri birakma eksik");
-    seri::yaz("pmm oz sinama: ");
-    seri::yaz_sayi(adet);
-    seri::yaz(" sayfa ayrildi ve geri birakildi; ");
+    if (bos != baslangic || listeleri_say() != bos) cokme::panik("pmm oz sinama: geri birakma eksik");
+    for (int b = 0; b < BOLGE; b++)
+        for (unsigned k = 0; k <= AZAMI_DERECE; k++)
+            if (adet[b][k] != once[b][k]) cokme::panik("pmm oz sinama: tek tek birakilan sayfalar birlesmedi");
+    seri::yaz("pmm oz sinama: buddy 0-");
+    seri::yaz_sayi(AZAMI_DERECE);
+    seri::yaz(" derece bloklar hizali ve ortusmesiz; ");
+    seri::yaz_sayi(say);
+    seri::yaz(" sayfa ayrildi ve geri birakildi, bloklar ilk haline birlesti; ");
     seri::yaz_sayi(static_cast<uint64_t>(tablo_sayisi));
     seri::yaz(" sayfa tablosu dahil korunan bolgeler saglam.\n");
 }
