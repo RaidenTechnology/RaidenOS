@@ -55,6 +55,7 @@ enum Cagri : long {
     SYS_KART_YAZ,
     SYS_KART_OKU,
     SYS_KART_KAPAT,
+    SYS_CALISTIR_YAZ,
 };
 enum RastgeleKaynak : long { RASTGELE_ZAYIF = 0, RASTGELE_RDRAND = 1, RASTGELE_RDSEED = 2 };
 enum Yetenek : unsigned {
@@ -131,6 +132,7 @@ struct SinamaIstegi {
 enum SinamaDurumu : unsigned long { SINAMA_BITTI, SINAMA_COKTU, SINAMA_ZAMAN_ASIMI, SINAMA_OLDURULDU };
 constexpr unsigned long SINAMA_ARG_AZAMI = 512, SINAMA_ARG_ADET = 7, SINAMA_SURE_AZAMI = 10000, SINAMA_CIKTI = 256;
 enum CalismaDurumu : unsigned long { CALISMA_SURUYOR, CALISMA_BITTI, CALISMA_COKTU, CALISMA_DURDURULDU };
+constexpr unsigned long CALISTIR_HATA_AYIKLA = 1;
 struct CalismaSonucu {
     unsigned long durum;
     unsigned long cikis_kodu;
@@ -149,7 +151,7 @@ constexpr unsigned long PENCERE_SUREC_AZAMI = 2, PENCERE_KENAR_AZAMI = 2048, PEN
 enum OlayTuru : unsigned { OLAY_TIK = 1, OLAY_TEKERLEK = 2, OLAY_TUS = 3, OLAY_BOYUT = 4 };
 constexpr unsigned long PENCERE_BOYUTLANIR = 1ul << 32;
 enum OlayDugme : unsigned { DUGME_SOL = 1, DUGME_SAG = 2, DUGME_ORTA = 4 };
-enum OlayTus : unsigned { TUS_BAS = 0x147, TUS_YUKARI = 0x148, TUS_SAYFA_YUKARI = 0x149, TUS_SOL = 0x14B, TUS_SAG = 0x14D, TUS_SON = 0x14F, TUS_ASAGI = 0x150, TUS_SAYFA_ASAGI = 0x151, TUS_SIL = 0x153 };
+enum OlayTus : unsigned { TUS_F5 = 0x3F, TUS_F9 = 0x43, TUS_F10 = 0x44, TUS_F11 = 0x57, TUS_BAS = 0x147, TUS_YUKARI = 0x148, TUS_SAYFA_YUKARI = 0x149, TUS_SOL = 0x14B, TUS_SAG = 0x14D, TUS_SON = 0x14F, TUS_ASAGI = 0x150, TUS_SAYFA_ASAGI = 0x151, TUS_SIL = 0x153 };
 enum OlayDegistirici : unsigned { DEGIS_SHIFT = 1, DEGIS_CTRL = 2, DEGIS_ALT = 4 };
 struct PencereOlayi {
     unsigned tur;

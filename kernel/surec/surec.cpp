@@ -81,6 +81,8 @@ struct Surec {
     bool sessiz;
     bool sinanan;
     bool toplanacak;
+    bool beslenen;
+    bool girdi_kapali;
     volatile bool oldur;
     const char* ad;
     uint64_t kimlik;
@@ -115,6 +117,7 @@ struct SinamaGirdisi {
     uint64_t kok, adres;
     uint32_t boy;
     uint64_t ust;
+    bool beslenen;
 };
 alignas(16) uint8_t fpu_ilk[512];
 bool ayni(const char* a, const char* b)
@@ -303,6 +306,7 @@ uint64_t baslat_ic(const char* program, bool sessiz, uint32_t yetenek = 0, int a
     s->jeton_ms = zaman::ms();
     if (sg) {
         s->sinanan = s->toplanacak = true;
+        s->beslenen = sg->beslenen;
         s->girdi_boy = sg->boy;
         s->ust = sg->ust;
         kullanicidan_al(sg->kok, sg->adres, reinterpret_cast<uint8_t*>(tampon(*s).girdi), sg->boy);
@@ -461,16 +465,31 @@ uint64_t satir_oku_cagrisi(Surec& s, uint64_t adres, uint64_t boy, uint64_t ms)
 {
     if (!boy || boy > YAZ_AZAMI || ms > UYU_AZAMI_MS) return HATA_DEGER;
     if (!kullanici_yazilir(s.kok, adres, boy)) return HATA_ADRES;
+    const uint64_t bitis = ms ? cpu::tsc() + ms * (zaman::tsc_hz() / 1000) : 0;
     if (s.sinanan) {
         const SinamaTamponu& t = tampon(s);
-        uint32_t n = 0;
-        while (s.girdi_konum + n < s.girdi_boy && n < boy && t.girdi[s.girdi_konum + n++] != '\n') {}
-        kullaniciya_ver(s.kok, adres, reinterpret_cast<const uint8_t*>(t.girdi + s.girdi_konum), n);
-        s.girdi_konum += n;
-        return n;
+        constexpr uint32_t G = abi::GIRIS_CIKIS_AZAMI;
+        for (;;) {
+            const bool kapali = !s.beslenen || __atomic_load_n(&s.girdi_kapali, __ATOMIC_ACQUIRE);
+            const uint32_t var = __atomic_load_n(&s.girdi_boy, __ATOMIC_ACQUIRE) - s.girdi_konum;
+            uint32_t n = 0;
+            bool tam = false;
+            while (n < var && n < boy && !tam) tam = t.girdi[(s.girdi_konum + n++) % G] == '\n';
+            if (tam || n == boy || kapali) {
+                const uint32_t i = s.girdi_konum % G, ilk = n < G - i ? n : G - i;
+                kullaniciya_ver(s.kok, adres, reinterpret_cast<const uint8_t*>(t.girdi + i), ilk);
+                kullaniciya_ver(s.kok, adres + ilk, reinterpret_cast<const uint8_t*>(t.girdi), n - ilk);
+                __atomic_store_n(&s.girdi_konum, s.girdi_konum + n, __ATOMIC_RELEASE);
+                return n;
+            }
+            if (s.oldur) return hata(abi::HATA_KESILDI);
+            const uint64_t simdi = cpu::tsc();
+            if (bitis && simdi >= bitis) return hata(abi::HATA_ZAMAN_ASIMI);
+            const uint64_t uyan = simdi + GIRDI_KONTROL_MS * (zaman::tsc_hz() / 1000);
+            gorev::uyu(bitis && bitis < uyan ? bitis : uyan);
+        }
     }
     if (s.kimlik != on_plan) return HATA_IZIN;
-    const uint64_t bitis = ms ? cpu::tsc() + ms * (zaman::tsc_hz() / 1000) : 0;
     for (;;) {
         uint8_t parca[AG_PARCA];
         uint32_t n = 0;
@@ -1109,8 +1128,9 @@ bool rai_mi(const char* yol, uint64_t boy)
 {
     return boy && yol[0] == '/' && dil_bul(yol, boy) == &VARSAYILAN_DIL;
 }
-uint64_t calistir_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
+uint64_t calistir_cagrisi(Surec& s, uint64_t adres, uint64_t boy, uint64_t bayrak)
 {
+    if (bayrak & ~abi::CALISTIR_HATA_AYIKLA) return HATA_DEGER;
     char yol[abi::YOL_AZAMI + 1];
     if (const uint64_t r = yol_al(s, adres, boy, yol)) return r;
     yol[boy] = 0;
@@ -1123,10 +1143,37 @@ uint64_t calistir_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
         for (const auto& t : tablo)
             if (t.durum != Durum::Bos && t.ust == s.kimlik && (t.durum == Durum::Calisiyor || t.toplanacak)) return hata(abi::HATA_MESGUL);
     }
-    const char* arg[] = {yol};
-    const SinamaGirdisi sg{s.kok, 0, 0, s.kimlik};
-    const uint64_t k = baslat_ic("rs", true, 0, 1, arg, &sg);
+    const bool ayikla = bayrak & abi::CALISTIR_HATA_AYIKLA;
+    const char* arg[] = {"-h", yol};
+    const SinamaGirdisi sg{s.kok, 0, 0, s.kimlik, ayikla};
+    const uint64_t k = ayikla ? baslat_ic("rs", true, 0, 2, arg, &sg) : baslat_ic("rs", true, 0, 1, arg + 1, &sg);
     return k ? k : hata(abi::HATA_MESGUL);
+}
+uint64_t calistir_yaz_cagrisi(Surec& s, uint64_t k, uint64_t adres, uint64_t boy)
+{
+    if (boy > abi::GIRIS_CIKIS_AZAMI) return HATA_DEGER;
+    if (!kullanici_okunur(s.kok, adres, boy)) return HATA_ADRES;
+    Surec* c = kimlikle_bul(k);
+    if (!c || c->ust != s.kimlik || !c->toplanacak || !c->beslenen) return hata(abi::HATA_YOK);
+    if (c->durum != Durum::Calisiyor || c->girdi_kapali) return hata(abi::HATA_KAPALI);
+    if (!boy) {
+        __atomic_store_n(&c->girdi_kapali, true, __ATOMIC_RELEASE);
+        return 0;
+    }
+    constexpr uint32_t G = abi::GIRIS_CIKIS_AZAMI;
+    SinamaTamponu& t = tampon(*c);
+    const uint32_t yazilan = c->girdi_boy;
+    const uint32_t bos = G - (yazilan - __atomic_load_n(&c->girdi_konum, __ATOMIC_ACQUIRE));
+    if (!bos) return hata(abi::HATA_DOLU);
+    const uint32_t n = boy < bos ? static_cast<uint32_t>(boy) : bos;
+    for (uint32_t i = 0; i < n; i += AG_PARCA) {
+        uint8_t parca[AG_PARCA];
+        const uint32_t kac = n - i < AG_PARCA ? n - i : AG_PARCA;
+        kullanicidan_al(s.kok, adres + i, parca, kac);
+        for (uint32_t j = 0; j < kac; j++) t.girdi[(yazilan + i + j) % G] = static_cast<char>(parca[j]);
+    }
+    __atomic_store_n(&c->girdi_boy, yazilan + n, __ATOMIC_RELEASE);
+    return n;
 }
 uint64_t calistir_oku_cagrisi(Surec& s, uint64_t k, uint64_t adres, uint64_t boy, uint64_t sonuc_adres)
 {
@@ -1191,7 +1238,7 @@ uint64_t sina_cagrisi(Surec& s, uint64_t istek_adres, uint64_t sonuc_adres)
         arg[adet++] = arg_tampon + i;
         while (arg_tampon[i]) i++;
     }
-    const SinamaGirdisi sg{s.kok, girdi, static_cast<uint32_t>(istek.girdi_boy), 0};
+    const SinamaGirdisi sg{s.kok, girdi, static_cast<uint32_t>(istek.girdi_boy), 0, false};
     const uint64_t k = baslat_ic(program, true, 0, adet, arg, &sg);
     if (!k) return hata(abi::HATA_MESGUL);
     const uint64_t bas = zaman::ms();
@@ -1287,7 +1334,8 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_PENCERE_KAPAT: sonuc = ekran_izni ? pencere_kapat_cagrisi(s, a1) : HATA_IZIN; break;
     case abi::SYS_PENCERE_OLAY: sonuc = ekran_izni ? pencere_olay_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
     case abi::SYS_BELGE_AC: sonuc = ekran_izni ? belge_ac_cagrisi(s, a1, a2) : HATA_IZIN; break;
-    case abi::SYS_CALISTIR: sonuc = ekran_izni ? calistir_cagrisi(s, a1, a2) : HATA_IZIN; break;
+    case abi::SYS_CALISTIR: sonuc = ekran_izni ? calistir_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
+    case abi::SYS_CALISTIR_YAZ: sonuc = ekran_izni ? calistir_yaz_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
     case abi::SYS_CALISTIR_OKU: sonuc = ekran_izni ? calistir_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_CALISTIR_DURDUR: sonuc = ekran_izni ? calistir_durdur_cagrisi(s, a1) : HATA_IZIN; break;
     case abi::SYS_SATIR_OKU: sonuc = satir_oku_cagrisi(s, a1, a2, a3); break;
@@ -1743,7 +1791,7 @@ void oz_sinama()
     if (bitene_dek("dongu", inatci).olum != OLUM_OLDURME) yanlis("dongu", "oldurulemedi");
     adet++;
     {
-        const SinamaGirdisi sg{vmm::cekirdek_koku(), 0, 0, 0};
+        const SinamaGirdisi sg{vmm::cekirdek_koku(), 0, 0, 0, false};
         Surec& s = bitene_dek("merhaba", baslat_ic("merhaba", true, 0, 0, nullptr, &sg));
         if (!s.sinanan || !s.toplanacak || verilebilir(s)) yanlis("sinama", "yuva sonuc okunmadan verilebilir");
         s.toplanacak = false;

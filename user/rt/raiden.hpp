@@ -68,7 +68,8 @@ inline long pencere_ciz(long t, uint32_t x, uint32_t y, uint32_t g, uint32_t v, 
 inline long pencere_kapat(long t) { return cagri(SYS_PENCERE_KAPAT, static_cast<uint64_t>(t)); }
 inline long pencere_olay(long t, PencereOlayi* o, uint64_t ms) { return cagri(SYS_PENCERE_OLAY, static_cast<uint64_t>(t), reinterpret_cast<uint64_t>(o), ms); }
 inline long belge_ac(const char* yol, uint64_t boy) { return cagri(SYS_BELGE_AC, reinterpret_cast<uint64_t>(yol), boy); }
-inline long calistir(const char* yol, uint64_t boy) { return cagri(SYS_CALISTIR, reinterpret_cast<uint64_t>(yol), boy); }
+inline long calistir(const char* yol, uint64_t boy, uint64_t bayrak = 0) { return cagri(SYS_CALISTIR, reinterpret_cast<uint64_t>(yol), boy, bayrak); }
+inline long calistir_yaz(long k, const void* veri, uint64_t boy) { return cagri(SYS_CALISTIR_YAZ, static_cast<uint64_t>(k), reinterpret_cast<uint64_t>(veri), boy); }
 inline long calistir_oku(long k, void* tampon, uint64_t boy, CalismaSonucu* s)
 {
     return cagri(SYS_CALISTIR_OKU, static_cast<uint64_t>(k), reinterpret_cast<uint64_t>(tampon), boy, reinterpret_cast<uint64_t>(s));

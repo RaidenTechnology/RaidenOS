@@ -53,7 +53,7 @@ $test_klasoru = Join-Path $kok "build\test"     # dikkat: PowerShell'de $test ==
 New-Item -ItemType Directory -Force $test_klasoru | Out-Null
 $seri = Join-Path $test_klasoru "seri.log"
 $ekran = Join-Path $test_klasoru "ekran.png"
-Remove-Item $seri, $ekran -ErrorAction SilentlyContinue
+Remove-Item $seri, $ekran, (Join-Path $test_klasoru "ekran-ara*.png") -ErrorAction SilentlyContinue
 
 # RAIDEN_PORT_TABANI: ikinci bir calisma agacindaki takimla ayni anda kosmak icin.
 $port = if ($env:RAIDEN_PORT_TABANI) { [int]$env:RAIDEN_PORT_TABANI } else { 4455 }

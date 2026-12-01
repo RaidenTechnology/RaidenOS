@@ -411,6 +411,22 @@ $senaryolar = @(
                    "$([char]1)rs -h -k 6 /disk/hata.rai`r$([char]2)g x`r$([char]2)d`r$([char]1)rs -h /disk/hd.rai`r$([char]2)k 13`r$([char]2)d`r$([char]2)a`r$([char]2)b`r" +
                    "$([char]1)rs -h /disk/hd.rai`r$([char]2)$([char]4)$([char]1)rs -h`r$([char]1)rs -h -k 3,-1 /disk/hd.rai`r$([char]1)rs -h -k 40,9,2,40 /disk/hd.rai`r" +
                    ((@("c", "l", "k 1", "l", "s 2", "s 9", "d") | ForEach-Object { "$([char]2)$_`r" }) -join "") + "$([char]1)ps`rbitti`r" }
+    # RaidenIDE hata ayiklama: F9 imlecin satirina kesme noktasi koyar / kaldirir (calisirken rs'e k / s gider), F5 baslatir
+    # ya da surdurur, F10 ustunden, F11 adim, Shift+F11 cik; her durakta satir vurgulanir, degiskenler (g) ipucu cubuguna yazilir.
+    # hd> istemi ve hd: satirlari cikti paneline girmez. Cagri satirinda F10 iceri girmez; surdurulen program uyurken durak
+    # isareti silinmis olmali (ara1). Ikinci oturum F10 ile ilk deyimde durur (ara2), durakta Esc ile durdurulunca isaret kalkar.
+    @{ Ad = "raidenidehd"; Test = ""; Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 240
+       Hazirla = { $i = Join-Path $kok "build\test\raidenidehd.img"; Fat32-Bicimle $i 128 2
+                   Fat32-DosyaKoy $i "hd.rai" ([Text.Encoding]::ASCII.GetBytes("fn kare(n):`n    k = n * n`n    return k`n`nt = 0`nfor i in range(3):`n    t = t + kare(i)`nprint(f`"t {t}`")`ninclude sys`nsys.uyu(4000)`n")) }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/raidenidehd.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @("raidenide: kesme noktasi: satir 3`n", (@("raidenide: hata ayiklaniyor /disk/hd.rai", "raidenide: hata ayiklayici: kesme noktasi 3", "raidenide: hata ayiklayici: satir 3 durdu", "raidenide: hata ayiklayici: yerel k = 0, n = 0", "raidenide: hata ayiklayici: kuresel kare = <fn kare>, t = 0", "raidenide: kesme noktasi silindi: satir 3", "raidenide: hata ayiklayici: kesme noktasi 3 silindi", "raidenide: hata ayiklayici: satir 7 durdu", "raidenide: hata ayiklayici: yerel i = 1", "raidenide: hata ayiklayici: kuresel kare = <fn kare>, t = 0") -join "`n"),
+                 (@("raidenide: hata ayiklayici: satir 7 durdu", "raidenide: hata ayiklayici: yerel i = 2", "raidenide: hata ayiklayici: kuresel kare = <fn kare>, t = 1", "raidenide: hata ayiklayici: satir 2 durdu", "raidenide: hata ayiklayici: yerel n = 2", "raidenide: hata ayiklayici: kuresel kare = <fn kare>, t = 1", "raidenide: hata ayiklayici: satir 8 durdu", "raidenide: hata ayiklayici: kuresel kare = <fn kare>, t = 5", "raidenide: > t 5", "raidenide: hata ayiklayici: program bitti", "raidenide: calistirma bitti, cikis 0") -join "`n"),
+                 (@("raidenide: hata ayiklaniyor /disk/hd.rai", "raidenide: hata ayiklayici: satir 5 durdu", "raidenide: hata ayiklayici: kuresel kare = <fn kare>", "raidenide: kesme noktasi: satir 3", "raidenide: hata ayiklayici: kesme noktasi 3", "raidenide: calistirma durduruldu") -join "`n"),
+                 "seri satiri: bitti", "NOT:Panik", "NOT:raidenide: olay", "NOT:komut gonderilemedi", "NOT:raidenide: > hd", "NOT:satir 1 durdu", "NOT:satir 5 durdu`nraidenide: hata ayiklayici: kesme")
+       EkranPiksel = @(@(800, 400, 18, 18, 30, "ara1"), @(362, 396, 14, 14, 22, "ara1"),
+                       @(318, 276, 224, 48, 64, "ara2"), @(800, 330, 58, 50, 24, "ara2"), @(362, 324, 255, 208, 64, "ara2"), @(800, 276, 28, 26, 42, "ara2"), @(800, 300, 18, 18, 30, "ara2"),
+                       @(318, 276, 224, 48, 64), @(800, 330, 18, 18, 30), @(362, 324, 14, 14, 22), @(800, 300, 18, 18, 30))
+       SeriGirdi = "calistir +ekran raidenide /disk/hd.rai`r$([char]1)bekle 1500`r$([char]1)$([char]6)sendkey down$([char]6)$([char]6)sendkey down$([char]6)$([char]6)sendkey f9$([char]6)$([char]2)$([char]6)sendkey f5$([char]6)$([char]7)raidenide: hata ayiklayici: kuresel$([char]7)$([char]6)sendkey f9$([char]6)$([char]7)raidenide: hata ayiklayici: kesme noktasi 3 silindi$([char]7)$([char]6)sendkey f10$([char]6)$([char]7)raidenide: hata ayiklayici: kuresel$([char]7)$([char]6)sendkey f10$([char]6)$([char]7)raidenide: hata ayiklayici: kuresel$([char]7)$([char]6)sendkey f11$([char]6)$([char]7)raidenide: hata ayiklayici: kuresel$([char]7)$([char]6)sendkey shift-f11$([char]6)$([char]7)raidenide: hata ayiklayici: kuresel$([char]7)$([char]6)sendkey f5$([char]6)$([char]7)raidenide: > t 5$([char]7)$([char]6)screendump build/test/ekran-ara1.png -f png$([char]6)$([char]7)raidenide: calistirma bitti, cikis 0$([char]7)$([char]6)sendkey f10$([char]6)$([char]7)raidenide: hata ayiklayici: kuresel$([char]7)$([char]6)sendkey f9$([char]6)$([char]7)raidenide: hata ayiklayici: kesme noktasi 3$([char]7)$([char]6)screendump build/test/ekran-ara2.png -f png$([char]6)$([char]6)sendkey esc$([char]6)$([char]7)raidenide: calistirma durduruldu$([char]7)$([char]2)bitti`r" }
     @{ Ad = "raidenidecalistir"; Test = ""; Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 240
        Hazirla = { $i = Join-Path $kok "build\test\raidenidecalistir.img"; Fat32-Bicimle $i 128 2
                    Fat32-DosyaKoy $i "p.rai" ([Text.Encoding]::ASCII.GetBytes("include sys`nprint(`"mer\rhaba`")`nfor i in range(3):`n    print(i * 2)`nsys.cik(3)`n"))
@@ -1995,13 +2011,22 @@ $turlar = foreach ($s in $senaryolar) {
         if ($s.EkranYazi -and $acilis -and -not (Terminal-Yazisi-Var (Join-Path $kok "build\test\ekran.png"))) { $eksik += "ekranda terminal yazisi ya da cubuk imi yok" }
         if ($s.EkranPiksel -and $acilis) {
             Add-Type -AssemblyName System.Drawing
-            $resim = New-Object System.Drawing.Bitmap (Join-Path $kok "build\test\ekran.png")
+            # Altinci oge varsa piksel, senaryonun ortasinda alinan build\test\ekran-<oge>.png'den okunur.
+            $resimler = @{}
             try {
                 foreach ($b in $s.EkranPiksel) {
+                    $dosya = if ($b.Count -gt 5) { "ekran-$($b[5]).png" } else { "ekran.png" }
+                    if (-not $resimler.ContainsKey($dosya)) {
+                        $yol = Join-Path $kok "build\test\$dosya"
+                        $resimler[$dosya] = if (Test-Path $yol) { New-Object System.Drawing.Bitmap $yol } else { $null }
+                    }
+                    $resim = $resimler[$dosya]
+                    if ($null -eq $resim) { $eksik += "$dosya yok"; continue }
                     $p = $resim.GetPixel($b[0], $b[1])
-                    if ($p.R -ne $b[2] -or $p.G -ne $b[3] -or $p.B -ne $b[4]) { $eksik += "piksel ($($b[0]),$($b[1])) $($p.R),$($p.G),$($p.B) oldu" }
+                    $ek = if ($b.Count -gt 5) { " $($b[5])" } else { "" }
+                    if ($p.R -ne $b[2] -or $p.G -ne $b[3] -or $p.B -ne $b[4]) { $eksik += "piksel$ek ($($b[0]),$($b[1])) $($p.R),$($p.G),$($p.B) oldu" }
                 }
-            } finally { $resim.Dispose() }
+            } finally { foreach ($r in $resimler.Values) { if ($r) { $r.Dispose() } } }
         }
         $gecti = $acilis -and $eksik.Count -eq 0
         $kisa = $eksik | ForEach-Object { if ($_.Length -gt 70) { $_.Substring(0, 70) + "..." } else { $_ } }

@@ -525,13 +525,18 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       ham sunucu: parçalı kayıtlar, dolgu, KeyUpdate, CertificateRequest, bozuk imza / Finished / ServerHello, RSA ve
       süresi dolmuş sertifika, kesilme, uyarı) ve istemcinin gönderdiği uyarıyı denetler. Kabuk satırı artık 16
       sözcüğe, süreç 16 argümana kadar alır
-- [ ] Yazılım: hata ayıklayıcı (sistem içi IDE RaidenIDE olarak var: düzenleme, ipuçları, Ctrl+R ile çalıştırma).
-      Kabuk tarafı hazır: `rs -h [-k satir,satir] dosya.rai` ilk deyimde (ya da ilk kesme noktasında) durur;
+- [x] Yazılım: hata ayıklayıcı (sistem içi IDE RaidenIDE: düzenleme, ipuçları, Ctrl+R ile çalıştırma). RaidenIDE'de
+      F9 imlecin satırına kesme noktası koyar / kaldırır (program dururken de), F5 başlatır ya da sürdürür, F10
+      üstünden, F11 adım, Shift+F11 çık; durulan satır sarı zeminle vurgulanır, yerel ve küresel değişkenler ipucu
+      çubuğunda görünür, `hd>` istemi ve `hd:` satırları çıktı paneline girmez. Çekirdek: `SYS_CALISTIR` bayrağı
+      (`CALISTIR_HATA_AYIKLA`) çocuğu `rs -h` ile başlatır, `SYS_CALISTIR_YAZ` çocuğun girdisine yazar (4 KB halka,
+      boy 0 girdiyi kapatır); beslenen çocuk satır gelene, girdi kapanana ya da öldürülene dek bekler.
+      Kabuk tarafı: `rs -h [-k satir,satir] dosya.rai` ilk deyimde (ya da ilk kesme noktasında) durur;
       `a` adım, `u` üstünden, `c` çık, `d` devam, `k N` / `s N` kesme noktası koy / sil, `l` liste, `g [ad]`
       değişkenler (yereli gölgeleyen küresel gizlenir), `b` bitir (çıkış 9), boş satır son komutu yineler,
       Ctrl+D kesmesiz sürdürür. Aynı satırdaki iç deyimde ikinci kez durmaz, prelude ve işlev / sınıf
-      bildirimleri adımlanmaz. Yorumlayıcıya tek bir adım kancası eklendi (`user/rs/UPSTREAM.md`). Sırada
-      RaidenIDE: F9 kesme noktası, F5 başlat / devam, F10 / F11 adım, satır vurgusu ve değişken paneli
+      bildirimleri adımlanmaz. Yorumlayıcıya tek bir adım kancası eklendi (`user/rs/UPSTREAM.md`).
+      `raidenidehd` senaryosu tuşları ve pikselleri, `ekran_sinama` çağrının hata yollarını sınar
 - [x] Varsayılan diller: tek dil tablosu (`kernel/surec/surec.cpp` `DILLER`) uzantıdan çalıştırıcıyı bulur;
       RaidenScript ilk sırada, ön kurulu (`rs` imaja gömülü), istemde doğrudan yazılır. `diller` komutu tabloyu,
       `programlar` önce RaidenScript araçlarını (`/bin`) gösterir. Süreç öz sınaması RaidenScript'in ilk dil olduğunu,

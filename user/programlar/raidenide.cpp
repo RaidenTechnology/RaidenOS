@@ -73,6 +73,10 @@ uint32_t panel_v;
 CalismaSonucu sonuc;
 char cikti[4096];
 uint32_t cikti_boy, cikti_satir_basi;
+constexpr uint32_t KESME_AZAMI = 32, KESME_RENGI = 0xE03040, DURAK_ZEMINI = 0x3A3218, DURAK_RENGI = 0xFFD040;
+bool ayikla, durdu, ilk_duragi_atla;
+uint32_t durak = YOK, kesme[KESME_AZAMI], kesme_adet;
+char yerel[160], kuresel[160];
 
 tuval::Tuval tv{nullptr, 0, 0, K};
 void kutu(uint32_t x, uint32_t y, uint32_t g, uint32_t v, uint32_t rgb) { tuval::kutu(tv, x, y, g, v, rgb); }
@@ -774,6 +778,58 @@ uint32_t satir_kopyala(char* h, uint32_t azami, uint32_t a, uint32_t b)
     h[n] = 0;
     return n;
 }
+bool basliyor(const char* t, const char* on)
+{
+    while (*on)
+        if (*t++ != *on++) return false;
+    return true;
+}
+long kesme_sirasi(uint32_t s)
+{
+    for (uint32_t i = 0; i < kesme_adet; i++)
+        if (kesme[i] == s) return i;
+    return -1;
+}
+void hd_yaz(const char* komut, uint32_t satir = YOK)
+{
+    char t[24];
+    uint32_t n = ekle(t, 0, sizeof t, komut);
+    if (satir != YOK) n = sayi_ekle(t, ekle(t, n, sizeof t, " "), sizeof t, satir + 1);
+    n = ekle(t, n, sizeof t, "\n");
+    if (calistir_yaz(calisan, t, n) != static_cast<long>(n)) bildir("hata ayiklayici: komut gonderilemedi: ", komut);
+}
+void hd_surdur(const char* komut)
+{
+    durdu = false;
+    durak = YOK;
+    hd_yaz(komut);
+}
+void hd_satiri(const char* m)
+{
+    if (basliyor(m, "satir ")) {
+        uint32_t n = 0;
+        for (const char* p = m + 6; *p >= '0' && *p <= '9'; p++) n = n * 10 + static_cast<uint32_t>(*p - '0');
+        if (ilk_duragi_atla) {
+            ilk_duragi_atla = false;
+            return;
+        }
+        if (!n || n > satir_adet) return;
+        durdu = true;
+        durak = n - 1;
+        yerel[0] = kuresel[0] = 0;
+        if (durak < ust || durak >= ust + SATIR) ust = durak > SATIR / 2 ? durak - SATIR / 2 : 0;
+        bildir("hata ayiklayici: satir ", "", n, " durdu");
+        hd_yaz("g");
+        return;
+    }
+    if (basliyor(m, "yerel: ")) {
+        ekle(yerel, 0, sizeof yerel, m + 7);
+        bildir("hata ayiklayici: yerel ", yerel);
+    } else if (basliyor(m, "kuresel: ")) {
+        ekle(kuresel, 0, sizeof kuresel, m + 9);
+        bildir("hata ayiklayici: kuresel ", kuresel);
+    } else bildir("hata ayiklayici: ", m);
+}
 void cikti_ekle(const char* t, uint32_t n)
 {
     for (uint32_t i = 0; i < n; i++) {
@@ -785,9 +841,15 @@ void cikti_ekle(const char* t, uint32_t n)
             cikti_satir_basi = cikti_satir_basi > YARI ? cikti_satir_basi - YARI : 0;
         }
         cikti[cikti_boy++] = t[i];
+        if (ayikla && cikti_boy - cikti_satir_basi == 4 && basliyor(cikti + cikti_satir_basi, "hd> ")) cikti_boy = cikti_satir_basi;
         if (t[i] != '\n') continue;
         char s[200];
         satir_kopyala(s, sizeof s, cikti_satir_basi, cikti_boy - 1);
+        if (ayikla && basliyor(s, "hd: ")) {
+            cikti_boy = cikti_satir_basi;
+            hd_satiri(s + 4);
+            continue;
+        }
         bildir("> ", s);
         cikti_satir_basi = cikti_boy;
     }
@@ -796,6 +858,8 @@ void calisma_bitti()
 {
     if (cikti_satir_basi < cikti_boy) cikti_ekle("\n", 1);
     calisan = 0;
+    ayikla = durdu = ilk_duragi_atla = false;
+    durak = YOK;
     switch (sonuc.durum) {
     case CALISMA_BITTI: bildir("calistirma bitti, cikis ", "", sonuc.cikis_kodu); break;
     case CALISMA_COKTU: bildir("calistirma coktu, istisna ", "", sonuc.cikis_kodu); break;
@@ -820,34 +884,75 @@ bool cikti_cek()
     }
     return yeni_veri;
 }
-void calistirmayi_baslat()
+bool calistirmayi_baslat(uint64_t bayrak = 0)
 {
     if (dil != &RAI) {
         mesaj("yalnız .rai dosyaları çalıştırılır", UYARI);
         bildir("calistirma: yalniz .rai dosyalari");
-        return;
+        return false;
     }
     if (degisti || yeni) {
         if (!yazilabilir) {
             mesaj("çalıştırmak için önce kaydetmek gerekir: +yaz izni yok", UYARI);
             bildir("calistirma: kaydedilmemis degisiklik, yazma izni yok");
-            return;
+            return false;
         }
         kaydet();
-        if (degisti || yeni) return;
+        if (degisti || yeni) return false;
     }
-    const long k = calistir(yol, yol_boy);
+    const long k = calistir(yol, yol_boy, bayrak);
     if (k < 0) {
         mesaj(k == HATA_MESGUL ? "çalıştırılamadı: çalışan program var ya da süreç yuvası yok" : "çalıştırılamadı", UYARI);
         bildir("calistirilamadi: ", hata_metni(k));
-        return;
+        return false;
     }
     calisan = k;
     sonuc = {CALISMA_SURUYOR, 0};
     cikti_boy = cikti_satir_basi = 0;
     panel = true;
     satir_hesapla();
-    bildir("calistiriliyor ", yol);
+    bildir(bayrak ? "hata ayiklaniyor " : "calistiriliyor ", yol);
+    return true;
+}
+void hata_ayikla(bool devam)
+{
+    if (!calistirmayi_baslat(CALISTIR_HATA_AYIKLA)) return;
+    ayikla = true;
+    durdu = false;
+    durak = YOK;
+    yerel[0] = kuresel[0] = 0;
+    for (uint32_t i = 0; i < kesme_adet; i++) hd_yaz("k", kesme[i]);
+    ilk_duragi_atla = devam;
+    if (devam) hd_yaz("d");
+}
+void kesme_degistir()
+{
+    const uint32_t s = satiri(imlec);
+    const long i = kesme_sirasi(s);
+    if (i >= 0) kesme[i] = kesme[--kesme_adet];
+    else if (kesme_adet == KESME_AZAMI) {
+        mesaj("en çok 32 kesme noktası", UYARI);
+        return;
+    } else kesme[kesme_adet++] = s;
+    bildir(i >= 0 ? "kesme noktasi silindi: satir " : "kesme noktasi: satir ", "", s + 1);
+    if (ayikla && calisan) hd_yaz(i >= 0 ? "s" : "k", s);
+}
+bool hd_tusu(const PencereOlayi& o)
+{
+    const bool shift = o.degistirici & DEGIS_SHIFT;
+    switch (o.tus) {
+    case TUS_F9: kesme_degistir(); return true;
+    case TUS_F5:
+        if (!calisan) hata_ayikla(true);
+        else if (ayikla && durdu) hd_surdur("d");
+        return true;
+    case TUS_F10:
+    case TUS_F11:
+        if (!calisan) hata_ayikla(false);
+        else if (ayikla && durdu) hd_surdur(o.tus == TUS_F10 ? "u" : shift ? "c" : "a");
+        return true;
+    default: return false;
+    }
 }
 void panel_ciz(char* t, uint32_t azami)
 {
@@ -857,8 +962,9 @@ void panel_ciz(char* t, uint32_t azami)
     uint32_t n = ekle(t, 0, azami, "Çıktı: ");
     switch (calisan ? CALISMA_SURUYOR : sonuc.durum) {
     case CALISMA_SURUYOR:
-        n = ekle(t, n, azami, "çalışıyor, Esc durdurur");
-        renk = YAZI;
+        if (ayikla && durdu) n = ekle(t, sayi_ekle(t, ekle(t, n, azami, "satır "), azami, durak + 1), azami, " durdu: F5 devam, F10 üstünden, F11 adım, Shift+F11 çık, Esc durdur");
+        else n = ekle(t, n, azami, ayikla ? "hata ayıklanıyor, Esc durdurur" : "çalışıyor, Esc durdurur");
+        renk = ayikla && durdu ? DURAK_RENGI : YAZI;
         break;
     case CALISMA_BITTI:
         n = sayi_ekle(t, ekle(t, n, azami, "bitti, çıkış "), azami, sonuc.cikis_kodu);
@@ -915,7 +1021,10 @@ void ciz()
     const uint32_t is = satiri(imlec);
     for (uint32_t r = 0; r < SATIR && ust + r < satir_adet; r++) {
         const uint32_t s = ust + r, y = SY + r * SY;
-        if (s == is) kutu(OLUK, y, G - OLUK, SY, SATIR_ZEMINI);
+        if (s == durak) kutu(OLUK, y, G - OLUK, SY, DURAK_ZEMINI);
+        else if (s == is) kutu(OLUK, y, G - OLUK, SY, SATIR_ZEMINI);
+        if (kesme_sirasi(s) >= 0) kutu(4 * K, y + SY / 2 - 3 * K, 6 * K, 6 * K, KESME_RENGI);
+        if (s == durak) kutu(OLUK - 2 * K, y, 2 * K, SY, DURAK_RENGI);
         char no[12];
         const uint32_t h = sayi_ekle(no, 0, sizeof no, s + 1);
         const bool imli = satirdaki_ipucu(s);
@@ -927,7 +1036,12 @@ void ciz()
     if (is >= ust && is < ust + SATIR && c >= sol && c < sol + SUTUN) kutu(OLUK + KENAR + (c - sol) * HG - K, SY + (is - ust) * SY + K, K, SY - 2 * K, IMLEC);
     if (panel_v) panel_ciz(t, sizeof t);
     kutu(0, V - 2 * SY, G, SY, IPUCU_ZEMINI);
-    if (dil != &DUZ) {
+    if (ayikla && durdu) {
+        n = sayi_ekle(t, ekle(t, 0, sizeof t, "satır "), sizeof t, durak + 1);
+        n = ekle(t, ekle(t, n, sizeof t, "  yerel: "), sizeof t, yerel[0] ? yerel : "-");
+        ekle(t, ekle(t, n, sizeof t, "  küresel: "), sizeof t, kuresel[0] ? kuresel : "-");
+        yazi(HG / 2, V - 2 * SY, t, DURAK_RENGI, G - HG / 2);
+    } else if (dil != &DUZ) {
         if (const Ipucu* p = satirdaki_ipucu(is)) {
             ipucu_metni(t, sizeof t, *p, false);
             yazi(HG / 2, V - 2 * SY, t, UYARI, G - HG / 2);
@@ -984,6 +1098,7 @@ bool tus(const PencereOlayi& o)
         calistirmayi_baslat();
         return true;
     }
+    if (!o.deger && dil == &RAI && hd_tusu(o)) return true;
     const bool dikey_mi = o.tus == TUS_YUKARI || o.tus == TUS_ASAGI || o.tus == TUS_SAYFA_YUKARI || o.tus == TUS_SAYFA_ASAGI;
     if (!dikey_mi) istenen = YOK;
     switch (o.tus) {

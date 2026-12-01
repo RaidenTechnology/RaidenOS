@@ -19,7 +19,7 @@ long izinsiz()
     PencereOlayi o;
     if (pencere_olay(1, &o, 0) != HATA_IZIN) return 29;
     if (belge_ac("/a.rai", 6) != HATA_IZIN) return 38;
-    if (calistir("/a.rai", 6) != HATA_IZIN || calistir_oku(1, resim, 4, nullptr) != HATA_IZIN || calistir_durdur(1) != HATA_IZIN) return 39;
+    if (calistir("/a.rai", 6) != HATA_IZIN || calistir_oku(1, resim, 4, nullptr) != HATA_IZIN || calistir_durdur(1) != HATA_IZIN || calistir_yaz(1, resim, 1) != HATA_IZIN) return 39;
     yaz("ekran_sinama: izin yok dogru\n");
     return 0;
 }
@@ -72,15 +72,59 @@ long izinli(bool kal)
     return 0;
 }
 
+bool sonu(const char* t, uint64_t boy, const char* son, uint64_t n)
+{
+    if (boy < n) return false;
+    for (uint64_t i = 0; i < n; i++)
+        if (t[boy - n + i] != son[i]) return false;
+    return true;
+}
+long hata_ayiklanan()
+{
+    const long k = calistir("/disk/p.rai", 11, CALISTIR_HATA_AYIKLA);
+    if (k <= 0) return 60;
+    if (calistir_yaz(k, resim, GIRIS_CIKIS_AZAMI + 1) != HATA_DEGER || calistir_yaz(k, reinterpret_cast<const void*>(CEKIRDEK), 2) != HATA_ADRES) return 61;
+    char cikti[256];
+    uint64_t boy = 0;
+    CalismaSonucu c{CALISMA_SURUYOR, 0};
+    const auto oku = [&]() {
+        const long n = calistir_oku(k, cikti + boy, sizeof cikti - boy, &c);
+        if (n > 0) boy += static_cast<uint64_t>(n);
+        return n >= 0;
+    };
+    for (int i = 0; i < 1000 && !sonu(cikti, boy, "hd> ", 4); i++) {
+        if (!oku() || c.durum != CALISMA_SURUYOR) return 62;
+        uyu(10);
+    }
+    const uint64_t durdugu = boy;
+    for (int i = 0; i < 20; i++) {
+        if (!oku() || c.durum != CALISMA_SURUYOR || boy != durdugu) return 63;
+        uyu(10);
+    }
+    if (!sonu(cikti, boy, "hd> ", 4) || !sonu(cikti, 10, "hd: satir ", 10)) return 63;
+    if (calistir_yaz(k, "a\n", 2) != 2 || calistir_yaz(k, "", 0) != 0 || calistir_yaz(k, "d\n", 2) != HATA_KAPALI) return 64;
+    while (c.durum == CALISMA_SURUYOR) {
+        if (!oku()) return 65;
+        uyu(10);
+    }
+    constexpr char BITTI[] = "hd> \nhd: girdi bitti, program durmadan suruyor\n";
+    bool bitti_var = false;
+    for (uint64_t i = sizeof BITTI - 1; i <= boy && !bitti_var; i++) bitti_var = sonu(cikti, i, BITTI, sizeof BITTI - 1);
+    if (c.durum != CALISMA_BITTI || c.cikis_kodu != 3 || !bitti_var || !sonu(cikti, boy, "0\n2\n4\n", 6)) return 65;
+    if (calistir_yaz(k, "d\n", 2) != HATA_YOK) return 66;
+    return 0;
+}
 long cocuk()
 {
     if (yetenekler() != YET_EKRAN) return 50;
     CalismaSonucu c;
     for (long t = 1; t <= 2048; t++)
-        if (calistir_oku(t, resim, 4, &c) != HATA_YOK || calistir_durdur(t) != HATA_YOK) return 51;
+        if (calistir_oku(t, resim, 4, &c) != HATA_YOK || calistir_durdur(t) != HATA_YOK || calistir_yaz(t, "d\n", 2) != HATA_YOK) return 51;
+    if (calistir("/disk/p.rai", 11, 2) != HATA_DEGER || calistir("/disk/p.rai", 11, CALISTIR_HATA_AYIKLA | 4) != HATA_DEGER) return 57;
     const long k = calistir("/disk/p.rai", 11);
     if (k <= 0) return 52;
     if (calistir("/disk/x.rai", 11) != HATA_MESGUL) return 53;
+    if (calistir_yaz(k, "d\n", 2) != HATA_YOK) return 58;
     char cikti[64];
     uint64_t boy = 0;
     c.durum = CALISMA_SURUYOR;
@@ -95,6 +139,7 @@ long cocuk()
     for (uint64_t i = 0; i < boy; i++)
         if (cikti[i] != BEKLENEN[i]) return 55;
     if (calistir_oku(k, cikti, 4, &c) != HATA_YOK || calistir_durdur(k) != HATA_YOK) return 56;
+    if (const long r = hata_ayiklanan()) return r;
     yaz("ekran_sinama: cocuk dogru\n");
     return 0;
 }
