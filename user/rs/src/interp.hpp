@@ -98,6 +98,9 @@ public:
     // yığınlı host'lar setMaxDepth ile (C API: rs_set_max_depth) daha da indirir.
     void setMaxDepth(int n) { maxDerinlik_ = n > 0 ? n : 1; }
     [[nodiscard]] int maxDepth() const noexcept { return maxDerinlik_; }
+    using AdimFn = std::function<void(const Stmt&, int, Environment&)>;
+    void setAdim(AdimFn f) { adim_ = std::move(f); }
+    [[nodiscard]] Environment& globals() noexcept { return *globals_; }
 
 private:
     // 'include' için host haritası kurar; modül kayıtlı değilse nullopt.
@@ -185,6 +188,7 @@ private:
 
     int derinlik_ = 0;        // o an açık olan betik çağrısı sayısı
     int maxDerinlik_ = 800;   // bkz. setMaxDepth
+    AdimFn adim_;
 
     // Prelude, RaidenScript kaynağı olarak yazılıyor; AST'si programın ömrü
     // boyunca yaşamalı, o yüzden burada tutuluyor.

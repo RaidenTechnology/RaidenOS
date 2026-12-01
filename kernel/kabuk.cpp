@@ -113,6 +113,7 @@ void yardim()
     seri::yaz("  calistir +kart +ekran mantik [-n adet] [-k kanal] [-t <kanal>y|d] [-f hz] [komut]  mantik analizoru: onaltilik ornekleri kanal kanal cizer, kenar ve periyot olcer\n");
     seri::yaz("  calistir [-o] [+ag] [+tara] [+yaz] [+yakala] [+sina] [+denetim] [+ekran] [+dinle] <program> [arg]  halka 3'te surec; izinler + ile verilir, -o on planda\n");
     seri::yaz("  rs [+ag] [+tara] [+yaz] [+yakala] [+sina] [dosya.rai]  RaidenScript: dosya yoksa etkilesimli; terminal ona gecer\n");
+    seri::yaz("  rs [+izin] -h [-k satir,satir] dosya.rai  hata ayiklayici: adim (a/u/c), devam (d), kesme noktasi (k/s/l), degiskenler (g)\n");
     seri::yaz("  ls cat hexdump mkdir rm yaz duzenle  /bin'deki RaidenScript araclari; yazan: +yaz rm /veri/a\n");
     seri::yaz("  sha256 strings entropi elf  dosya inceleme; programlar /prog altinda\n");
     seri::yaz("  devre ohm|bolucu|seri|paralel|rc|led|e12|e24 ...  devre hesaplari; 4k7, 100n, 20mA gibi degerler\n");

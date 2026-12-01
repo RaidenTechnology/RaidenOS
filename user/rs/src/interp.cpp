@@ -249,6 +249,7 @@ Value Interpreter::eval(const Expr* e) {
 
 void Interpreter::exec(const Stmt* s) {
     if (s != nullptr) {
+        if (adim_ && !dynamic_cast<const Block*>(s)) adim_(*s, derinlik_, *env_);
         s->accept(*this);
     }
 }

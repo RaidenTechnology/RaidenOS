@@ -381,6 +381,36 @@ $senaryolar = @(
     # pencere kapaninca cocuk surec de olur. cok.rai 4 KB'lik halkayi asar: geri basincla tek satir kaybolmamali.
     # tikali.rai halkayi doldurur: cocuk yaz icinde beklerken pencere kapanirsa da olmeli. Ikinci Ctrl+R cekirdegin tek cocuk sinirina takilir.
     # ekran_sinama cocuk baska surecin cocuguna dokunamamali, kendi cocugunun ciktisini \r dahil almali, toplanan cocugu bir daha okuyamamali.
+    # rs -h hata ayiklayici: ilk deyimde durur; adim, ustunden, cik, kesme noktasi, degiskenler (yereli golgeleyen kuresel
+    # gizlenir; ic kapsam once), bos satir son komutu yineler. Ayni satirdaki ic deyimde ikinci kez durmaz; prelude (Error.init) adimlanmaz;
+    # -k ile ilk durak kesme noktasidir, gecersiz ve yinelenen satirlar atilir; b 9 ile cikar, Ctrl+D kesmesiz surdurur.
+    @{ Ad = "hd"; Test = ""; Bellek = "512M"; Sure = 300
+       Hazirla = { $i = Join-Path $kok "build\test\hd.img"; Fat32-Bicimle $i 128 2
+                   Fat32-DosyaKoy $i "hd.rai" ([Text.Encoding]::ASCII.GetBytes("fn kare(n):`n    k = n * n`n    return k`n`nfn topla(liste):`n    t = 0`n    for x in liste:`n        t = t + kare(x)`n    return t`n`nn = `"hd`"`nsonuc = topla([1, 2, 3])`nif sonuc > 10: print(`"buyuk`")`nprint(f`"sonuc {sonuc}`")`n"))
+                   Fat32-DosyaKoy $i "hata.rai" ([Text.Encoding]::ASCII.GetBytes("try:`n    throw Error(`"ozel`")`ncatch e:`n    print(e.message)`nx = [1]`nprint(x[5])`n")) }
+       QemuEk = @("-drive", "if=none,id=d0,format=raw,file=build/test/hd.img", "-device", "virtio-blk-pci,drive=d0")
+       Bekle = @((@('raiden> rs -h /disk/hd.rai', 'hd: satir 11 derinlik 0: n = "hd"', 'hd> g', 'hd: kuresel: kare = <fn kare>, topla = <fn topla>', 'hd> a', 'hd: satir 12 derinlik 0: sonuc = topla([1, 2, 3])',
+                   'hd> a', 'hd: satir 6 derinlik 1: t = 0', 'hd> ', 'hd: satir 7 derinlik 1: for x in liste:', 'hd> u', 'hd: satir 8 derinlik 1: t = t + kare(x)', 'hd> g',
+                   'hd: yerel: x = 1, liste = [1, 2, 3], t = 0', 'hd: kuresel: kare = <fn kare>, n = "hd", topla = <fn topla>', 'hd> k 3', 'hd: kesme noktasi 3', 'hd> l', 'hd: kesme noktalari: 3',
+                   'hd> d', 'hd: satir 3 derinlik 2: return k', 'hd> g n', 'hd: n = 1', 'hd> g k', 'hd: k = 1', 'hd> g', 'hd: yerel: k = 1, n = 1', 'hd: kuresel: kare = <fn kare>, topla = <fn topla>', 'hd> c', 'hd: satir 8 derinlik 1: t = t + kare(x)', 'hd> c', 'hd: satir 3 derinlik 2: return k',
+                   'hd> s 3', 'hd: kesme noktasi 3 silindi', 'hd> s 3', 'hd: 3. satirda kesme noktasi yok', 'hd> k 99', 'hd: satir 1-15 arasinda olmali', 'hd> x',
+                   'hd: komutlar: a adim, u ustunden, c cik, d devam, k N / s N kesme noktasi, l liste, g [ad] degiskenler, b bitir', 'hd> g n', 'hd: n = 2', 'hd> g yok', "hd: 'yok' tanimli degil",
+                   'hd> d', 'buyuk', 'sonuc 14', 'hd: program bitti', 'raiden> ') -join "`n"),
+                 (@('raiden> rs -h /disk/hata.rai', 'hd: satir 1 derinlik 0: try:', 'hd> a', 'hd: satir 2 derinlik 0: throw Error("ozel")', 'hd> a', 'hd: satir 4 derinlik 0: print(e.message)', 'hd> u', 'ozel',
+                   'hd: satir 5 derinlik 0: x = [1]', 'hd> d', 'hd: program hatayla bitti', 'hata: ') -join "`n"),
+                 (@('raiden> rs -h -k 6 /disk/hata.rai', 'ozel', 'hd: satir 6 derinlik 0: print(x[5])', 'hd> g x', 'hd: x = [1]', 'hd> d', 'hd: program hatayla bitti', 'hata: ') -join "`n"),
+                 (@('raiden> rs -h /disk/hd.rai', 'hd: satir 11 derinlik 0: n = "hd"', 'hd> k 13', 'hd: kesme noktasi 13', 'hd> d', 'hd: satir 13 derinlik 0: if sonuc > 10: print("buyuk")', 'hd> a', 'buyuk',
+                   'hd: satir 14 derinlik 0: print(f"sonuc {sonuc}")', 'hd> b', 'hd: program durduruldu', 'raiden> rs -h /disk/hd.rai', 'hd: satir 11 derinlik 0: n = "hd"', 'hd> ',
+                   'hd: girdi bitti, program durmadan suruyor', 'buyuk', 'sonuc 14', 'hd: program bitti', 'raiden> rs -h', 'kullanim: rs -h [-k satir,satir...] dosya.rai [arg...]', 'raiden> rs -h -k 3,-1 /disk/hd.rai',
+                   'rs: -k satir listesi gecersiz: 3,-1', 'raiden> rs -h -k 40,9,2,40 /disk/hd.rai', 'hd: 40. satir yok, kesme noktasi atlandi', 'hd: satir 2 derinlik 2: k = n * n', 'hd> c', 'hd: satir 8 derinlik 1: t = t + kare(x)', 'hd> l', 'hd: kesme noktalari: 2 9',
+                   'hd> k 1', 'hd: kesme noktasi 1', 'hd> l', 'hd: kesme noktalari: 1 2 9', 'hd> s 2', 'hd: kesme noktasi 2 silindi', 'hd> s 9', 'hd: kesme noktasi 9 silindi', 'hd> d', 'buyuk', 'sonuc 14',
+                   'hd: program bitti', 'raiden> ') -join "`n"),
+                 "rs: bitti, cikis 1", "rs: bitti, cikis 9", "rs: bitti, cikis 2", "seri satiri: bitti", "NOT:Sayfa hatasi", "NOT:terminate:", "NOT:self.message", "NOT:derinlik 1: self")
+       SeriGirdi = "rs -h /disk/hd.rai`r" + ((@("g", "a", "a", "", "u", "g", "k 3", "l", "d", "g n", "g k", "g", "c", "c", "s 3", "s 3", "k 99", "x", "g n", "g yok", "d") | ForEach-Object { "$([char]2)$_`r" }) -join "") +
+                   "$([char]1)rs -h /disk/hata.rai`r$([char]2)a`r$([char]2)a`r$([char]2)u`r$([char]2)d`r" +
+                   "$([char]1)rs -h -k 6 /disk/hata.rai`r$([char]2)g x`r$([char]2)d`r$([char]1)rs -h /disk/hd.rai`r$([char]2)k 13`r$([char]2)d`r$([char]2)a`r$([char]2)b`r" +
+                   "$([char]1)rs -h /disk/hd.rai`r$([char]2)$([char]4)$([char]1)rs -h`r$([char]1)rs -h -k 3,-1 /disk/hd.rai`r$([char]1)rs -h -k 40,9,2,40 /disk/hd.rai`r" +
+                   ((@("c", "l", "k 1", "l", "s 2", "s 9", "d") | ForEach-Object { "$([char]2)$_`r" }) -join "") + "$([char]1)ps`rbitti`r" }
     @{ Ad = "raidenidecalistir"; Test = ""; Bellek = "512M"; Cozunurluk = "1280x800"; Sure = 240
        Hazirla = { $i = Join-Path $kok "build\test\raidenidecalistir.img"; Fat32-Bicimle $i 128 2
                    Fat32-DosyaKoy $i "p.rai" ([Text.Encoding]::ASCII.GetBytes("include sys`nprint(`"mer\rhaba`")`nfor i in range(3):`n    print(i * 2)`nsys.cik(3)`n"))

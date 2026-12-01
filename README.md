@@ -518,7 +518,13 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       ham sunucu: parçalı kayıtlar, dolgu, KeyUpdate, CertificateRequest, bozuk imza / Finished / ServerHello, RSA ve
       süresi dolmuş sertifika, kesilme, uyarı) ve istemcinin gönderdiği uyarıyı denetler. Kabuk satırı artık 16
       sözcüğe, süreç 16 argümana kadar alır
-- [ ] Yazılım: hata ayıklayıcı (sistem içi IDE RaidenIDE olarak var: düzenleme, ipuçları, Ctrl+R ile çalıştırma)
+- [ ] Yazılım: hata ayıklayıcı (sistem içi IDE RaidenIDE olarak var: düzenleme, ipuçları, Ctrl+R ile çalıştırma).
+      Kabuk tarafı hazır: `rs -h [-k satir,satir] dosya.rai` ilk deyimde (ya da ilk kesme noktasında) durur;
+      `a` adım, `u` üstünden, `c` çık, `d` devam, `k N` / `s N` kesme noktası koy / sil, `l` liste, `g [ad]`
+      değişkenler (yereli gölgeleyen küresel gizlenir), `b` bitir (çıkış 9), boş satır son komutu yineler,
+      Ctrl+D kesmesiz sürdürür. Aynı satırdaki iç deyimde ikinci kez durmaz, prelude ve işlev / sınıf
+      bildirimleri adımlanmaz. Yorumlayıcıya tek bir adım kancası eklendi (`user/rs/UPSTREAM.md`). Sırada
+      RaidenIDE: F9 kesme noktası, F5 başlat / devam, F10 / F11 adım, satır vurgusu ve değişken paneli
 - [x] Varsayılan diller: tek dil tablosu (`kernel/surec/surec.cpp` `DILLER`) uzantıdan çalıştırıcıyı bulur;
       RaidenScript ilk sırada, ön kurulu (`rs` imaja gömülü), istemde doğrudan yazılır. `diller` komutu tabloyu,
       `programlar` önce RaidenScript araçlarını (`/bin`) gösterir. Süreç öz sınaması RaidenScript'in ilk dil olduğunu,

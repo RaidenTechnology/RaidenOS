@@ -1,5 +1,9 @@
 #include <iostream>
+#include <algorithm>
+#include <cstdlib>
+#include <functional>
 #include <memory>
+#include <unordered_map>
 #include <string>
 #include <vector>
 #include "src/diag.hpp"
@@ -516,7 +520,208 @@ void kopru_kur(rs::Interpreter& y)
 void kopru_kur(rs::Interpreter&) {}
 #endif
 
-int calistir(const std::string& yol)
+[[noreturn]] void bitir(int kod)
+{
+    std::cout << std::flush;
+#ifdef YERLI_SINAMA
+    std::exit(kod);
+#else
+    raiden::cikis(kod);
+#endif
+}
+
+class HataAyiklayici {
+public:
+    HataAyiklayici(std::vector<uint32_t> kesme, bool hemen) : kesme_(std::move(kesme)), kip_(hemen ? ADIM : DEVAM)
+    {
+        std::sort(kesme_.begin(), kesme_.end());
+    }
+    void hazirla(const rs::Source& k, const rs::Program& p, rs::Environment& g)
+    {
+        kaynak_ = &k;
+        for (const auto& s : p.stmts) topla(s.get(), nullptr);
+        for (const auto& [ad, d] : g.vars()) gizli_[ad] = true;
+        for (auto i = kesme_.begin(); i != kesme_.end();) {
+            if (satir_gecerli(*i)) {
+                ++i;
+                continue;
+            }
+            std::cout << "hd: " << *i << ". satir yok, kesme noktasi atlandi\n";
+            i = kesme_.erase(i);
+        }
+    }
+    bool satir_gecerli(uint32_t n) const { return n >= 1 && n <= kaynak_->lineCount(); }
+    void operator()(const rs::Stmt& s, int d, rs::Environment& e)
+    {
+        if (kip_ == SERBEST || !ust_.count(&s)) return;
+        const uint32_t satir = kaynak_->lineCol(s.span.offset).line;
+        if (satir == son_satir_ && ata(son_, &s)) return;
+        const bool dur = kip_ == ADIM || (kip_ == USTUNDEN && d <= hedef_) || (kip_ == CIK && d < hedef_) || kesmede(satir);
+        if (!dur) return;
+        son_ = &s;
+        son_satir_ = satir;
+        std::string m = "hd: satir " + std::to_string(satir) + " derinlik " + std::to_string(d) + ": " + kirp(std::string(kaynak_->lineText(satir))) + "\n";
+        std::cout << m << std::flush;
+        komutlar(d, e);
+    }
+private:
+    enum Kip { ADIM, USTUNDEN, CIK, DEVAM, SERBEST };
+    static std::string kirp(std::string t)
+    {
+        while (!t.empty() && (t.back() == '\r' || t.back() == ' ' || t.back() == '\t')) t.pop_back();
+        size_t i = 0;
+        while (i < t.size() && (t[i] == ' ' || t[i] == '\t')) i++;
+        return t.substr(i);
+    }
+    static std::string kisalt(std::string t)
+    {
+        if (t.size() > 120) t = t.substr(0, 117) + "...";
+        return t;
+    }
+    bool ata(const rs::Stmt* a, const rs::Stmt* s) const
+    {
+        if (!a) return false;
+        for (auto i = ust_.find(s); i != ust_.end() && i->second; i = ust_.find(i->second))
+            if (i->second == a) return true;
+        return false;
+    }
+    void topla(const rs::Stmt* s, const rs::Stmt* u)
+    {
+        if (!s) return;
+        const bool bildirim = dynamic_cast<const rs::FnDecl*>(s) || dynamic_cast<const rs::ClassDecl*>(s);
+        if (!bildirim) ust_[s] = u;
+        const rs::Stmt* c_ust = bildirim ? nullptr : s;
+        if (auto* b = dynamic_cast<const rs::Block*>(s)) {
+            for (const auto& c : b->stmts) topla(c.get(), c_ust);
+        } else if (auto* i = dynamic_cast<const rs::IfStmt*>(s)) {
+            topla(i->thenBranch.get(), c_ust);
+            topla(i->elseBranch.get(), c_ust);
+        } else if (auto* w = dynamic_cast<const rs::WhileStmt*>(s)) {
+            topla(w->body.get(), c_ust);
+        } else if (auto* f = dynamic_cast<const rs::ForStmt*>(s)) {
+            topla(f->body.get(), c_ust);
+        } else if (auto* t = dynamic_cast<const rs::TryStmt*>(s)) {
+            topla(t->body.get(), c_ust);
+            topla(t->catchBody.get(), c_ust);
+            topla(t->finallyBody.get(), c_ust);
+        } else if (auto* fn = dynamic_cast<const rs::FnDecl*>(s)) {
+            topla(fn->body.get(), c_ust);
+        } else if (auto* c = dynamic_cast<const rs::ClassDecl*>(s)) {
+            for (const auto& m : c->methods) topla(m.get(), c_ust);
+        }
+    }
+    std::string degiskenler(rs::Environment& e, const std::string& tek) const
+    {
+        std::unordered_map<std::string, bool> gorulen;
+        std::string yerel, kuresel;
+        for (rs::Environment* z = &e; z; z = z->parent().get()) {
+            const bool kok = !z->parent();
+            std::vector<std::string> adlar;
+            for (const auto& [ad, d] : z->vars())
+                if (!(kok && gizli_.count(ad)) && !gorulen.count(ad)) adlar.push_back(ad);
+            std::sort(adlar.begin(), adlar.end());
+            for (const auto& ad : adlar) {
+                gorulen[ad] = true;
+                const std::string g = ad + " = " + kisalt(rs::toRepr(z->vars().at(ad)));
+                if (!tek.empty()) {
+                    if (ad == tek) return "hd: " + g + "\n";
+                    continue;
+                }
+                std::string& h = kok ? kuresel : yerel;
+                h += (h.empty() ? "" : ", ") + g;
+            }
+        }
+        if (!tek.empty()) return "hd: '" + tek + "' tanimli degil\n";
+        if (yerel.empty() && kuresel.empty()) return "hd: degisken yok\n";
+        std::string m;
+        if (!yerel.empty()) m += "hd: yerel: " + yerel + "\n";
+        if (!kuresel.empty()) m += "hd: kuresel: " + kuresel + "\n";
+        return m;
+    }
+    static bool sayi_oku(const std::string& t, uint32_t& n)
+    {
+        if (t.empty() || t.size() > 6) return false;
+        n = 0;
+        for (char c : t) {
+            if (c < '0' || c > '9') return false;
+            n = n * 10 + static_cast<uint32_t>(c - '0');
+        }
+        return true;
+    }
+    void komutlar(int d, rs::Environment& e)
+    {
+        for (;;) {
+            std::cout << "hd> " << std::flush;
+            std::string satir;
+            if (!std::getline(std::cin, satir)) {
+                kip_ = SERBEST;
+                std::cout << "\nhd: girdi bitti, program durmadan suruyor\n" << std::flush;
+                return;
+            }
+            satir = kirp(satir);
+            if (satir.empty()) satir = onceki_;
+            onceki_ = satir;
+            const size_t bosluk = satir.find(' ');
+            const std::string k = satir.substr(0, bosluk);
+            const std::string a = bosluk == std::string::npos ? "" : kirp(satir.substr(bosluk + 1));
+            uint32_t n = 0;
+            if (k == "d" && a.empty()) {
+                kip_ = DEVAM;
+                return;
+            } else if (k == "a" && a.empty()) {
+                kip_ = ADIM;
+                return;
+            } else if (k == "u" && a.empty()) {
+                kip_ = USTUNDEN;
+                hedef_ = d;
+                return;
+            } else if (k == "c" && a.empty()) {
+                kip_ = CIK;
+                hedef_ = d;
+                return;
+            } else if (k == "b" && a.empty()) {
+                std::cout << "hd: program durduruldu\n";
+                bitir(9);
+            } else if ((k == "k" || k == "s") && sayi_oku(a, n) && satir_gecerli(n)) {
+                if (k == "k") {
+                    if (!kesmede(n)) {
+                        kesme_.push_back(n);
+                        std::sort(kesme_.begin(), kesme_.end());
+                    }
+                    std::cout << "hd: kesme noktasi " << n << '\n' << std::flush;
+                } else if (kesmede(n)) {
+                    kesme_.erase(std::find(kesme_.begin(), kesme_.end(), n));
+                    std::cout << "hd: kesme noktasi " << n << " silindi\n" << std::flush;
+                } else {
+                    std::cout << "hd: " << n << ". satirda kesme noktasi yok\n" << std::flush;
+                }
+            } else if (k == "k" || k == "s") {
+                std::cout << "hd: satir 1-" << kaynak_->lineCount() << " arasinda olmali\n" << std::flush;
+            } else if (k == "l" && a.empty()) {
+                std::string m = "hd: kesme noktalari:";
+                for (uint32_t s : kesme_) m += " " + std::to_string(s);
+                if (kesme_.empty()) m += " yok";
+                std::cout << m << '\n' << std::flush;
+            } else if (k == "g") {
+                std::cout << degiskenler(e, a) << std::flush;
+            } else {
+                std::cout << "hd: komutlar: a adim, u ustunden, c cik, d devam, k N / s N kesme noktasi, l liste, g [ad] degiskenler, b bitir\n" << std::flush;
+            }
+        }
+    }
+    bool kesmede(uint32_t n) const { return std::find(kesme_.begin(), kesme_.end(), n) != kesme_.end(); }
+    std::vector<uint32_t> kesme_;
+    Kip kip_;
+    int hedef_ = 0;
+    const rs::Source* kaynak_ = nullptr;
+    std::unordered_map<const rs::Stmt*, const rs::Stmt*> ust_;
+    std::unordered_map<std::string, bool> gizli_;
+    const rs::Stmt* son_ = nullptr;
+    uint32_t son_satir_ = 0;
+    std::string onceki_;
+};
+
+int calistir(const std::string& yol, HataAyiklayici* hd = nullptr)
 {
     auto kaynak = rs::Source::fromFile(yol);
     if (!kaynak) {
@@ -542,7 +747,13 @@ int calistir(const std::string& yol)
     }
     rs::Interpreter yorumlayici(*kaynak, tani);
     kopru_kur(yorumlayici);
-    if (!yorumlayici.run(prog)) {
+    if (hd) {
+        hd->hazirla(*kaynak, prog, yorumlayici.globals());
+        yorumlayici.setAdim([hd](const rs::Stmt& s, int d, rs::Environment& e) { (*hd)(s, d, e); });
+    }
+    const bool tamam = yorumlayici.run(prog);
+    if (hd) std::cout << (tamam ? "hd: program bitti\n" : "hd: program hatayla bitti\n") << std::flush;
+    if (!tamam) {
         tani.print(std::cerr);
         tani.printSummary(std::cerr);
         return 1;
@@ -649,6 +860,43 @@ extern "C" long ana(long argc, char** argv)
         return 0;
     }
     if (ilk == "--satir" && argc == 3) return Etkilesim().dongu(argv[2]);
+    if (ilk == "-h") {
+        std::vector<uint32_t> kesme;
+        long i = 2;
+        if (i + 1 < argc && std::string(argv[i]) == "-k") {
+            std::string liste = argv[i + 1];
+            size_t bas = 0;
+            for (;;) {
+                const size_t son = liste.find(',', bas);
+                const std::string p = liste.substr(bas, son == std::string::npos ? std::string::npos : son - bas);
+                uint32_t n = 0;
+                bool iyi = !p.empty() && p.size() <= 6;
+                for (char c : p) {
+                    iyi = iyi && c >= '0' && c <= '9';
+                    n = n * 10 + static_cast<uint32_t>(c - '0');
+                }
+                if (!iyi) {
+                    std::cerr << "rs: -k satir listesi gecersiz: " << liste << '\n';
+                    return 2;
+                }
+                if (std::find(kesme.begin(), kesme.end(), n) == kesme.end()) kesme.push_back(n);
+                if (son == std::string::npos) break;
+                bas = son + 1;
+            }
+            i += 2;
+        }
+        if (i >= argc) {
+            std::cerr << "kullanim: rs -h [-k satir,satir...] dosya.rai [arg...]\n";
+            return 2;
+        }
+        const bool hemen = kesme.empty();
+        HataAyiklayici hd(std::move(kesme), hemen);
+#ifndef YERLI_SINAMA
+        betik_argc = argc - i - 1;
+        betik_argv = argv + i + 1;
+#endif
+        return calistir(argv[i], &hd);
+    }
     const long atla = ilk == "run" && argc >= 3 ? 3 : 2;
 #ifndef YERLI_SINAMA
     betik_argc = argc - atla;

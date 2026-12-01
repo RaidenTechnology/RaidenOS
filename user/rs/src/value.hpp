@@ -166,6 +166,7 @@ public:
     }
 
     [[nodiscard]] const std::shared_ptr<Environment>& parent() const noexcept { return parent_; }
+    [[nodiscard]] const std::unordered_map<std::string, Value>& vars() const noexcept { return vars_; }
 
 private:
     std::unordered_map<std::string, Value> vars_;
