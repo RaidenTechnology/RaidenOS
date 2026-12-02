@@ -360,7 +360,13 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       (`Fat32-Buyut`: FAT genişler, veri bölgesi kayar, dosyalar korunur; `diskbuyut` senaryosu). Sınırlar: tek birim,
       tek sektör istekler, 4 GiB dosya, açık en çok 32 FAT dosyası, saat yok (tarih 1980),
       `..` ve yeniden adlandırma yok; boşaltma kapatmada, ölen sürecinki sonraki açmada
-- [ ] Kabuğun kendisi, `ps`, `oldur` hâlâ çekirdekte C++: taşınacak.
+- [x] `ps` halka 3'te: `/prog/ps` süreç tablosunu `SYS_SUREC_OKU` (sıra, çıktı) ile tek tek okur; izin
+      gerekmez, salt okunur (kimlik, ad, yetenek, durum, çıkış kodu, çökme adı). Kabuktaki `ps` onu geçici
+      süreç olarak başlatıp en çok 3 s bekler: geçici süreç listede görünmez ve tablonun 17. yuvası
+      yalnız ona ayrılır, böylece `ps` 16 kayıtlık geçmişten hiçbirini itmez ve 16 süreç çalışırken
+      de başlar. Geçici süreç sıradan yuvaya hiç düşmez; ayrık yuva doluysa `ps: baslatilamadi`
+      der (yanıt vermeyen `ps` öldürülüp bitmesi beklendiğinden pratikte olmaz)
+- [ ] Kabuğun kendisi ve `oldur` hâlâ çekirdekte C++: taşınacak.
       Çalışma dizini yok, yollar mutlak; `..` bilerek desteklenmiyor
 - [ ] Ağ yığınını Rust'a taşı (şimdilik C++: `kernel/ag/`); `netmon`, `net.raw`
 - [x] Gerçek donanım köprüsü: `./run.ps1 -Kart COM3` karta bağlı portu konuğun COM2'si yapar. Çekirdek sürücüsü
@@ -796,6 +802,21 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       sahibi bir an duraksayabilir, bu yüzden açılıştaki PIT ölçümü 3 turun ortancasıdır ve zaman öz sınaması
       tutarsız sonuçta çökmeden önce 3 kez dener; SMP öz sınaması da AP tikini sabit süre sonra değil, en çok
       1 s içinde ilerlemesini bekleyerek denetler
+
+### Faz 6 — Gerçek donanım (FreeDOS'lu bilgisayar)
+Hedef: FreeDOS ile gelen bir bilgisayara kurulduğunda Windows ya da Linux'un eksikliğini hissettirmemek.
+Çekirdek saf ve bağımsız kalır: Linux / BSD sürücü kodu taşınmaz, alt katmanda başka bir çekirdek yoktur.
+Sürücüler yayımlanmış belirtimlerden yazılır ve önce QEMU'nun öykünmeli aygıtlarıyla (`qemu-xhci`,
+`usb-kbd`, `usb-mouse`, `ahci`, `nvme`, `e1000e`, `intel-hda`) senaryo ve mutasyonla sınanır, sonra
+gerçek makinede doğrulanır. Birbirinden bağımsız sürücüler ayrı oturumlarda paralel yazılabilir.
+- [ ] USB: xHCI denetleyicisi, USB HID klavye ve fare (dizüstünde dokunmatik yüzey için sonra I2C-HID)
+- [ ] Disk: AHCI (SATA) ve NVMe; GPT bölümleme, diske kuran kurulum programı, diskten açılış
+- [ ] ACPI: kendi AML yorumlayıcısı; güç düğmesi, kapatma, kesme yönlendirmesi, pil, uyku
+- [ ] Kablolu ağ: Intel (e1000e / I219) ve Realtek (RTL8111) kartları
+- [ ] Ses: Intel HDA
+- [ ] Wi-Fi (üretici firmware'i gerektiren yongalar için karar açık)
+- [ ] RaidenWeb: kendi HTML / CSS / JS motoru ve tarayıcı
+- [ ] Uygulamalar: arayüz araç takımı, ofis, medya; ekran kartı hızlandırması
 
 ## Derleme ve çalıştırma
 

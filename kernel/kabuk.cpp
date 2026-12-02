@@ -495,6 +495,18 @@ void denetim_komutu(int n)
     }
     denetim::listele();
 }
+void ps_komutu()
+{
+    const uint64_t k = surec::baslat_gecici("ps");
+    if (!k) {
+        seri::yaz("ps: baslatilamadi, yer kalmadi\n");
+        return;
+    }
+    if (surec::bitmesini_bekle(k, 3000)) return;
+    surec::oldur(k);
+    surec::bitmesini_bekle(k, 1000);
+    seri::yaz("ps: yanit vermedi, olduruldu\n");
+}
 void oldur_komutu(int n, char* const* s)
 {
     uint32_t kimlik = 0;
@@ -830,7 +842,7 @@ bool komut_calistir(const uint32_t* satir, int uzunluk)
     else if (ayni(sozcuk[0], "calistir")) calistir_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "rs")) rs_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "airblade")) airblade_komutu(n);
-    else if (ayni(sozcuk[0], "ps")) surec::listele();
+    else if (ayni(sozcuk[0], "ps")) ps_komutu();
     else if (ayni(sozcuk[0], "fare")) fare::durum_yaz();
     else if (ayni(sozcuk[0], "klavye")) klavye::durum_yaz();
     else if (ayni(sozcuk[0], "imlec")) pencere::imlec_yaz();

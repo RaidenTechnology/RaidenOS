@@ -127,5 +127,17 @@ extern "C" long ana(long argc, char** argv)
     if (bos) return 119;
     const long kaynak = rastgele_kaynak();
     if (kaynak != RASTGELE_ZAYIF && kaynak != RASTGELE_RDRAND && kaynak != RASTGELE_RDSEED) return 117;
+    SurecBilgisi sb;
+    bool kendi = false;
+    uint64_t sira = 0;
+    for (; sira < 64 && surec_oku(sira, &sb) == 1; sira++)
+        if (sb.kimlik == static_cast<uint64_t>(kimlik()))
+            kendi = sb.durum == SUREC_CALISIYOR && ayni(sb.ad, "izin_sinama") && sb.yetenek == static_cast<unsigned>(yetenekler()) && !sb.oluyor && !sb.olum[0];
+    if (!kendi) return 124;
+    if (sira >= 64) return 125;
+    if (surec_oku(0, nullptr) != HATA_ADRES) return 126;
+    if (surec_oku(0, reinterpret_cast<SurecBilgisi*>(const_cast<char*>(salt))) != HATA_ADRES) return 127;
+    if (surec_oku(0, reinterpret_cast<SurecBilgisi*>(CEKIRDEK)) != HATA_ADRES) return 128;
+    if (surec_oku(~0ul, &sb) != 0) return 129;
     return salt[0] == 'd' ? 0 : 40;
 }

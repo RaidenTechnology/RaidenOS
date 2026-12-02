@@ -6,6 +6,7 @@ namespace surec {
 void kur();
 uint64_t baslat(const char* program, uint32_t yetenek = 0, int arg_adet = 0, const char* const* arg = nullptr);
 uint64_t baslat_on_plan(const char* program, uint32_t yetenek = 0, int arg_adet = 0, const char* const* arg = nullptr);
+uint64_t baslat_gecici(const char* program);
 uint64_t on_plan_kimlik();
 bool on_plan_yasiyor();
 void on_plan_birak();
@@ -17,7 +18,6 @@ bool bitmesini_bekle(uint64_t kimlik, uint32_t zaman_asimi_ms);
 void programlari_yaz();
 void dilleri_yaz();
 const char* program_adi(uint32_t sira);
-void listele();
 
 struct KesmeBilgisi {
     uint64_t vektor, hata_kodu, rip, rsp;

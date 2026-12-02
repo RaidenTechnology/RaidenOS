@@ -56,6 +56,7 @@ enum Cagri : long {
     SYS_KART_OKU,
     SYS_KART_KAPAT,
     SYS_CALISTIR_YAZ,
+    SYS_SUREC_OKU,
 };
 enum RastgeleKaynak : long { RASTGELE_ZAYIF = 0, RASTGELE_RDRAND = 1, RASTGELE_RDSEED = 2 };
 enum Yetenek : unsigned {
@@ -133,6 +134,15 @@ enum SinamaDurumu : unsigned long { SINAMA_BITTI, SINAMA_COKTU, SINAMA_ZAMAN_ASI
 constexpr unsigned long SINAMA_ARG_AZAMI = 512, SINAMA_ARG_ADET = 7, SINAMA_SURE_AZAMI = 10000, SINAMA_CIKTI = 256;
 enum CalismaDurumu : unsigned long { CALISMA_SURUYOR, CALISMA_BITTI, CALISMA_COKTU, CALISMA_DURDURULDU };
 constexpr unsigned long CALISTIR_HATA_AYIKLA = 1;
+constexpr unsigned long SUREC_AD_AZAMI = 32, SUREC_OLUM_AZAMI = 48;
+enum SurecDurumu : unsigned char { SUREC_CALISIYOR = 1, SUREC_BITTI, SUREC_OLDURULDU, SUREC_COKTU };
+struct SurecBilgisi {
+    unsigned long kimlik, cikis_kodu;
+    unsigned yetenek;
+    unsigned char durum, sinanan, toplanacak, oluyor;
+    char ad[SUREC_AD_AZAMI];
+    char olum[SUREC_OLUM_AZAMI];
+};
 struct CalismaSonucu {
     unsigned long durum;
     unsigned long cikis_kodu;

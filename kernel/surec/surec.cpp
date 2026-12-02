@@ -79,6 +79,7 @@ struct AcikDosya {
 struct Surec {
     Durum durum;
     bool sessiz;
+    bool gecici;
     bool sinanan;
     bool toplanacak;
     bool beslenen;
@@ -103,7 +104,7 @@ struct Surec {
     uint64_t jeton_ms;
     alignas(16) uint8_t fpu[512];
 };
-constexpr int TABLO = 16;
+constexpr int TABLO = 17;
 Surec tablo[TABLO];
 constexpr uint64_t CIKTI_HALKA = 4096;
 struct SinamaTamponu {
@@ -153,10 +154,13 @@ Surec& simdiki()
     return *s;
 }
 bool verilebilir(const Surec& s) { return s.durum == Durum::Bitti && !s.toplanacak; }
-Surec* yuva_al()
+Surec* yuva_al(bool gecici)
 {
+    Surec& ayrik = tablo[TABLO - 1];
+    if (gecici) return ayrik.durum == Durum::Bos || verilebilir(ayrik) ? &ayrik : nullptr;
     Surec* secilen = nullptr;
     for (auto& s : tablo) {
+        if (&s == &ayrik) continue;
         if (s.durum == Durum::Bos) return &s;
         if (verilebilir(s) && (!secilen || s.kimlik < secilen->kimlik)) secilen = &s;
     }
@@ -260,7 +264,7 @@ bool alan_doldur(uint64_t kok, const Program& p)
     return yigin_esle(kok);
 }
 void kullanicidan_al(uint64_t kok, uint64_t adres, uint8_t* hedef, uint64_t boy);
-uint64_t baslat_ic(const char* program, bool sessiz, uint32_t yetenek = 0, int arg_adet = 0, const char* const* arg = nullptr, const SinamaGirdisi* sg = nullptr)
+uint64_t baslat_ic(const char* program, bool sessiz, uint32_t yetenek = 0, int arg_adet = 0, const char* const* arg = nullptr, const SinamaGirdisi* sg = nullptr, bool gecici = false)
 {
     const Program* p = program_bul(program);
     const GomuluElf* e = p ? nullptr : elf_bul(program);
@@ -288,13 +292,14 @@ uint64_t baslat_ic(const char* program, bool sessiz, uint32_t yetenek = 0, int a
         return 0;
     }
     cpu::KesmesizBolge bolge;
-    Surec* s = yuva_al();
+    Surec* s = yuva_al(gecici);
     if (!s) {
         vmm::alan_yok_et(kok);
         return 0;
     }
     *s = Surec{};
     s->sessiz = sessiz;
+    s->gecici = gecici;
     s->ad = p ? p->ad : e->ad;
     s->kok = kok;
     s->giris = giris;
@@ -990,6 +995,37 @@ uint64_t dizin_oku_cagrisi(const Surec& s, uint64_t adres, uint64_t boy, uint64_
     if (const uint64_t h = girdi_ver(s, cikti, g)) return h;
     return 1;
 }
+uint64_t surec_oku_cagrisi(const Surec& s, uint64_t sira, uint64_t cikti)
+{
+    if (!kullanici_yazilir(s.kok, cikti, sizeof(abi::SurecBilgisi))) return HATA_ADRES;
+    abi::SurecBilgisi b{};
+    {
+        cpu::KesmesizBolge bolge;
+        const Surec* t = nullptr;
+        for (const auto& u : tablo) {
+            if (u.durum == Durum::Bos || u.gecici) continue;
+            if (!sira--) {
+                t = &u;
+                break;
+            }
+        }
+        if (!t) return 0;
+        b.kimlik = t->kimlik;
+        b.cikis_kodu = t->cikis_kodu;
+        b.yetenek = t->yetenek;
+        b.sinanan = t->sinanan;
+        b.toplanacak = t->toplanacak;
+        b.oluyor = t->oldur;
+        b.durum = t->durum == Durum::Calisiyor ? abi::SUREC_CALISIYOR : t->olum == OLUM_YOK ? abi::SUREC_BITTI : t->olum == OLUM_OLDURME ? abi::SUREC_OLDURULDU : abi::SUREC_COKTU;
+        for (uint64_t i = 0; t->ad[i] && i + 1 < sizeof b.ad; i++) b.ad[i] = t->ad[i];
+        if (b.durum == abi::SUREC_COKTU) {
+            const char* o = cokme::istisna_adi(t->olum);
+            for (uint64_t i = 0; o[i] && i + 1 < sizeof b.olum; i++) b.olum[i] = o[i];
+        }
+    }
+    kullaniciya_ver(s.kok, cikti, reinterpret_cast<const uint8_t*>(&b), sizeof b);
+    return 1;
+}
 uint64_t dosya_bilgi_cagrisi(const Surec& s, uint64_t adres, uint64_t boy, uint64_t cikti)
 {
     char yol[abi::YOL_AZAMI];
@@ -1350,6 +1386,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_DIZIN_OLUSTUR: sonuc = yaz_izni ? dizin_olustur_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_DIZIN_OKU: sonuc = dizin_oku_cagrisi(s, a1, a2, a3, a4); break;
     case abi::SYS_DOSYA_BILGI: sonuc = dosya_bilgi_cagrisi(s, a1, a2, a3); break;
+    case abi::SYS_SUREC_OKU: sonuc = surec_oku_cagrisi(s, a1, a2); break;
     case abi::SYS_YAKALA_AC: sonuc = !yakala_izni ? HATA_IZIN : yakala::ac(s.kimlik) ? 0 : hata(abi::HATA_MESGUL); break;
     case abi::SYS_YAKALA_OKU: sonuc = yakala_izni ? yakala_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_YAKALA_KAPAT:
@@ -1412,6 +1449,7 @@ uint64_t baslat_on_plan(const char* program, uint32_t yetenek, int arg_adet, con
     on_plan = baslat_ic(program, false, yetenek, arg_adet, arg);
     return on_plan;
 }
+uint64_t baslat_gecici(const char* program) { return baslat_ic(program, false, 0, 0, nullptr, nullptr, true); }
 uint64_t on_plan_kimlik() { return on_plan; }
 bool on_plan_yasiyor()
 {
@@ -1515,41 +1553,6 @@ void dilleri_yaz()
             seri::yaz(d.durum);
         }
         seri::yaz('\n');
-    }
-}
-void listele()
-{
-    seri::yaz("  KIMLIK  DURUM\n");
-    for (const auto& s : tablo) {
-        if (s.durum == Durum::Bos) continue;
-        seri::yaz("  ");
-        seri::yaz_sayi(s.kimlik);
-        seri::yaz("  ");
-        seri::yaz(s.ad);
-        if (s.yetenek & abi::YET_AG) seri::yaz(" +ag");
-        if (s.yetenek & abi::YET_TARA) seri::yaz(" +tara");
-        if (s.yetenek & abi::YET_YAZ) seri::yaz(" +yaz");
-        if (s.yetenek & abi::YET_YAKALA) seri::yaz(" +yakala");
-        if (s.yetenek & abi::YET_SINA) seri::yaz(" +sina");
-        if (s.yetenek & abi::YET_DENETIM) seri::yaz(" +denetim");
-        if (s.yetenek & abi::YET_EKRAN) seri::yaz(" +ekran");
-        if (s.yetenek & abi::YET_DINLE) seri::yaz(" +dinle");
-        if (s.yetenek & abi::YET_KART) seri::yaz(" +kart");
-        if (s.sinanan) seri::yaz(" (sinanan)");
-        if (s.toplanacak) seri::yaz(" (toplanacak)");
-        if (s.durum == Durum::Calisiyor) {
-            seri::yaz(s.oldur ? ": oluyor\n" : ": calisiyor\n");
-        } else if (s.olum == OLUM_YOK) {
-            seri::yaz(": bitti, cikis ");
-            seri::yaz_sayi(s.cikis_kodu);
-            seri::yaz('\n');
-        } else if (s.olum == OLUM_OLDURME) {
-            seri::yaz(": olduruldu\n");
-        } else {
-            seri::yaz(": coktu, ");
-            seri::yaz(cokme::istisna_adi(s.olum));
-            seri::yaz('\n');
-        }
     }
 }
 void istisna(const KesmeBilgisi& b)
@@ -1797,6 +1800,14 @@ void oz_sinama()
         s.toplanacak = false;
         if (!verilebilir(s)) yanlis("sinama", "sonucu okunan yuva verilmiyor");
         adet++;
+    }
+    {
+        if (tablo[TABLO - 1].durum != Durum::Bos) yanlis("gecici", "ayrik yuva siradan surece verildi");
+        Surec& g = bitene_dek("merhaba", baslat_ic("merhaba", true, 0, 0, nullptr, nullptr, true));
+        if (&g != &tablo[TABLO - 1] || !g.gecici || !verilebilir(g)) yanlis("gecici", "ayrik yuvaya konmadi");
+        Surec& h = bitene_dek("merhaba", baslat_ic("merhaba", true, 0, 0, nullptr, nullptr, true));
+        if (&h != &g) yanlis("gecici", "biten gecici yuva once verilmedi");
+        adet += 2;
     }
     if (vmm::alan_sayfa_sayisi() != alan_once) yanlis("bellek", "surec sayfalari geri donmedi");
     {
