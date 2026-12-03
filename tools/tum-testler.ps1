@@ -733,7 +733,7 @@ $senaryolar = @(
        Bekle = $ozellik_bekle + @("airblade: el sikisma reddedildi", "airblade: istek 4 POST /ozellik -> 200", "NOT:airblade: istek 5 POST")
        BekleSonra = { Ozellik-Denetle @("10.0.2.2 tls reddedildi") "birim: 19/19 tamam[\s\S]*istemci: 13/13 tamam" }
        SeriGirdi = $ozellik_girdi }
-    @{ Ad = "tab";      Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("tamamlama oz sinama: 27 durum dogru", "raiden# sha256 /prog/zayif_hedef ", "  /prog/zayif_hedef", "  C++:", "raiden# ls /prog/", "tcp_sinama", "  /veri/ab", "C++ ve ELF, halka 3'te calisiyor", "kala`b `b`b `b`b `b`b `bz yaz /veri/c UC", "  /veri/c", "7006652", "seri satiri: bitti", "NOT:Panik")
+    @{ Ad = "tab";      Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("tamamlama oz sinama: 28 durum dogru", "raiden# sha256 /prog/zayif_hedef ", "  /prog/zayif_hedef", "  C++:", "raiden# ls /prog/", "tcp_sinama", "  /veri/ab", "C++ ve ELF, halka 3'te calisiyor", "kala`b `b`b `b`b `b`b `bz yaz /veri/c UC", "  /veri/c", "7006652", "seri satiri: bitti", "NOT:Panik")
        SeriGirdi = (("sha`t/prog/zayif_h`t", "p`t`t`t`t", "ls /pr`t", "+yaz yaz /veri/a BIR", "+yaz yaz /veri/ab IKI", "sha256 /veri/a`t", "calistir cpp_s`t bir iki",
                      "+ya`t`t yaz /veri/c UC", "sha256 /veri/c") -join "`r$([char]1)") + "`r$([char]1)rs`r$([char]2)pr`tint(1234 * 5678)`r.cik`r$([char]1)bitti`r" }
     # Komut gecmisi: seri hatta ESC [ A / ESC [ B (ve ESC O A), klavyede ok tuslari. Ard arda ayni satir bir kez
@@ -804,9 +804,11 @@ $senaryolar = @(
                     "calistir +tara tara 10.0.2.2 18080-18083`rbekle 7000`rcalistir +ag baglan 10.0.2.2 18081 selam`rbekle 4000`rps`rbitti`r") }
     # Süreçler: ikisi aynı anda; biri çökerken öteki yazmaya devam eder, kabuk
     # ayakta kalır, sonsuz döngü öldürülür, bilinmeyen program reddedilir.
-    @{ Ad = "surec";     Test = "";          Bellek = "512M"; Sure = 60; Bekle = @("Merhaba, halka 3'ten!", "C++ ve ELF, halka 3'te calisiyor", "(rodata_yaz): Sayfa hatasi (#PF)", "basladi: sayac", "sayac: tik", "(null_oku): Sayfa hatasi (#PF)", "(cli_dene): Genel koruma hatasi (#GP)", "dongu: calisiyor", "(dongu): sonlandirildi", "dongu: olduruldu", "merhaba: bitti, cikis 0", "null_oku: coktu, Sayfa hatasi", "cli_dene: coktu, Genel koruma hatasi (#GP)`n", "  KIMLIK  DURUM`n", "calistir: program yok", "seri satiri: bitti",
-                 "NOT: ps: bitti", "NOT: ps: calisiyor", "NOT:ps: baslatilamadi", "NOT:ps: yanit vermedi")
-       SeriGirdi = "calistir cpp_sinama bir iki`rcalistir rodata_yaz`rcalistir sayac`rcalistir merhaba`rcalistir null_oku`rcalistir cli_dene`rcalistir dongu`rcalistir yok`rps`roldur dongu`rps`rbitti`r" }
+    @{ Ad = "surec";     Test = "";          Bellek = "512M"; Sure = 60; Bekle = @("Merhaba, halka 3'ten!", "C++ ve ELF, halka 3'te calisiyor", "(rodata_yaz): Sayfa hatasi (#PF)", "basladi: sayac", "sayac: tik", "(null_oku): Sayfa hatasi (#PF)", "(cli_dene): Genel koruma hatasi (#GP)", "dongu: calisiyor", "(dongu): sonlandirildi", "(sayac): sonlandirildi`n", "dongu: olduruldu", "merhaba: bitti, cikis 0", "null_oku: coktu, Sayfa hatasi", "cli_dene: coktu, Genel koruma hatasi (#GP)`n", "  KIMLIK  DURUM`n", "calistir: program yok", "seri satiri: bitti",
+                 "oldur`nkullanim: oldur <kimlik|ad>`n", "oldur yok_boyle`noldur: boyle calisan bir surec yok`n", "oldur 99999`noldur: boyle calisan bir surec yok`n",
+                 "oldur merhaba`noldur: boyle calisan bir surec yok`n", "oldur oldur`noldur: boyle calisan bir surec yok`n", "oldur 4294967296`noldur: boyle calisan bir surec yok`n", "NOT:oldur sayac`noldur: boyle",
+                 "NOT: ps: bitti", "NOT: ps: calisiyor", "NOT:oldur +oldur", "NOT:ps: baslatilamadi", "NOT:ps: yanit vermedi", "NOT:oldur: yanit vermedi", "NOT:oldur: surec henuz bitmedi")
+       SeriGirdi = "calistir cpp_sinama bir iki`rcalistir rodata_yaz`rcalistir sayac`rcalistir merhaba`rcalistir null_oku`rcalistir cli_dene`rcalistir dongu`rcalistir yok`rps`roldur dongu`rps`roldur 18446744073709551901`roldur sayac`roldur`roldur yok_boyle`roldur 99999`roldur merhaba`roldur oldur`roldur 4294967296`rbitti`r" }
     # Öbek: süreç sınırında (512M) ve sistemin yedeğinde (128M) durur. Bellek tutulurken
     # yeni süreç başlayabilmeli: yedeğin asıl işi bu; öldürülünce de geri dönmeli.
     @{ Ad = "obek";      Test = "";          Bellek = "512M"; Sure = 90; Bekle = @("obek_sinama: sinirda durdu, 256 MB", "obek_sinama: olduruldu", "Merhaba, halka 3'ten!", "merhaba: bitti, cikis 0", "seri satiri: bitti")
@@ -1232,7 +1234,7 @@ $senaryolar = @(
            $b = & $bolum "scarletquartz /bin"
            if (-not $b -or $b -cnotmatch "ozet: \d+ dosya, 0 atlandi; 0 yuksek, 0 orta") { "/bin oz taramasi temiz degil" }
            $b = & $bolum "scarletquartz /prog"
-           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 30 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
+           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 31 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
            # Cikis kodu: bulgu 1, kullanim ve yol hatasi 2, temiz 0. Tarama sirasi ps listesinde.
            if ($seri -cnotmatch "rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 0\n") { "cikis kodlari yanlis" }
            # Terminalden gelen yol da yon karakterini tasiyamaz.
@@ -1381,7 +1383,7 @@ $senaryolar = @(
                "dosya-reddi surec N (rs) cagri 13 yol /bin/ls.rai",
                (& $cagri 6 " x2, son T"), (& $cagri 7 ""), (& $cagri 8 ""), (& $cagri 9 ""),
                (& $cagri 25 " x2, son T"), (& $cagri 26 ""), (& $cagri 27 ""), (& $cagri 28 ""), (& $cagri 31 ""),
-               (& $cagri 10 " x2, son T"), (& $cagri 21 ""), (& $cagri 22 " x2, son T"), (& $cagri 23 ""),
+               (& $cagri 10 " x2, son T"), (& $cagri 21 ""), (& $cagri 22 " x2, son T"), (& $cagri 23 ""), (& $cagri 54 ""),
                "cagri-reddi surec N (dosya_sinama) cagri 15",
                "dosya-reddi surec N (dosya_sinama) cagri 13 yol /veri/izinsiz x2, son T",
                "dosya-reddi surec N (dosya_sinama) cagri 13 yol bozuk",
@@ -1399,21 +1401,21 @@ $senaryolar = @(
            $gercek = @(& $duz $parcalar[0])
            $n = [Math]::Max($beklenen.Count, $gercek.Count)
            for ($k = 0; $k -lt $n; $k++) { if ($beklenen[$k] -cne $gercek[$k]) { "satir $($k + 1): beklenen [$($beklenen[$k])] gelen [$($gercek[$k])]"; break } }
-           if ($parcalar[0] -cnotmatch "denetim kaydi: 38 satir, 0 kayip \(halka 128\)") { "ilk liste basligi yanlis" }
+           if ($parcalar[0] -cnotmatch "denetim kaydi: 39 satir, 0 kayip \(halka 128\)") { "ilk liste basligi yanlis" }
            $siralar = @([regex]::Matches($parcalar[0], '(?m)^#(\d+) ') | ForEach-Object { [int]$_.Groups[1].Value })
-           if (($siralar -join ",") -cne ((1..38) -join ",")) { "sira numaralari yanlis: $($siralar -join ',')" }
+           if (($siralar -join ",") -cne ((1..39) -join ",")) { "sira numaralari yanlis: $($siralar -join ',')" }
            # Ayni surecte arka arkaya: ayni kimlik. Farkli kosu: farkli kimlik, bu yuzden birlesmedi.
            $rs = @([regex]::Matches($parcalar[0], '(?m)dosya-reddi surec (\d+) \(rs\)') | ForEach-Object { $_.Groups[1].Value })
            if ($rs.Count -ne 5 -or ($rs[0..3] | Select-Object -Unique).Count -ne 1 -or $rs[3] -eq $rs[4]) { "rs kimlikleri yanlis: $($rs -join ',')" }
            # Cokme satirindaki RIP cekirdegin cokme yazisindakiyle ayni.
            $rip = [regex]::Match($seri, '\(rodata_yaz\): Sayfa hatasi \(#PF\), RIP (0x[0-9A-Fa-f]+)')
            if (-not $rip.Success -or $parcalar[0] -cnotmatch "cokme surec \d+ \(rodata_yaz\) Sayfa hatasi \(#PF\) RIP $($rip.Groups[1].Value)`n") { "cokme RIP kayda dogru girmedi" }
-           # Halka doner: 200 farkli yoldan sonra en eski 110 satir gider, kayip sayilir.
+           # Halka doner: 200 farkli yoldan sonra en eski 111 satir gider, kayip sayilir.
            $ikinci = $parcalar[1]
-           if ($ikinci -cnotmatch "denetim kaydi: 238 satir, 110 kayip \(halka 128\)") { "ikinci liste basligi yanlis" }
+           if ($ikinci -cnotmatch "denetim kaydi: 239 satir, 111 kayip \(halka 128\)") { "ikinci liste basligi yanlis" }
            $satirlar = @([regex]::Matches($ikinci, '(?m)^#\d+ .+$') | ForEach-Object { $_.Value })
            if ($satirlar.Count -ne 128) { "ikinci listede $($satirlar.Count) satir, 128 olmali" }
-           elseif ($satirlar[0] -cnotmatch '^#111 .+ yol /veri/s72$' -or $satirlar[127] -cnotmatch '^#238 .+ yol /veri/s199$') { "halka sinirlari yanlis: $($satirlar[0]) / $($satirlar[127])" }
+           elseif ($satirlar[0] -cnotmatch '^#112 .+ yol /veri/s72$' -or $satirlar[127] -cnotmatch '^#239 .+ yol /veri/s199$') { "halka sinirlari yanlis: $($satirlar[0]) / $($satirlar[127])" }
            foreach ($p in $parcalar) { if ($p.Contains([string][char]27) -or $p.Contains([string][char]0x202E)) { "denetim karakteri terminale gitti" } }
        }
        SeriGirdi = ("denetim fazla`r$([char]1)denetim`r$([char]1)calistir +ag +yaz rodata_yaz`r$([char]1)scarletquartz /veri`r$([char]1)" +

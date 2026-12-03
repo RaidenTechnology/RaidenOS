@@ -10,7 +10,8 @@ struct YetenekAdi {
 };
 constexpr YetenekAdi YETENEKLER[] = {{YET_AG, " +ag"},       {YET_TARA, " +tara"},       {YET_YAZ, " +yaz"},
                                      {YET_YAKALA, " +yakala"}, {YET_SINA, " +sina"},       {YET_DENETIM, " +denetim"},
-                                     {YET_EKRAN, " +ekran"},   {YET_DINLE, " +dinle"},     {YET_KART, " +kart"}};
+                                     {YET_EKRAN, " +ekran"},   {YET_DINLE, " +dinle"},     {YET_KART, " +kart"},
+                                     {YET_OLDUR, " +oldur"}};
 
 }
 

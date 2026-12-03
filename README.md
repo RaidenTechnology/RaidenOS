@@ -366,7 +366,13 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       yalnız ona ayrılır, böylece `ps` 16 kayıtlık geçmişten hiçbirini itmez ve 16 süreç çalışırken
       de başlar. Geçici süreç sıradan yuvaya hiç düşmez; ayrık yuva doluysa `ps: baslatilamadi`
       der (yanıt vermeyen `ps` öldürülüp bitmesi beklendiğinden pratikte olmaz)
-- [ ] Kabuğun kendisi ve `oldur` hâlâ çekirdekte C++: taşınacak.
+- [x] `oldur` halka 3'te: `/prog/oldur <kimlik|ad>` adı `SYS_SUREC_OKU` ile çözer (tablo sırasında ilk
+      çalışan), `SYS_OLDUR` ile öldürür, bitmesini en çok 1 s bekler. `SYS_OLDUR` yeni `+oldur` izni
+      ister (kendi alt süreçlerini durdurmak için `SYS_CALISTIR_DURDUR` ve `sys.sina` zaten var);
+      kendini öldürmek `HATA_DEGER`, geçici süreç (`ps`, `oldur`) görünmez olduğundan `HATA_YOK`.
+      Kabuk onu `ps` gibi geçici süreç olarak `+oldur` ile başlatır; root gerekmez, eski davranış
+      korunur. `+oldur` başka programa yalnız root verebilir. Sınır: öldürme denetim kaydına girmez
+- [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak.
       Çalışma dizini yok, yollar mutlak; `..` bilerek desteklenmiyor
 - [ ] Ağ yığınını Rust'a taşı (şimdilik C++: `kernel/ag/`); `netmon`, `net.raw`
 - [x] Gerçek donanım köprüsü: `./run.ps1 -Kart COM3` karta bağlı portu konuğun COM2'si yapar. Çekirdek sürücüsü

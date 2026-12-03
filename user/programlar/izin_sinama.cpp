@@ -139,5 +139,6 @@ extern "C" long ana(long argc, char** argv)
     if (surec_oku(0, reinterpret_cast<SurecBilgisi*>(const_cast<char*>(salt))) != HATA_ADRES) return 127;
     if (surec_oku(0, reinterpret_cast<SurecBilgisi*>(CEKIRDEK)) != HATA_ADRES) return 128;
     if (surec_oku(~0ul, &sb) != 0) return 129;
+    if (surec_oldur(static_cast<uint64_t>(kimlik())) != HATA_IZIN) return 130;
     return salt[0] == 'd' ? 0 : 40;
 }

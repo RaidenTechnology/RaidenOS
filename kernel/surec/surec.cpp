@@ -1246,6 +1246,16 @@ uint64_t calistir_durdur_cagrisi(const Surec& s, uint64_t k)
     oldur(k);
     return 0;
 }
+uint64_t oldur_cagrisi(const Surec& s, uint64_t k)
+{
+    if (k == s.kimlik) return HATA_DEGER;
+    {
+        cpu::KesmesizBolge bolge;
+        const Surec* h = kimlikle_bul(k);
+        if (!h || h->gecici) return hata(abi::HATA_YOK);
+    }
+    return oldur(k) ? 0 : hata(abi::HATA_YOK);
+}
 uint64_t sina_cagrisi(Surec& s, uint64_t istek_adres, uint64_t sonuc_adres)
 {
     abi::SinamaIstegi istek;
@@ -1332,7 +1342,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     uint64_t sonuc = HATA_CAGRI;
     const bool ag_izni = s.yetenek & abi::YET_AG, tara_izni = s.yetenek & abi::YET_TARA, yaz_izni = s.yetenek & abi::YET_YAZ, yakala_izni = s.yetenek & abi::YET_YAKALA;
     const bool sina_izni = s.yetenek & abi::YET_SINA, ekran_izni = s.yetenek & abi::YET_EKRAN, dinle_izni = s.yetenek & abi::YET_DINLE;
-    const bool tcp_izni = ag_izni || dinle_izni, kart_izni = s.yetenek & abi::YET_KART;
+    const bool tcp_izni = ag_izni || dinle_izni, kart_izni = s.yetenek & abi::YET_KART, oldur_izni = s.yetenek & abi::YET_OLDUR;
     switch (no) {
     case abi::SYS_CIKIS:
         s.cikis_kodu = a1;
@@ -1387,6 +1397,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_DIZIN_OKU: sonuc = dizin_oku_cagrisi(s, a1, a2, a3, a4); break;
     case abi::SYS_DOSYA_BILGI: sonuc = dosya_bilgi_cagrisi(s, a1, a2, a3); break;
     case abi::SYS_SUREC_OKU: sonuc = surec_oku_cagrisi(s, a1, a2); break;
+    case abi::SYS_OLDUR: sonuc = oldur_izni ? oldur_cagrisi(s, a1) : HATA_IZIN; break;
     case abi::SYS_YAKALA_AC: sonuc = !yakala_izni ? HATA_IZIN : yakala::ac(s.kimlik) ? 0 : hata(abi::HATA_MESGUL); break;
     case abi::SYS_YAKALA_OKU: sonuc = yakala_izni ? yakala_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_YAKALA_KAPAT:
@@ -1449,7 +1460,7 @@ uint64_t baslat_on_plan(const char* program, uint32_t yetenek, int arg_adet, con
     on_plan = baslat_ic(program, false, yetenek, arg_adet, arg);
     return on_plan;
 }
-uint64_t baslat_gecici(const char* program) { return baslat_ic(program, false, 0, 0, nullptr, nullptr, true); }
+uint64_t baslat_gecici(const char* program, uint32_t yetenek, int arg_adet, const char* const* arg) { return baslat_ic(program, false, yetenek, arg_adet, arg, nullptr, true); }
 uint64_t on_plan_kimlik() { return on_plan; }
 bool on_plan_yasiyor()
 {
@@ -1792,7 +1803,8 @@ void oz_sinama()
     zaman::bekle_ms(20);
     if (!oldur(inatci)) yanlis("dongu", "kendiliginden bitti");
     if (bitene_dek("dongu", inatci).olum != OLUM_OLDURME) yanlis("dongu", "oldurulemedi");
-    adet++;
+    if (oldur_cagrisi(tablo[TABLO - 1], inatci) != hata(abi::HATA_YOK)) yanlis("oldur", "biten surec olduruldu sayildi");
+    adet += 2;
     {
         const SinamaGirdisi sg{vmm::cekirdek_koku(), 0, 0, 0, false};
         Surec& s = bitene_dek("merhaba", baslat_ic("merhaba", true, 0, 0, nullptr, &sg));
@@ -1807,7 +1819,13 @@ void oz_sinama()
         if (&g != &tablo[TABLO - 1] || !g.gecici || !verilebilir(g)) yanlis("gecici", "ayrik yuvaya konmadi");
         Surec& h = bitene_dek("merhaba", baslat_ic("merhaba", true, 0, 0, nullptr, nullptr, true));
         if (&h != &g) yanlis("gecici", "biten gecici yuva once verilmedi");
-        adet += 2;
+        const uint64_t gd = baslat_ic("dongu", true, 0, 0, nullptr, nullptr, true);
+        Surec* gs = kimlikle_bul(gd);
+        if (!gs || oldur_cagrisi(*gs, gd) != HATA_DEGER) yanlis("oldur", "kendini oldurmek reddedilmedi");
+        if (!gs || oldur_cagrisi(tablo[0], gd) != hata(abi::HATA_YOK)) yanlis("oldur", "gecici surec olduruldu");
+        oldur(gd);
+        bitene_dek("dongu", gd);
+        adet += 3;
     }
     if (vmm::alan_sayfa_sayisi() != alan_once) yanlis("bellek", "surec sayfalari geri donmedi");
     {

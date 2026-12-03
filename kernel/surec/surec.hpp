@@ -6,7 +6,7 @@ namespace surec {
 void kur();
 uint64_t baslat(const char* program, uint32_t yetenek = 0, int arg_adet = 0, const char* const* arg = nullptr);
 uint64_t baslat_on_plan(const char* program, uint32_t yetenek = 0, int arg_adet = 0, const char* const* arg = nullptr);
-uint64_t baslat_gecici(const char* program);
+uint64_t baslat_gecici(const char* program, uint32_t yetenek = 0, int arg_adet = 0, const char* const* arg = nullptr);
 uint64_t on_plan_kimlik();
 bool on_plan_yasiyor();
 void on_plan_birak();
