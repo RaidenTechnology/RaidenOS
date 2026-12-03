@@ -1061,12 +1061,6 @@ void izin_reddini_kaydet(const Surec& s, uint64_t no, uint64_t a1, uint64_t a2)
     }
     denetim::kaydet(denetim::Olay::CagriReddi, s.kimlik, s.ad, no);
 }
-bool sonu(const char* s, uint64_t boy, const char* son)
-{
-    uint64_t n = 0;
-    while (son[n]) n++;
-    return boy >= n && ayni(s + boy - n, son);
-}
 uint64_t prog_oneki(const char* yol)
 {
     constexpr char ON[] = "/prog/";
@@ -1119,6 +1113,49 @@ const Dil* dil_bul(const char* yol, uint64_t boy)
     for (const Dil& d : DILLER)
         if (uzanti_listede(yol, boy, d.uzantilar)) return &d;
     return nullptr;
+}
+constexpr bool sigar(const char* m, uint64_t boy)
+{
+    uint64_t n = 0;
+    while (m && m[n]) n++;
+    return n < boy;
+}
+constexpr bool diller_sigar()
+{
+    constexpr abi::KatalogGirdisi g{};
+    for (const Dil& d : DILLER)
+        if (!sigar(d.ad, sizeof g.ad) || !sigar(d.uzantilar, sizeof g.uzantilar) || !sigar(d.calistirici, sizeof g.calistirici) || !sigar(d.durum, sizeof g.durum)) return false;
+    return true;
+}
+static_assert(diller_sigar(), "dil bilgisi katalog girdisine sigmali");
+void katalog_kopya(char* h, uint64_t boy, const char* k)
+{
+    for (uint64_t i = 0; k && k[i] && i + 1 < boy; i++) h[i] = k[i];
+}
+uint64_t katalog_cagrisi(const Surec& s, uint64_t tur, uint64_t sira, uint64_t cikti)
+{
+    if (tur > abi::KATALOG_DIL) return HATA_DEGER;
+    if (!kullanici_yazilir(s.kok, cikti, sizeof(abi::KatalogGirdisi))) return HATA_ADRES;
+    abi::KatalogGirdisi g{};
+    if (tur == abi::KATALOG_SINAMA) {
+        if (sira >= sizeof PROGRAM_TABLOSU / sizeof PROGRAM_TABLOSU[0]) return 0;
+        katalog_kopya(g.ad, sizeof g.ad, PROGRAM_TABLOSU[sira].ad);
+    } else if (tur == abi::KATALOG_ELF) {
+        const GomuluElf* e = gomulu_elf_tablosu;
+        for (; e->ad && sira; e++) sira--;
+        if (!e->ad) return 0;
+        katalog_kopya(g.ad, sizeof g.ad, e->ad);
+    } else {
+        if (sira >= sizeof DILLER / sizeof DILLER[0]) return 0;
+        const Dil& d = DILLER[sira];
+        katalog_kopya(g.ad, sizeof g.ad, d.ad);
+        katalog_kopya(g.uzantilar, sizeof g.uzantilar, d.uzantilar);
+        katalog_kopya(g.calistirici, sizeof g.calistirici, d.calistirici);
+        katalog_kopya(g.durum, sizeof g.durum, d.durum);
+        g.varsayilan = &d == &VARSAYILAN_DIL;
+    }
+    kullaniciya_ver(s.kok, cikti, reinterpret_cast<const uint8_t*>(&g), sizeof g);
+    return 1;
 }
 const char* hedef_program(const char* yol, uint64_t boy)
 {
@@ -1398,6 +1435,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_DOSYA_BILGI: sonuc = dosya_bilgi_cagrisi(s, a1, a2, a3); break;
     case abi::SYS_SUREC_OKU: sonuc = surec_oku_cagrisi(s, a1, a2); break;
     case abi::SYS_OLDUR: sonuc = oldur_izni ? oldur_cagrisi(s, a1) : HATA_IZIN; break;
+    case abi::SYS_KATALOG_OKU: sonuc = katalog_cagrisi(s, a1, a2, a3); break;
     case abi::SYS_YAKALA_AC: sonuc = !yakala_izni ? HATA_IZIN : yakala::ac(s.kimlik) ? 0 : hata(abi::HATA_MESGUL); break;
     case abi::SYS_YAKALA_OKU: sonuc = yakala_izni ? yakala_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_YAKALA_KAPAT:
@@ -1513,58 +1551,6 @@ const char* program_adi(uint32_t sira)
     for (const auto& p : PROGRAM_TABLOSU)
         if (!sira--) return p.ad;
     return nullptr;
-}
-void programlari_yaz()
-{
-    int sutun = 0;
-    seri::yaz("  RaidenScript (varsayilan, on kurulu): ");
-    seri::yaz(VARSAYILAN_DIL.calistirici);
-    seri::yaz(" <dosya.rai>; /bin:");
-    abi::DizinGirdisi g;
-    for (uint64_t sira = 0; sira < 256 && dosya::dizin_oku("/bin", 4, sira, g) == 1; sira++) {
-        g.ad[sizeof g.ad - 1] = 0;
-        uint64_t n = 0;
-        while (g.ad[n]) n++;
-        if (g.dizin || !sonu(g.ad, n, VARSAYILAN_DIL.uzantilar)) continue;
-        g.ad[n - 4] = 0;
-        seri::yaz(sutun++ % 8 ? "  " : "\n  ");
-        seri::yaz(g.ad);
-    }
-    sutun = 0;
-    seri::yaz("\n  C++:");
-    for (const GomuluElf* e = gomulu_elf_tablosu; e->ad; e++) {
-        seri::yaz(sutun++ % 4 ? "  " : "\n  ");
-        seri::yaz(e->ad);
-    }
-    seri::yaz("\n  sinama:");
-    sutun = 0;
-    for (const auto& p : PROGRAM_TABLOSU) {
-        seri::yaz(sutun++ % 4 ? "  " : "\n  ");
-        seri::yaz(p.ad);
-    }
-    seri::yaz('\n');
-}
-void dilleri_yaz()
-{
-    uint64_t sira = 1;
-    for (const Dil& d : DILLER) {
-        seri::yaz("  ");
-        seri::yaz_sayi(sira++);
-        seri::yaz(". ");
-        seri::yaz(d.ad);
-        seri::yaz("  ");
-        seri::yaz(d.uzantilar);
-        if (&d == &VARSAYILAN_DIL) seri::yaz("  varsayilan, on kurulu");
-        if (d.calistirici) {
-            seri::yaz("; calistirici ");
-            seri::yaz(d.calistirici);
-        } else seri::yaz("; RaidenIDE'de duzenlenir, sistem icinde calistirici yok");
-        if (*d.durum) {
-            seri::yaz("; ");
-            seri::yaz(d.durum);
-        }
-        seri::yaz('\n');
-    }
 }
 void istisna(const KesmeBilgisi& b)
 {

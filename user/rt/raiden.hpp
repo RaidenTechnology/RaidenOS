@@ -72,6 +72,7 @@ inline long calistir(const char* yol, uint64_t boy, uint64_t bayrak = 0) { retur
 inline long calistir_yaz(long k, const void* veri, uint64_t boy) { return cagri(SYS_CALISTIR_YAZ, static_cast<uint64_t>(k), reinterpret_cast<uint64_t>(veri), boy); }
 inline long surec_oku(uint64_t sira, SurecBilgisi* b) { return cagri(SYS_SUREC_OKU, sira, reinterpret_cast<uint64_t>(b)); }
 inline long surec_oldur(uint64_t kimlik) { return cagri(SYS_OLDUR, kimlik); }
+inline long katalog_oku(uint64_t tur, uint64_t sira, KatalogGirdisi* g) { return cagri(SYS_KATALOG_OKU, tur, sira, reinterpret_cast<uint64_t>(g)); }
 inline long calistir_oku(long k, void* tampon, uint64_t boy, CalismaSonucu* s)
 {
     return cagri(SYS_CALISTIR_OKU, static_cast<uint64_t>(k), reinterpret_cast<uint64_t>(tampon), boy, reinterpret_cast<uint64_t>(s));

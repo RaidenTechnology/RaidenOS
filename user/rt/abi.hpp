@@ -58,6 +58,7 @@ enum Cagri : long {
     SYS_CALISTIR_YAZ,
     SYS_SUREC_OKU,
     SYS_OLDUR,
+    SYS_KATALOG_OKU,
 };
 enum RastgeleKaynak : long { RASTGELE_ZAYIF = 0, RASTGELE_RDRAND = 1, RASTGELE_RDSEED = 2 };
 enum Yetenek : unsigned {
@@ -144,6 +145,14 @@ struct SurecBilgisi {
     unsigned char durum, sinanan, toplanacak, oluyor;
     char ad[SUREC_AD_AZAMI];
     char olum[SUREC_OLUM_AZAMI];
+};
+enum KatalogTuru : unsigned long { KATALOG_SINAMA, KATALOG_ELF, KATALOG_DIL };
+struct KatalogGirdisi {
+    char ad[SUREC_AD_AZAMI];
+    char uzantilar[32];
+    char calistirici[16];
+    char durum[64];
+    unsigned char varsayilan;
 };
 struct CalismaSonucu {
     unsigned long durum;

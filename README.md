@@ -376,8 +376,11 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       `takvim_coz` (`user/rt/raiden.hpp`) ile çözer; gezginin tarih sütunu da aynı çözücüyü kullanır.
       Kabuk `ps`, `oldur`, `saat`'i tek tabloyla (ad + verilen izin) geçici süreç olarak başlatır;
       taşınan her komut bu tabloya bir satır ekler
-- [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak. Kalan komutlar: `ag`, `ping`, `programlar`,
-      `diller`, `kart`, `fare`, `klavye`, `imlec`, `pencere`, `bekle`, `root`, `cik`, `denetim`.
+- [x] `programlar` ve `diller` halka 3'te: çekirdekteki sınama programı, gömülü ELF ve dil tabloları
+      izinsiz, salt okunur `SYS_KATALOG_OKU` (tür, sıra, girdi) ile tek tek okunur; `/bin` araçları
+      `SYS_DIZIN_OKU` ile. Dil bilgisinin katalog girdisine sığdığı derlemede denetlenir
+- [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak. Kalan komutlar: `ag`, `ping`, `kart`, `fare`,
+      `klavye`, `imlec`, `pencere`, `bekle`, `root`, `cik`, `denetim`.
       Çalışma dizini yok, yollar mutlak; `..` bilerek desteklenmiyor
 - [ ] Ağ yığınını Rust'a taşı (şimdilik C++: `kernel/ag/`); `netmon`, `net.raw`
 - [x] Gerçek donanım köprüsü: `./run.ps1 -Kart COM3` karta bağlı portu konuğun COM2'si yapar. Çekirdek sürücüsü
