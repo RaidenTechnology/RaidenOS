@@ -133,17 +133,13 @@ uint32_t iki_hane(char* h, uint32_t n, uint32_t azami, uint64_t d)
 }
 uint32_t tarih_yaz(char* h, uint32_t n, uint32_t azami, uint64_t sn, uint32_t bicim)
 {
-    const uint64_t z = sn / 86400 + 719468, kalan = sn % 86400;
-    const uint64_t donem = z / 146097, dg = z - donem * 146097;
-    const uint64_t yd = (dg - dg / 1460 + dg / 36524 - dg / 146096) / 365;
-    const uint64_t yg = dg - (365 * yd + yd / 4 - yd / 100), ap = (5 * yg + 2) / 153;
-    const uint64_t gun = yg - (153 * ap + 2) / 5 + 1, ay = ap < 10 ? ap + 3 : ap - 9, yil = yd + donem * 400 + (ay <= 2);
-    n = ekle(h, iki_hane(h, ekle(h, iki_hane(h, n, azami, gun), azami, "."), azami, ay), azami, ".");
-    if (bicim != TARIH_KISA) n = iki_hane(h, n, azami, yil / 100);
-    n = iki_hane(h, n, azami, yil);
+    const Takvim t = takvim_coz(sn);
+    n = ekle(h, iki_hane(h, ekle(h, iki_hane(h, n, azami, t.gun), azami, "."), azami, t.ay), azami, ".");
+    if (bicim != TARIH_KISA) n = iki_hane(h, n, azami, t.yil / 100);
+    n = iki_hane(h, n, azami, t.yil);
     if (bicim == TARIH_KISA) return n;
-    n = iki_hane(h, ekle(h, iki_hane(h, ekle(h, n, azami, " "), azami, kalan / 3600), azami, ":"), azami, kalan / 60 % 60);
-    if (bicim == TARIH_SANIYE) n = iki_hane(h, ekle(h, n, azami, ":"), azami, kalan % 60);
+    n = iki_hane(h, ekle(h, iki_hane(h, ekle(h, n, azami, " "), azami, t.saat), azami, ":"), azami, t.dakika);
+    if (bicim == TARIH_SANIYE) n = iki_hane(h, ekle(h, n, azami, ":"), azami, t.saniye);
     return n;
 }
 uint32_t katla(uint32_t k)

@@ -7,6 +7,12 @@ int bos[2048];
 const char metin[] = "C++ ve ELF, halka 3'te calisiyor\n";
 volatile double d = 1.5;
 
+bool takvim(uint64_t sn, uint32_t yil, uint32_t ay, uint32_t gun, uint32_t saat, uint32_t dakika, uint32_t saniye)
+{
+    const raiden::Takvim t = raiden::takvim_coz(sn);
+    return t.yil == yil && t.ay == ay && t.gun == gun && t.saat == saat && t.dakika == dakika && t.saniye == saniye;
+}
+
 }
 
 extern "C" long ana(long argc, char** argv)
@@ -22,6 +28,8 @@ extern "C" long ana(long argc, char** argv)
     if (argc == 3 && (!raiden::ayni(argv[1], "bir") || !raiden::ayni(argv[2], "iki"))) return 7;
     if (argc != 1 && argc != 3) return 8;
     if (raiden::yaz(reinterpret_cast<const void*>(0xFFFFFFFF80000000), 8) != raiden::HATA_ADRES) return 9;
+    if (!takvim(0, 1970, 1, 1, 0, 0, 0) || !takvim(951865205, 2000, 2, 29, 23, 0, 5)) return 10;
+    if (!takvim(4107587696, 2100, 3, 1, 12, 34, 56) || !takvim(946684799, 1999, 12, 31, 23, 59, 59)) return 11;
     raiden::yaz(metin);
     return 0;
 }

@@ -9,7 +9,6 @@
 #include "surucu/fare.hpp"
 #include "surucu/kart.hpp"
 #include "surucu/klavye.hpp"
-#include "surucu/rtc.hpp"
 #include "surucu/seri.hpp"
 #include "yetki.hpp"
 #include "zaman.hpp"
@@ -84,19 +83,6 @@ void sure_yaz(uint64_t us)
     seri::yaz(static_cast<char>('0' + k / 10 % 10));
     seri::yaz(static_cast<char>('0' + k % 10));
     seri::yaz(" ms");
-}
-void saat_komutu()
-{
-    const uint64_t s = rtc::simdi();
-    if (!s) {
-        seri::yaz("saat: RTC okunamadi\n");
-        return;
-    }
-    char b[24];
-    rtc::metin(s, b, sizeof b);
-    seri::yaz("saat: ");
-    seri::yaz(b);
-    seri::yaz("\n");
 }
 void yardim()
 {
@@ -509,6 +495,20 @@ void gecici_calistir(const char* ad, uint32_t yetenek, int n, char* const* s)
     seri::yaz(ad);
     seri::yaz(": yanit vermedi, olduruldu\n");
 }
+struct GeciciArac {
+    const char* ad;
+    uint32_t yetenek;
+};
+constexpr GeciciArac GECICI_ARACLAR[] = {{"oldur", abi::YET_OLDUR}, {"ps", 0}, {"saat", 0}};
+bool gecici_arac(int n, char* const* s)
+{
+    for (const GeciciArac& a : GECICI_ARACLAR)
+        if (ayni(s[0], a.ad)) {
+            gecici_calistir(a.ad, a.yetenek, n - 1, s + 1);
+            return true;
+        }
+    return false;
+}
 
 }
 
@@ -831,18 +831,15 @@ bool komut_calistir(const uint32_t* satir, int uzunluk)
     else if (ayni(sozcuk[0], "calistir")) calistir_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "rs")) rs_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "airblade")) airblade_komutu(n);
-    else if (ayni(sozcuk[0], "ps")) gecici_calistir("ps", 0, 0, nullptr);
     else if (ayni(sozcuk[0], "fare")) fare::durum_yaz();
     else if (ayni(sozcuk[0], "klavye")) klavye::durum_yaz();
     else if (ayni(sozcuk[0], "imlec")) pencere::imlec_yaz();
-    else if (ayni(sozcuk[0], "saat")) saat_komutu();
     else if (ayni(sozcuk[0], "pencere")) pencere_komutu(n, sozcuk);
-    else if (ayni(sozcuk[0], "oldur")) gecici_calistir("oldur", abi::YET_OLDUR, n - 1, sozcuk + 1);
     else if (ayni(sozcuk[0], "bekle")) bekle_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "root")) root_komutu(n);
     else if (ayni(sozcuk[0], "cik") && n == 1) cik_komutu();
     else if (ayni(sozcuk[0], "denetim")) denetim_komutu(n);
-    else return arac_komutu(n, sozcuk);
+    else if (!gecici_arac(n, sozcuk)) return arac_komutu(n, sozcuk);
     return true;
 }
 

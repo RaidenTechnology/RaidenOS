@@ -372,7 +372,12 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       kendini öldürmek `HATA_DEGER`, geçici süreç (`ps`, `oldur`) görünmez olduğundan `HATA_YOK`.
       Kabuk onu `ps` gibi geçici süreç olarak `+oldur` ile başlatır; root gerekmez, eski davranış
       korunur. `+oldur` başka programa yalnız root verebilir. Sınır: öldürme denetim kaydına girmez
-- [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak.
+- [x] `saat` halka 3'te: `/prog/saat` RTC saniyesini izinsiz `SYS_TARIH` ile alır, takvimi ortak
+      `takvim_coz` (`user/rt/raiden.hpp`) ile çözer; gezginin tarih sütunu da aynı çözücüyü kullanır.
+      Kabuk `ps`, `oldur`, `saat`'i tek tabloyla (ad + verilen izin) geçici süreç olarak başlatır;
+      taşınan her komut bu tabloya bir satır ekler
+- [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak. Kalan komutlar: `ag`, `ping`, `programlar`,
+      `diller`, `kart`, `fare`, `klavye`, `imlec`, `pencere`, `bekle`, `root`, `cik`, `denetim`.
       Çalışma dizini yok, yollar mutlak; `..` bilerek desteklenmiyor
 - [ ] Ağ yığınını Rust'a taşı (şimdilik C++: `kernel/ag/`); `netmon`, `net.raw`
 - [x] Gerçek donanım köprüsü: `./run.ps1 -Kart COM3` karta bağlı portu konuğun COM2'si yapar. Çekirdek sürücüsü

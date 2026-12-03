@@ -130,6 +130,24 @@ inline bool ip_coz(const char* s, uint32_t& ip)
     ip = sonuc;
     return !*s;
 }
+struct Takvim {
+    uint32_t yil, ay, gun, saat, dakika, saniye;
+};
+inline Takvim takvim_coz(uint64_t sn)
+{
+    const uint64_t z = sn / 86400 + 719468, kalan = sn % 86400;
+    const uint64_t donem = z / 146097, dg = z - donem * 146097;
+    const uint64_t yd = (dg - dg / 1460 + dg / 36524 - dg / 146096) / 365;
+    const uint64_t yg = dg - (365 * yd + yd / 4 - yd / 100), ap = (5 * yg + 2) / 153;
+    Takvim t;
+    t.gun = static_cast<uint32_t>(yg - (153 * ap + 2) / 5 + 1);
+    t.ay = static_cast<uint32_t>(ap < 10 ? ap + 3 : ap - 9);
+    t.yil = static_cast<uint32_t>(yd + donem * 400 + (t.ay <= 2));
+    t.saat = static_cast<uint32_t>(kalan / 3600);
+    t.dakika = static_cast<uint32_t>(kalan / 60 % 60);
+    t.saniye = static_cast<uint32_t>(kalan % 60);
+    return t;
+}
 inline const char* hata_metni(long h)
 {
     switch (h) {
