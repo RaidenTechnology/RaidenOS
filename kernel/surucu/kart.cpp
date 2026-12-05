@@ -141,23 +141,11 @@ uint32_t gonder(const uint8_t* veri, uint32_t boy, uint64_t bitis)
     }
     return n;
 }
-void durum_yaz()
+Durum durum()
 {
-    if (!bulundu) {
-        seri::yaz("kart: COM2 yok\n");
-        return;
-    }
-    seri::yaz("kart: COM2 IRQ3, alinan ");
-    seri::yaz_sayi(alinan);
-    seri::yaz(", gonderilen ");
-    seri::yaz_sayi(gonderilen);
-    seri::yaz(", halkada ");
-    seri::yaz_sayi((son + HALKA - bas) % HALKA);
-    seri::yaz(", tasan ");
-    seri::yaz_sayi(tasan_toplam);
-    seri::yaz(", donanim tasmasi ");
-    seri::yaz_sayi(donanim_tasan);
-    seri::yaz(sahip ? ", acik\n" : ", bos\n");
+    cpu::KesmesizBolge bolge;
+    kilit::KilitliBolge k(kilidi);
+    return {bulundu, sahip != 0, alinan, gonderilen, (son + HALKA - bas) % HALKA, tasan_toplam, donanim_tasan};
 }
 void oz_sinama()
 {

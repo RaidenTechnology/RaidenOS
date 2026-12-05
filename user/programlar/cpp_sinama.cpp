@@ -44,6 +44,9 @@ extern "C" long ana(long argc, char** argv)
     if (ekran && raiden::aygit_oku(raiden::AYGIT_IMLEC + 1, &a) != raiden::HATA_DEGER) return 18;
     if (ekran && raiden::aygit_oku(raiden::AYGIT_KLAVYE, reinterpret_cast<raiden::AygitDurumu*>(0xFFFFFFFF80000000)) != raiden::HATA_ADRES) return 19;
     if (ekran && (raiden::aygit_oku(raiden::AYGIT_IMLEC, &a) != 0 || raiden::aygit_oku(raiden::AYGIT_FARE, &a) != 0)) return 20;
+    raiden::KartDurumu kd{};
+    if (raiden::kart_durum(reinterpret_cast<raiden::KartDurumu*>(0xFFFFFFFF80000000)) != raiden::HATA_ADRES) return 21;
+    if (raiden::kart_durum(&kd) != 0 || kd.acik || kd.halkada >= 4096) return 22;
     raiden::yaz(metin);
     return 0;
 }

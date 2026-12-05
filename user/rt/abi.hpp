@@ -60,6 +60,7 @@ enum Cagri : long {
     SYS_OLDUR,
     SYS_KATALOG_OKU,
     SYS_AYGIT_OKU,
+    SYS_KART_DURUM,
 };
 enum RastgeleKaynak : long { RASTGELE_ZAYIF = 0, RASTGELE_RDRAND = 1, RASTGELE_RDSEED = 2 };
 enum Yetenek : unsigned {
@@ -156,6 +157,10 @@ struct KatalogGirdisi {
     unsigned char varsayilan;
 };
 enum AygitTuru : unsigned long { AYGIT_FARE, AYGIT_KLAVYE, AYGIT_IMLEC };
+struct KartDurumu {
+    unsigned long alinan, gonderilen, halkada, tasan, donanim;
+    unsigned char var, acik;
+};
 struct AygitDurumu {
     long x, y, tekerlek;
     unsigned long adet, kayip;

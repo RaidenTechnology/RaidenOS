@@ -154,12 +154,26 @@ long sohbet()
 
 }
 
+long durum_yaz()
+{
+    KartDurumu d;
+    if (kart_durum(&d) < 0) {
+        yaz("kart: okunamadi\n");
+        return 1;
+    }
+    if (!d.var) {
+        yaz("kart: COM2 yok\n");
+        return 0;
+    }
+    Metin m;
+    m.ek("kart: COM2 IRQ3, alinan ").sayi(d.alinan).ek(", gonderilen ").sayi(d.gonderilen).ek(", halkada ").sayi(d.halkada);
+    m.ek(", tasan ").sayi(d.tasan).ek(", donanim tasmasi ").sayi(d.donanim).ek(d.acik ? ", acik\n" : ", bos\n").bas();
+    return 0;
+}
+
 extern "C" long ana(long argc, char** argv)
 {
-    if (argc < 2) {
-        kullanim();
-        return 2;
-    }
+    if (argc < 2) return durum_yaz();
     const bool sor_mu = ayni(argv[1], "sor"), yaz_mi = ayni(argv[1], "yaz"), dinle_mi = ayni(argv[1], "dinle"), sohbet_mi = ayni(argv[1], "sohbet");
     uint32_t ms = DINLE_MS;
     uint64_t n = 0;

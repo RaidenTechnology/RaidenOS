@@ -6,7 +6,6 @@
 #include "dosya/dosya.hpp"
 #include "surec/surec.hpp"
 #include "gosteri/pencere.hpp"
-#include "surucu/kart.hpp"
 #include "surucu/seri.hpp"
 #include "yetki.hpp"
 #include "zaman.hpp"
@@ -497,7 +496,7 @@ struct GeciciArac {
     const char* ad;
     uint32_t yetenek;
 };
-constexpr GeciciArac GECICI_ARACLAR[] = {{"diller", 0}, {"fare", abi::YET_EKRAN}, {"imlec", abi::YET_EKRAN}, {"klavye", abi::YET_EKRAN}, {"oldur", abi::YET_OLDUR}, {"programlar", 0}, {"ps", 0}, {"saat", 0}};
+constexpr GeciciArac GECICI_ARACLAR[] = {{"diller", 0}, {"fare", abi::YET_EKRAN}, {"imlec", abi::YET_EKRAN}, {"kart", 0}, {"klavye", abi::YET_EKRAN}, {"oldur", abi::YET_OLDUR}, {"programlar", 0}, {"ps", 0}, {"saat", 0}};
 bool gecici_arac(int n, char* const* s)
 {
     for (const GeciciArac& a : GECICI_ARACLAR)
@@ -822,8 +821,6 @@ bool komut_calistir(const uint32_t* satir, int uzunluk)
     if (ayni(sozcuk[0], "yardim")) yardim();
     else if (ayni(sozcuk[0], "ag")) ag::durum_yaz();
     else if (ayni(sozcuk[0], "ping")) ping(n, sozcuk);
-    else if (ayni(sozcuk[0], "kart") && n == 1) kart::durum_yaz();
-    else if (ayni(sozcuk[0], "kart")) seri::yaz("kart: karta erisim icin calistir +kart kart sor|yaz|dinle|sohbet ...\n");
     else if (ayni(sozcuk[0], "calistir")) calistir_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "rs")) rs_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "airblade")) airblade_komutu(n);

@@ -382,7 +382,10 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 - [x] `fare`, `klavye`, `imlec` halka 3'te: `SYS_AYGIT_OKU` (tür, durum) `+ekran` ister, çünkü üçü de
       kullanıcı girdisini gözler; kabuk bu izni yalnız bu araçlara verir. Fare olay kuyruğu artık
       kilitle okunur, iki çekirdekten aynı anda boşaltılsa da olay kaybolmaz ya da ikilenmez
-- [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak. Kalan komutlar: `ag`, `ping`, `kart`,
+- [x] `kart` halka 3'te: argümansız `/prog/kart` sayaçları izinsiz `SYS_KART_DURUM` ile okur (karta
+      dokunmaz, sahibi olan süreci rahatsız etmez); `kart sor ...` kabuktan izinsiz başlar ve
+      "izin yok" der, karta erişim yine `calistir +kart` ister
+- [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak. Kalan komutlar: `ag`, `ping`,
       `pencere`, `bekle`, `root`, `cik`, `denetim`.
       Çalışma dizini yok, yollar mutlak; `..` bilerek desteklenmiyor
 - [ ] Ağ yığınını Rust'a taşı (şimdilik C++: `kernel/ag/`); `netmon`, `net.raw`

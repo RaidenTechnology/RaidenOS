@@ -1194,6 +1194,21 @@ uint64_t aygit_cagrisi(const Surec& s, uint64_t tur, uint64_t cikti)
     kullaniciya_ver(s.kok, cikti, reinterpret_cast<const uint8_t*>(&d), sizeof d);
     return 0;
 }
+uint64_t kart_durum_cagrisi(const Surec& s, uint64_t cikti)
+{
+    if (!kullanici_yazilir(s.kok, cikti, sizeof(abi::KartDurumu))) return HATA_ADRES;
+    const kart::Durum k = kart::durum();
+    abi::KartDurumu d{};
+    d.var = k.var;
+    d.acik = k.acik;
+    d.alinan = k.alinan;
+    d.gonderilen = k.gonderilen;
+    d.halkada = k.halkada;
+    d.tasan = k.tasan;
+    d.donanim = k.donanim;
+    kullaniciya_ver(s.kok, cikti, reinterpret_cast<const uint8_t*>(&d), sizeof d);
+    return 0;
+}
 const char* hedef_program(const char* yol, uint64_t boy)
 {
     if (const uint64_t i = prog_oneki(yol)) return elf_adi(yol + i);
@@ -1474,6 +1489,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_OLDUR: sonuc = oldur_izni ? oldur_cagrisi(s, a1) : HATA_IZIN; break;
     case abi::SYS_KATALOG_OKU: sonuc = katalog_cagrisi(s, a1, a2, a3); break;
     case abi::SYS_AYGIT_OKU: sonuc = ekran_izni ? aygit_cagrisi(s, a1, a2) : HATA_IZIN; break;
+    case abi::SYS_KART_DURUM: sonuc = kart_durum_cagrisi(s, a1); break;
     case abi::SYS_YAKALA_AC: sonuc = !yakala_izni ? HATA_IZIN : yakala::ac(s.kimlik) ? 0 : hata(abi::HATA_MESGUL); break;
     case abi::SYS_YAKALA_OKU: sonuc = yakala_izni ? yakala_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_YAKALA_KAPAT:
