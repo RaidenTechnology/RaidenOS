@@ -16,7 +16,7 @@ enum class Olay : uint8_t {
     UygulamaSiniri,
 };
 void kaydet(Olay olay, uint64_t surec, const char* ad, uint64_t deger = 0, uint64_t deger2 = 0, const char* ek = nullptr, uint32_t ek_boy = 0);
-void listele();
+uint64_t liste(char* hedef, uint64_t azami);
 void disk_baslat();
 void oz_sinama();
 

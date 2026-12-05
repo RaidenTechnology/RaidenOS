@@ -6,6 +6,7 @@ int veri = 41;
 int bos[2048];
 const char metin[] = "C++ ve ELF, halka 3'te calisiyor\n";
 volatile double d = 1.5;
+char liste[raiden::DENETIM_AZAMI];
 
 bool takvim(uint64_t sn, uint32_t yil, uint32_t ay, uint32_t gun, uint32_t saat, uint32_t dakika, uint32_t saniye)
 {
@@ -27,7 +28,8 @@ extern "C" long ana(long argc, char** argv)
     if (argc < 1 || !raiden::ayni(argv[0], "cpp_sinama") || argv[argc]) return 6;
     if (argc == 3 && (!raiden::ayni(argv[1], "bir") || !raiden::ayni(argv[2], "iki"))) return 7;
     const bool ekran = argc == 2 && raiden::ayni(argv[1], "ekran");
-    if (argc != 1 && argc != 3 && !ekran) return 8;
+    const bool denetim = argc == 2 && raiden::ayni(argv[1], "denetim");
+    if (argc != 1 && argc != 3 && !ekran && !denetim) return 8;
     if (raiden::yaz(reinterpret_cast<const void*>(0xFFFFFFFF80000000), 8) != raiden::HATA_ADRES) return 9;
     if (!takvim(0, 1970, 1, 1, 0, 0, 0) || !takvim(951865205, 2000, 2, 29, 23, 0, 5)) return 10;
     if (!takvim(4107587696, 2100, 3, 1, 12, 34, 56) || !takvim(946684799, 1999, 12, 31, 23, 59, 59)) return 11;
@@ -47,6 +49,16 @@ extern "C" long ana(long argc, char** argv)
     raiden::KartDurumu kd{};
     if (raiden::kart_durum(reinterpret_cast<raiden::KartDurumu*>(0xFFFFFFFF80000000)) != raiden::HATA_ADRES) return 21;
     if (raiden::kart_durum(&kd) != 0 || kd.acik || kd.halkada >= 4096) return 22;
+    if (!denetim && raiden::denetim_oku(liste, sizeof liste) != raiden::HATA_IZIN) return 23;
+    if (denetim && raiden::denetim_oku(liste, sizeof liste - 1) != raiden::HATA_DEGER) return 24;
+    if (denetim && raiden::denetim_oku(reinterpret_cast<char*>(0xFFFFFFFF80000000), sizeof liste) != raiden::HATA_ADRES) return 25;
+    if (denetim) {
+        const char bas[] = "denetim kaydi: ";
+        const long r = raiden::denetim_oku(liste, sizeof liste);
+        if (r < static_cast<long>(sizeof bas) || liste[r - 1] != '\n') return 26;
+        for (uint64_t i = 0; i + 1 < sizeof bas; i++)
+            if (liste[i] != bas[i]) return 26;
+    }
     raiden::yaz(metin);
     return 0;
 }

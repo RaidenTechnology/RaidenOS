@@ -8,6 +8,7 @@
 #include "../ag/yakala.hpp"
 #include "../arch/x86_64/cpu.hpp"
 #include "../arch/x86_64/gdt.hpp"
+#include "../arch/x86_64/kilit.hpp"
 #include "../bellek/fiziksel.hpp"
 #include "../bellek/sanal.hpp"
 #include "../cokme.hpp"
@@ -1209,6 +1210,17 @@ uint64_t kart_durum_cagrisi(const Surec& s, uint64_t cikti)
     kullaniciya_ver(s.kok, cikti, reinterpret_cast<const uint8_t*>(&d), sizeof d);
     return 0;
 }
+kilit::Kilit denetim_kilidi{"denetim liste"};
+uint64_t denetim_oku_cagrisi(const Surec& s, uint64_t adres, uint64_t boy)
+{
+    static char tampon[abi::DENETIM_AZAMI];
+    if (boy < abi::DENETIM_AZAMI) return HATA_DEGER;
+    if (!kullanici_yazilir(s.kok, adres, abi::DENETIM_AZAMI)) return HATA_ADRES;
+    kilit::KilitliBolge k(denetim_kilidi);
+    const uint64_t n = denetim::liste(tampon, sizeof tampon);
+    kullaniciya_ver(s.kok, adres, reinterpret_cast<const uint8_t*>(tampon), n);
+    return n;
+}
 const char* hedef_program(const char* yol, uint64_t boy)
 {
     if (const uint64_t i = prog_oneki(yol)) return elf_adi(yol + i);
@@ -1490,6 +1502,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_KATALOG_OKU: sonuc = katalog_cagrisi(s, a1, a2, a3); break;
     case abi::SYS_AYGIT_OKU: sonuc = ekran_izni ? aygit_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_KART_DURUM: sonuc = kart_durum_cagrisi(s, a1); break;
+    case abi::SYS_DENETIM_OKU: sonuc = s.yetenek & abi::YET_DENETIM ? denetim_oku_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_YAKALA_AC: sonuc = !yakala_izni ? HATA_IZIN : yakala::ac(s.kimlik) ? 0 : hata(abi::HATA_MESGUL); break;
     case abi::SYS_YAKALA_OKU: sonuc = yakala_izni ? yakala_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_YAKALA_KAPAT:
@@ -1743,6 +1756,10 @@ void oz_sinama()
         const char* const ekran[] = {"ekran"};
         const Surec& e = bitene_dek("cpp_sinama", baslat_ic("cpp_sinama", true, abi::YET_EKRAN, 1, ekran));
         if (e.olum != OLUM_YOK || e.cikis_kodu) yanlis("cpp_sinama", "aygit cagrisi yanlis");
+        adet++;
+        const char* const denetim[] = {"denetim"};
+        const Surec& dn = bitene_dek("cpp_sinama", baslat_ic("cpp_sinama", true, abi::YET_DENETIM, 1, denetim));
+        if (dn.olum != OLUM_YOK || dn.cikis_kodu) yanlis("cpp_sinama", "denetim cagrisi yanlis");
         adet++;
         const char* cok[AZAMI_ARG];
         for (auto& c : cok) c = "1";

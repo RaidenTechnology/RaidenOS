@@ -466,18 +466,6 @@ void cik_komutu()
     seri::yaz("root oturumu kapandi\n");
     denetim::kaydet(denetim::Olay::RootCikis, 0, "kabuk");
 }
-void denetim_komutu(int n)
-{
-    if (n != 1) {
-        seri::yaz("kullanim: denetim\n");
-        return;
-    }
-    if (!yetki::root_mu()) {
-        root_reddi("denetim");
-        return;
-    }
-    denetim::listele();
-}
 void gecici_calistir(const char* ad, uint32_t yetenek, int n, char* const* s)
 {
     const uint64_t k = surec::baslat_gecici(ad, yetenek, n, s);
@@ -495,13 +483,15 @@ void gecici_calistir(const char* ad, uint32_t yetenek, int n, char* const* s)
 struct GeciciArac {
     const char* ad;
     uint32_t yetenek;
+    bool root = false;
 };
-constexpr GeciciArac GECICI_ARACLAR[] = {{"diller", 0}, {"fare", abi::YET_EKRAN}, {"imlec", abi::YET_EKRAN}, {"kart", 0}, {"klavye", abi::YET_EKRAN}, {"oldur", abi::YET_OLDUR}, {"programlar", 0}, {"ps", 0}, {"saat", 0}};
+constexpr GeciciArac GECICI_ARACLAR[] = {{"denetim", abi::YET_DENETIM, true}, {"diller", 0}, {"fare", abi::YET_EKRAN}, {"imlec", abi::YET_EKRAN}, {"kart", 0}, {"klavye", abi::YET_EKRAN}, {"oldur", abi::YET_OLDUR}, {"programlar", 0}, {"ps", 0}, {"saat", 0}};
 bool gecici_arac(int n, char* const* s)
 {
     for (const GeciciArac& a : GECICI_ARACLAR)
         if (ayni(s[0], a.ad)) {
-            gecici_calistir(a.ad, a.yetenek, n - 1, s + 1);
+            if (a.root && !yetki::root_mu()) root_reddi(a.ad);
+            else gecici_calistir(a.ad, a.yetenek, n - 1, s + 1);
             return true;
         }
     return false;
@@ -828,7 +818,6 @@ bool komut_calistir(const uint32_t* satir, int uzunluk)
     else if (ayni(sozcuk[0], "bekle")) bekle_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "root")) root_komutu(n);
     else if (ayni(sozcuk[0], "cik") && n == 1) cik_komutu();
-    else if (ayni(sozcuk[0], "denetim")) denetim_komutu(n);
     else if (!gecici_arac(n, sozcuk)) return arac_komutu(n, sozcuk);
     return true;
 }

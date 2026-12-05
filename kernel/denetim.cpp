@@ -71,19 +71,43 @@ char temiz(char c)
     const auto b = static_cast<uint8_t>(c);
     return b >= 0x20 && b < 0x7F ? c : '?';
 }
-void temiz_yaz(const char* s, uint32_t boy)
-{
-    for (uint32_t i = 0; i < boy; i++) seri::yaz(temiz(s[i]));
-}
-void zaman_yaz(uint64_t ms)
-{
-    seri::yaz_sayi(ms / 1000);
-    seri::yaz('.');
-    seri::yaz(static_cast<char>('0' + ms % 1000 / 100));
-    seri::yaz(static_cast<char>('0' + ms % 100 / 10));
-    seri::yaz(static_cast<char>('0' + ms % 10));
-    seri::yaz(" s");
-}
+struct Dokum {
+    char* b;
+    uint64_t n, azami;
+    void c(char k)
+    {
+        if (n < azami) b[n++] = k;
+    }
+    void m(const char* s)
+    {
+        while (*s) c(*s++);
+    }
+    void sayi(uint64_t v)
+    {
+        char t[20];
+        int i = 0;
+        do {
+            t[i++] = static_cast<char>('0' + v % 10);
+            v /= 10;
+        } while (v);
+        while (i) c(t[--i]);
+    }
+    void hex(uint64_t v)
+    {
+        constexpr char HANE[] = "0123456789ABCDEF";
+        m("0x");
+        for (int i = 60; i >= 0; i -= 4) c(HANE[v >> i & 0xF]);
+    }
+    void sure(uint64_t ms)
+    {
+        sayi(ms / 1000);
+        c('.');
+        c(static_cast<char>('0' + ms % 1000 / 100));
+        c(static_cast<char>('0' + ms % 100 / 10));
+        c(static_cast<char>('0' + ms % 10));
+        m(" s");
+    }
+};
 const char* olay_adi(Olay o)
 {
     switch (o) {
@@ -100,60 +124,60 @@ const char* olay_adi(Olay o)
     }
     return "?";
 }
-void ek_yaz(const char* on, const Kayit& k)
+void ek_yaz(Dokum& d, const char* on, const Kayit& k)
 {
-    seri::yaz(on);
-    temiz_yaz(k.ek, k.ek_boy);
-    if (k.kesik) seri::yaz("...");
+    d.m(on);
+    for (uint32_t i = 0; i < k.ek_boy; i++) d.c(temiz(k.ek[i]));
+    if (k.kesik) d.m("...");
 }
-void satir_yaz(const Kayit& k)
+void satir_yaz(Dokum& d, const Kayit& k)
 {
-    seri::yaz('#');
-    seri::yaz_sayi(k.sira);
-    seri::yaz(' ');
-    zaman_yaz(k.ilk_ms);
-    seri::yaz(' ');
-    seri::yaz(olay_adi(k.olay));
-    seri::yaz(" surec ");
-    seri::yaz_sayi(k.surec);
-    seri::yaz(" (");
-    for (uint32_t i = 0; i < AD_AZAMI && k.ad[i]; i++) seri::yaz(temiz(k.ad[i]));
-    seri::yaz(')');
+    d.c('#');
+    d.sayi(k.sira);
+    d.c(' ');
+    d.sure(k.ilk_ms);
+    d.c(' ');
+    d.m(olay_adi(k.olay));
+    d.m(" surec ");
+    d.sayi(k.surec);
+    d.m(" (");
+    for (uint32_t i = 0; i < AD_AZAMI && k.ad[i]; i++) d.c(temiz(k.ad[i]));
+    d.c(')');
     switch (k.olay) {
-    case Olay::RootGiris: ek_yaz(" kaynak ", k); break;
+    case Olay::RootGiris: ek_yaz(d, " kaynak ", k); break;
     case Olay::RootYanlis:
-        ek_yaz(" kaynak ", k);
-        if (k.deger) seri::yaz(" satir siniri asildi");
+        ek_yaz(d, " kaynak ", k);
+        if (k.deger) d.m(" satir siniri asildi");
         break;
     case Olay::RootCikis: break;
-    case Olay::YetkiReddi: ek_yaz(" istenen ", k); break;
+    case Olay::YetkiReddi: ek_yaz(d, " istenen ", k); break;
     case Olay::CagriReddi:
-        seri::yaz(" cagri ");
-        seri::yaz_sayi(k.deger);
+        d.m(" cagri ");
+        d.sayi(k.deger);
         break;
     case Olay::DosyaReddi:
-        seri::yaz(" cagri ");
-        seri::yaz_sayi(k.deger);
-        if (k.ek_boy) ek_yaz(" yol ", k);
-        else seri::yaz(" yol okunamadi");
+        d.m(" cagri ");
+        d.sayi(k.deger);
+        if (k.ek_boy) ek_yaz(d, " yol ", k);
+        else d.m(" yol okunamadi");
         break;
     case Olay::Cokme:
-        seri::yaz(' ');
-        seri::yaz(cokme::istisna_adi(k.deger));
-        seri::yaz(" RIP ");
-        seri::yaz_hex(k.deger2);
+        d.c(' ');
+        d.m(cokme::istisna_adi(k.deger));
+        d.m(" RIP ");
+        d.hex(k.deger2);
         break;
-    case Olay::Sinama: ek_yaz(" yol ", k); break;
-    case Olay::Uygulama: ek_yaz(" ", k); break;
-    case Olay::UygulamaSiniri: seri::yaz(" olay atlandi"); break;
+    case Olay::Sinama: ek_yaz(d, " yol ", k); break;
+    case Olay::Uygulama: ek_yaz(d, " ", k); break;
+    case Olay::UygulamaSiniri: d.m(" olay atlandi"); break;
     }
     if (k.tekrar > 1) {
-        seri::yaz(" x");
-        seri::yaz_sayi(k.tekrar);
-        seri::yaz(", son ");
-        zaman_yaz(k.son_ms);
+        d.m(" x");
+        d.sayi(k.tekrar);
+        d.m(", son ");
+        d.sure(k.son_ms);
     }
-    seri::yaz('\n');
+    d.c('\n');
 }
 
 constexpr uint32_t SATIR_AZAMI = 512, OZET_HEX = 64, ALAN_SAYISI = 14;
@@ -380,22 +404,24 @@ void kaydet(Olay olay, uint64_t surec, const char* ad, uint64_t deger, uint64_t 
     cpu::KesmesizBolge bolge;
     ekle(ana, zaman::ms(), olay, surec, ad, deger, deger2, ek, ek_boy);
 }
-void listele()
+uint64_t liste(char* hedef, uint64_t azami)
 {
     static Halka kopya;
     {
         cpu::KesmesizBolge bolge;
         kopya = ana;
     }
+    Dokum d{hedef, 0, azami};
     const uint64_t kayip = kopya.toplam > HALKA ? kopya.toplam - HALKA : 0;
-    seri::yaz("denetim kaydi: ");
-    seri::yaz_sayi(kopya.toplam);
-    seri::yaz(" satir, ");
-    seri::yaz_sayi(kayip);
-    seri::yaz(" kayip (halka ");
-    seri::yaz_sayi(HALKA);
-    seri::yaz(disk_etkin ? "); kalici kopya /disk/denetim.kayit\n" : "); bellekte, yeniden acilista silinir\n");
-    for (uint64_t s = kayip; s < kopya.toplam; s++) satir_yaz(kopya.k[s % HALKA]);
+    d.m("denetim kaydi: ");
+    d.sayi(kopya.toplam);
+    d.m(" satir, ");
+    d.sayi(kayip);
+    d.m(" kayip (halka ");
+    d.sayi(HALKA);
+    d.m(disk_etkin ? "); kalici kopya /disk/denetim.kayit\n" : "); bellekte, yeniden acilista silinir\n");
+    for (uint64_t s = kayip; s < kopya.toplam; s++) satir_yaz(d, kopya.k[s % HALKA]);
+    return d.n;
 }
 void disk_baslat()
 {

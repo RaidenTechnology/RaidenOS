@@ -1234,7 +1234,7 @@ $senaryolar = @(
            $b = & $bolum "scarletquartz /bin"
            if (-not $b -or $b -cnotmatch "ozet: \d+ dosya, 0 atlandi; 0 yuksek, 0 orta") { "/bin oz taramasi temiz degil" }
            $b = & $bolum "scarletquartz /prog"
-           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 37 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
+           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 38 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
            # Cikis kodu: bulgu 1, kullanim ve yol hatasi 2, temiz 0. Tarama sirasi ps listesinde.
            if ($seri -cnotmatch "rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 0\n") { "cikis kodlari yanlis" }
            # Terminalden gelen yol da yon karakterini tasiyamaz.
@@ -1418,8 +1418,8 @@ $senaryolar = @(
            elseif ($satirlar[0] -cnotmatch '^#112 .+ yol /veri/s72$' -or $satirlar[127] -cnotmatch '^#239 .+ yol /veri/s199$') { "halka sinirlari yanlis: $($satirlar[0]) / $($satirlar[127])" }
            foreach ($p in $parcalar) { if ($p.Contains([string][char]27) -or $p.Contains([string][char]0x202E)) { "denetim karakteri terminale gitti" } }
        }
-       SeriGirdi = ("denetim fazla`r$([char]1)denetim`r$([char]1)calistir +ag +yaz rodata_yaz`r$([char]1)scarletquartz /veri`r$([char]1)" +
-                    "root`rkotu1`r$([char]1)root`rkotu2`r$([char]1)root`r$('x' * 600)`r$([char]1)root`rraiden`r$([char]1)" +
+       SeriGirdi = ("denetim`r$([char]1)calistir +ag +yaz rodata_yaz`r$([char]1)scarletquartz /veri`r$([char]1)" +
+                    "root`rkotu1`r$([char]1)root`rkotu2`r$([char]1)root`r$('x' * 600)`r$([char]1)root`rraiden`r$([char]1)denetim fazla`r$([char]1)" +
                     "rs denetimyap.rai kucuk`r$([char]1)rs +yaz denetimyap.rai bin`r$([char]1)" +
                     "calistir izin_sinama yok`r$([char]1)$([char]2)calistir dosya_sinama`r$([char]1)$([char]2)calistir rodata_yaz`r$([char]1)$([char]2)" +
                     "cik`r$([char]1)denetim`r$([char]1)root`rraiden`r$([char]1)denetim`r$([char]1)" +

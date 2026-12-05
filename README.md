@@ -385,8 +385,11 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 - [x] `kart` halka 3'te: argümansız `/prog/kart` sayaçları izinsiz `SYS_KART_DURUM` ile okur (karta
       dokunmaz, sahibi olan süreci rahatsız etmez); `kart sor ...` kabuktan izinsiz başlar ve
       "izin yok" der, karta erişim yine `calistir +kart` ister
+- [x] `denetim` halka 3'te: kabuk aracı yalnız root iken `+denetim` ile başlatır (root değilken
+      reddi yine kabuk denetim kaydına yazar). `SYS_DENETIM_OKU` halkanın anlık kopyasını tek
+      çağrıda biçimlenmiş metin olarak verir; listenin ortasında yeni kayıt gelse de satırlar kaymaz
 - [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak. Kalan komutlar: `ag`, `ping`,
-      `pencere`, `bekle`, `root`, `cik`, `denetim`.
+      `pencere`, `bekle`, `root`, `cik`.
       Çalışma dizini yok, yollar mutlak; `..` bilerek desteklenmiyor
 - [ ] Ağ yığınını Rust'a taşı (şimdilik C++: `kernel/ag/`); `netmon`, `net.raw`
 - [x] Gerçek donanım köprüsü: `./run.ps1 -Kart COM3` karta bağlı portu konuğun COM2'si yapar. Çekirdek sürücüsü

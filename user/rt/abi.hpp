@@ -61,6 +61,7 @@ enum Cagri : long {
     SYS_KATALOG_OKU,
     SYS_AYGIT_OKU,
     SYS_KART_DURUM,
+    SYS_DENETIM_OKU,
 };
 enum RastgeleKaynak : long { RASTGELE_ZAYIF = 0, RASTGELE_RDRAND = 1, RASTGELE_RDSEED = 2 };
 enum Yetenek : unsigned {
@@ -105,7 +106,7 @@ enum PortDurumu : unsigned char {
     PORT_KAPALI,
     PORT_SUZGECLI,
 };
-constexpr unsigned long TARA_AZAMI_PORT = 1024, GIRIS_CIKIS_AZAMI = 4096;
+constexpr unsigned long TARA_AZAMI_PORT = 1024, GIRIS_CIKIS_AZAMI = 4096, DENETIM_AZAMI = 48 * 1024;
 enum DosyaKipi : unsigned long {
     KIP_OKU,
     KIP_YAZ,
