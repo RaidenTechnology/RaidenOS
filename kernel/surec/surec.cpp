@@ -15,7 +15,9 @@
 #include "../dosya/dosya.hpp"
 #include "../gorev.hpp"
 #include "../gosteri/pencere.hpp"
+#include "../surucu/fare.hpp"
 #include "../surucu/kart.hpp"
+#include "../surucu/klavye.hpp"
 #include "../surucu/rtc.hpp"
 #include "../surucu/seri.hpp"
 #include "../zaman.hpp"
@@ -1157,6 +1159,41 @@ uint64_t katalog_cagrisi(const Surec& s, uint64_t tur, uint64_t sira, uint64_t c
     kullaniciya_ver(s.kok, cikti, reinterpret_cast<const uint8_t*>(&g), sizeof g);
     return 1;
 }
+uint64_t aygit_cagrisi(const Surec& s, uint64_t tur, uint64_t cikti)
+{
+    if (tur > abi::AYGIT_IMLEC) return HATA_DEGER;
+    if (!kullanici_yazilir(s.kok, cikti, sizeof(abi::AygitDurumu))) return HATA_ADRES;
+    abi::AygitDurumu d{};
+    if (tur == abi::AYGIT_FARE) {
+        d.var = fare::var();
+        fare::Olay o;
+        while (d.var && fare::oku(o)) {
+            d.adet++;
+            d.x += o.dx;
+            d.y += o.dy;
+            d.tekerlek += o.tekerlek;
+            d.dugmeler |= o.dugmeler;
+        }
+        d.kayip = fare::kayip();
+    } else if (tur == abi::AYGIT_KLAVYE) {
+        const klavye::Kilitler k = klavye::kilitler();
+        d.var = k.var;
+        d.num = k.num;
+        d.caps = k.caps;
+        d.kaydirma = k.kaydirma;
+        d.led_onay = k.led_onay;
+        d.led_maske = k.led_maske;
+        d.olu = k.olu;
+        d.kayip = klavye::kayip();
+    } else {
+        int32_t x = 0, y = 0;
+        d.var = pencere::imlec(x, y);
+        d.x = x;
+        d.y = y;
+    }
+    kullaniciya_ver(s.kok, cikti, reinterpret_cast<const uint8_t*>(&d), sizeof d);
+    return 0;
+}
 const char* hedef_program(const char* yol, uint64_t boy)
 {
     if (const uint64_t i = prog_oneki(yol)) return elf_adi(yol + i);
@@ -1436,6 +1473,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_SUREC_OKU: sonuc = surec_oku_cagrisi(s, a1, a2); break;
     case abi::SYS_OLDUR: sonuc = oldur_izni ? oldur_cagrisi(s, a1) : HATA_IZIN; break;
     case abi::SYS_KATALOG_OKU: sonuc = katalog_cagrisi(s, a1, a2, a3); break;
+    case abi::SYS_AYGIT_OKU: sonuc = ekran_izni ? aygit_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_YAKALA_AC: sonuc = !yakala_izni ? HATA_IZIN : yakala::ac(s.kimlik) ? 0 : hata(abi::HATA_MESGUL); break;
     case abi::SYS_YAKALA_OKU: sonuc = yakala_izni ? yakala_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_YAKALA_KAPAT:
@@ -1685,6 +1723,10 @@ void oz_sinama()
         const char* const iki[] = {"bir", "iki"};
         const Surec& s = bitene_dek("cpp_sinama", baslat_ic("cpp_sinama", true, 0, 2, iki));
         if (s.olum != OLUM_YOK || s.cikis_kodu) yanlis("cpp_sinama", "argumanlar yanlis");
+        adet++;
+        const char* const ekran[] = {"ekran"};
+        const Surec& e = bitene_dek("cpp_sinama", baslat_ic("cpp_sinama", true, abi::YET_EKRAN, 1, ekran));
+        if (e.olum != OLUM_YOK || e.cikis_kodu) yanlis("cpp_sinama", "aygit cagrisi yanlis");
         adet++;
         const char* cok[AZAMI_ARG];
         for (auto& c : cok) c = "1";

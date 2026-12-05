@@ -335,6 +335,23 @@ bool oku(Olay& o)
     return true;
 }
 uint64_t kayip() { return kayip_sayisi; }
+Kilitler kilitler()
+{
+    Durum d;
+    {
+        cpu::KesmesizBolge bolge;
+        d = durum;
+    }
+    Kilitler k;
+    k.var = kurulu;
+    k.num = d.num;
+    k.caps = d.caps;
+    k.kaydirma = d.kaydirma;
+    k.led_onay = d.led_onay;
+    k.led_maske = d.led_maskesi();
+    k.olu = d.olu;
+    return k;
+}
 uint32_t yazilabilir(uint32_t i)
 {
     for (const Harita& h : TR_Q.h) {
@@ -346,45 +363,6 @@ uint32_t yazilabilir(uint32_t i)
         for (int j = 0; b.sonuc[j]; j++)
             if (i-- == 0) return b.sonuc[j];
     return 0;
-}
-void durum_yaz()
-{
-    if (!kurulu) {
-        seri::yaz("klavye: yok\n");
-        return;
-    }
-    Durum d;
-    {
-        cpu::KesmesizBolge bolge;
-        d = durum;
-    }
-    const auto acik = [](bool v) { seri::yaz(v ? "acik" : "kapali"); };
-    seri::yaz("klavye: Num Lock ");
-    acik(d.num);
-    seri::yaz(", Caps Lock ");
-    acik(d.caps);
-    seri::yaz(", Scroll Lock ");
-    acik(d.kaydirma);
-    seri::yaz("; LED ");
-    if (d.led_onay == 0xFF) seri::yaz("onaylanmadi");
-    else {
-        const char* adlar[] = {"scroll", "num", "caps"};
-        bool ilk = true;
-        for (int i = 0; i < 3; i++)
-            if (d.led_onay >> i & 1) {
-                seri::yaz(ilk ? "" : "+");
-                seri::yaz(adlar[i]);
-                ilk = false;
-            }
-        seri::yaz(ilk ? "sonuk" : "");
-        seri::yaz(d.led_onay == d.led_maskesi() ? " onayli" : " eski");
-    }
-    seri::yaz("; olu tus ");
-    if (d.olu) seri::yaz_utf8(d.olu);
-    else seri::yaz("yok");
-    seri::yaz("; kayip ");
-    seri::yaz_sayi(kayip_sayisi);
-    seri::yaz("\n");
 }
 void oz_sinama()
 {

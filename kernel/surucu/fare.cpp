@@ -5,6 +5,7 @@
 #include "../arch/x86_64/cpu.hpp"
 #include "../arch/x86_64/io.hpp"
 #include "../arch/x86_64/ioapic.hpp"
+#include "../arch/x86_64/kilit.hpp"
 #include "../arch/x86_64/kesme.hpp"
 #include "../cokme.hpp"
 #include "../kripto/rastgele.hpp"
@@ -34,6 +35,7 @@ Cozucu cozucu;
 Olay halka[HALKA];
 volatile uint32_t bas = 0, son = 0;
 volatile uint64_t kayip_sayisi = 0;
+kilit::Kilit okuma_kilidi("fare okuma");
 int32_t birikim_x = 0, birikim_y = 0, birikim_z = 0;
 uint8_t dugme_durumu = 0, dugme_basilan = 0;
 bool kurulu = false;
@@ -153,7 +155,7 @@ bool kur()
 }
 bool oku(Olay& o)
 {
-    cpu::KesmesizBolge bolge;
+    kilit::KilitliBolge bolge(okuma_kilidi);
     if (bas == son) return false;
     o = halka[bas];
     bas = (bas + 1) % HALKA;
@@ -174,41 +176,6 @@ uint8_t dugmeler(uint8_t& basilan)
 {
     basilan = __atomic_exchange_n(&dugme_basilan, 0, __ATOMIC_RELAXED);
     return __atomic_load_n(&dugme_durumu, __ATOMIC_RELAXED);
-}
-void durum_yaz()
-{
-    if (!kurulu) {
-        seri::yaz("fare: yok\n");
-        return;
-    }
-    int64_t dx = 0, dy = 0, tekerlek = 0;
-    uint64_t adet = 0;
-    uint8_t dugmeler = 0;
-    Olay o;
-    while (oku(o)) {
-        adet++;
-        dx += o.dx;
-        dy += o.dy;
-        tekerlek += o.tekerlek;
-        dugmeler |= o.dugmeler;
-    }
-    const auto isaretli = [](int64_t v) {
-        if (v < 0) seri::yaz("-");
-        seri::yaz_sayi(static_cast<uint64_t>(v < 0 ? -v : v));
-    };
-    seri::yaz("fare: ");
-    seri::yaz_sayi(adet);
-    seri::yaz(" olay, dx ");
-    isaretli(dx);
-    seri::yaz(", dy ");
-    isaretli(dy);
-    seri::yaz(", tekerlek ");
-    isaretli(tekerlek);
-    seri::yaz(", dugmeler ");
-    seri::yaz_sayi(dugmeler);
-    seri::yaz(", kayip ");
-    seri::yaz_sayi(kayip_sayisi);
-    seri::yaz("\n");
 }
 void oz_sinama()
 {

@@ -26,7 +26,8 @@ extern "C" long ana(long argc, char** argv)
     if (d * d + 2 != 4.25) return 5;
     if (argc < 1 || !raiden::ayni(argv[0], "cpp_sinama") || argv[argc]) return 6;
     if (argc == 3 && (!raiden::ayni(argv[1], "bir") || !raiden::ayni(argv[2], "iki"))) return 7;
-    if (argc != 1 && argc != 3) return 8;
+    const bool ekran = argc == 2 && raiden::ayni(argv[1], "ekran");
+    if (argc != 1 && argc != 3 && !ekran) return 8;
     if (raiden::yaz(reinterpret_cast<const void*>(0xFFFFFFFF80000000), 8) != raiden::HATA_ADRES) return 9;
     if (!takvim(0, 1970, 1, 1, 0, 0, 0) || !takvim(951865205, 2000, 2, 29, 23, 0, 5)) return 10;
     if (!takvim(4107587696, 2100, 3, 1, 12, 34, 56) || !takvim(946684799, 1999, 12, 31, 23, 59, 59)) return 11;
@@ -38,6 +39,11 @@ extern "C" long ana(long argc, char** argv)
     uint64_t sinama = 0;
     while (raiden::katalog_oku(raiden::KATALOG_SINAMA, sinama, &g) == 1 && g.ad[0]) sinama++;
     if (sinama != 28 || raiden::katalog_oku(raiden::KATALOG_SINAMA, sinama, &g) != 0) return 16;
+    raiden::AygitDurumu a;
+    if (!ekran && raiden::aygit_oku(raiden::AYGIT_FARE, &a) != raiden::HATA_IZIN) return 17;
+    if (ekran && raiden::aygit_oku(raiden::AYGIT_IMLEC + 1, &a) != raiden::HATA_DEGER) return 18;
+    if (ekran && raiden::aygit_oku(raiden::AYGIT_KLAVYE, reinterpret_cast<raiden::AygitDurumu*>(0xFFFFFFFF80000000)) != raiden::HATA_ADRES) return 19;
+    if (ekran && (raiden::aygit_oku(raiden::AYGIT_IMLEC, &a) != 0 || raiden::aygit_oku(raiden::AYGIT_FARE, &a) != 0)) return 20;
     raiden::yaz(metin);
     return 0;
 }

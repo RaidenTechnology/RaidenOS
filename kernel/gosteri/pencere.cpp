@@ -1037,25 +1037,12 @@ uint32_t listele(Bilgi* b, uint32_t azami)
     }
     return n;
 }
-void imlec_yaz()
+bool imlec(int32_t& x, int32_t& y)
 {
-    int32_t x, y;
-    bool acik;
-    {
-        kilit::KilitliBolge bolge(pencere_kilidi);
-        x = sahne.ix;
-        y = sahne.iy;
-        acik = sahne.imlec_acik;
-    }
-    if (!acik) {
-        seri::yaz("imlec: kapali\n");
-        return;
-    }
-    seri::yaz("imlec: ");
-    seri::yaz_sayi(static_cast<uint64_t>(x));
-    seri::yaz(" ");
-    seri::yaz_sayi(static_cast<uint64_t>(y));
-    seri::yaz("\n");
+    kilit::KilitliBolge bolge(pencere_kilidi);
+    x = sahne.ix;
+    y = sahne.iy;
+    return sahne.imlec_acik;
 }
 void oz_sinama()
 {

@@ -6,9 +6,7 @@
 #include "dosya/dosya.hpp"
 #include "surec/surec.hpp"
 #include "gosteri/pencere.hpp"
-#include "surucu/fare.hpp"
 #include "surucu/kart.hpp"
-#include "surucu/klavye.hpp"
 #include "surucu/seri.hpp"
 #include "yetki.hpp"
 #include "zaman.hpp"
@@ -499,7 +497,7 @@ struct GeciciArac {
     const char* ad;
     uint32_t yetenek;
 };
-constexpr GeciciArac GECICI_ARACLAR[] = {{"diller", 0}, {"oldur", abi::YET_OLDUR}, {"programlar", 0}, {"ps", 0}, {"saat", 0}};
+constexpr GeciciArac GECICI_ARACLAR[] = {{"diller", 0}, {"fare", abi::YET_EKRAN}, {"imlec", abi::YET_EKRAN}, {"klavye", abi::YET_EKRAN}, {"oldur", abi::YET_OLDUR}, {"programlar", 0}, {"ps", 0}, {"saat", 0}};
 bool gecici_arac(int n, char* const* s)
 {
     for (const GeciciArac& a : GECICI_ARACLAR)
@@ -829,9 +827,6 @@ bool komut_calistir(const uint32_t* satir, int uzunluk)
     else if (ayni(sozcuk[0], "calistir")) calistir_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "rs")) rs_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "airblade")) airblade_komutu(n);
-    else if (ayni(sozcuk[0], "fare")) fare::durum_yaz();
-    else if (ayni(sozcuk[0], "klavye")) klavye::durum_yaz();
-    else if (ayni(sozcuk[0], "imlec")) pencere::imlec_yaz();
     else if (ayni(sozcuk[0], "pencere")) pencere_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "bekle")) bekle_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "root")) root_komutu(n);

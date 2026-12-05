@@ -22,6 +22,5 @@ int32_t tekerlek();
 uint8_t dugmeler(uint8_t& basilan);
 uint64_t kayip();
 void oz_sinama();
-void durum_yaz();
 
 }

@@ -379,8 +379,11 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 - [x] `programlar` ve `diller` halka 3'te: çekirdekteki sınama programı, gömülü ELF ve dil tabloları
       izinsiz, salt okunur `SYS_KATALOG_OKU` (tür, sıra, girdi) ile tek tek okunur; `/bin` araçları
       `SYS_DIZIN_OKU` ile. Dil bilgisinin katalog girdisine sığdığı derlemede denetlenir
-- [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak. Kalan komutlar: `ag`, `ping`, `kart`, `fare`,
-      `klavye`, `imlec`, `pencere`, `bekle`, `root`, `cik`, `denetim`.
+- [x] `fare`, `klavye`, `imlec` halka 3'te: `SYS_AYGIT_OKU` (tür, durum) `+ekran` ister, çünkü üçü de
+      kullanıcı girdisini gözler; kabuk bu izni yalnız bu araçlara verir. Fare olay kuyruğu artık
+      kilitle okunur, iki çekirdekten aynı anda boşaltılsa da olay kaybolmaz ya da ikilenmez
+- [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak. Kalan komutlar: `ag`, `ping`, `kart`,
+      `pencere`, `bekle`, `root`, `cik`, `denetim`.
       Çalışma dizini yok, yollar mutlak; `..` bilerek desteklenmiyor
 - [ ] Ağ yığınını Rust'a taşı (şimdilik C++: `kernel/ag/`); `netmon`, `net.raw`
 - [x] Gerçek donanım köprüsü: `./run.ps1 -Kart COM3` karta bağlı portu konuğun COM2'si yapar. Çekirdek sürücüsü

@@ -73,6 +73,7 @@ inline long calistir_yaz(long k, const void* veri, uint64_t boy) { return cagri(
 inline long surec_oku(uint64_t sira, SurecBilgisi* b) { return cagri(SYS_SUREC_OKU, sira, reinterpret_cast<uint64_t>(b)); }
 inline long surec_oldur(uint64_t kimlik) { return cagri(SYS_OLDUR, kimlik); }
 inline long katalog_oku(uint64_t tur, uint64_t sira, KatalogGirdisi* g) { return cagri(SYS_KATALOG_OKU, tur, sira, reinterpret_cast<uint64_t>(g)); }
+inline long aygit_oku(uint64_t tur, AygitDurumu* d) { return cagri(SYS_AYGIT_OKU, tur, reinterpret_cast<uint64_t>(d)); }
 inline long calistir_oku(long k, void* tampon, uint64_t boy, CalismaSonucu* s)
 {
     return cagri(SYS_CALISTIR_OKU, static_cast<uint64_t>(k), reinterpret_cast<uint64_t>(tampon), boy, reinterpret_cast<uint64_t>(s));
@@ -105,6 +106,44 @@ inline void yaz_sayi(uint64_t d)
     for (int i = 0; i < n; i++) t[i] = b[n - 1 - i];
     yaz(t, static_cast<uint64_t>(n));
 }
+struct Metin {
+    char b[256];
+    uint64_t n = 0;
+    Metin& ek(const char* s)
+    {
+        while (*s && n < sizeof b) b[n++] = *s++;
+        return *this;
+    }
+    Metin& sayi(uint64_t d)
+    {
+        char t[20];
+        int k = 0;
+        do {
+            t[k++] = static_cast<char>('0' + d % 10);
+            d /= 10;
+        } while (d);
+        while (k && n < sizeof b) b[n++] = t[--k];
+        return *this;
+    }
+    Metin& isaretli(int64_t v)
+    {
+        if (v < 0) ek("-");
+        return sayi(v < 0 ? 0 - static_cast<uint64_t>(v) : static_cast<uint64_t>(v));
+    }
+    Metin& utf8(uint32_t c)
+    {
+        char t[4];
+        int k;
+        if (c < 0x80) t[0] = static_cast<char>(c), k = 1;
+        else if (c < 0x800) t[0] = static_cast<char>(0xC0 | c >> 6), k = 2;
+        else if (c < 0x10000) t[0] = static_cast<char>(0xE0 | c >> 12), k = 3;
+        else t[0] = static_cast<char>(0xF0 | (c >> 18 & 7)), k = 4;
+        for (int i = 1; i < k; i++) t[i] = static_cast<char>(0x80 | (c >> (6 * (k - 1 - i)) & 0x3F));
+        for (int i = 0; i < k && n < sizeof b; i++) b[n++] = t[i];
+        return *this;
+    }
+    void bas() const { yaz(b, n); }
+};
 inline bool sayi_coz(const char* s, uint32_t& d)
 {
     if (!*s) return false;

@@ -48,7 +48,7 @@ bool harf(uint32_t no, uint32_t sutun, uint32_t satir, uint32_t kod, uint32_t rg
 uint32_t listele(Bilgi* b, uint32_t azami);
 void simge_islevi(void (*islev)());
 bool sahibinkini_one_al(uint64_t sahip);
-void imlec_yaz();
+bool imlec(int32_t& x, int32_t& y);
 void oz_sinama();
 
 }

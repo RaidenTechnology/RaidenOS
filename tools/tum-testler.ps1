@@ -90,8 +90,8 @@ $senaryolar = @(
                   "alt_r-t", "alt_r-i", "shift-alt_r-i", "alt_r-grave_accent", "caps_lock", "alt_r-a", "caps_lock", "shift-alt_r-q", "ctrl-alt-t", "ctrl-alt-q", "ret") }
     # Olu tuslar (TR Q'da AltGr+g/s/u/virgul ve Shift+3), Num Lock kapaliyken tus takimi ok tusu olur;
     # kilit tuslari LED komutunu QEMU'ya gonderir, klavye komutu onaylanan LED durumunu yazar.
-    @{ Ad = "olutus";    Test = "";          Bellek = "512M"; Bekle = @("Num Lock acik (LED onaylandi)", "[U+00EB U+00C9 U+00E0 U+00F1 U+00EE U+00B4 U+007E U+0078 U+0061 U+0035]", "klavye: Num Lock acik, Caps Lock kapali, Scroll Lock acik; LED scroll+num onayli; olu tus yok; kayip 0")
-       Tuslar = @("alt_r-bracket_left", "e", "alt_r-semicolon", "shift-e", "alt_r-backslash", "a", "alt_r-bracket_right", "n", "shift-3", "apostrophe", "alt_r-semicolon", "spc", "alt_r-bracket_right", "x", "alt_r-semicolon", "backspace", "a", "num_lock", "kp_4", "num_lock", "kp_5", "ret", "dur:300", "caps_lock", "scroll_lock", "caps_lock", "k", "l", "a", "v", "y", "e", "ret", "dur:500") }
+    @{ Ad = "olutus";    Test = "";          Bellek = "512M"; Bekle = @("Num Lock acik (LED onaylandi)", "[U+00EB U+00C9 U+00E0 U+00F1 U+00EE U+00B4 U+007E U+0078 U+0061 U+0035]", "klavye: Num Lock acik, Caps Lock kapali, Scroll Lock acik; LED scroll+num onayli; olu tus yok; kayip 0", "klavye`nklavye: Num Lock acik, Caps Lock kapali, Scroll Lock acik; LED scroll+num onayli; olu tus $([char]0xC2)$([char]0xB4); kayip 0`n")
+       Tuslar = @("alt_r-bracket_left", "e", "alt_r-semicolon", "shift-e", "alt_r-backslash", "a", "alt_r-bracket_right", "n", "shift-3", "apostrophe", "alt_r-semicolon", "spc", "alt_r-bracket_right", "x", "alt_r-semicolon", "backspace", "a", "num_lock", "kp_4", "num_lock", "kp_5", "ret", "dur:300", "caps_lock", "scroll_lock", "caps_lock", "k", "l", "a", "v", "y", "e", "ret", "dur:500", "alt_r-semicolon", "dur:300"); SeriGirdi = "klavye`r$([char]1)bitti`r" }
     @{ Ad = "toplanma";  Test = "";          Bellek = "512M"; Bekle = @("Toplanma  : ", ", fark 0", "NOT:tampon yok", "seri satiri: bitti"); EkranYazi = $true
        SeriGirdi = "bitti`r" }
     @{ Ad = "toplanmag"; Test = "";          Bellek = "512M"; Bekle = @("Toplanma  : ", ", fark 0", "NOT:tampon yok", "seri satiri: bitti"); EkranYazi = $true
@@ -770,9 +770,9 @@ $senaryolar = @(
        SeriGirdi = "root`rr`taiden`r$([char]1)denetim`r$([char]1)bitti`r" }
     @{ Ad = "tabklv";    Test = "";          Bellek = "512M"; Bekle = @("yardim              bu liste", "klavye satiri: x")
        Tuslar = @("y", "a", "r", "tab", "ret", "bekle", "x", "ret") }
-    @{ Ad = "fare";      Test = "";          Bellek = "512M"; Bekle = @("Fare      : PS/2, tekerlekli", "fare oz sinama: 11 paket", ", dx 30, dy 40, tekerlek 1, dugmeler 1, kayip 0", "fare: 0 olay", "seri satiri: bitti", "NOT:Sayfa hatasi")
-       Tuslar = @("mon:mouse_move 10 15", "mon:mouse_move 20 25 -1", "mon:mouse_button 1", "mon:mouse_button 0", "mon:mouse_move 0 0")
-       SeriGirdi = "bekle 500`rfare`rfare`rbitti`r" }
+    @{ Ad = "fare";      Test = "";          Bellek = "512M"; Bekle = @("Fare      : PS/2, tekerlekli", "fare oz sinama: 11 paket", ", dx 30, dy 40, tekerlek 1, dugmeler 1, kayip 0", "fare: 0 olay", "fare x`nkullanim: fare`n", "klavye x`nkullanim: klavye`n", "imlec x`nkullanim: imlec`n", "klavye`nklavye: Num Lock kapali, Caps Lock kapali, Scroll Lock kapali; LED sonuk onayli; olu tus yok; kayip 0`n", "fare`nfare: 1 olay, dx -7, dy 0, tekerlek 0, dugmeler 0, kayip 0`n", "seri satiri: bitti", "NOT:Sayfa hatasi", "NOT:okunamadi", "NOT:yanit vermedi")
+       Tuslar = @("num_lock", "dur:300", "mon:mouse_move 10 15", "mon:mouse_move 20 25 -1", "mon:mouse_button 1", "mon:mouse_button 0", "mon:mouse_move 0 0")
+       SeriGirdi = "bekle 500`rfare`rfare`rfare x`rklavye x`rimlec x`rklavye`r$([char]1)$([char]6)mouse_move -7 0$([char]6)bekle 300`r$([char]1)fare`rbitti`r" }
     @{ Ad = "faretasma"; Test = "";          Bellek = "512M"; Sure = 60; Bekle = @("fare: 63 olay, dx 63, dy 0, tekerlek 0, dugmeler 0, kayip 7", "seri satiri: bitti", "NOT:Sayfa hatasi")
        Tuslar = @(1..70 | ForEach-Object { "mon:mouse_move 1 0" })
        SeriGirdi = "bekle 500`rfare`rbitti`r" }
@@ -1234,7 +1234,7 @@ $senaryolar = @(
            $b = & $bolum "scarletquartz /bin"
            if (-not $b -or $b -cnotmatch "ozet: \d+ dosya, 0 atlandi; 0 yuksek, 0 orta") { "/bin oz taramasi temiz degil" }
            $b = & $bolum "scarletquartz /prog"
-           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 34 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
+           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 37 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
            # Cikis kodu: bulgu 1, kullanim ve yol hatasi 2, temiz 0. Tarama sirasi ps listesinde.
            if ($seri -cnotmatch "rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 0\n") { "cikis kodlari yanlis" }
            # Terminalden gelen yol da yon karakterini tasiyamaz.
