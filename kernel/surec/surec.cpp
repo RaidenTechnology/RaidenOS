@@ -672,6 +672,48 @@ uint64_t pencere_kapat_cagrisi(Surec& s, uint64_t no)
 {
     return no <= 0xFFFFFFFF && pencere::sahip_kapat(static_cast<uint32_t>(no), s.kimlik) ? 0 : HATA_TANITICI;
 }
+static_assert(abi::PENCERE_LISTE_AZAMI == pencere::AZAMI && abi::PENCERE_BASLIK_AZAMI == pencere::BASLIK_AZAMI);
+uint64_t pencere_liste_cagrisi(const Surec& s, uint64_t cikti, uint64_t azami)
+{
+    if (!azami || azami > abi::PENCERE_LISTE_AZAMI) return HATA_DEGER;
+    if (!kullanici_yazilir(s.kok, cikti, azami * sizeof(abi::PencereBilgisi))) return HATA_ADRES;
+    if (!pencere::etkin()) return hata(abi::HATA_AYGIT);
+    pencere::Bilgi liste[pencere::AZAMI];
+    const uint32_t adet = pencere::listele(liste, static_cast<uint32_t>(azami));
+    for (uint32_t i = 0; i < adet; i++) {
+        const pencere::Bilgi& p = liste[i];
+        abi::PencereBilgisi b{p.no, p.sahip, p.x, p.y, p.g, p.v, 0, {}};
+        b.durum = (p.odakta ? abi::PD_ODAK : 0) | (p.kalici ? abi::PD_KALICI : 0) | (p.gizli ? abi::PD_GIZLI : 0) | (p.buyuk ? abi::PD_BUYUK : 0) | (p.boyutlanir ? abi::PD_BOYUTLANIR : 0);
+        for (uint32_t j = 0; j + 1 < abi::PENCERE_BASLIK_AZAMI && p.baslik[j]; j++) b.baslik[j] = p.baslik[j];
+        kullaniciya_ver(s.kok, cikti + i * sizeof b, reinterpret_cast<const uint8_t*>(&b), sizeof b);
+    }
+    return adet;
+}
+bool konum_gecerli(uint64_t k)
+{
+    const int64_t v = static_cast<int64_t>(k);
+    return v >= -static_cast<int64_t>(abi::PENCERE_KONUM_AZAMI) && v <= static_cast<int64_t>(abi::PENCERE_KONUM_AZAMI);
+}
+uint64_t pencere_yonet_cagrisi(uint64_t islem, uint64_t no, uint64_t x, uint64_t y)
+{
+    if (islem > abi::YONET_BUYUT || no > 0xFFFFFFFF) return HATA_DEGER;
+    if (islem == abi::YONET_TASI && (!konum_gecerli(x) || !konum_gecerli(y))) return HATA_DEGER;
+    if (!pencere::etkin()) return hata(abi::HATA_AYGIT);
+    const uint32_t n = static_cast<uint32_t>(no);
+    bool var = false;
+    switch (islem) {
+    case abi::YONET_AC: {
+        const uint32_t yeni = pencere::sistem_ac();
+        return yeni ? yeni : hata(abi::HATA_DOLU);
+    }
+    case abi::YONET_KAPAT: var = pencere::kapat(n); break;
+    case abi::YONET_TASI: var = pencere::tasi(n, static_cast<int32_t>(x), static_cast<int32_t>(y)); break;
+    case abi::YONET_ONE: var = pencere::one_al(n); break;
+    case abi::YONET_KUCULT: var = pencere::kucult(n); break;
+    case abi::YONET_BUYUT: var = pencere::buyut(n); break;
+    }
+    return var ? 0 : hata(abi::HATA_YOK);
+}
 uint64_t pencere_olay_cagrisi(Surec& s, uint64_t no, uint64_t adres, uint64_t ms)
 {
     if (no > 0xFFFFFFFF || !pencere::sahibi_mi(static_cast<uint32_t>(no), s.kimlik)) return HATA_TANITICI;
@@ -1532,6 +1574,8 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_PENCERE_CIZ: sonuc = ekran_izni ? pencere_ciz_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_PENCERE_KAPAT: sonuc = ekran_izni ? pencere_kapat_cagrisi(s, a1) : HATA_IZIN; break;
     case abi::SYS_PENCERE_OLAY: sonuc = ekran_izni ? pencere_olay_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
+    case abi::SYS_PENCERE_LISTE: sonuc = ekran_izni ? pencere_liste_cagrisi(s, a1, a2) : HATA_IZIN; break;
+    case abi::SYS_PENCERE_YONET: sonuc = ekran_izni ? pencere_yonet_cagrisi(a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_BELGE_AC: sonuc = ekran_izni ? belge_ac_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_CALISTIR: sonuc = ekran_izni ? calistir_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
     case abi::SYS_CALISTIR_YAZ: sonuc = ekran_izni ? calistir_yaz_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;

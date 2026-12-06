@@ -395,8 +395,11 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       istatistiği `/prog/ping` tutar. Aynı anda tek ping yürür, ikincisi `mesgul` alır; süreç
       öldürülünce bekleme hemen kesilir. Kabuğun geçici araç tablosu araç başına süre taşır
       (ping 300 s, diğerleri 3 s)
-- [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak. Kalan komutlar: `pencere`, `bekle`,
-      `root`, `cik`.
+- [x] `pencere` halka 3'te: kabuk aracı `+ekran` ile başlatır; `SYS_PENCERE_LISTE` pencereleri
+      ham yapı olarak verir, `SYS_PENCERE_YONET` açar, kapatır, taşır, öne alır, küçültür,
+      büyütür. Konum ±100000 dışı ve bilinmeyen işlem reddedilir, kalıcı pencere kapanmaz
+- [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak. Kalan komutlar: `bekle`, `root`,
+      `cik`.
       Çalışma dizini yok, yollar mutlak; `..` bilerek desteklenmiyor
 - [ ] Ağ yığınını Rust'a taşı (şimdilik C++: `kernel/ag/`); `netmon`, `net.raw`
 - [x] Gerçek donanım köprüsü: `./run.ps1 -Kart COM3` karta bağlı portu konuğun COM2'si yapar. Çekirdek sürücüsü

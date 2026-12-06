@@ -73,6 +73,16 @@ extern "C" long ana(long argc, char** argv)
                raiden::ping(0x100000000ul, 1, 1000, &pc) != raiden::HATA_DEGER || raiden::ping(0x0A000202, 0x10000, 1000, &pc) != raiden::HATA_DEGER)) return 31;
     if (ag && raiden::ping(0x0A000202, 1, 1000, reinterpret_cast<raiden::PingCevabi*>(0xFFFFFFFF80000000)) != raiden::HATA_ADRES) return 32;
     if (ag && !ad.kart && raiden::ping(0x0A000202, 1, 1000, &pc) != raiden::HATA_AG_YOK) return 33;
+    raiden::PencereBilgisi pb[raiden::PENCERE_LISTE_AZAMI];
+    if (!ekran && (raiden::pencere_liste(pb, 1) != raiden::HATA_IZIN || raiden::pencere_yonet(raiden::YONET_KAPAT, 0) != raiden::HATA_IZIN)) return 34;
+    if (ekran && (raiden::pencere_liste(pb, 0) != raiden::HATA_DEGER || raiden::pencere_liste(pb, raiden::PENCERE_LISTE_AZAMI + 1) != raiden::HATA_DEGER ||
+                  raiden::pencere_liste(reinterpret_cast<raiden::PencereBilgisi*>(0xFFFFFFFF80000000), 1) != raiden::HATA_ADRES)) return 35;
+    if (ekran && (raiden::pencere_yonet(raiden::YONET_BUYUT + 1, 1) != raiden::HATA_DEGER || raiden::pencere_yonet(raiden::YONET_ONE, 0x100000000ul) != raiden::HATA_DEGER ||
+                  raiden::pencere_yonet(raiden::YONET_TASI, 1, raiden::PENCERE_KONUM_AZAMI + 1, 0) != raiden::HATA_DEGER ||
+                  raiden::pencere_yonet(raiden::YONET_TASI, 1, 0, -static_cast<int64_t>(raiden::PENCERE_KONUM_AZAMI) - 1) != raiden::HATA_DEGER)) return 36;
+    const long pl = ekran ? raiden::pencere_liste(pb, raiden::PENCERE_LISTE_AZAMI) : 0;
+    const long py = ekran ? raiden::pencere_yonet(raiden::YONET_KAPAT, 0) : 0;
+    if (ekran && (pl == raiden::HATA_AYGIT ? py != raiden::HATA_AYGIT : pl < 0 || py != raiden::HATA_YOK)) return 37;
     raiden::yaz(metin);
     return 0;
 }

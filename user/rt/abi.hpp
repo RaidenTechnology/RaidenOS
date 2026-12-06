@@ -64,6 +64,8 @@ enum Cagri : long {
     SYS_DENETIM_OKU,
     SYS_AG_DURUM,
     SYS_PING,
+    SYS_PENCERE_LISTE,
+    SYS_PENCERE_YONET,
 };
 enum RastgeleKaynak : long { RASTGELE_ZAYIF = 0, RASTGELE_RDRAND = 1, RASTGELE_RDSEED = 2 };
 enum Yetenek : unsigned {
@@ -208,6 +210,15 @@ struct PencereOlayi {
     int x, y;
     int deger;
     unsigned tus, degistirici;
+};
+constexpr unsigned long PENCERE_LISTE_AZAMI = 8, PENCERE_BASLIK_AZAMI = 24, PENCERE_KONUM_AZAMI = 100000;
+enum PencereIslemi : unsigned long { YONET_AC, YONET_KAPAT, YONET_TASI, YONET_ONE, YONET_KUCULT, YONET_BUYUT };
+enum PencereDurumu : unsigned { PD_ODAK = 1, PD_KALICI = 2, PD_GIZLI = 4, PD_BUYUK = 8, PD_BOYUTLANIR = 16 };
+struct PencereBilgisi {
+    unsigned long no, sahip;
+    int x, y;
+    unsigned g, v, durum;
+    char baslik[PENCERE_BASLIK_AZAMI];
 };
 constexpr unsigned long OBEK_TABAN = 0x10000000000, OBEK_PARCA_AZAMI = 64ul * 1024 * 1024;
 

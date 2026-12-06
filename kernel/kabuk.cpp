@@ -281,99 +281,6 @@ void bekle_komutu(int n, char* const* s)
     }
     seri::yaz("bekle: surec henuz bitmedi\n");
 }
-bool tam_coz(const char* s, int32_t& v)
-{
-    const bool eksi = *s == '-';
-    uint32_t u;
-    if (!sayi_coz(s + eksi, u) || u > 100000) return false;
-    v = eksi ? -static_cast<int32_t>(u) : static_cast<int32_t>(u);
-    return true;
-}
-void tam_yaz(int32_t v)
-{
-    if (v < 0) seri::yaz("-");
-    seri::yaz_sayi(static_cast<uint64_t>(v < 0 ? -static_cast<int64_t>(v) : v));
-}
-void pencere_satiri(const pencere::Bilgi& b)
-{
-    seri::yaz("pencere ");
-    seri::yaz_sayi(b.no);
-    seri::yaz(": ");
-    seri::yaz(b.baslik);
-    seri::yaz(" ");
-    tam_yaz(b.x);
-    seri::yaz(",");
-    tam_yaz(b.y);
-    seri::yaz(" ");
-    seri::yaz_sayi(b.g);
-    seri::yaz("x");
-    seri::yaz_sayi(b.v);
-    if (b.kalici) seri::yaz(" kalici");
-    if (b.boyutlanir) seri::yaz(" boyutlanir");
-    if (b.buyuk) seri::yaz(" buyuk");
-    if (b.gizli) seri::yaz(" gizli");
-    if (b.sahip) {
-        seri::yaz(" surec ");
-        seri::yaz_sayi(b.sahip);
-    }
-    seri::yaz(b.odakta ? " odak\n" : "\n");
-}
-void pencere_komutu(int n, char* const* s)
-{
-    if (!pencere::etkin()) {
-        seri::yaz("pencere: birlestirici kapali\n");
-        return;
-    }
-    uint32_t no = 0;
-    int32_t x, y;
-    bool var = true;
-    if (n == 2 && ayni(s[1], "ac")) {
-        no = pencere::sistem_ac();
-        if (!no) {
-            seri::yaz("pencere: acilamadi (en cok ");
-            seri::yaz_sayi(pencere::AZAMI);
-            seri::yaz(" pencere)\n");
-            return;
-        }
-    } else if (n == 3 && ayni(s[1], "kapat") && sayi_coz(s[2], no)) {
-        var = pencere::kapat(no);
-        if (var) {
-            seri::yaz("pencere ");
-            seri::yaz_sayi(no);
-            seri::yaz(" kapandi\n");
-            return;
-        }
-    } else if (n == 5 && ayni(s[1], "tasi") && sayi_coz(s[2], no) && tam_coz(s[3], x) && tam_coz(s[4], y)) {
-        var = pencere::tasi(no, x, y);
-    } else if (n == 3 && ayni(s[1], "one") && sayi_coz(s[2], no)) {
-        var = pencere::one_al(no);
-    } else if (n == 3 && ayni(s[1], "kucult") && sayi_coz(s[2], no)) {
-        var = pencere::kucult(no);
-    } else if (n == 3 && ayni(s[1], "buyut") && sayi_coz(s[2], no)) {
-        if (!pencere::buyut(no)) {
-            seri::yaz("pencere: ");
-            seri::yaz_sayi(no);
-            seri::yaz(" yok ya da boyutlanamaz\n");
-            return;
-        }
-    } else if (n != 1) {
-        seri::yaz("kullanim: pencere [ac | kapat <no> | tasi <no> <x> <y> | one <no> | kucult <no> | buyut <no>]\n");
-        return;
-    }
-    pencere::Bilgi liste[pencere::AZAMI];
-    const uint32_t adet = pencere::listele(liste, pencere::AZAMI);
-    if (!var) {
-        bool kalici = false;
-        for (uint32_t i = 0; i < adet; i++) kalici |= liste[i].no == no && liste[i].kalici;
-        seri::yaz("pencere: ");
-        seri::yaz_sayi(no);
-        seri::yaz(kalici ? " kapatilamaz\n" : " yok\n");
-        return;
-    }
-    if (n == 1 && !adet) seri::yaz("pencere: acik pencere yok\n");
-    for (uint32_t i = 0; i < adet; i++)
-        if (n == 1 || liste[i].no == no) pencere_satiri(liste[i]);
-}
 void root_komutu(int n)
 {
     if (n != 1) {
@@ -417,7 +324,7 @@ struct GeciciArac {
     bool root = false;
     uint32_t sure_ms = 3000;
 };
-constexpr GeciciArac GECICI_ARACLAR[] = {{"ag", abi::YET_AG}, {"denetim", abi::YET_DENETIM, true}, {"diller", 0}, {"fare", abi::YET_EKRAN}, {"imlec", abi::YET_EKRAN}, {"kart", 0}, {"klavye", abi::YET_EKRAN}, {"oldur", abi::YET_OLDUR}, {"ping", abi::YET_AG, false, 300000}, {"programlar", 0}, {"ps", 0}, {"saat", 0}};
+constexpr GeciciArac GECICI_ARACLAR[] = {{"ag", abi::YET_AG}, {"denetim", abi::YET_DENETIM, true}, {"diller", 0}, {"fare", abi::YET_EKRAN}, {"imlec", abi::YET_EKRAN}, {"kart", 0}, {"klavye", abi::YET_EKRAN}, {"oldur", abi::YET_OLDUR}, {"pencere", abi::YET_EKRAN}, {"ping", abi::YET_AG, false, 300000}, {"programlar", 0}, {"ps", 0}, {"saat", 0}};
 bool gecici_arac(int n, char* const* s)
 {
     for (const GeciciArac& a : GECICI_ARACLAR)
@@ -744,7 +651,6 @@ bool komut_calistir(const uint32_t* satir, int uzunluk)
     else if (ayni(sozcuk[0], "calistir")) calistir_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "rs")) rs_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "airblade")) airblade_komutu(n);
-    else if (ayni(sozcuk[0], "pencere")) pencere_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "bekle")) bekle_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "root")) root_komutu(n);
     else if (ayni(sozcuk[0], "cik") && n == 1) cik_komutu();
