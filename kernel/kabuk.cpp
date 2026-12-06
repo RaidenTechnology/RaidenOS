@@ -1,6 +1,5 @@
 #include "../user/rt/abi.hpp"
 #include "kabuk.hpp"
-#include "ag/ag.hpp"
 #include "cokme.hpp"
 #include "denetim.hpp"
 #include "dosya/dosya.hpp"
@@ -71,16 +70,6 @@ bool sayi_coz(const char* s, uint32_t& v)
     v = static_cast<uint32_t>(t);
     return true;
 }
-void sure_yaz(uint64_t us)
-{
-    seri::yaz_sayi(us / 1000);
-    seri::yaz('.');
-    const uint64_t k = us % 1000;
-    seri::yaz(static_cast<char>('0' + k / 100));
-    seri::yaz(static_cast<char>('0' + k / 10 % 10));
-    seri::yaz(static_cast<char>('0' + k % 10));
-    seri::yaz(" ms");
-}
 void yardim()
 {
     seri::yaz("Komutlar:\n");
@@ -123,64 +112,6 @@ void yardim()
     seri::yaz("  cik                 root kabugundan cikar\n");
     seri::yaz("  denetim             root: giris denemeleri, reddedilen izinler, coken surecler\n");
     seri::yaz("  oldur <kimlik|ad>   sureci sonlandirir\n");
-}
-void ping(int n, const char* const* s)
-{
-    uint32_t hedef, adet = 4;
-    if (n < 2 || n > 3 || !ag::ip_coz(s[1], hedef) || (n == 3 && (!sayi_coz(s[2], adet) || !adet || adet > 100))) {
-        seri::yaz("kullanim: ping <ip> [adet: 1-100]\n");
-        return;
-    }
-    if (!ag::hazir()) {
-        seri::yaz("Ag karti yok.\n");
-        return;
-    }
-    if (!ag::bizim_ip()) {
-        seri::yaz("Adres yok: DHCP cevabi bekleniyor.\n");
-        return;
-    }
-    uint32_t gelen = 0;
-    uint64_t en_az = ~0ull, en_cok = 0, toplam = 0;
-    seri::yaz("PING ");
-    ag::ip_yaz(hedef);
-    seri::yaz(": 56 bayt yuk\n");
-    for (uint32_t i = 1; i <= adet; i++) {
-        const ag::Ping p = ag::ping(hedef, static_cast<uint16_t>(i), 1000);
-        seri::yaz("  sira=");
-        seri::yaz_sayi(i);
-        if (p.sonuc == ag::PingSonucu::Cevap) {
-            gelen++;
-            toplam += p.sure_us;
-            if (p.sure_us < en_az) en_az = p.sure_us;
-            if (p.sure_us > en_cok) en_cok = p.sure_us;
-            seri::yaz(" ttl=");
-            seri::yaz_sayi(p.ttl);
-            seri::yaz(" sure=");
-            sure_yaz(p.sure_us);
-            seri::yaz('\n');
-        } else if (p.sonuc == ag::PingSonucu::AdresYok) {
-            seri::yaz(" adres cozulemedi (ARP cevabi yok)\n");
-        } else {
-            seri::yaz(" zaman asimi\n");
-        }
-        if (i < adet) zaman::bekle_ms(1000);
-    }
-    seri::yaz("--- ");
-    seri::yaz_sayi(adet);
-    seri::yaz(" gitti, ");
-    seri::yaz_sayi(gelen);
-    seri::yaz(" geldi, %");
-    seri::yaz_sayi((adet - gelen) * 100 / adet);
-    seri::yaz(" kayip");
-    if (gelen) {
-        seri::yaz("; en az ");
-        sure_yaz(en_az);
-        seri::yaz(", ort ");
-        sure_yaz(toplam / gelen);
-        seri::yaz(", en cok ");
-        sure_yaz(en_cok);
-    }
-    seri::yaz('\n');
 }
 void calistir_komutu(int n, char* const* s)
 {
@@ -466,7 +397,7 @@ void cik_komutu()
     seri::yaz("root oturumu kapandi\n");
     denetim::kaydet(denetim::Olay::RootCikis, 0, "kabuk");
 }
-void gecici_calistir(const char* ad, uint32_t yetenek, int n, char* const* s)
+void gecici_calistir(const char* ad, uint32_t yetenek, uint32_t sure_ms, int n, char* const* s)
 {
     const uint64_t k = surec::baslat_gecici(ad, yetenek, n, s);
     if (!k) {
@@ -474,7 +405,7 @@ void gecici_calistir(const char* ad, uint32_t yetenek, int n, char* const* s)
         seri::yaz(": baslatilamadi, yer kalmadi\n");
         return;
     }
-    if (surec::bitmesini_bekle(k, 3000)) return;
+    if (surec::bitmesini_bekle(k, sure_ms)) return;
     surec::oldur(k);
     surec::bitmesini_bekle(k, 1000);
     seri::yaz(ad);
@@ -484,14 +415,15 @@ struct GeciciArac {
     const char* ad;
     uint32_t yetenek;
     bool root = false;
+    uint32_t sure_ms = 3000;
 };
-constexpr GeciciArac GECICI_ARACLAR[] = {{"ag", abi::YET_AG}, {"denetim", abi::YET_DENETIM, true}, {"diller", 0}, {"fare", abi::YET_EKRAN}, {"imlec", abi::YET_EKRAN}, {"kart", 0}, {"klavye", abi::YET_EKRAN}, {"oldur", abi::YET_OLDUR}, {"programlar", 0}, {"ps", 0}, {"saat", 0}};
+constexpr GeciciArac GECICI_ARACLAR[] = {{"ag", abi::YET_AG}, {"denetim", abi::YET_DENETIM, true}, {"diller", 0}, {"fare", abi::YET_EKRAN}, {"imlec", abi::YET_EKRAN}, {"kart", 0}, {"klavye", abi::YET_EKRAN}, {"oldur", abi::YET_OLDUR}, {"ping", abi::YET_AG, false, 300000}, {"programlar", 0}, {"ps", 0}, {"saat", 0}};
 bool gecici_arac(int n, char* const* s)
 {
     for (const GeciciArac& a : GECICI_ARACLAR)
         if (ayni(s[0], a.ad)) {
             if (a.root && !yetki::root_mu()) root_reddi(a.ad);
-            else gecici_calistir(a.ad, a.yetenek, n - 1, s + 1);
+            else gecici_calistir(a.ad, a.yetenek, a.sure_ms, n - 1, s + 1);
             return true;
         }
     return false;
@@ -809,7 +741,6 @@ bool komut_calistir(const uint32_t* satir, int uzunluk)
     if (!n) return false;
     tampon[t] = 0;
     if (ayni(sozcuk[0], "yardim")) yardim();
-    else if (ayni(sozcuk[0], "ping")) ping(n, sozcuk);
     else if (ayni(sozcuk[0], "calistir")) calistir_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "rs")) rs_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "airblade")) airblade_komutu(n);

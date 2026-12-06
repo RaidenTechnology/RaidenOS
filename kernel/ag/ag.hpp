@@ -10,7 +10,7 @@ constexpr uint32_t ip_adresi(uint8_t a, uint8_t b, uint8_t c, uint8_t d)
 void kur();
 bool hazir();
 
-enum class PingSonucu { Cevap, ZamanAsimi, AdresYok, AgYok };
+enum class PingSonucu { Cevap, ZamanAsimi, AdresYok, AgYok, Mesgul, Iptal };
 struct Ping {
     PingSonucu sonuc;
     uint64_t sure_us;
@@ -30,8 +30,7 @@ bool adres_coz(uint32_t hedef);
 bool ip_gonder(uint32_t hedef, uint8_t proto, const void* yuk, uint32_t boy);
 bool yayin_gonder(uint8_t proto, const void* yuk, uint32_t boy);
 uint16_t saglama_sozde(uint32_t kaynak, uint32_t hedef, uint8_t proto, const uint8_t* p, uint32_t n);
-Ping ping(uint32_t hedef, uint16_t sira, uint32_t zaman_asimi_ms);
-bool ip_coz(const char* s, uint32_t& ip);
+Ping ping(uint32_t hedef, uint16_t sira, uint32_t zaman_asimi_ms, const volatile bool* iptal = nullptr);
 void ip_yaz(uint32_t ip);
 constexpr uint32_t ARP_GIRDI = 16;
 struct ArpKaydi {

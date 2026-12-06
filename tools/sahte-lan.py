@@ -41,6 +41,7 @@ GECIT = ip(192, 168, 50, 1)
 DNS = ip(192, 168, 50, 9)
 BASKA_SUNUCU = ip(192, 168, 50, 99)
 KOTU = ip(192, 168, 50, 66)
+SESSIZ = ip(192, 168, 50, 77)
 MASKE = ip(255, 255, 255, 0)
 
 TEKLIF, ONAY, RED = 2, 5, 6
@@ -222,7 +223,7 @@ class Lan:
         if tur != 0x0800:
             return
         proto, kaynak, varis, kmac = c[23], c[26:30], c[30:34], c[6:12]
-        if proto == 1 and c[34] == 8:
+        if proto == 1 and c[34] == 8 and varis != SESSIZ:
             y = bytearray(c[34:])
             y[0] = 0
             y[2:4] = b"\0\0"

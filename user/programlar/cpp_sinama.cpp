@@ -67,6 +67,12 @@ extern "C" long ana(long argc, char** argv)
     if (ag && ad.kart && !(ad.mac[0] | ad.mac[1] | ad.mac[2] | ad.mac[3] | ad.mac[4] | ad.mac[5])) return 29;
     for (unsigned long i = 0; ag && i < ad.arp_adet && i < raiden::ARP_AZAMI; i++)
         if (!ad.arp_ip[i]) return 29;
+    raiden::PingCevabi pc{};
+    if (!ag && raiden::ping(0x0A000202, 1, 1000, &pc) != raiden::HATA_IZIN) return 30;
+    if (ag && (raiden::ping(0x0A000202, 1, 0, &pc) != raiden::HATA_DEGER || raiden::ping(0x0A000202, 1, raiden::PING_AZAMI_MS + 1, &pc) != raiden::HATA_DEGER ||
+               raiden::ping(0x100000000ul, 1, 1000, &pc) != raiden::HATA_DEGER || raiden::ping(0x0A000202, 0x10000, 1000, &pc) != raiden::HATA_DEGER)) return 31;
+    if (ag && raiden::ping(0x0A000202, 1, 1000, reinterpret_cast<raiden::PingCevabi*>(0xFFFFFFFF80000000)) != raiden::HATA_ADRES) return 32;
+    if (ag && !ad.kart && raiden::ping(0x0A000202, 1, 1000, &pc) != raiden::HATA_AG_YOK) return 33;
     raiden::yaz(metin);
     return 0;
 }

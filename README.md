@@ -391,8 +391,12 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 - [x] `ag` halka 3'te: kabuk aracı `+ag` ile başlatır; `SYS_AG_DURUM` adres, DHCP kirası, ARP
       tablosu ve sayaçları ham yapı olarak verir, biçimi `/prog/ag` kurar. ARP tablosu artık
       kesmesiz anlık kopyayla okunur, liste yazılırken yeni girdi gelse de satırlar karışmaz
-- [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak. Kalan komutlar: `ping`,
-      `pencere`, `bekle`, `root`, `cik`.
+- [x] `ping` halka 3'te: `SYS_PING` tek yankı gönderir (`+ag`, en çok 5 s bekler), sırayı ve
+      istatistiği `/prog/ping` tutar. Aynı anda tek ping yürür, ikincisi `mesgul` alır; süreç
+      öldürülünce bekleme hemen kesilir. Kabuğun geçici araç tablosu araç başına süre taşır
+      (ping 300 s, diğerleri 3 s)
+- [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak. Kalan komutlar: `pencere`, `bekle`,
+      `root`, `cik`.
       Çalışma dizini yok, yollar mutlak; `..` bilerek desteklenmiyor
 - [ ] Ağ yığınını Rust'a taşı (şimdilik C++: `kernel/ag/`); `netmon`, `net.raw`
 - [x] Gerçek donanım köprüsü: `./run.ps1 -Kart COM3` karta bağlı portu konuğun COM2'si yapar. Çekirdek sürücüsü

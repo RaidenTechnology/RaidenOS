@@ -75,6 +75,7 @@ inline long surec_oldur(uint64_t kimlik) { return cagri(SYS_OLDUR, kimlik); }
 inline long katalog_oku(uint64_t tur, uint64_t sira, KatalogGirdisi* g) { return cagri(SYS_KATALOG_OKU, tur, sira, reinterpret_cast<uint64_t>(g)); }
 inline long denetim_oku(char* hedef, uint64_t boy) { return cagri(SYS_DENETIM_OKU, reinterpret_cast<uint64_t>(hedef), boy); }
 inline long ag_durum(AgDurumu* d) { return cagri(SYS_AG_DURUM, reinterpret_cast<uint64_t>(d)); }
+inline long ping(uint64_t hedef, uint64_t sira, uint64_t ms, PingCevabi* c) { return cagri(SYS_PING, hedef, sira, ms, reinterpret_cast<uint64_t>(c)); }
 inline long kart_durum(KartDurumu* d) { return cagri(SYS_KART_DURUM, reinterpret_cast<uint64_t>(d)); }
 inline long aygit_oku(uint64_t tur, AygitDurumu* d) { return cagri(SYS_AYGIT_OKU, tur, reinterpret_cast<uint64_t>(d)); }
 inline long calistir_oku(long k, void* tampon, uint64_t boy, CalismaSonucu* s)

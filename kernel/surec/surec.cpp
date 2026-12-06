@@ -754,6 +754,23 @@ uint64_t ag_durum_cagrisi(const Surec& s, uint64_t cikti)
     kullaniciya_ver(s.kok, cikti, reinterpret_cast<const uint8_t*>(&d), sizeof d);
     return 0;
 }
+uint64_t ping_cagrisi(Surec& s, uint64_t hedef, uint64_t sira, uint64_t ms, uint64_t cikti)
+{
+    if (hedef > 0xFFFFFFFF || sira > 0xFFFF || !ms || ms > abi::PING_AZAMI_MS) return HATA_DEGER;
+    if (!kullanici_yazilir(s.kok, cikti, sizeof(abi::PingCevabi))) return HATA_ADRES;
+    const ag::Ping p = ag::ping(static_cast<uint32_t>(hedef), static_cast<uint16_t>(sira), static_cast<uint32_t>(ms), &s.oldur);
+    switch (p.sonuc) {
+    case ag::PingSonucu::Cevap: break;
+    case ag::PingSonucu::ZamanAsimi: return hata(abi::HATA_ZAMAN_ASIMI);
+    case ag::PingSonucu::AdresYok: return hata(abi::HATA_ADRES_YOK);
+    case ag::PingSonucu::AgYok: return hata(abi::HATA_AG_YOK);
+    case ag::PingSonucu::Mesgul: return hata(abi::HATA_MESGUL);
+    case ag::PingSonucu::Iptal: return hata(abi::HATA_KESILDI);
+    }
+    const abi::PingCevabi c{p.sure_us, p.ttl};
+    kullaniciya_ver(s.kok, cikti, reinterpret_cast<const uint8_t*>(&c), sizeof c);
+    return 0;
+}
 uint64_t yakala_oku_cagrisi(Surec& s, uint64_t baslik, uint64_t adres, uint64_t boy, uint64_t ms)
 {
     if (!yakala::sahip_mi(s.kimlik)) return HATA_TANITICI;
@@ -1538,6 +1555,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_AYGIT_OKU: sonuc = ekran_izni ? aygit_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_KART_DURUM: sonuc = kart_durum_cagrisi(s, a1); break;
     case abi::SYS_AG_DURUM: sonuc = ag_izni ? ag_durum_cagrisi(s, a1) : HATA_IZIN; break;
+    case abi::SYS_PING: sonuc = ag_izni ? ping_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_DENETIM_OKU: sonuc = s.yetenek & abi::YET_DENETIM ? denetim_oku_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_YAKALA_AC: sonuc = !yakala_izni ? HATA_IZIN : yakala::ac(s.kimlik) ? 0 : hata(abi::HATA_MESGUL); break;
     case abi::SYS_YAKALA_OKU: sonuc = yakala_izni ? yakala_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;

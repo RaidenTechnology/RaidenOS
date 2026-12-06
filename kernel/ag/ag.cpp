@@ -184,6 +184,7 @@ struct YankiBekleyen {
     uint8_t ttl = 0;
     uint32_t kaynak = 0;
 } yanki;
+bool ping_suruyor = false;
 void icmp_al(const uint8_t* eth, const uint8_t* ip, const uint8_t* m, uint32_t n)
 {
     if (n < ICMP_BASLIK || saglama(m, n)) return;
@@ -311,12 +312,17 @@ uint16_t saglama_sozde(uint32_t kaynak, uint32_t hedef, uint8_t proto, const uin
     const uint32_t t = (kaynak >> 16) + (kaynak & 0xFFFF) + (hedef >> 16) + (hedef & 0xFFFF) + proto + n;
     return saglama_devam(t, p, n);
 }
-Ping ping(uint32_t hedef, uint16_t sira, uint32_t zaman_asimi_ms)
+Ping ping(uint32_t hedef, uint16_t sira, uint32_t zaman_asimi_ms, const volatile bool* iptal)
 {
     Ping s{PingSonucu::AgYok, 0, 0};
     if (!kuruldu) return s;
+    if (__atomic_exchange_n(&ping_suruyor, true, __ATOMIC_ACQUIRE)) {
+        s.sonuc = PingSonucu::Mesgul;
+        return s;
+    }
     uint8_t mac[6];
     if (!mac_coz(hedef, mac)) {
+        __atomic_store_n(&ping_suruyor, false, __ATOMIC_RELEASE);
         s.sonuc = PingSonucu::AdresYok;
         return s;
     }
@@ -338,32 +344,17 @@ Ping ping(uint32_t hedef, uint16_t sira, uint32_t zaman_asimi_ms)
     const uint64_t bitis_ms = zaman::ms() + zaman_asimi_ms;
     s.sonuc = PingSonucu::ZamanAsimi;
     if (gonderici(c, boy))
-        while (!yanki.geldi && zaman::ms() < bitis_ms) zaman::bekle_ms(1);
+        while (!yanki.geldi && zaman::ms() < bitis_ms && !(iptal && *iptal)) zaman::bekle_ms(1);
     yanki.bekliyor = false;
     if (yanki.geldi) {
         s.sonuc = PingSonucu::Cevap;
         s.sure_us = (yanki.tsc - basla) * 1000000 / zaman::tsc_hz();
         s.ttl = yanki.ttl;
+    } else if (iptal && *iptal) {
+        s.sonuc = PingSonucu::Iptal;
     }
+    __atomic_store_n(&ping_suruyor, false, __ATOMIC_RELEASE);
     return s;
-}
-bool ip_coz(const char* s, uint32_t& ip)
-{
-    uint32_t sonuc = 0;
-    for (int i = 0; i < 4; i++) {
-        if (*s < '0' || *s > '9') return false;
-        uint32_t v = 0;
-        int hane = 0;
-        while (*s >= '0' && *s <= '9') {
-            v = v * 10 + static_cast<uint32_t>(*s++ - '0');
-            if (++hane > 3 || v > 255) return false;
-        }
-        sonuc = sonuc << 8 | v;
-        if (i < 3 && *s++ != '.') return false;
-    }
-    if (*s) return false;
-    ip = sonuc;
-    return true;
 }
 void ip_yaz(uint32_t ip)
 {

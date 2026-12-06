@@ -63,6 +63,7 @@ enum Cagri : long {
     SYS_KART_DURUM,
     SYS_DENETIM_OKU,
     SYS_AG_DURUM,
+    SYS_PING,
 };
 enum RastgeleKaynak : long { RASTGELE_ZAYIF = 0, RASTGELE_RDRAND = 1, RASTGELE_RDSEED = 2 };
 enum Yetenek : unsigned {
@@ -170,6 +171,11 @@ struct AgDurumu {
     unsigned arp_ip[ARP_AZAMI];
     unsigned char arp_mac[ARP_AZAMI][6];
     unsigned char mac[6], kart, dhcp_var;
+};
+constexpr unsigned long PING_AZAMI_MS = 5000;
+struct PingCevabi {
+    unsigned long sure_us;
+    unsigned ttl;
 };
 struct AygitDurumu {
     long x, y, tekerlek;
