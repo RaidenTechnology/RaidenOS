@@ -398,8 +398,10 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 - [x] `pencere` halka 3'te: kabuk aracı `+ekran` ile başlatır; `SYS_PENCERE_LISTE` pencereleri
       ham yapı olarak verir, `SYS_PENCERE_YONET` açar, kapatır, taşır, öne alır, küçültür,
       büyütür. Konum ±100000 dışı ve bilinmeyen işlem reddedilir, kalıcı pencere kapanmaz
-- [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak. Kalan komutlar: `bekle`, `root`,
-      `cik`.
+- [x] `bekle` halka 3'te: `/prog/bekle <ms> [ad]` izinsiz; süre `SYS_UYU`, adla bekleme `SYS_SUREC_OKU`
+      ile 10 ms aralıkla yoklanır. Kabuk aracı en çok 65 s bekler (60 s sınırı + pay); kabuk yine
+      bekleme bitene dek satır almaz, senaryolardaki `bekle` kullanımı değişmedi
+- [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak. Kalan komutlar: `root`, `cik`.
       Çalışma dizini yok, yollar mutlak; `..` bilerek desteklenmiyor
 - [ ] Ağ yığınını Rust'a taşı (şimdilik C++: `kernel/ag/`); `netmon`, `net.raw`
 - [x] Gerçek donanım köprüsü: `./run.ps1 -Kart COM3` karta bağlı portu konuğun COM2'si yapar. Çekirdek sürücüsü

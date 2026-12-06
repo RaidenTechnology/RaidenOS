@@ -1010,7 +1010,7 @@ $senaryolar = @(
        SeriGirdi = ("rs sistem.rai`r$([char]1)rs yakalanmaz.rai`r$([char]1)rs +tara ag.rai`r$([char]1)rs +ag ag.rai`r$([char]1)rs +ag tarayici.rai`r$([char]1)rs +tara tarayici.rai`r$([char]1)" +
                     "rs +ag`rinclude sys`rsys.yetenek() + `"|k`"`r.cik`r$([char]1)ps`rbitti`r") }
     # Varsayilan diller: RaidenScript ilk ve on kurulu; programlar listesi de onunla baslar.
-    @{ Ad = "diller";    Test = "";          Bellek = "512M"; Bekle = @("diller x`nkullanim: diller`n", "programlar x`nkullanim: programlar`n", "`n  C++:`n  ag  airblade  baglan  cizici`n  cpp_sinama  denetim  diller  dinle_sinama`n", "`n  sinama:`n  merhaba  sayac  dongu  ayni_adres`n  cagri_sinama  null_oku", "NOT:katalog okunamadi", "NOT:yanit vermedi", "  1. RaidenScript  .rai  varsayilan, on kurulu; calistirici rs; istemde dogrudan yazilir, /bin araclari bu dilde", "  2. C++  .cpp .hpp .cc .c .h .inc; RaidenIDE'de duzenlenir, sistem icinde calistirici yok; /prog programlari host'ta derlenip imaja gomulur", "  9. Assembly  .s .asm; RaidenIDE'de duzenlenir, sistem icinde calistirici yok`n", "  RaidenScript (varsayilan, on kurulu): rs <dosya.rai>; /bin:", "seri satiri: bitti", "NOT:  10. ", "NOT:Panik")
+    @{ Ad = "diller";    Test = "";          Bellek = "512M"; Bekle = @("diller x`nkullanim: diller`n", "programlar x`nkullanim: programlar`n", "`n  C++:`n  ag  airblade  baglan  bekle`n  cizici  cpp_sinama  denetim  diller`n", "`n  sinama:`n  merhaba  sayac  dongu  ayni_adres`n  cagri_sinama  null_oku", "NOT:katalog okunamadi", "NOT:yanit vermedi", "  1. RaidenScript  .rai  varsayilan, on kurulu; calistirici rs; istemde dogrudan yazilir, /bin araclari bu dilde", "  2. C++  .cpp .hpp .cc .c .h .inc; RaidenIDE'de duzenlenir, sistem icinde calistirici yok; /prog programlari host'ta derlenip imaja gomulur", "  9. Assembly  .s .asm; RaidenIDE'de duzenlenir, sistem icinde calistirici yok`n", "  RaidenScript (varsayilan, on kurulu): rs <dosya.rai>; /bin:", "seri satiri: bitti", "NOT:  10. ", "NOT:Panik")
        BekleSonra = {
            $sm = Get-Content (Join-Path $kok "build\test\seri.log") -Raw
            $r = $sm.IndexOf("RaidenScript (varsayilan, on kurulu)"); $c = $sm.IndexOf("`n  C++:")
@@ -1257,7 +1257,7 @@ $senaryolar = @(
            $b = & $bolum "scarletquartz /bin"
            if (-not $b -or $b -cnotmatch "ozet: \d+ dosya, 0 atlandi; 0 yuksek, 0 orta") { "/bin oz taramasi temiz degil" }
            $b = & $bolum "scarletquartz /prog"
-           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 41 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
+           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 42 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
            # Cikis kodu: bulgu 1, kullanim ve yol hatasi 2, temiz 0. Tarama sirasi ps listesinde.
            if ($seri -cnotmatch "rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 0\n") { "cikis kodlari yanlis" }
            # Terminalden gelen yol da yon karakterini tasiyamaz.
@@ -1349,12 +1349,18 @@ $senaryolar = @(
        Bekle = @("sina_sinama: tamam", "sina_sinama: bitti, cikis 0", "sina_sinama +yaz +sina: bitti, cikis 0", "sina_sinama +sina: bitti, cikis 0", "rs (sinanan) (toplanacak): calisiyor", "sina_sinama +sina: olduruldu", "rs (sinanan): olduruldu",
                  "yetenek: sina", "bas: bitti 0 7", "cikti: girdi: x|arg: [a b]|arg: [c]|yetenek: []|", "cokme: coktu 14 true true", "zaman: zaman", "bos arg: yetenek: []",
                  "sure 0: sys.sina: /betik/sinahedef.rai: gecersiz deger", "sure 10001: sys.sina: kullanim: sys.sina(yol, girdi, ms[, argumanlar])", "sure 1.5: sys.sina: kullanim:", "sure 100: sys.sina: kullanim:","yol: sys.sina: /yok.rai: dosya yok", "arg: sys.sina: kullanim:", "sinayap bitti",
-                 "izin vermek root ister", "kullanim: bekle <ms: en cok 60000> [ad]", "seri satiri: bitti", "NOT:(rodata_yaz)", "NOT:girdi: bir", "NOT:satir 99", "NOT:bilinmeyen", "NOT:sure kabul edildi")
+                 "izin vermek root ister", "kullanim: bekle <ms: en cok 60000> [ad]", "bekle 100 sina_sinama fazla`nkullanim: bekle <ms", "seri satiri: bitti", "NOT:(rodata_yaz)", "NOT:girdi: bir", "NOT:satir 99", "NOT:bilinmeyen", "NOT:sure kabul edildi")
        BekleSonra = {
            $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log")) -replace "`r", ""
            # bekle <ms> <ad>: calisan surec icin sure dolunca bir kez uyarir; bitmis ya da hic olmayan surec icin sessizdir.
            $bitmedi = [regex]::Matches($seri, "raiden# bekle 300 sina_sinama`nbekle: surec henuz bitmedi`n").Count
            if ($bitmedi -ne 1 -or [regex]::Matches($seri, "bekle: surec henuz bitmedi").Count -ne 1) { "bekle zaman asimi yalniz bekle 300'de 1 kez yazilmali" }
+           # bekle 3000 gercekten bekler: iki saat ciktisi arasi 2-10 sn.
+           $m = [regex]::Match($seri, "saat: \d+-\d+-\d+ (\d+):(\d+):(\d+)`n[^`n]*bekle 3000`n[^`n]*saat`nsaat: \d+-\d+-\d+ (\d+):(\d+):(\d+)`n")
+           if (-not $m.Success) { "bekle 3000 cevresinde saat ciktisi yok" } else {
+               $g = $m.Groups; $fark = ((([int]$g[4].Value * 3600 + [int]$g[5].Value * 60 + [int]$g[6].Value) - ([int]$g[1].Value * 3600 + [int]$g[2].Value * 60 + [int]$g[3].Value)) + 86400) % 86400
+               if ($fark -lt 2 -or $fark -gt 10) { "bekle 3000 $fark sn surdu, 2-10 olmali" }
+           }
            $i = $seri.IndexOf("raiden# denetim`n")
            if ($i -lt 0) { "denetim listesi yok"; return }
            $j = $seri.IndexOf("raiden", $i + 8); if ($j -lt 0) { $j = $seri.Length }
@@ -1379,7 +1385,7 @@ $senaryolar = @(
        SeriGirdi = (("calistir sina_sinama izinsiz", "bekle 3000", "ps", "calistir +sina +yaz sina_sinama", "bekle 50000 sina_sinama", "bekle 50000 sina_sinama", "ps",
                      "calistir +sina sina_sinama bekle", "bekle 2000", "oldur rs", "bekle 1000", "ps",
                      "calistir +sina sina_sinama bekle", "bekle 2000", "ps", "bekle 300 sina_sinama", "bekle 70000 sina_sinama", "oldur sina_sinama", "bekle 1000 sina_sinama", "ps",
-                     "rs +sina sinayap.rai", "cik", "calistir +sina +denetim sina_sinama izinsiz", "root`rraiden", "denetim") -join "`r$([char]1)") + "`r$([char]1)bitti`r" }
+                     "bekle 100 sina_sinama fazla", "saat", "bekle 3000", "saat", "rs +sina sinayap.rai", "cik", "calistir +sina +denetim sina_sinama izinsiz", "root`rraiden", "denetim") -join "`r$([char]1)") + "`r$([char]1)bitti`r" }
     @{ Ad = "denetim";   Test = "";          Bellek = "512M"; Sure = 240; GirisYok = $true
        Bekle = @("denetim oz sinama:", "kullanim: denetim", "denetim: root ister: once root yazin", "denetimyap bitti: kucuk", "denetimyap bitti: bin", "denetimyap bitti: sel", "seri satiri: bitti", "NOT:yazildi: ", "NOT:hata: ")
        BekleSonra = {

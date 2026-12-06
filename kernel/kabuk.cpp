@@ -58,18 +58,6 @@ void root_reddi(const char* ne)
     while (ne[b]) b++;
     denetim::kaydet(denetim::Olay::YetkiReddi, 0, "kabuk", 0, 0, ne, b);
 }
-bool sayi_coz(const char* s, uint32_t& v)
-{
-    if (!*s) return false;
-    uint64_t t = 0;
-    for (; *s; s++) {
-        if (*s < '0' || *s > '9') return false;
-        t = t * 10 + static_cast<uint32_t>(*s - '0');
-        if (t > 0xFFFFFFFF) return false;
-    }
-    v = static_cast<uint32_t>(t);
-    return true;
-}
 void yardim()
 {
     seri::yaz("Komutlar:\n");
@@ -261,26 +249,6 @@ bool betik_satiri(const uint32_t* satir, int uzunluk)
     if (!surec::baslat_on_plan("rs", yetenek, 2, arg)) seri::yaz("rs: baslatilamadi, yer kalmadi\n");
     return true;
 }
-void bekle_komutu(int n, char* const* s)
-{
-    uint32_t ms;
-    if ((n != 2 && n != 3) || !sayi_coz(s[1], ms) || ms > 60000) {
-        seri::yaz("kullanim: bekle <ms: en cok 60000> [ad]\n");
-        return;
-    }
-    if (n == 2) {
-        zaman::bekle_ms(ms);
-        return;
-    }
-    const uint64_t son = zaman::ms() + ms;
-    for (;;) {
-        const uint64_t k = surec::ada_gore_bul(s[2]);
-        const uint64_t simdi = zaman::ms();
-        if (!k) return;
-        if (simdi >= son || !surec::bitmesini_bekle(k, static_cast<uint32_t>(son - simdi))) break;
-    }
-    seri::yaz("bekle: surec henuz bitmedi\n");
-}
 void root_komutu(int n)
 {
     if (n != 1) {
@@ -324,7 +292,7 @@ struct GeciciArac {
     bool root = false;
     uint32_t sure_ms = 3000;
 };
-constexpr GeciciArac GECICI_ARACLAR[] = {{"ag", abi::YET_AG}, {"denetim", abi::YET_DENETIM, true}, {"diller", 0}, {"fare", abi::YET_EKRAN}, {"imlec", abi::YET_EKRAN}, {"kart", 0}, {"klavye", abi::YET_EKRAN}, {"oldur", abi::YET_OLDUR}, {"pencere", abi::YET_EKRAN}, {"ping", abi::YET_AG, false, 300000}, {"programlar", 0}, {"ps", 0}, {"saat", 0}};
+constexpr GeciciArac GECICI_ARACLAR[] = {{"ag", abi::YET_AG}, {"bekle", 0, false, 65000}, {"denetim", abi::YET_DENETIM, true}, {"diller", 0}, {"fare", abi::YET_EKRAN}, {"imlec", abi::YET_EKRAN}, {"kart", 0}, {"klavye", abi::YET_EKRAN}, {"oldur", abi::YET_OLDUR}, {"pencere", abi::YET_EKRAN}, {"ping", abi::YET_AG, false, 300000}, {"programlar", 0}, {"ps", 0}, {"saat", 0}};
 bool gecici_arac(int n, char* const* s)
 {
     for (const GeciciArac& a : GECICI_ARACLAR)
@@ -651,7 +619,6 @@ bool komut_calistir(const uint32_t* satir, int uzunluk)
     else if (ayni(sozcuk[0], "calistir")) calistir_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "rs")) rs_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "airblade")) airblade_komutu(n);
-    else if (ayni(sozcuk[0], "bekle")) bekle_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "root")) root_komutu(n);
     else if (ayni(sozcuk[0], "cik") && n == 1) cik_komutu();
     else if (!gecici_arac(n, sozcuk)) return arac_komutu(n, sozcuk);
