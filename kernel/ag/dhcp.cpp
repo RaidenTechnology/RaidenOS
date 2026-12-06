@@ -323,28 +323,15 @@ void gelen(uint32_t kaynak, uint32_t hedef, const uint8_t* k, uint32_t n)
     bekleyis.cevap = c;
     bekleyis.geldi = true;
 }
-void durum_yaz()
+KiraDurumu kira_durumu()
 {
-    bool var;
-    uint32_t sunucu;
-    uint64_t bitis;
+    Kira k;
     {
         cpu::KesmesizBolge bolge;
-        var = kira.var;
-        sunucu = kira.sunucu;
-        bitis = kira.bitis_ms;
-    }
-    seri::yaz("\n  dhcp    : ");
-    if (!var) {
-        seri::yaz("adres araniyor");
-        return;
+        k = kira;
     }
     const uint64_t simdi = zaman::ms();
-    seri::yaz("sunucu ");
-    ag::ip_yaz(sunucu);
-    seri::yaz(", kalan ");
-    seri::yaz_sayi(bitis > simdi ? (bitis - simdi) / 1000 : 0);
-    seri::yaz(" s");
+    return {k.var, k.sunucu, k.var && k.bitis_ms > simdi ? (k.bitis_ms - simdi) / 1000 : 0};
 }
 void oz_sinama()
 {

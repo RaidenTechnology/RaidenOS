@@ -62,6 +62,7 @@ enum Cagri : long {
     SYS_AYGIT_OKU,
     SYS_KART_DURUM,
     SYS_DENETIM_OKU,
+    SYS_AG_DURUM,
 };
 enum RastgeleKaynak : long { RASTGELE_ZAYIF = 0, RASTGELE_RDRAND = 1, RASTGELE_RDSEED = 2 };
 enum Yetenek : unsigned {
@@ -161,6 +162,14 @@ enum AygitTuru : unsigned long { AYGIT_FARE, AYGIT_KLAVYE, AYGIT_IMLEC };
 struct KartDurumu {
     unsigned long alinan, gonderilen, halkada, tasan, donanim;
     unsigned char var, acik;
+};
+constexpr unsigned long ARP_AZAMI = 16;
+struct AgDurumu {
+    unsigned long dhcp_kalan, alinan, alinan_bayt, gonderilen, gonderilen_bayt, dusen;
+    unsigned ip, maske, gecit, dns, dhcp_sunucu, arp_adet;
+    unsigned arp_ip[ARP_AZAMI];
+    unsigned char arp_mac[ARP_AZAMI][6];
+    unsigned char mac[6], kart, dhcp_var;
 };
 struct AygitDurumu {
     long x, y, tekerlek;

@@ -33,7 +33,12 @@ uint16_t saglama_sozde(uint32_t kaynak, uint32_t hedef, uint8_t proto, const uin
 Ping ping(uint32_t hedef, uint16_t sira, uint32_t zaman_asimi_ms);
 bool ip_coz(const char* s, uint32_t& ip);
 void ip_yaz(uint32_t ip);
-void durum_yaz();
+constexpr uint32_t ARP_GIRDI = 16;
+struct ArpKaydi {
+    uint32_t ip;
+    uint8_t mac[6];
+};
+uint32_t arp_listele(ArpKaydi* hedef, uint32_t azami);
 void oz_sinama();
 
 }

@@ -2,6 +2,7 @@
 #include "elf.hpp"
 #include "../../user/rt/abi.hpp"
 #include "../ag/ag.hpp"
+#include "../ag/dhcp.hpp"
 #include "../ag/tcp.hpp"
 #include "../kripto/rastgele.hpp"
 #include "../ag/udp.hpp"
@@ -21,6 +22,7 @@
 #include "../surucu/klavye.hpp"
 #include "../surucu/rtc.hpp"
 #include "../surucu/seri.hpp"
+#include "../surucu/virtio_ag.hpp"
 #include "../zaman.hpp"
 
 #define PROGRAMLAR(X)                                                                          \
@@ -717,6 +719,39 @@ uint64_t ag_bilgi_cagrisi(Surec& s, uint64_t adres)
     const ag::Ayar a = ag::ayar();
     const abi::AgBilgi b{a.ip, a.maske, a.gecit, a.dns};
     kullaniciya_ver(s.kok, adres, reinterpret_cast<const uint8_t*>(&b), sizeof b);
+    return 0;
+}
+static_assert(abi::ARP_AZAMI == ag::ARP_GIRDI);
+uint64_t ag_durum_cagrisi(const Surec& s, uint64_t cikti)
+{
+    if (!kullanici_yazilir(s.kok, cikti, sizeof(abi::AgDurumu))) return HATA_ADRES;
+    abi::AgDurumu d{};
+    d.kart = ag::hazir();
+    if (d.kart) {
+        const ag::Ayar a = ag::ayar();
+        d.ip = a.ip;
+        d.maske = a.maske;
+        d.gecit = a.gecit;
+        d.dns = a.dns;
+        for (int i = 0; i < 6; i++) d.mac[i] = ag::mac()[i];
+        const dhcp::KiraDurumu k = dhcp::kira_durumu();
+        d.dhcp_var = k.var;
+        d.dhcp_sunucu = k.sunucu;
+        d.dhcp_kalan = k.kalan_s;
+        ag::ArpKaydi arp[ag::ARP_GIRDI];
+        d.arp_adet = ag::arp_listele(arp, ag::ARP_GIRDI);
+        for (uint32_t i = 0; i < d.arp_adet; i++) {
+            d.arp_ip[i] = arp[i].ip;
+            for (int j = 0; j < 6; j++) d.arp_mac[i][j] = arp[i].mac[j];
+        }
+        const virtio_ag::Sayac c = virtio_ag::sayac();
+        d.alinan = c.alinan;
+        d.alinan_bayt = c.alinan_bayt;
+        d.gonderilen = c.gonderilen;
+        d.gonderilen_bayt = c.gonderilen_bayt;
+        d.dusen = c.dusen;
+    }
+    kullaniciya_ver(s.kok, cikti, reinterpret_cast<const uint8_t*>(&d), sizeof d);
     return 0;
 }
 uint64_t yakala_oku_cagrisi(Surec& s, uint64_t baslik, uint64_t adres, uint64_t boy, uint64_t ms)
@@ -1502,6 +1537,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_KATALOG_OKU: sonuc = katalog_cagrisi(s, a1, a2, a3); break;
     case abi::SYS_AYGIT_OKU: sonuc = ekran_izni ? aygit_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_KART_DURUM: sonuc = kart_durum_cagrisi(s, a1); break;
+    case abi::SYS_AG_DURUM: sonuc = ag_izni ? ag_durum_cagrisi(s, a1) : HATA_IZIN; break;
     case abi::SYS_DENETIM_OKU: sonuc = s.yetenek & abi::YET_DENETIM ? denetim_oku_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_YAKALA_AC: sonuc = !yakala_izni ? HATA_IZIN : yakala::ac(s.kimlik) ? 0 : hata(abi::HATA_MESGUL); break;
     case abi::SYS_YAKALA_OKU: sonuc = yakala_izni ? yakala_oku_cagrisi(s, a1, a2, a3, a4) : HATA_IZIN; break;
@@ -1760,6 +1796,10 @@ void oz_sinama()
         const char* const denetim[] = {"denetim"};
         const Surec& dn = bitene_dek("cpp_sinama", baslat_ic("cpp_sinama", true, abi::YET_DENETIM, 1, denetim));
         if (dn.olum != OLUM_YOK || dn.cikis_kodu) yanlis("cpp_sinama", "denetim cagrisi yanlis");
+        adet++;
+        const char* const ag_arg[] = {"ag"};
+        const Surec& ad = bitene_dek("cpp_sinama", baslat_ic("cpp_sinama", true, abi::YET_AG, 1, ag_arg));
+        if (ad.olum != OLUM_YOK || ad.cikis_kodu) yanlis("cpp_sinama", "ag cagrisi yanlis");
         adet++;
         const char* cok[AZAMI_ARG];
         for (auto& c : cok) c = "1";

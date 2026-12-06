@@ -789,8 +789,14 @@ $senaryolar = @(
        QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0") }
     # Kabuk: geçide ping cevap alır; kimsenin olmadığı adres ARP'de takılır,
     # bozuk komut kullanım yazar, bilinmeyen satır eskisi gibi satır görevine düşer.
-    @{ Ad = "ping";      Test = "";          Bellek = "512M"; Bekle = @("Ag        : 10.0.2.15/24", "ttl=", "3 gitti, 3 geldi, %0 kayip", "adres cozulemedi", "1 gitti, 0 geldi, %100 kayip", "kullanim: ping", "10.0.2.2 = 52:55:0A:00:02:02", "seri satiri: selam")
-       QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0"); SeriGirdi = "ping 10.0.2.2 3`rping 10.0.2.99 1`rping 999`rag`rselam`r"; Sure = 60 }
+    @{ Ad = "ping";      Test = "";          Bellek = "512M"; Bekle = @("Ag        : 10.0.2.15/24", "ttl=", "3 gitti, 3 geldi, %0 kayip", "adres cozulemedi", "1 gitti, 0 geldi, %100 kayip", "kullanim: ping", "10.0.2.2 = 52:55:0A:00:02:02", "10.0.2.3 = 52:55:0A:00:02:03", "/24, MAC 52:54:00:12:34:56", "kullanim: ag`n", "seri satiri: selam", "NOT:0.0.0.0 = ")
+       QemuEk = @("-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0"); SeriGirdi = "ag`r$([char]1)ping 10.0.2.2 3`r$([char]1)ping 10.0.2.3 1`r$([char]1)ping 10.0.2.99 1`r$([char]1)ping 999`r$([char]1)ag`r$([char]1)ag fazla`r$([char]1)selam`r"; Sure = 90
+       BekleSonra = {
+           $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log"))
+           $s = [regex]::Matches($seri, "gelen   : (\d+) cerceve, \d+ bayt\r*\n  giden   : (\d+) cerceve")
+           if ($s.Count -ne 2) { "ag cikti sayisi 2 olmali: $($s.Count)" }
+           elseif ([long]$s[1].Groups[2].Value - [long]$s[0].Groups[2].Value -le [long]$s[1].Groups[1].Value - [long]$s[0].Groups[1].Value) { "yanitsiz ARP giden sayaca eklenmedi: $($s[0].Value) / $($s[1].Value)" }
+       } }
     # TCP: QEMU kullanıcı ağında 10.0.2.2 hostun kendisidir. Host tarafında bu
     # betiğin açtığı dinleyici tek açık porttur; tarayıcı onu bulmalı, gerçek
     # bağlantı selamı okuyup yankıyı almalı, yerel ağ dışı tarama reddedilmeli.
@@ -815,8 +821,8 @@ $senaryolar = @(
        SeriGirdi = "calistir obek_sinama tas`rbekle 8000`rcalistir merhaba`rbekle 500`roldur obek_sinama`rcalistir merhaba`rbekle 500`rps`rbitti`r" }
     # Kütüphane gerçek libstdc++ ile aynı metni üretmeli (özet std_sinama.cpp'de).
     # Bayt 1: kabuk istemi dönene dek bekle. Süzgeç: kaçış, C1, bozuk UTF-8 nokta olur.
-    @{ Ad = "utf8";      Test = "";          Bellek = "512M"; Sure = 60; Bekle = @("yazi_sinama: a.[2Jb|..|..|.|...|....|.|$([char]0x11F)|$([char]0x250C)|$([char]0xD83D)$([char]0xDC26)|", "$(' ' * 510)$([char]0x11F)", "yazi_sinama: bitti, cikis 0", "yazi_sinama: izin yok", "seri satiri: bitti")
-       SeriGirdi = "calistir yazi_sinama`rbekle 1000`rps`rbitti`r" }
+    @{ Ad = "utf8";      Test = "";          Bellek = "512M"; Sure = 60; Bekle = @("yazi_sinama: a.[2Jb|..|..|.|...|....|.|$([char]0x11F)|$([char]0x250C)|$([char]0xD83D)$([char]0xDC26)|", "$(' ' * 510)$([char]0x11F)", "yazi_sinama: bitti, cikis 0", "yazi_sinama: izin yok", "Ag karti yok.", "seri satiri: bitti")
+       SeriGirdi = "calistir yazi_sinama`rbekle 1000`rps`r$([char]1)ag`r$([char]1)bitti`r" }
     # Dosya sistemi kullanici tarafindan: bozuk isaretci ve yol, yetenek, kilit, 16 MB siniri;
     # olen surecin kilidi birakilir (tutan oldurulunce baskasi acabilir).
     @{ Ad = "dosya";     Test = "";          Bellek = "512M"; Sure = 120; Bekle = @("dosya oz sinama:", "dosya_sinama: izinsiz tamam", "dosya_sinama: yazma tamam", "dosya_sinama: kilit tutuluyor", "dosya_sinama +yaz: olduruldu", "dosya_sinama: kilit birakilmis", "seri satiri: bitti", "NOT:dosya_sinama: adim", "NOT:Sayfa hatasi")
@@ -1047,7 +1053,7 @@ $senaryolar = @(
            $gecis = 0; for ($i = 1; $i -lt $sira.Count; $i++) { if ($sira[$i] -ne $sira[$i - 1]) { $gecis++ } }
            if ($gecis -lt 30) { "A ve B sira ile yazmali: $gecis gecis" }
        }
-       SeriGirdi = ("calistir rs satir.rai A`rcalistir rs satir.rai B`r$([char]2)ps`rag`rping 10.0.2.2 1`rrs satir.rai C`ryazilan satir yazilan satir yazilan satir`r$([char]1)$([char]2)$([char]2)$([char]2)$([char]2)$([char]2)ps`rbitti`r") }
+       SeriGirdi = ("calistir rs satir.rai A`r$([char]1)calistir rs satir.rai B`r$([char]1)$([char]2)ps`r$([char]1)ag`r$([char]1)ping 10.0.2.2 1`r$([char]1)rs satir.rai C`ryazilan satir yazilan satir yazilan satir`r$([char]1)$([char]2)$([char]2)$([char]2)$([char]2)$([char]2)ps`rbitti`r") }
     # Durmadan yazan surec kilidi tekelinde tutamaz: kabuk komut alir, oldur ve Ctrl+C isler.
     @{ Ad = "geveze";    Test = "";          Bellek = "512M"; Sure = 120
        Bekle = @("basladi: rs", "(rs): sonlandirildi", "rs: olduruldu", "^C", "seri satiri: bitti", "NOT:oldur: ", "NOT:Sayfa hatasi", "NOT:hata: ")
@@ -1098,12 +1104,22 @@ $senaryolar = @(
                     "calistir +yakala rs /bin/paket.rai 120 x`r$([char]2)$([char]2)calistir +ag rs sel.rai`r$("$([char]2)" * 6)ps`rbitti`r") }
     # DHCP: QEMU'nun alisilmadik alt agi; adres kodda sabit degil. Tarayici yeni alt aga uyar.
     @{ Ad = "dhcp";      Test = "";          Bellek = "512M"; Sure = 90; QemuEk = @("-netdev", "user,id=n0,net=192.168.76.0/24,dhcpstart=192.168.76.50,dns=192.168.76.3", "-device", "virtio-net-pci,netdev=n0")
-       Bekle = @("dhcp oz sinama:", "Ag        : kart hazir", "Ag        : 192.168.76.50/24, gecit 192.168.76.2, dns 192.168.76.3 (DHCP, sunucu 192.168.76.2, 86400 s)", "  adres   : 192.168.76.50/24", "  dhcp    : sunucu 192.168.76.2, kalan", "1 gitti, 1 geldi", "ag bilgi: 192.168.76.50,255.255.255.0,192.168.76.2,192.168.76.3", "ag bilgi: ag.bilgi: izin yok", "tara: ag.tara: yalnizca yerel ag taranir", "seri satiri: bitti", "NOT:10.0.2.15", "NOT:Sayfa hatasi", "NOT:hata: ")
+       Bekle = @("dhcp oz sinama:", "Ag        : kart hazir", "Ag        : 192.168.76.50/24, gecit 192.168.76.2, dns 192.168.76.3 (DHCP, sunucu 192.168.76.2, 86400 s)", "  adres   : 192.168.76.50/24", "  dns     : 192.168.76.3`n", "  dhcp    : sunucu 192.168.76.2, kalan", "1 gitti, 1 geldi", "ag bilgi: 192.168.76.50,255.255.255.0,192.168.76.2,192.168.76.3", "ag bilgi: ag.bilgi: izin yok", "tara: ag.tara: yalnizca yerel ag taranir", "seri satiri: bitti", "NOT:10.0.2.15", "NOT:Sayfa hatasi", "NOT:hata: ")
+       BekleSonra = {
+           $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log"))
+           $m = [regex]::Match($seri, "kalan (\d+) s\r*\n  ARP     :")
+           if (-not $m.Success -or [long]$m.Groups[1].Value -gt 86400 -or [long]$m.Groups[1].Value -lt 86000) { "dhcp kalan sure 86000-86400 olmali: $($m.Value)" }
+           $s = [regex]::Match($seri, "gelen   : (\d+) cerceve, (\d+) bayt\r*\n  giden   : (\d+) cerceve, (\d+) bayt, (\d+) dustu")
+           if (-not $s.Success) { "ag sayaclari yok" } else {
+               $g = @(1..5 | ForEach-Object { [long]$s.Groups[$_].Value })
+               if ($g[0] -lt 1 -or $g[2] -lt 1 -or $g[4] -ne 0 -or $g[1] -lt 42 * $g[0] -or $g[1] -gt 1600 * $g[0] -or $g[3] -lt 42 * $g[2] -or $g[3] -gt 1600 * $g[2]) { "ag sayaclari tutarsiz: $($g -join ',')" }
+           }
+       }
        SeriGirdi = ("ag`r$([char]1)ping 192.168.76.2 1`r$([char]1)rs +ag agbilgi.rai`r$([char]1)rs agbilgi.rai`r$([char]1)+tara tara 10.0.2.2 80-81`r$([char]1)bitti`r") }
     # Sahte sunucu (Lan-Baslat): once bozuk teklifler, sonra red, sonra bozuk onaylar, gecerli kira,
     # yenileme, cevapsiz yenileme ve kira sonu, yeniden kira. Sira seri gunlugunden denetlenir.
     @{ Ad = "dhcpsahte"; Test = "";          Bellek = "512M"; Sure = 180; SahteLan = $true; QemuEk = @("-netdev", "socket,id=n0,udp=127.0.0.1:18067,localaddr=127.0.0.1:18068", "-device", "virtio-net-pci,netdev=n0")
-       Bekle = @("  dhcp    : sunucu 192.168.50.1, kalan", "1 gitti, 1 geldi", "ag bilgi: 192.168.50.20,255.255.255.0,192.168.50.1,192.168.50.9", "lan.test A 9.9.9.9", "Adres yok: DHCP cevabi bekleniyor", "  adres   : yok", "  dhcp    : adres araniyor", "  adres   : 192.168.50.40/24", "  gecit   : 0.0.0.0", "dns: sunucu bilinmiyor; ag bir dns vermedi", "adres cozulemedi", "seri satiri: bitti", "NOT:192.168.50.10/", "NOT:192.168.50.66", "NOT:Ag        : 127.", "NOT:/0,", "NOT:Sayfa hatasi", "NOT:hata: ")
+       Bekle = @("  dhcp    : sunucu 192.168.50.1, kalan", "1 gitti, 1 geldi", "ag bilgi: 192.168.50.20,255.255.255.0,192.168.50.1,192.168.50.9", "lan.test A 9.9.9.9", "Adres yok: DHCP cevabi bekleniyor", "  adres   : yok", "  dhcp    : adres araniyor", "  adres   : 192.168.50.40/24", "  gecit   : 0.0.0.0", "  dns     : 0.0.0.0`n  dhcp    : sunucu 192.168.50.1, kalan", "  ARP     : bos`n", "dns: sunucu bilinmiyor; ag bir dns vermedi", "adres cozulemedi", "seri satiri: bitti", "NOT:192.168.50.10/", "NOT:192.168.50.66", "NOT:Ag        : 127.", "NOT:/0,", "NOT:Sayfa hatasi", "NOT:hata: ")
        BekleSonra = {
            $seri = [IO.File]::ReadAllText((Join-Path $kok "build\test\seri.log"))
            $sira = "DHCP istegi reddedildi", "192.168.50.20/24, gecit 192.168.50.1, dns 192.168.50.9 (DHCP, sunucu 192.168.50.1, 20 s)", "192.168.50.20/24, gecit 192.168.50.1, dns 192.168.50.9 (DHCP yenilendi, sunucu 192.168.50.1, 20 s)", "adres birakildi: kira doldu", "DHCP cevabi yok, aranmaya devam", "192.168.50.30/24, gecit 192.168.50.1, dns 192.168.50.9 (DHCP, sunucu 192.168.50.1, 20 s)", "adres birakildi: sunucu reddetti", "192.168.50.40/24, gecit 0.0.0.0, dns 0.0.0.0 (DHCP, sunucu 192.168.50.1, 3600 s)"
@@ -1234,7 +1250,7 @@ $senaryolar = @(
            $b = & $bolum "scarletquartz /bin"
            if (-not $b -or $b -cnotmatch "ozet: \d+ dosya, 0 atlandi; 0 yuksek, 0 orta") { "/bin oz taramasi temiz degil" }
            $b = & $bolum "scarletquartz /prog"
-           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 38 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
+           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 39 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
            # Cikis kodu: bulgu 1, kullanim ve yol hatasi 2, temiz 0. Tarama sirasi ps listesinde.
            if ($seri -cnotmatch "rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 0\n") { "cikis kodlari yanlis" }
            # Terminalden gelen yol da yon karakterini tasiyamaz.

@@ -388,7 +388,10 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 - [x] `denetim` halka 3'te: kabuk aracı yalnız root iken `+denetim` ile başlatır (root değilken
       reddi yine kabuk denetim kaydına yazar). `SYS_DENETIM_OKU` halkanın anlık kopyasını tek
       çağrıda biçimlenmiş metin olarak verir; listenin ortasında yeni kayıt gelse de satırlar kaymaz
-- [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak. Kalan komutlar: `ag`, `ping`,
+- [x] `ag` halka 3'te: kabuk aracı `+ag` ile başlatır; `SYS_AG_DURUM` adres, DHCP kirası, ARP
+      tablosu ve sayaçları ham yapı olarak verir, biçimi `/prog/ag` kurar. ARP tablosu artık
+      kesmesiz anlık kopyayla okunur, liste yazılırken yeni girdi gelse de satırlar karışmaz
+- [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak. Kalan komutlar: `ping`,
       `pencere`, `bekle`, `root`, `cik`.
       Çalışma dizini yok, yollar mutlak; `..` bilerek desteklenmiyor
 - [ ] Ağ yığınını Rust'a taşı (şimdilik C++: `kernel/ag/`); `netmon`, `net.raw`

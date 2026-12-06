@@ -67,7 +67,6 @@ struct ArpGirdisi {
     uint8_t mac[6];
     bool dolu;
 };
-constexpr uint32_t ARP_GIRDI = 16;
 ArpGirdisi arp_tablosu[ARP_GIRDI];
 uint32_t arp_sonraki = 0;
 volatile uint32_t arp_bekleyen = 0;
@@ -232,15 +231,6 @@ void cerceve_al(const uint8_t* c, uint32_t n)
     if (tur == ETH_ARP) arp_al(c + ETH_BASLIK, n - ETH_BASLIK);
     else if (tur == ETH_IP) ip_al(c, c + ETH_BASLIK, n - ETH_BASLIK);
 }
-void mac_yaz(const uint8_t* m)
-{
-    static constexpr char H[] = "0123456789ABCDEF";
-    for (int i = 0; i < 6; i++) {
-        if (i) seri::yaz(':');
-        seri::yaz(H[m[i] >> 4]);
-        seri::yaz(H[m[i] & 15]);
-    }
-}
 
 }
 
@@ -382,51 +372,17 @@ void ip_yaz(uint32_t ip)
         if (i) seri::yaz('.');
     }
 }
-void durum_yaz()
+uint32_t arp_listele(ArpKaydi* hedef, uint32_t azami)
 {
-    if (!kuruldu) {
-        seri::yaz("Ag karti yok.\n");
-        return;
-    }
-    const Ayar ay = ayar();
-    seri::yaz("  adres   : ");
-    if (ay.ip) {
-        ip_yaz(ay.ip);
-        seri::yaz("/");
-        seri::yaz_sayi(onek_boyu(ay.maske));
-    } else {
-        seri::yaz("yok");
-    }
-    seri::yaz(", MAC ");
-    mac_yaz(bizim_mac);
-    seri::yaz("\n  gecit   : ");
-    ip_yaz(ay.gecit);
-    seri::yaz("\n  dns     : ");
-    ip_yaz(ay.dns);
-    dhcp::durum_yaz();
-    seri::yaz("\n  ARP     :");
-    bool bos = true;
+    cpu::KesmesizBolge bolge;
+    uint32_t n = 0;
     for (const auto& g : arp_tablosu) {
-        if (!g.dolu) continue;
-        bos = false;
-        seri::yaz("\n    ");
-        ip_yaz(g.ip);
-        seri::yaz(" = ");
-        mac_yaz(g.mac);
+        if (!g.dolu || n == azami) continue;
+        hedef[n].ip = g.ip;
+        kopyala(hedef[n].mac, g.mac, 6);
+        n++;
     }
-    if (bos) seri::yaz(" bos");
-    const virtio_ag::Sayac s = virtio_ag::sayac();
-    seri::yaz("\n  gelen   : ");
-    seri::yaz_sayi(s.alinan);
-    seri::yaz(" cerceve, ");
-    seri::yaz_sayi(s.alinan_bayt);
-    seri::yaz(" bayt\n  giden   : ");
-    seri::yaz_sayi(s.gonderilen);
-    seri::yaz(" cerceve, ");
-    seri::yaz_sayi(s.gonderilen_bayt);
-    seri::yaz(" bayt, ");
-    seri::yaz_sayi(s.dusen);
-    seri::yaz(" dustu\n");
+    return n;
 }
 
 namespace {
