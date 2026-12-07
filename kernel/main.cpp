@@ -271,6 +271,10 @@ void satir_gorevi(void*)
         const uint64_t on_plan = surec::on_plan_kimlik();
         const bool on_planda = on_plan && surec::on_plan_yasiyor();
         if (on_plan && !on_planda) {
+            if (surec::on_plan_gizli()) {
+                yetki::sil(satir, sizeof satir);
+                n = asan = 0;
+            }
             surec::on_plan_birak();
             if (n) seri::yaz("\n");
             seri::yaz(kabuk::istem());
@@ -278,22 +282,15 @@ void satir_gorevi(void*)
         }
         const char* kaynak = "";
         const uint32_t k = girdi_al(kaynak);
-        const bool gizli = kabuk::parola_kipinde();
-        if (gizli && k == 3) {
-            seri::yaz("^C\n");
-            yetki::sil(satir, sizeof satir);
-            n = asan = 0;
-            kabuk::parola_vazgec();
-            seri::yaz(kabuk::istem());
-            continue;
-        }
+        const bool gizli = on_planda && surec::on_plan_gizli();
         if (on_planda && k == 3) {
             seri::yaz("^C\n");
             surec::oldur(on_plan);
+            if (gizli) yetki::sil(satir, sizeof satir);
             n = asan = 0;
             continue;
         }
-        if (on_planda && k == 4 && !n) {
+        if (on_planda && !gizli && k == 4 && !n) {
             surec::on_plan_girdi_bitti();
             continue;
         }
@@ -354,11 +351,13 @@ void satir_gorevi(void*)
         seri::yaz("\n");
         geri = 0;
         if (gizli) {
-            kabuk::parola_bitti(satir, n, asan != 0, kaynak);
+            static char gizli_bayt[AZAMI * 4];
+            uint32_t b = 0;
+            for (int i = 0; i < n; i++) b += kabuk::utf8_yaz(satir[i], gizli_bayt + b);
+            surec::on_plan_satir(gizli_bayt, b, kaynak, asan != 0);
+            yetki::sil(gizli_bayt, sizeof gizli_bayt);
             yetki::sil(satir, sizeof satir);
             n = asan = 0;
-            while (girdi_al(kaynak)) {}
-            seri::yaz(kabuk::istem());
             continue;
         }
         if (asan) {
@@ -388,7 +387,7 @@ void satir_gorevi(void*)
             }
         }
         if (kabuk::calistir(satir, n)) {
-            if (!surec::on_plan_kimlik() && !kabuk::parola_kipinde()) seri::yaz(kabuk::istem());
+            if (!surec::on_plan_kimlik()) seri::yaz(kabuk::istem());
             n = 0;
             continue;
         }

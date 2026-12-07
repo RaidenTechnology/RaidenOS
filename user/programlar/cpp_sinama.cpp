@@ -85,6 +85,8 @@ extern "C" long ana(long argc, char** argv)
     if (ekran && (pl == raiden::HATA_AYGIT ? py != raiden::HATA_AYGIT : pl < 0 || py != raiden::HATA_YOK)) return 37;
     const bool oturum = yet & raiden::YET_OTURUM;
     if (raiden::root_birak() != (oturum ? raiden::HATA_YOK : raiden::HATA_IZIN)) return 38;
+    const long rd = raiden::root_durum();
+    if (raiden::root_gir(metin, 1) != raiden::HATA_IZIN || rd < 0 || rd > 3 || rd == raiden::ROOT_VARSAYILAN) return 39;
     raiden::yaz(metin);
     return 0;
 }

@@ -14,7 +14,6 @@ namespace kabuk {
 namespace {
 
 constexpr int AZAMI_SOZCUK = 16;
-bool parola_bekleniyor = false;
 static_assert(SATIR_AZAMI * 4 < abi::GIRIS_CIKIS_AZAMI, "en uzun satir on plan girdisine sigmali");
 bool ayni(const char* a, const char* b)
 {
@@ -249,18 +248,9 @@ bool betik_satiri(const uint32_t* satir, int uzunluk)
     if (!surec::baslat_on_plan("rs", yetenek, 2, arg)) seri::yaz("rs: baslatilamadi, yer kalmadi\n");
     return true;
 }
-void root_komutu(int n)
+void root_komutu(int n, char* const* s)
 {
-    if (n != 1) {
-        seri::yaz("kullanim: root\n");
-        return;
-    }
-    if (yetki::root_mu()) {
-        seri::yaz("root: oturum zaten acik\n");
-        return;
-    }
-    seri::yaz("Parola: ");
-    parola_bekleniyor = true;
+    if (!surec::baslat_on_plan("root", abi::YET_OTURUM, n - 1, s + 1, true)) seri::yaz("root: baslatilamadi, yer kalmadi\n");
 }
 void gecici_calistir(const char* ad, uint32_t yetenek, uint32_t sure_ms, int n, char* const* s)
 {
@@ -611,7 +601,7 @@ bool komut_calistir(const uint32_t* satir, int uzunluk)
     else if (ayni(sozcuk[0], "calistir")) calistir_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "rs")) rs_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "airblade")) airblade_komutu(n);
-    else if (ayni(sozcuk[0], "root")) root_komutu(n);
+    else if (ayni(sozcuk[0], "root")) root_komutu(n, sozcuk);
     else if (!gecici_arac(n, sozcuk)) return arac_komutu(n, sozcuk);
     return true;
 }
@@ -621,27 +611,6 @@ bool komut_calistir(const uint32_t* satir, int uzunluk)
 bool calistir(const uint32_t* satir, int uzunluk)
 {
     return komut_calistir(satir, uzunluk) || betik_satiri(satir, uzunluk);
-}
-bool parola_kipinde() { return parola_bekleniyor; }
-void parola_vazgec() { parola_bekleniyor = false; }
-void parola_bitti(const uint32_t* satir, int uzunluk, bool asti, const char* kaynak)
-{
-    parola_bekleniyor = false;
-    static char bayt[SATIR_AZAMI * 4];
-    uint32_t b = 0;
-    for (int i = 0; i < uzunluk; i++) b += utf8_yaz(satir[i], bayt + b);
-    const bool dogru = yetki::parola_sina(bayt, b, !asti);
-    yetki::sil(bayt, b);
-    uint32_t kb = 0;
-    while (kaynak[kb]) kb++;
-    denetim::kaydet(dogru ? denetim::Olay::RootGiris : denetim::Olay::RootYanlis, 0, "kabuk", asti ? 1 : 0, 0, kaynak, kb);
-    if (!dogru) {
-        zaman::bekle_ms(yetki::ceza_ms());
-        seri::yaz("root: parola yanlis\n");
-        return;
-    }
-    seri::yaz("root oturumu acildi; izinler + ile verilir, cik ile donulur\n");
-    if (yetki::varsayilan_parola()) seri::yaz("uyari: varsayilan parola kullaniliyor; RAIDEN_ROOT_PAROLA ile derleyip degistirin\n");
 }
 const char* istem() { return yetki::root_mu() ? "raiden# " : "raiden> "; }
 void masaustunden_ac()

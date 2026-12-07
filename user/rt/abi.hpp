@@ -67,6 +67,8 @@ enum Cagri : long {
     SYS_PENCERE_LISTE,
     SYS_PENCERE_YONET,
     SYS_ROOT_BIRAK,
+    SYS_ROOT_GIR,
+    SYS_ROOT_DURUM,
 };
 enum RastgeleKaynak : long { RASTGELE_ZAYIF = 0, RASTGELE_RDRAND = 1, RASTGELE_RDSEED = 2 };
 enum Yetenek : unsigned {
@@ -213,6 +215,8 @@ struct PencereOlayi {
     int deger;
     unsigned tus, degistirici;
 };
+constexpr unsigned long PAROLA_AZAMI = 2048;
+enum RootDurumu : long { ROOT_ACIK = 1, ROOT_VARSAYILAN = 2 };
 constexpr unsigned long PENCERE_LISTE_AZAMI = 8, PENCERE_BASLIK_AZAMI = 24, PENCERE_KONUM_AZAMI = 100000;
 enum PencereIslemi : unsigned long { YONET_AC, YONET_KAPAT, YONET_TASI, YONET_ONE, YONET_KUCULT, YONET_BUYUT };
 enum PencereDurumu : unsigned { PD_ODAK = 1, PD_KALICI = 2, PD_GIZLI = 4, PD_BUYUK = 8, PD_BOYUTLANIR = 16 };

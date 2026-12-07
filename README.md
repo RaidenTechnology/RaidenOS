@@ -406,8 +406,18 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       oturumu yokken `HATA_YOK`. Çıkış denetim kaydına artık kabuk yerine çağıran süreç olarak
       (`root-cikis surec N (cik)`) geçer. İzin reddi kaydının ad tamponu 64 bayta çıktı: bütün
       izinler istenince adlar artık sessizce kesilmiyor, kayıt `kesik` işaretleniyor
-- [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak. Kalan komut: `root` (parola için ön plan
-      sürecine gizli girdi kipi gerekir).
+- [x] `root` halka 3'te: `/prog/root` `+oturum` ile ön planda gizli girdi kipinde başlar. Satır görevi
+      gizli satırı yankılamadan, geçmişe yazmadan sürece verir; okunan halka baytları ve ara tamponlar
+      silinir. Parola `SYS_ROOT_GIR` ile sınanır: yalnız ön plandaki, gizli kipteki ve `+oturum`
+      izinli süreç çağırabilir, PBKDF2 ve ceza süreç çağrısında geçer (kabuk bu sürede satır almaz,
+      yazılanlar sürece gider). `SYS_ROOT_DURUM` oturumu ve varsayılan parolayı bildirir. Ctrl-C
+      süreci öldürür, Ctrl-D gizli kipte yok sayılır. Denetim kaydı artık `root-giris/root-yanlis
+      surec N (root)` biçiminde. Bu iş sırasında iki çekirdek hatası düzeldi: ön plan kimliği süreç
+      çalışmaya başladıktan sonra yazıldığı için ilk `satir_oku` nadiren `HATA_IZIN` alıyordu (artık
+      kesmesiz bölgede yazılıyor); çekirdek yığın sayfaları sıfırlanmadan veriliyordu (önceki sahibin
+      kalıntısı kalıyordu, TCG'de eski kod sayfasından gelen yığın her yazımda yavaş SMC yoluna düşüp
+      PBKDF2'yi ~150 kat yavaşlatıyordu)
+- [ ] Kabuğun kendisi hâlâ çekirdekte C++: döngü taşınacak (bütün komutlar artık halka 3'te).
       Çalışma dizini yok, yollar mutlak; `..` bilerek desteklenmiyor
 - [ ] Ağ yığınını Rust'a taşı (şimdilik C++: `kernel/ag/`); `netmon`, `net.raw`
 - [x] Gerçek donanım köprüsü: `./run.ps1 -Kart COM3` karta bağlı portu konuğun COM2'si yapar. Çekirdek sürücüsü

@@ -1160,7 +1160,7 @@ $senaryolar = @(
            if ($sonra -ge 0 -and $seri.IndexOf("raiden# ", $sonra) -ge 0) { "root kapaninca istem degismedi" }
        }
        SeriGirdi = ("+yaz yaz /veri/kacak KACAK`r$([char]1)calistir +ag selam`r$([char]1)rs +yaz agbilgi.rai`r$([char]1)+yaz include fs`r$([char]1)cik`r$([char]1)cik x`r$([char]1)root x`r$([char]1)" +
-                    "root`ryanlisparola`rDUSEN`r$([char]1)root`rrai$([char]3)$([char]1)" +
+                    "root`ryanlisparola`rDUSEN`r$([char]1)root`r$([char]4)rai$([char]3)$([char]1)" +
                     "root`r$([char]5)raiden$('x' * 600)$([char]5)`r$([char]1)root`rucuncu`r$([char]2)DUSEN`r$([char]1)" +
                     "root`rraiX$([char]8)den`r$([char]1)root`r$([char]1)+yaz yaz /veri/kok ROOTYAZI`r$([char]1)cat /veri/kok`r$([char]1)cik`r$([char]1)" +
                     "cat /veri/kok`r$([char]1)+yaz yaz /veri/kacak KACAK`r$([char]1)+tara tara 10.0.2.2 1-2`r$([char]1)cat /veri/kacak`r$([char]1)root`rsifirlandi`r$([char]2)$([char]2)cat /veri/kok`r$([char]1)$([char]1)bitti`r") }
@@ -1257,7 +1257,7 @@ $senaryolar = @(
            $b = & $bolum "scarletquartz /bin"
            if (-not $b -or $b -cnotmatch "ozet: \d+ dosya, 0 atlandi; 0 yuksek, 0 orta") { "/bin oz taramasi temiz degil" }
            $b = & $bolum "scarletquartz /prog"
-           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 43 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
+           if (-not $b -or $b -cnotmatch "bilinen kaliplarla bulgu yok" -or $b -cnotmatch "ozet: 44 dosya, 0 atlandi; 0 yuksek, 0 orta, 0 dusuk, 0 bilgi") { "/prog oz taramasi temiz degil" }
            # Cikis kodu: bulgu 1, kullanim ve yol hatasi 2, temiz 0. Tarama sirasi ps listesinde.
            if ($seri -cnotmatch "rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 1\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 2\n\s*\d+\s+rs: bitti, cikis 0\n") { "cikis kodlari yanlis" }
            # Terminalden gelen yol da yon karakterini tasiyamaz.
@@ -1403,9 +1403,10 @@ $senaryolar = @(
                "yetki-reddi surec 0 (kabuk) istenen +ag+yaz",
                "yetki-reddi surec 0 (kabuk) istenen +ag+tara+yaz+yakala+sina+denetim+ekran+dinle+kar...",
                "yetki-reddi surec 0 (kabuk) istenen scarletquartz",
-               "root-yanlis surec 0 (kabuk) kaynak seri x2, son T",
-               "root-yanlis surec 0 (kabuk) kaynak seri satir siniri asildi",
-               "root-giris surec 0 (kabuk) kaynak seri",
+               "root-yanlis surec N (root) kaynak seri",
+               "root-yanlis surec N (root) kaynak seri",
+               "root-yanlis surec N (root) kaynak seri satir siniri asildi",
+               "root-giris surec N (root) kaynak seri",
                "dosya-reddi surec N (rs) cagri 13 yol /veri/hedef x50, son T",
                "dosya-reddi surec N (rs) cagri 13 yol /veri/?[31m???x",
                "dosya-reddi surec N (rs) cagri 13 yol /veri/$('u' * 42)...",
@@ -1427,25 +1428,25 @@ $senaryolar = @(
                "cokme surec N (rodata_yaz) Sayfa hatasi (#PF) RIP X",
                "root-cikis surec N (cik)",
                "yetki-reddi surec 0 (kabuk) istenen denetim",
-               "root-giris surec 0 (kabuk) kaynak seri")
+               "root-giris surec N (root) kaynak seri")
            $gercek = @(& $duz $parcalar[0])
            $n = [Math]::Max($beklenen.Count, $gercek.Count)
            for ($k = 0; $k -lt $n; $k++) { if ($beklenen[$k] -cne $gercek[$k]) { "satir $($k + 1): beklenen [$($beklenen[$k])] gelen [$($gercek[$k])]"; break } }
-           if ($parcalar[0] -cnotmatch "denetim kaydi: 40 satir, 0 kayip \(halka 128\)") { "ilk liste basligi yanlis" }
+           if ($parcalar[0] -cnotmatch "denetim kaydi: 41 satir, 0 kayip \(halka 128\)") { "ilk liste basligi yanlis" }
            $siralar = @([regex]::Matches($parcalar[0], '(?m)^#(\d+) ') | ForEach-Object { [int]$_.Groups[1].Value })
-           if (($siralar -join ",") -cne ((1..40) -join ",")) { "sira numaralari yanlis: $($siralar -join ',')" }
+           if (($siralar -join ",") -cne ((1..41) -join ",")) { "sira numaralari yanlis: $($siralar -join ',')" }
            # Ayni surecte arka arkaya: ayni kimlik. Farkli kosu: farkli kimlik, bu yuzden birlesmedi.
            $rs = @([regex]::Matches($parcalar[0], '(?m)dosya-reddi surec (\d+) \(rs\)') | ForEach-Object { $_.Groups[1].Value })
            if ($rs.Count -ne 5 -or ($rs[0..3] | Select-Object -Unique).Count -ne 1 -or $rs[3] -eq $rs[4]) { "rs kimlikleri yanlis: $($rs -join ',')" }
            # Cokme satirindaki RIP cekirdegin cokme yazisindakiyle ayni.
            $rip = [regex]::Match($seri, '\(rodata_yaz\): Sayfa hatasi \(#PF\), RIP (0x[0-9A-Fa-f]+)')
            if (-not $rip.Success -or $parcalar[0] -cnotmatch "cokme surec \d+ \(rodata_yaz\) Sayfa hatasi \(#PF\) RIP $($rip.Groups[1].Value)`n") { "cokme RIP kayda dogru girmedi" }
-           # Halka doner: 200 farkli yoldan sonra en eski 112 satir gider, kayip sayilir.
+           # Halka doner: 200 farkli yoldan sonra en eski 113 satir gider, kayip sayilir.
            $ikinci = $parcalar[1]
-           if ($ikinci -cnotmatch "denetim kaydi: 240 satir, 112 kayip \(halka 128\)") { "ikinci liste basligi yanlis" }
+           if ($ikinci -cnotmatch "denetim kaydi: 241 satir, 113 kayip \(halka 128\)") { "ikinci liste basligi yanlis" }
            $satirlar = @([regex]::Matches($ikinci, '(?m)^#\d+ .+$') | ForEach-Object { $_.Value })
            if ($satirlar.Count -ne 128) { "ikinci listede $($satirlar.Count) satir, 128 olmali" }
-           elseif ($satirlar[0] -cnotmatch '^#113 .+ yol /veri/s72$' -or $satirlar[127] -cnotmatch '^#240 .+ yol /veri/s199$') { "halka sinirlari yanlis: $($satirlar[0]) / $($satirlar[127])" }
+           elseif ($satirlar[0] -cnotmatch '^#114 .+ yol /veri/s72$' -or $satirlar[127] -cnotmatch '^#241 .+ yol /veri/s199$') { "halka sinirlari yanlis: $($satirlar[0]) / $($satirlar[127])" }
            foreach ($p in $parcalar) { if ($p.Contains([string][char]27) -or $p.Contains([string][char]0x202E)) { "denetim karakteri terminale gitti" } }
        }
        SeriGirdi = ("denetim`r$([char]1)calistir +ag +yaz rodata_yaz`r$([char]1)calistir +ag +tara +yaz +yakala +sina +denetim +ekran +dinle +kart +oldur +oturum rodata_yaz`r$([char]1)scarletquartz /veri`r$([char]1)" +

@@ -5,6 +5,9 @@
 #include "../arch/x86_64/cpu.hpp"
 #include "../cokme.hpp"
 #include "../surucu/seri.hpp"
+#include <stddef.h>
+
+extern "C" void* memset(void*, int, size_t);
 
 namespace yigin {
 
@@ -54,6 +57,7 @@ Yigin ayir(uint64_t boyut)
             return {0, 0};
         }
         vmm::esle(alt + k * SAYFA, f, SAYFA, vmm::YAZILIR | vmm::CALISTIRILAMAZ);
+        memset(reinterpret_cast<void*>(alt + k * SAYFA), 0, SAYFA);
     }
     sayfalar[i] = static_cast<uint8_t>(sayfa);
     son_verilen = i;

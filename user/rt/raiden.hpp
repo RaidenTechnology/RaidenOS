@@ -78,6 +78,8 @@ inline long ag_durum(AgDurumu* d) { return cagri(SYS_AG_DURUM, reinterpret_cast<
 inline long ping(uint64_t hedef, uint64_t sira, uint64_t ms, PingCevabi* c) { return cagri(SYS_PING, hedef, sira, ms, reinterpret_cast<uint64_t>(c)); }
 inline long pencere_liste(PencereBilgisi* b, uint64_t azami) { return cagri(SYS_PENCERE_LISTE, reinterpret_cast<uint64_t>(b), azami); }
 inline long root_birak() { return cagri(SYS_ROOT_BIRAK); }
+inline long root_gir(const void* parola, uint64_t boy) { return cagri(SYS_ROOT_GIR, reinterpret_cast<uint64_t>(parola), boy); }
+inline long root_durum() { return cagri(SYS_ROOT_DURUM); }
 inline long pencere_yonet(uint64_t islem, uint64_t no, int64_t x = 0, int64_t y = 0) { return cagri(SYS_PENCERE_YONET, islem, no, static_cast<uint64_t>(x), static_cast<uint64_t>(y)); }
 inline long kart_durum(KartDurumu* d) { return cagri(SYS_KART_DURUM, reinterpret_cast<uint64_t>(d)); }
 inline long aygit_oku(uint64_t tur, AygitDurumu* d) { return cagri(SYS_AYGIT_OKU, tur, reinterpret_cast<uint64_t>(d)); }

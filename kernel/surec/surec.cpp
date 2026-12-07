@@ -270,7 +270,7 @@ bool alan_doldur(uint64_t kok, const Program& p)
     return yigin_esle(kok);
 }
 void kullanicidan_al(uint64_t kok, uint64_t adres, uint8_t* hedef, uint64_t boy);
-uint64_t baslat_ic(const char* program, bool sessiz, uint32_t yetenek = 0, int arg_adet = 0, const char* const* arg = nullptr, const SinamaGirdisi* sg = nullptr, bool gecici = false)
+uint64_t baslat_ic(const char* program, bool sessiz, uint32_t yetenek = 0, int arg_adet = 0, const char* const* arg = nullptr, const SinamaGirdisi* sg = nullptr, bool gecici = false, uint64_t* kimlik_yaz = nullptr)
 {
     const Program* p = program_bul(program);
     const GomuluElf* e = p ? nullptr : elf_bul(program);
@@ -330,6 +330,7 @@ uint64_t baslat_ic(const char* program, bool sessiz, uint32_t yetenek = 0, int a
         vmm::alan_yok_et(kok);
         return 0;
     }
+    if (kimlik_yaz) *kimlik_yaz = s->kimlik;
     return s->kimlik;
 }
 bool kullanici_erisir(uint64_t kok, uint64_t adres, uint64_t boy, uint64_t gereken)
@@ -472,6 +473,8 @@ uint64_t on_plan;
 char girdi[GIRDI_BOY];
 uint32_t girdi_bas, girdi_adet;
 volatile bool girdi_bitti;
+bool girdi_gizli, gizli_asti;
+const char* girdi_kaynak = "";
 uint64_t satir_oku_cagrisi(Surec& s, uint64_t adres, uint64_t boy, uint64_t ms)
 {
     if (!boy || boy > YAZ_AZAMI || ms > UYU_AZAMI_MS) return HATA_DEGER;
@@ -513,12 +516,15 @@ uint64_t satir_oku_cagrisi(Surec& s, uint64_t adres, uint64_t boy, uint64_t ms)
                 const uint64_t sinir = boy < AG_PARCA ? boy : AG_PARCA;
                 n = satir < sinir ? satir : static_cast<uint32_t>(sinir);
                 for (uint32_t i = 0; i < n; i++) parca[i] = static_cast<uint8_t>(girdi[(girdi_bas + i) % GIRDI_BOY]);
+                if (girdi_gizli)
+                    for (uint32_t i = 0; i < n; i++) girdi[(girdi_bas + i) % GIRDI_BOY] = 0;
                 girdi_bas = (girdi_bas + n) % GIRDI_BOY;
                 girdi_adet -= n;
             }
         }
         if (n) {
             kullaniciya_ver(s.kok, adres, parca, n);
+            yetki::sil(parca, n);
             return n;
         }
         if (girdi_bitti) return 0;
@@ -721,6 +727,36 @@ uint64_t root_birak_cagrisi(const Surec& s)
     yetki::root_birak();
     denetim::kaydet(denetim::Olay::RootCikis, s.kimlik, s.ad);
     return 0;
+}
+uint64_t root_gir_cagrisi(Surec& s, uint64_t adres, uint64_t boy)
+{
+    if (s.kimlik != on_plan || !girdi_gizli || !(s.yetenek & abi::YET_OTURUM)) return HATA_IZIN;
+    if (boy > abi::PAROLA_AZAMI) return HATA_DEGER;
+    if (boy && !kullanici_okunur(s.kok, adres, boy)) return HATA_ADRES;
+    if (yetki::root_mu()) return hata(abi::HATA_VAR);
+    static uint8_t parola[abi::PAROLA_AZAMI];
+    if (boy) kullanicidan_al(s.kok, adres, parola, boy);
+    bool asti;
+    const char* kaynak;
+    {
+        cpu::KesmesizBolge bolge;
+        asti = gizli_asti;
+        gizli_asti = false;
+        kaynak = girdi_kaynak;
+    }
+    const bool dogru = yetki::parola_sina(parola, static_cast<uint32_t>(boy), !asti);
+    yetki::sil(parola, sizeof parola);
+    uint32_t kb = 0;
+    while (kaynak[kb]) kb++;
+    denetim::kaydet(dogru ? denetim::Olay::RootGiris : denetim::Olay::RootYanlis, s.kimlik, s.ad, asti ? 1 : 0, 0, kaynak, kb);
+    if (dogru) return 0;
+    uyu_cagrisi(s, yetki::ceza_ms());
+    return 1;
+}
+uint64_t root_durumu()
+{
+    if (!yetki::root_mu()) return 0;
+    return abi::ROOT_ACIK | (yetki::varsayilan_parola() ? abi::ROOT_VARSAYILAN : 0);
 }
 uint64_t pencere_olay_cagrisi(Surec& s, uint64_t no, uint64_t adres, uint64_t ms)
 {
@@ -1585,6 +1621,8 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_PENCERE_LISTE: sonuc = ekran_izni ? pencere_liste_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_PENCERE_YONET: sonuc = ekran_izni ? pencere_yonet_cagrisi(a1, a2, a3, a4) : HATA_IZIN; break;
     case abi::SYS_ROOT_BIRAK: sonuc = s.yetenek & abi::YET_OTURUM ? root_birak_cagrisi(s) : HATA_IZIN; break;
+    case abi::SYS_ROOT_GIR: sonuc = root_gir_cagrisi(s, a1, a2); break;
+    case abi::SYS_ROOT_DURUM: sonuc = root_durumu(); break;
     case abi::SYS_BELGE_AC: sonuc = ekran_izni ? belge_ac_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_CALISTIR: sonuc = ekran_izni ? calistir_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
     case abi::SYS_CALISTIR_YAZ: sonuc = ekran_izni ? calistir_yaz_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
@@ -1661,15 +1699,19 @@ void kur()
     seri::yaz('\n');
 }
 uint64_t baslat(const char* program, uint32_t yetenek, int arg_adet, const char* const* arg) { return baslat_ic(program, false, yetenek, arg_adet, arg); }
-uint64_t baslat_on_plan(const char* program, uint32_t yetenek, int arg_adet, const char* const* arg)
+uint64_t baslat_on_plan(const char* program, uint32_t yetenek, int arg_adet, const char* const* arg, bool gizli)
 {
     if (on_plan) return 0;
     {
         cpu::KesmesizBolge bolge;
+        yetki::sil(girdi, sizeof girdi);
         girdi_bas = girdi_adet = 0;
         girdi_bitti = false;
+        girdi_gizli = gizli;
+        gizli_asti = false;
+        girdi_kaynak = "";
     }
-    on_plan = baslat_ic(program, false, yetenek, arg_adet, arg);
+    baslat_ic(program, false, yetenek, arg_adet, arg, nullptr, false, &on_plan);
     return on_plan;
 }
 uint64_t baslat_gecici(const char* program, uint32_t yetenek, int arg_adet, const char* const* arg) { return baslat_ic(program, false, yetenek, arg_adet, arg, nullptr, true); }
@@ -1680,11 +1722,23 @@ bool on_plan_yasiyor()
     const Surec* s = kimlikle_bul(on_plan);
     return s && s->durum == Durum::Calisiyor;
 }
-void on_plan_birak() { on_plan = 0; }
-bool on_plan_satir(const char* metin, uint32_t boy)
+void on_plan_birak()
+{
+    cpu::KesmesizBolge bolge;
+    if (girdi_gizli) {
+        yetki::sil(girdi, sizeof girdi);
+        girdi_bas = girdi_adet = 0;
+        girdi_gizli = gizli_asti = false;
+    }
+    on_plan = 0;
+}
+bool on_plan_gizli() { return on_plan && girdi_gizli; }
+bool on_plan_satir(const char* metin, uint32_t boy, const char* kaynak, bool asti)
 {
     cpu::KesmesizBolge bolge;
     if (girdi_adet + boy + 1 > GIRDI_BOY) return false;
+    girdi_kaynak = kaynak;
+    gizli_asti |= asti;
     for (uint32_t i = 0; i < boy; i++) girdi[(girdi_bas + girdi_adet++) % GIRDI_BOY] = metin[i];
     girdi[(girdi_bas + girdi_adet++) % GIRDI_BOY] = '\n';
     return true;
