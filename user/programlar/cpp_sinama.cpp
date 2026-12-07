@@ -27,7 +27,7 @@ extern "C" long ana(long argc, char** argv)
     if (d * d + 2 != 4.25) return 5;
     if (argc < 1 || !raiden::ayni(argv[0], "cpp_sinama") || argv[argc]) return 6;
     if (argc == 3 && (!raiden::ayni(argv[1], "bir") || !raiden::ayni(argv[2], "iki"))) return 7;
-    const bool tek = argc == 2 && (raiden::ayni(argv[1], "ekran") || raiden::ayni(argv[1], "denetim") || raiden::ayni(argv[1], "ag"));
+    const bool tek = argc == 2 && (raiden::ayni(argv[1], "ekran") || raiden::ayni(argv[1], "denetim") || raiden::ayni(argv[1], "ag") || raiden::ayni(argv[1], "oturum"));
     if (argc != 1 && argc != 3 && !tek) return 8;
     const long yet = raiden::yetenekler();
     const bool ekran = yet & raiden::YET_EKRAN, denetim = yet & raiden::YET_DENETIM, ag = yet & raiden::YET_AG;
@@ -83,6 +83,8 @@ extern "C" long ana(long argc, char** argv)
     const long pl = ekran ? raiden::pencere_liste(pb, raiden::PENCERE_LISTE_AZAMI) : 0;
     const long py = ekran ? raiden::pencere_yonet(raiden::YONET_KAPAT, 0) : 0;
     if (ekran && (pl == raiden::HATA_AYGIT ? py != raiden::HATA_AYGIT : pl < 0 || py != raiden::HATA_YOK)) return 37;
+    const bool oturum = yet & raiden::YET_OTURUM;
+    if (raiden::root_birak() != (oturum ? raiden::HATA_YOK : raiden::HATA_IZIN)) return 38;
     raiden::yaz(metin);
     return 0;
 }

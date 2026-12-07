@@ -28,7 +28,7 @@ struct Izin {
     const char* ad;
     uint32_t bit;
 };
-constexpr Izin IZINLER[] = {{"+ag", abi::YET_AG}, {"+tara", abi::YET_TARA}, {"+yaz", abi::YET_YAZ}, {"+yakala", abi::YET_YAKALA}, {"+sina", abi::YET_SINA}, {"+denetim", abi::YET_DENETIM}, {"+ekran", abi::YET_EKRAN}, {"+dinle", abi::YET_DINLE}, {"+kart", abi::YET_KART}, {"+oldur", abi::YET_OLDUR}};
+constexpr Izin IZINLER[] = {{"+ag", abi::YET_AG}, {"+tara", abi::YET_TARA}, {"+yaz", abi::YET_YAZ}, {"+yakala", abi::YET_YAKALA}, {"+sina", abi::YET_SINA}, {"+denetim", abi::YET_DENETIM}, {"+ekran", abi::YET_EKRAN}, {"+dinle", abi::YET_DINLE}, {"+kart", abi::YET_KART}, {"+oldur", abi::YET_OLDUR}, {"+oturum", abi::YET_OTURUM}};
 bool yetenek_coz(const char* s, uint32_t& yetenek)
 {
     for (const Izin& z : IZINLER)
@@ -42,7 +42,7 @@ bool izin_verilebilir(uint32_t yetenek)
 {
     if (!yetenek || yetki::root_mu()) return true;
     seri::yaz("izin vermek root ister: once root yazin\n");
-    char ek[48];
+    char ek[64];
     uint32_t b = 0;
     for (const Izin& z : IZINLER)
         if (yetenek & z.bit)
@@ -262,16 +262,6 @@ void root_komutu(int n)
     seri::yaz("Parola: ");
     parola_bekleniyor = true;
 }
-void cik_komutu()
-{
-    if (!yetki::root_mu()) {
-        seri::yaz("cik: root oturumu yok\n");
-        return;
-    }
-    yetki::root_birak();
-    seri::yaz("root oturumu kapandi\n");
-    denetim::kaydet(denetim::Olay::RootCikis, 0, "kabuk");
-}
 void gecici_calistir(const char* ad, uint32_t yetenek, uint32_t sure_ms, int n, char* const* s)
 {
     const uint64_t k = surec::baslat_gecici(ad, yetenek, n, s);
@@ -292,7 +282,7 @@ struct GeciciArac {
     bool root = false;
     uint32_t sure_ms = 3000;
 };
-constexpr GeciciArac GECICI_ARACLAR[] = {{"ag", abi::YET_AG}, {"bekle", 0, false, 65000}, {"denetim", abi::YET_DENETIM, true}, {"diller", 0}, {"fare", abi::YET_EKRAN}, {"imlec", abi::YET_EKRAN}, {"kart", 0}, {"klavye", abi::YET_EKRAN}, {"oldur", abi::YET_OLDUR}, {"pencere", abi::YET_EKRAN}, {"ping", abi::YET_AG, false, 300000}, {"programlar", 0}, {"ps", 0}, {"saat", 0}};
+constexpr GeciciArac GECICI_ARACLAR[] = {{"ag", abi::YET_AG}, {"bekle", 0, false, 65000}, {"cik", abi::YET_OTURUM}, {"denetim", abi::YET_DENETIM, true}, {"diller", 0}, {"fare", abi::YET_EKRAN}, {"imlec", abi::YET_EKRAN}, {"kart", 0}, {"klavye", abi::YET_EKRAN}, {"oldur", abi::YET_OLDUR}, {"pencere", abi::YET_EKRAN}, {"ping", abi::YET_AG, false, 300000}, {"programlar", 0}, {"ps", 0}, {"saat", 0}};
 bool gecici_arac(int n, char* const* s)
 {
     for (const GeciciArac& a : GECICI_ARACLAR)
@@ -530,10 +520,12 @@ void tamamla_oz_sinama()
     dene("+de", 1, "+denetim ");
     dene("+", 1, "+ag");
     dene("+", 2, "+denetim");
-    dene("+", 10, "+yaz");
-    dene("+", 11, "+ag");
+    dene("+", 11, "+yaz");
+    dene("+", 12, "+ag");
     dene("+k", 1, "+kart ");
-    dene("+o", 1, "+oldur ");
+    dene("+o", 1, "+oldur");
+    dene("+ol", 1, "+oldur ");
+    dene("+ot", 1, "+oturum ");
     dene("+di", 1, "+dinle ");
     dene("+e", 1, "+ekran ");
     dene("sha", 1, "sha256 ");
@@ -620,7 +612,6 @@ bool komut_calistir(const uint32_t* satir, int uzunluk)
     else if (ayni(sozcuk[0], "rs")) rs_komutu(n, sozcuk);
     else if (ayni(sozcuk[0], "airblade")) airblade_komutu(n);
     else if (ayni(sozcuk[0], "root")) root_komutu(n);
-    else if (ayni(sozcuk[0], "cik") && n == 1) cik_komutu();
     else if (!gecici_arac(n, sozcuk)) return arac_komutu(n, sozcuk);
     return true;
 }

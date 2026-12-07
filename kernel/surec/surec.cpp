@@ -23,6 +23,7 @@
 #include "../surucu/rtc.hpp"
 #include "../surucu/seri.hpp"
 #include "../surucu/virtio_ag.hpp"
+#include "../yetki.hpp"
 #include "../zaman.hpp"
 
 #define PROGRAMLAR(X)                                                                          \
@@ -713,6 +714,13 @@ uint64_t pencere_yonet_cagrisi(uint64_t islem, uint64_t no, uint64_t x, uint64_t
     case abi::YONET_BUYUT: var = pencere::buyut(n); break;
     }
     return var ? 0 : hata(abi::HATA_YOK);
+}
+uint64_t root_birak_cagrisi(const Surec& s)
+{
+    if (!yetki::root_mu()) return hata(abi::HATA_YOK);
+    yetki::root_birak();
+    denetim::kaydet(denetim::Olay::RootCikis, s.kimlik, s.ad);
+    return 0;
 }
 uint64_t pencere_olay_cagrisi(Surec& s, uint64_t no, uint64_t adres, uint64_t ms)
 {
@@ -1576,6 +1584,7 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_PENCERE_OLAY: sonuc = ekran_izni ? pencere_olay_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
     case abi::SYS_PENCERE_LISTE: sonuc = ekran_izni ? pencere_liste_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_PENCERE_YONET: sonuc = ekran_izni ? pencere_yonet_cagrisi(a1, a2, a3, a4) : HATA_IZIN; break;
+    case abi::SYS_ROOT_BIRAK: sonuc = s.yetenek & abi::YET_OTURUM ? root_birak_cagrisi(s) : HATA_IZIN; break;
     case abi::SYS_BELGE_AC: sonuc = ekran_izni ? belge_ac_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_CALISTIR: sonuc = ekran_izni ? calistir_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
     case abi::SYS_CALISTIR_YAZ: sonuc = ekran_izni ? calistir_yaz_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
@@ -1862,6 +1871,10 @@ void oz_sinama()
         const char* const ag_arg[] = {"ag"};
         const Surec& ad = bitene_dek("cpp_sinama", baslat_ic("cpp_sinama", true, abi::YET_AG, 1, ag_arg));
         if (ad.olum != OLUM_YOK || ad.cikis_kodu) yanlis("cpp_sinama", "ag cagrisi yanlis");
+        adet++;
+        const char* const oturum[] = {"oturum"};
+        const Surec& ot = bitene_dek("cpp_sinama", baslat_ic("cpp_sinama", true, abi::YET_OTURUM, 1, oturum));
+        if (ot.olum != OLUM_YOK || ot.cikis_kodu) yanlis("cpp_sinama", "oturum cagrisi yanlis");
         adet++;
         const char* cok[AZAMI_ARG];
         for (auto& c : cok) c = "1";

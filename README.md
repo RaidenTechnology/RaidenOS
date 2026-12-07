@@ -401,7 +401,13 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
 - [x] `bekle` halka 3'te: `/prog/bekle <ms> [ad]` izinsiz; süre `SYS_UYU`, adla bekleme `SYS_SUREC_OKU`
       ile 10 ms aralıkla yoklanır. Kabuk aracı en çok 65 s bekler (60 s sınırı + pay); kabuk yine
       bekleme bitene dek satır almaz, senaryolardaki `bekle` kullanımı değişmedi
-- [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak. Kalan komutlar: `root`, `cik`.
+- [x] `cik` halka 3'te: `/prog/cik` root oturumunu `SYS_ROOT_BIRAK` ile kapatır. Çağrı yeni `+oturum`
+      iznini ister; kabuk bu izni yalnız `cik`'e verir, başka programa ancak root verebilir. Root
+      oturumu yokken `HATA_YOK`. Çıkış denetim kaydına artık kabuk yerine çağıran süreç olarak
+      (`root-cikis surec N (cik)`) geçer. İzin reddi kaydının ad tamponu 64 bayta çıktı: bütün
+      izinler istenince adlar artık sessizce kesilmiyor, kayıt `kesik` işaretleniyor
+- [ ] Kabuğun kendisi hâlâ çekirdekte C++: taşınacak. Kalan komut: `root` (parola için ön plan
+      sürecine gizli girdi kipi gerekir).
       Çalışma dizini yok, yollar mutlak; `..` bilerek desteklenmiyor
 - [ ] Ağ yığınını Rust'a taşı (şimdilik C++: `kernel/ag/`); `netmon`, `net.raw`
 - [x] Gerçek donanım köprüsü: `./run.ps1 -Kart COM3` karta bağlı portu konuğun COM2'si yapar. Çekirdek sürücüsü
