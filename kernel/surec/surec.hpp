@@ -8,6 +8,7 @@ uint64_t baslat(const char* program, uint32_t yetenek = 0, int arg_adet = 0, con
 uint64_t baslat_on_plan(const char* program, uint32_t yetenek = 0, int arg_adet = 0, const char* const* arg = nullptr, bool gizli = false);
 uint64_t baslat_gecici(const char* program, uint32_t yetenek = 0, int arg_adet = 0, const char* const* arg = nullptr);
 uint64_t on_plan_kimlik();
+int kabuk_ilet(const uint32_t* satir, int n, bool klavye);
 bool on_plan_yasiyor();
 void on_plan_birak();
 bool on_plan_gizli();

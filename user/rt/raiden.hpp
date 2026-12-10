@@ -80,6 +80,8 @@ inline long pencere_liste(PencereBilgisi* b, uint64_t azami) { return cagri(SYS_
 inline long root_birak() { return cagri(SYS_ROOT_BIRAK); }
 inline long root_gir(const void* parola, uint64_t boy) { return cagri(SYS_ROOT_GIR, reinterpret_cast<uint64_t>(parola), boy); }
 inline long root_durum() { return cagri(SYS_ROOT_DURUM); }
+inline long kabuk_satir(KabukSatiri* s) { return cagri(SYS_KABUK_SATIR, reinterpret_cast<uint64_t>(s)); }
+inline long baslat(const BaslatIstegi* i) { return cagri(SYS_BASLAT, reinterpret_cast<uint64_t>(i)); }
 inline long pencere_yonet(uint64_t islem, uint64_t no, int64_t x = 0, int64_t y = 0) { return cagri(SYS_PENCERE_YONET, islem, no, static_cast<uint64_t>(x), static_cast<uint64_t>(y)); }
 inline long kart_durum(KartDurumu* d) { return cagri(SYS_KART_DURUM, reinterpret_cast<uint64_t>(d)); }
 inline long aygit_oku(uint64_t tur, AygitDurumu* d) { return cagri(SYS_AYGIT_OKU, tur, reinterpret_cast<uint64_t>(d)); }

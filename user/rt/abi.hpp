@@ -69,6 +69,8 @@ enum Cagri : long {
     SYS_ROOT_BIRAK,
     SYS_ROOT_GIR,
     SYS_ROOT_DURUM,
+    SYS_KABUK_SATIR,
+    SYS_BASLAT,
 };
 enum RastgeleKaynak : long { RASTGELE_ZAYIF = 0, RASTGELE_RDRAND = 1, RASTGELE_RDSEED = 2 };
 enum Yetenek : unsigned {
@@ -83,6 +85,7 @@ enum Yetenek : unsigned {
     YET_KART = 1u << 8,
     YET_OLDUR = 1u << 9,
     YET_OTURUM = 1u << 10,
+    YET_KABUK = 1u << 11,
 };
 enum Hata : long {
     HATA_IZIN = -1,
@@ -91,6 +94,7 @@ enum Hata : long {
     HATA_KESILDI = -4,
     HATA_TANITICI = -9,
     HATA_BELLEK = -12,
+    HATA_ROOT = -13,
     HATA_ADRES = -14,
     HATA_MESGUL = -16,
     HATA_VAR = -17,
@@ -226,6 +230,27 @@ struct PencereBilgisi {
     unsigned g, v, durum;
     char baslik[PENCERE_BASLIK_AZAMI];
 };
+constexpr unsigned long KABUK_SATIR_AZAMI = 512;
+enum SatirKaynagi : unsigned { KAYNAK_SERI, KAYNAK_KLAVYE };
+struct KabukSatiri {
+    unsigned kaynak, boy;
+    unsigned satir[KABUK_SATIR_AZAMI];
+};
+enum BaslatBayragi : unsigned { BASLAT_ON_PLAN = 1, BASLAT_GECICI = 2, BASLAT_GIZLI = 4, BASLAT_TEKIL = 8, BASLAT_KOMUT = 16 };
+constexpr unsigned long BASLAT_ARG_AZAMI = 2048, BASLAT_ARG_ADET = 16;
+struct BaslatIstegi {
+    const char* program;
+    unsigned long program_boy;
+    const char* arg;
+    unsigned long arg_boy;
+    unsigned yetenek, bayrak;
+    unsigned long sure_ms;
+};
+struct IzinAdi {
+    const char* ad;
+    unsigned bit;
+};
+constexpr IzinAdi IZIN_ADLARI[] = {{"+ag", YET_AG}, {"+tara", YET_TARA}, {"+yaz", YET_YAZ}, {"+yakala", YET_YAKALA}, {"+sina", YET_SINA}, {"+denetim", YET_DENETIM}, {"+ekran", YET_EKRAN}, {"+dinle", YET_DINLE}, {"+kart", YET_KART}, {"+oldur", YET_OLDUR}, {"+oturum", YET_OTURUM}};
 constexpr unsigned long OBEK_TABAN = 0x10000000000, OBEK_PARCA_AZAMI = 64ul * 1024 * 1024;
 
 }

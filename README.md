@@ -417,7 +417,15 @@ döner, yavaş. `+ag` her adrese bağlanabilir; hedef sınırı yalnızca `+tara
       kesmesiz bölgede yazılıyor); çekirdek yığın sayfaları sıfırlanmadan veriliyordu (önceki sahibin
       kalıntısı kalıyordu, TCG'de eski kod sayfasından gelen yığın her yazımda yavaş SMC yoluna düşüp
       PBKDF2'yi ~150 kat yavaşlatıyordu)
-- [ ] Kabuğun kendisi hâlâ çekirdekte C++: döngü taşınacak (bütün komutlar artık halka 3'te).
+- [x] Kabuk yorumlayıcısı halka 3'te: `/prog/kabuk` (ps'te görünmez, öldürülemez, kendi yuvası
+      var). Çekirdek satırı düzenleyip `SYS_KABUK_SATIR` ile verir, kabuk satırı bitirene dek
+      bekler; program `SYS_BASLAT` ile açılır. İzin politikası çekirdekte kaldı: hangi araca
+      root'suz hangi izin verilir (`ping` +ag, `cik` +oturum, ...) ve hangisi yalnız root'a açıktır
+      (`denetim`, `airblade`, `scarletquartz`, `midas`) çekirdekteki tabloda; tablo yalnız
+      `BASLAT_KOMUT` ile istenen yerleşik komutlara uygulanır, `calistir`/`rs` her izin için root
+      ister. Ret kaydı artık kabuk sürecinin kimliğiyle düşer. `YET_KABUK` hiçbir sürece
+      verilemez; gizli girdi yalnız ön plandaki `root`'a açılır
+- [ ] Satır düzenleme, geçmiş ve Tab tamamlama hâlâ çekirdekte: halka 3'e taşınacak.
       Çalışma dizini yok, yollar mutlak; `..` bilerek desteklenmiyor
 - [ ] Ağ yığınını Rust'a taşı (şimdilik C++: `kernel/ag/`); `netmon`, `net.raw`
 - [x] Gerçek donanım köprüsü: `./run.ps1 -Kart COM3` karta bağlı portu konuğun COM2'si yapar. Çekirdek sürücüsü

@@ -208,12 +208,6 @@ void kuruculari_cagir()
     cokme::panik("yazim kilidi tutulurken kasitli panik");
 #endif
 }
-void yaz_kod_noktasi(uint32_t k)
-{
-    static constexpr char hane[] = "0123456789ABCDEF";
-    seri::yaz("U+");
-    for (int i = k > 0xFFFF ? 20 : 12; i >= 0; i -= 4) seri::yaz(hane[k >> i & 0xF]);
-}
 uint32_t girdi_al(const char*& kaynak)
 {
     klavye::Olay o;
@@ -386,22 +380,10 @@ void satir_gorevi(void*)
                 gecmis_boy[y] = n;
             }
         }
-        if (kabuk::calistir(satir, n)) {
-            if (!surec::on_plan_kimlik()) seri::yaz(kabuk::istem());
-            n = 0;
-            continue;
-        }
-        seri::YazimKilidi kilit;
-        seri::yaz(kaynak);
-        seri::yaz(" satiri: ");
-        for (int i = 0; i < n; i++) seri::yaz_utf8(satir[i]);
-        seri::yaz("  [");
-        for (int i = 0; i < n; i++) {
-            if (i) seri::yaz(" ");
-            yaz_kod_noktasi(satir[i]);
-        }
-        seri::yaz("]\n");
-        seri::yaz(kabuk::istem());
+        const int r = surec::kabuk_ilet(satir, n, kaynak[0] == 'k');
+        if (r < 0) seri::yaz("kabuk: baslatilamadi\n");
+        else if (!r) seri::yaz("kabuk: surec bitti, yeniden baslatilacak\n");
+        if (!surec::on_plan_kimlik()) seri::yaz(kabuk::istem());
         n = 0;
     }
 }

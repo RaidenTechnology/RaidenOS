@@ -87,6 +87,9 @@ extern "C" long ana(long argc, char** argv)
     if (raiden::root_birak() != (oturum ? raiden::HATA_YOK : raiden::HATA_IZIN)) return 38;
     const long rd = raiden::root_durum();
     if (raiden::root_gir(metin, 1) != raiden::HATA_IZIN || rd < 0 || rd > 3 || rd == raiden::ROOT_VARSAYILAN) return 39;
+    static raiden::KabukSatiri ks;
+    const raiden::BaslatIstegi bi{"merhaba", 7, nullptr, 0, 0, 0, 0};
+    if (raiden::kabuk_satir(&ks) != raiden::HATA_IZIN || raiden::baslat(&bi) != raiden::HATA_IZIN) return 40;
     raiden::yaz(metin);
     return 0;
 }

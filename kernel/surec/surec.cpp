@@ -86,6 +86,7 @@ struct Surec {
     Durum durum;
     bool sessiz;
     bool gecici;
+    bool kabuk;
     bool sinanan;
     bool toplanacak;
     bool beslenen;
@@ -110,7 +111,7 @@ struct Surec {
     uint64_t jeton_ms;
     alignas(16) uint8_t fpu[512];
 };
-constexpr int TABLO = 17;
+constexpr int TABLO = 18;
 Surec tablo[TABLO];
 constexpr uint64_t CIKTI_HALKA = 4096;
 struct SinamaTamponu {
@@ -160,13 +161,15 @@ Surec& simdiki()
     return *s;
 }
 bool verilebilir(const Surec& s) { return s.durum == Durum::Bitti && !s.toplanacak; }
-Surec* yuva_al(bool gecici)
+Surec* yuva_al(bool gecici, bool kabuk)
 {
     Surec& ayrik = tablo[TABLO - 1];
+    Surec& kabuk_yuvasi = tablo[TABLO - 2];
     if (gecici) return ayrik.durum == Durum::Bos || verilebilir(ayrik) ? &ayrik : nullptr;
+    if (kabuk) return kabuk_yuvasi.durum != Durum::Calisiyor ? &kabuk_yuvasi : nullptr;
     Surec* secilen = nullptr;
     for (auto& s : tablo) {
-        if (&s == &ayrik) continue;
+        if (&s == &ayrik || &s == &kabuk_yuvasi) continue;
         if (s.durum == Durum::Bos) return &s;
         if (verilebilir(s) && (!secilen || s.kimlik < secilen->kimlik)) secilen = &s;
     }
@@ -270,7 +273,7 @@ bool alan_doldur(uint64_t kok, const Program& p)
     return yigin_esle(kok);
 }
 void kullanicidan_al(uint64_t kok, uint64_t adres, uint8_t* hedef, uint64_t boy);
-uint64_t baslat_ic(const char* program, bool sessiz, uint32_t yetenek = 0, int arg_adet = 0, const char* const* arg = nullptr, const SinamaGirdisi* sg = nullptr, bool gecici = false, uint64_t* kimlik_yaz = nullptr)
+uint64_t baslat_ic(const char* program, bool sessiz, uint32_t yetenek = 0, int arg_adet = 0, const char* const* arg = nullptr, const SinamaGirdisi* sg = nullptr, bool gecici = false, uint64_t* kimlik_yaz = nullptr, bool kabuk = false)
 {
     const Program* p = program_bul(program);
     const GomuluElf* e = p ? nullptr : elf_bul(program);
@@ -298,7 +301,7 @@ uint64_t baslat_ic(const char* program, bool sessiz, uint32_t yetenek = 0, int a
         return 0;
     }
     cpu::KesmesizBolge bolge;
-    Surec* s = yuva_al(gecici);
+    Surec* s = yuva_al(gecici, kabuk);
     if (!s) {
         vmm::alan_yok_et(kok);
         return 0;
@@ -306,6 +309,7 @@ uint64_t baslat_ic(const char* program, bool sessiz, uint32_t yetenek = 0, int a
     *s = Surec{};
     s->sessiz = sessiz;
     s->gecici = gecici;
+    s->kabuk = kabuk;
     s->ad = p ? p->ad : e->ad;
     s->kok = kok;
     s->giris = giris;
@@ -758,6 +762,130 @@ uint64_t root_durumu()
     if (!yetki::root_mu()) return 0;
     return abi::ROOT_ACIK | (yetki::varsayilan_parola() ? abi::ROOT_VARSAYILAN : 0);
 }
+enum Kanal : uint8_t { KANAL_BOS, KANAL_DOLU, KANAL_ISLENIYOR };
+uint8_t kanal;
+uint64_t kabuk_kimlik;
+abi::KabukSatiri kabuk_satiri;
+uint64_t kabuk_satir_cagrisi(Surec& s, uint64_t adres)
+{
+    if (!s.kabuk || !(s.yetenek & abi::YET_KABUK)) return HATA_IZIN;
+    if (!kullanici_yazilir(s.kok, adres, sizeof(abi::KabukSatiri))) return HATA_ADRES;
+    if (__atomic_load_n(&kanal, __ATOMIC_ACQUIRE) == KANAL_ISLENIYOR) __atomic_store_n(&kanal, KANAL_BOS, __ATOMIC_RELEASE);
+    for (;;) {
+        if (__atomic_load_n(&kanal, __ATOMIC_ACQUIRE) == KANAL_DOLU) {
+            kullaniciya_ver(s.kok, adres, reinterpret_cast<const uint8_t*>(&kabuk_satiri), sizeof kabuk_satiri);
+            __atomic_store_n(&kanal, KANAL_ISLENIYOR, __ATOMIC_RELEASE);
+            return 0;
+        }
+        if (s.oldur) return hata(abi::HATA_KESILDI);
+        gorev::uyu(cpu::tsc() + GIRDI_KONTROL_MS * (zaman::tsc_hz() / 1000));
+    }
+}
+struct KabukKurali {
+    const char* ad;
+    uint32_t yetenek;
+    bool root = false;
+    bool betik = false;
+};
+constexpr KabukKurali KABUK_KURALLARI[] = {{"ag", abi::YET_AG}, {"airblade", abi::YET_DINLE | abi::YET_EKRAN | abi::YET_YAZ, true}, {"cik", abi::YET_OTURUM}, {"denetim", abi::YET_DENETIM, true},
+                                           {"fare", abi::YET_EKRAN}, {"imlec", abi::YET_EKRAN}, {"klavye", abi::YET_EKRAN}, {"oldur", abi::YET_OLDUR}, {"pencere", abi::YET_EKRAN},
+                                           {"ping", abi::YET_AG}, {"root", abi::YET_OTURUM}, {"midas", 0, true, true}, {"scarletquartz", 0, true, true}};
+constexpr uint32_t YETENEK_TUMU = abi::YET_AG | abi::YET_TARA | abi::YET_YAZ | abi::YET_YAKALA | abi::YET_SINA | abi::YET_DENETIM | abi::YET_EKRAN | abi::YET_DINLE | abi::YET_KART | abi::YET_OLDUR | abi::YET_OTURUM;
+static_assert(!(YETENEK_TUMU & abi::YET_KABUK), "kabuk izni verilemez");
+bool bayrak_gecerli(uint32_t b, const char* program)
+{
+    const bool on = b & abi::BASLAT_ON_PLAN, gecici = b & abi::BASLAT_GECICI, tekil = b & abi::BASLAT_TEKIL;
+    if ((b & ~0x1Fu) || on + gecici + tekil > 1) return false;
+    return !(b & abi::BASLAT_GIZLI) || (on && ayni(program, "root"));
+}
+bool betik_yolu(const char* yol, const char* ad)
+{
+    constexpr char ON[] = "/bin/";
+    for (const char* p = ON; *p; p++, yol++)
+        if (*yol != *p) return false;
+    for (; *ad; ad++, yol++)
+        if (*yol != *ad) return false;
+    return ayni(yol, ".rai");
+}
+const KabukKurali* kural_bul(const char* program, int adet, const char* const* arg)
+{
+    for (const KabukKurali& k : KABUK_KURALLARI)
+        if (k.betik ? ayni(program, "rs") && adet && betik_yolu(arg[0], k.ad) : ayni(program, k.ad)) return &k;
+    return nullptr;
+}
+void yetki_reddi(const Surec& s, uint32_t yetenek, const char* metin)
+{
+    char ek[64];
+    uint32_t b = 0;
+    if (metin) {
+        for (; metin[b] && b < sizeof ek; b++) ek[b] = metin[b];
+    } else {
+        for (const abi::IzinAdi& z : abi::IZIN_ADLARI)
+            if (yetenek & z.bit)
+                for (const char* p = z.ad; *p && b < sizeof ek; p++) ek[b++] = *p;
+    }
+    denetim::kaydet(denetim::Olay::YetkiReddi, s.kimlik, s.ad, metin ? 0 : yetenek, 0, ek, b);
+}
+uint64_t baslat_cagrisi(Surec& s, uint64_t adres)
+{
+    abi::BaslatIstegi i;
+    if (!kullanici_okunur(s.kok, adres, sizeof i)) return HATA_ADRES;
+    kullanicidan_al(s.kok, adres, reinterpret_cast<uint8_t*>(&i), sizeof i);
+    if (!i.program_boy || i.program_boy >= abi::SUREC_AD_AZAMI || i.arg_boy > abi::BASLAT_ARG_AZAMI || (i.yetenek & ~YETENEK_TUMU)) return HATA_DEGER;
+    const auto program_adres = reinterpret_cast<uint64_t>(i.program), arg_adres = reinterpret_cast<uint64_t>(i.arg);
+    if (!kullanici_okunur(s.kok, program_adres, i.program_boy) || !kullanici_okunur(s.kok, arg_adres, i.arg_boy)) return HATA_ADRES;
+    char program[abi::SUREC_AD_AZAMI];
+    kullanicidan_al(s.kok, program_adres, reinterpret_cast<uint8_t*>(program), i.program_boy);
+    program[i.program_boy] = 0;
+    static char arg_tampon[abi::BASLAT_ARG_AZAMI];
+    kullanicidan_al(s.kok, arg_adres, reinterpret_cast<uint8_t*>(arg_tampon), i.arg_boy);
+    if (i.arg_boy && arg_tampon[i.arg_boy - 1]) return HATA_DEGER;
+    const char* arg[abi::BASLAT_ARG_ADET];
+    int adet = 0;
+    for (uint64_t j = 0; j < i.arg_boy; j++) {
+        if (adet == static_cast<int>(abi::BASLAT_ARG_ADET)) return HATA_DEGER;
+        arg[adet++] = arg_tampon + j;
+        while (arg_tampon[j]) j++;
+    }
+    if (!bayrak_gecerli(i.bayrak, program)) return HATA_DEGER;
+    const bool on = i.bayrak & abi::BASLAT_ON_PLAN, gecici = i.bayrak & abi::BASLAT_GECICI, gizli = i.bayrak & abi::BASLAT_GIZLI, tekil = i.bayrak & abi::BASLAT_TEKIL;
+    const bool root = yetki::root_mu();
+    const KabukKurali* k = i.bayrak & abi::BASLAT_KOMUT ? kural_bul(program, adet, arg) : nullptr;
+    if (k && k->root && !root) {
+        yetki_reddi(s, 0, k->ad);
+        return hata(abi::HATA_ROOT);
+    }
+    if (const uint32_t fazla = root ? 0 : i.yetenek & ~(k ? k->yetenek : 0)) {
+        yetki_reddi(s, fazla, nullptr);
+        return hata(abi::HATA_REDDEDILDI);
+    }
+    if (on) {
+        if (on_plan) return hata(abi::HATA_MESGUL);
+        const uint64_t r = baslat_on_plan(program, i.yetenek, adet, arg, gizli);
+        return r ? r : hata(abi::HATA_YOK);
+    }
+    if (tekil)
+        if (const uint64_t var = ada_gore_bul(program)) return pencere::sahibinkini_one_al(var) ? hata(abi::HATA_VAR) : hata(abi::HATA_MESGUL);
+    if (!gecici) {
+        const uint64_t r = baslat(program, i.yetenek, adet, arg);
+        return r ? r : hata(abi::HATA_YOK);
+    }
+    const uint64_t r = baslat_gecici(program, i.yetenek, adet, arg);
+    if (!r) return hata(abi::HATA_YOK);
+    const uint64_t bitis = zaman::ms() + (i.sure_ms < UYU_AZAMI_MS ? i.sure_ms : UYU_AZAMI_MS);
+    for (;;) {
+        {
+            cpu::KesmesizBolge bolge;
+            const Surec* c = kimlikle_bul(r);
+            if (!c || c->durum == Durum::Bitti) return r;
+        }
+        if (s.oldur || zaman::ms() >= bitis) break;
+        zaman::bekle_ms(1);
+    }
+    oldur(r);
+    bitmesini_bekle(r, 1000);
+    return hata(abi::HATA_ZAMAN_ASIMI);
+}
 uint64_t pencere_olay_cagrisi(Surec& s, uint64_t no, uint64_t adres, uint64_t ms)
 {
     if (no > 0xFFFFFFFF || !pencere::sahibi_mi(static_cast<uint32_t>(no), s.kimlik)) return HATA_TANITICI;
@@ -1144,7 +1272,7 @@ uint64_t surec_oku_cagrisi(const Surec& s, uint64_t sira, uint64_t cikti)
         cpu::KesmesizBolge bolge;
         const Surec* t = nullptr;
         for (const auto& u : tablo) {
-            if (u.durum == Durum::Bos || u.gecici) continue;
+            if (u.durum == Durum::Bos || u.gecici || u.kabuk) continue;
             if (!sira--) {
                 t = &u;
                 break;
@@ -1491,7 +1619,7 @@ uint64_t oldur_cagrisi(const Surec& s, uint64_t k)
     {
         cpu::KesmesizBolge bolge;
         const Surec* h = kimlikle_bul(k);
-        if (!h || h->gecici) return hata(abi::HATA_YOK);
+        if (!h || h->gecici || h->kabuk) return hata(abi::HATA_YOK);
     }
     return oldur(k) ? 0 : hata(abi::HATA_YOK);
 }
@@ -1623,6 +1751,8 @@ extern "C" uint64_t syscall_isle(uint64_t no, uint64_t a1, uint64_t a2, uint64_t
     case abi::SYS_ROOT_BIRAK: sonuc = s.yetenek & abi::YET_OTURUM ? root_birak_cagrisi(s) : HATA_IZIN; break;
     case abi::SYS_ROOT_GIR: sonuc = root_gir_cagrisi(s, a1, a2); break;
     case abi::SYS_ROOT_DURUM: sonuc = root_durumu(); break;
+    case abi::SYS_KABUK_SATIR: sonuc = kabuk_satir_cagrisi(s, a1); break;
+    case abi::SYS_BASLAT: sonuc = s.yetenek & abi::YET_KABUK ? baslat_cagrisi(s, a1) : HATA_IZIN; break;
     case abi::SYS_BELGE_AC: sonuc = ekran_izni ? belge_ac_cagrisi(s, a1, a2) : HATA_IZIN; break;
     case abi::SYS_CALISTIR: sonuc = ekran_izni ? calistir_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
     case abi::SYS_CALISTIR_YAZ: sonuc = ekran_izni ? calistir_yaz_cagrisi(s, a1, a2, a3) : HATA_IZIN; break;
@@ -1716,6 +1846,33 @@ uint64_t baslat_on_plan(const char* program, uint32_t yetenek, int arg_adet, con
 }
 uint64_t baslat_gecici(const char* program, uint32_t yetenek, int arg_adet, const char* const* arg) { return baslat_ic(program, false, yetenek, arg_adet, arg, nullptr, true); }
 uint64_t on_plan_kimlik() { return on_plan; }
+bool kabuk_yasiyor()
+{
+    cpu::KesmesizBolge bolge;
+    const Surec* s = kimlikle_bul(kabuk_kimlik);
+    return s && s->kabuk && s->durum == Durum::Calisiyor;
+}
+int kabuk_ilet(const uint32_t* satir, int n, bool klavye)
+{
+    if (n < 0 || n > static_cast<int>(abi::KABUK_SATIR_AZAMI)) return -1;
+    if (!kabuk_yasiyor()) {
+        __atomic_store_n(&kanal, KANAL_BOS, __ATOMIC_RELEASE);
+        if (!baslat_ic("kabuk", false, abi::YET_KABUK, 0, nullptr, nullptr, false, &kabuk_kimlik, true)) return -1;
+    }
+    kabuk_satiri.kaynak = klavye ? abi::KAYNAK_KLAVYE : abi::KAYNAK_SERI;
+    kabuk_satiri.boy = static_cast<uint32_t>(n);
+    for (int i = 0; i < n; i++) kabuk_satiri.satir[i] = satir[i];
+    __atomic_store_n(&kanal, KANAL_DOLU, __ATOMIC_RELEASE);
+    gorev::durt(kabuk_kimlik);
+    for (;;) {
+        if (__atomic_load_n(&kanal, __ATOMIC_ACQUIRE) == KANAL_BOS) return 1;
+        if (!kabuk_yasiyor()) {
+            __atomic_store_n(&kanal, KANAL_BOS, __ATOMIC_RELEASE);
+            return 0;
+        }
+        zaman::bekle_ms(1);
+    }
+}
 bool on_plan_yasiyor()
 {
     cpu::KesmesizBolge bolge;
@@ -2055,6 +2212,33 @@ void oz_sinama()
         if (!gs || oldur_cagrisi(tablo[0], gd) != hata(abi::HATA_YOK)) yanlis("oldur", "gecici surec olduruldu");
         oldur(gd);
         bitene_dek("dongu", gd);
+        adet += 3;
+    }
+    {
+        const char* bin[] = {"/bin/scarletquartz.rai"};
+        const char* uzun[] = {"/bin/scarletquartz.raix"};
+        const char* kisa[] = {"/bin/scarletquartz"};
+        const char* dizin[] = {"/binx/midas.rai"};
+        const KabukKurali* p = kural_bul("ping", 0, nullptr);
+        const KabukKurali* d = kural_bul("denetim", 0, nullptr);
+        const KabukKurali* b = kural_bul("rs", 1, bin);
+        if (!p || p->yetenek != abi::YET_AG || p->root || !d || !d->root || !b || !b->root || !ayni(b->ad, "scarletquartz")) yanlis("kabuk", "kural bulunamadi");
+        if (kural_bul("rs", 1, uzun) || kural_bul("rs", 1, kisa) || kural_bul("rs", 1, dizin) || kural_bul("rs", 0, nullptr) || kural_bul("scarletquartz", 0, nullptr) || kural_bul("calistir", 0, nullptr))
+            yanlis("kabuk", "yanlis kural eslesti");
+        constexpr uint32_t ON = abi::BASLAT_ON_PLAN, GIZ = abi::BASLAT_GIZLI;
+        if (!bayrak_gecerli(ON | GIZ | abi::BASLAT_KOMUT, "root") || !bayrak_gecerli(0, "rs") || !bayrak_gecerli(abi::BASLAT_GECICI | abi::BASLAT_KOMUT, "ps") || bayrak_gecerli(GIZ, "root") ||
+            bayrak_gecerli(ON | GIZ, "rs") || bayrak_gecerli(ON | abi::BASLAT_GECICI, "rs") || bayrak_gecerli(abi::BASLAT_TEKIL | abi::BASLAT_GECICI, "ps") || bayrak_gecerli(32, "rs"))
+            yanlis("kabuk", "bayrak denetimi yanlis");
+        adet += 2;
+    }
+    {
+        const uint64_t kd = baslat_ic("dongu", true, 0, 0, nullptr, nullptr, false, nullptr, true);
+        Surec* ks = kimlikle_bul(kd);
+        if (!ks || ks != &tablo[TABLO - 2] || !ks->kabuk) yanlis("kabuk", "kabuk yuvasina konmadi");
+        if (baslat_ic("dongu", true, 0, 0, nullptr, nullptr, false, nullptr, true)) yanlis("kabuk", "ikinci kabuk acildi");
+        if (oldur_cagrisi(tablo[0], kd) != hata(abi::HATA_YOK)) yanlis("oldur", "kabuk olduruldu");
+        oldur(kd);
+        bitene_dek("dongu", kd);
         adet += 3;
     }
     if (vmm::alan_sayfa_sayisi() != alan_once) yanlis("bellek", "surec sayfalari geri donmedi");
