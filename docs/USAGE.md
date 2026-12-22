@@ -111,7 +111,7 @@ Paths are always absolute. There is no current directory and no `..`.
 
 ## RaidenScript
 
-`rs` opens the REPL, `rs file.rai` runs a file, and `rs -h file.rai` starts the debugger. The language itself is described in the [RaidenScript README](https://github.com/RaidenTechnology/raidenscript#4-language-guide), and `/betik` has sixteen numbered examples to start from.
+`rs` opens the REPL, `rs file.rai` runs a file, and `rs -h file.rai` starts the debugger. The language itself is described in the [RaidenScript README](https://github.com/RaidenTechnology/RaidenScript#4-language-guide), and `/betik` has sixteen numbered examples to start from.
 
 A quick way to write and run a script inside the system:
 

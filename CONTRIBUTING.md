@@ -67,7 +67,7 @@ Adding a tool or a program can change the results of the `scarlet` and `scarlet2
 
 ## Updating RaidenScript
 
-`user/rs/src` comes from the [raidenscript](https://github.com/RaidenTechnology/raidenscript) repository. Language bugs should be fixed there first and then copied here. [UPSTREAM.md](user/rs/UPSTREAM.md) explains how, and which changes have to be applied again.
+`user/rs/src` comes from the [RaidenScript](https://github.com/RaidenTechnology/RaidenScript) repository. Language bugs should be fixed there first and then copied here. [UPSTREAM.md](user/rs/UPSTREAM.md) explains how, and which changes have to be applied again.
 
 ## AI-assisted changes
 

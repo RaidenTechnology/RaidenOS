@@ -1,6 +1,6 @@
 # RaidenScript kopyası
 
-`src/`, `examples/` ve `LICENSE`, `RaidenTechnology/raidenscript` deposunun `6267b23`
+`src/`, `examples/` ve `LICENSE`, `RaidenTechnology/RaidenScript` deposunun `6267b23`
 işlemesinden alındı (`main.cpp`, `repl.*`, `capi.*`, `astdump.*` hariç). Bu dizinde
 yalnızca `rs.cpp`, `yerli_main.cpp`, `testler/`, `os_testler/` ve `beklenen/` bize ait
 (`os_testler/` çekirdek modüllerini kullanır, yerli karşılığı yoktur). Yukarıdan güncellemek: dosyaları

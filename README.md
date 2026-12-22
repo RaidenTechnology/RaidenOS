@@ -1,6 +1,6 @@
 # RaidenOS
 
-RaidenOS is an x86-64 operating system I am writing from scratch, starting with the UEFI bootloader. There is no Linux or BSD code underneath. Its native language is [RaidenScript](https://github.com/RaidenTechnology/raidenscript), which I also wrote: you can type it straight at the prompt, and most of the file, network and security tools are RaidenScript files you can read and change.
+RaidenOS is an x86-64 operating system I am writing from scratch, starting with the UEFI bootloader. There is no Linux or BSD code underneath. Its native language is [RaidenScript](https://github.com/RaidenTechnology/RaidenScript), which I also wrote: you can type it straight at the prompt, and most of the file, network and security tools are RaidenScript files you can read and change.
 
 ![RaidenOS desktop with the RaidenIDE editor and a terminal running a script](docs/img/desktop.png)
 
