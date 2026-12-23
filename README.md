@@ -118,7 +118,7 @@ Names and comments in the source are in Turkish too.
 
 ## How it is made
 
-I decide what gets built and how it should behave, and I write the code together with Claude, Anthropic's AI model. The commits say so in their `Co-Authored-By` line.
+I decide what gets built and how it should behave, and I write the code together with Claude, Anthropic's AI model.
 
 ## License
 
