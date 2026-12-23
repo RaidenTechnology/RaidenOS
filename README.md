@@ -34,15 +34,15 @@ The first answer means "no permission; start it with `rs +tara`". Being root did
 
 ## What works
 
-- **Kernel:** preemptive multitasking on up to 8 cores, separate address spaces, and memory that is never writable and executable at once. A crash prints a stack trace on screen and on the serial port.
-- **Programs:** ELF binaries in ring 3 with per-process permissions. Refused requests go into an audit log.
-- **RaidenScript:** the full interpreter, a REPL and a step debugger. It runs as a normal process on my own subset of the C++ standard library.
-- **Files:** a RAM disk, plus a persistent FAT32 disk with long and Turkish file names.
-- **Network:** DHCP, DNS, ping, TCP and UDP, HTTP, TLS 1.3 as client and server, a port scanner and a packet inspector.
-- **Desktop:** windows, a taskbar, a file explorer and RaidenIDE, an editor with hints, run and debug.
-- **Electronics:** a serial plotter, a logic analyser and circuit calculators for a board such as an ESP32 connected to your PC.
-- **Security tools:** ScarletQuartz looks for weaknesses in files and fuzzes programs. Midas searches the audit log for traces of an attack.
-- **AirBlade:** pairs a phone over TLS to exchange files and, with the Android app, switch its torch or silent mode.
+- The kernel does preemptive multitasking on up to 8 cores, with separate address spaces and memory that is never writable and executable at once. A crash prints a stack trace on screen and on the serial port.
+- Programs are ELF binaries in ring 3, and each one has its own permissions. Refused requests go into an audit log.
+- RaidenScript is all there: the interpreter, a REPL and a step debugger. It runs as a normal process on my own subset of the C++ standard library.
+- There is a RAM disk, plus a persistent FAT32 disk with long and Turkish file names.
+- The network side has DHCP, DNS, ping, TCP and UDP, HTTP, TLS 1.3 as client and server, a port scanner and a packet inspector.
+- The desktop has windows, a taskbar, a file explorer and RaidenIDE, an editor with hints, run and debug.
+- For electronics there is a serial plotter, a logic analyser and circuit calculators, for a board such as an ESP32 connected to your PC.
+- ScarletQuartz looks for weaknesses in files and fuzzes programs. Midas searches the audit log for traces of an attack.
+- AirBlade pairs a phone over TLS to exchange files and, with the Android app, switch its torch or silent mode.
 
 ![Boot screen: a crow drawn in ones and zeros next to the kernel's self-test log](docs/img/boot.png)
 
